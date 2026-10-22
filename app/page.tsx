@@ -288,12 +288,18 @@ export default async function OverviewPage() {
                     .map((r) => (
                       <li
                         key={r.requirement}
-                        className="flex items-baseline justify-between gap-4 text-sm"
+                        className="flex flex-col gap-0.5 text-sm"
                       >
-                        <span className="min-w-0">{r.requirement}</span>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                          {r.evidence.join(" ")}
-                        </span>
+                        <span>{r.requirement}</span>
+                        {r.evidence.length > 0 && (
+                          <span className="flex flex-wrap gap-x-3 font-mono text-xs text-muted-foreground">
+                            {r.evidence.map((id) => (
+                              <span key={id} className="min-w-0 break-all">
+                                {id}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </li>
                     ))}
                 </ul>
