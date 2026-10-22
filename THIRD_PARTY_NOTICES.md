@@ -21,7 +21,7 @@ Provenfit's own code is under the [MIT license](LICENSE). It builds on the work 
 
 ## Fonts
 
-Archivo, JetBrains Mono, Newsreader, and IBM Plex Mono are under the [SIL Open Font License 1.1](https://openfontlicense.org/). They load through `next/font` at build time.
+Archivo and JetBrains Mono are under the [SIL Open Font License 1.1](https://openfontlicense.org/). They load through `next/font` at build time.
 
 ## Job boards and AI providers
 

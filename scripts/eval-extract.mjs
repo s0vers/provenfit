@@ -36,6 +36,7 @@ for (const p of purposes) {
 }
 const repeats = Number(opts.repeats)
 const REFERENCE = ".audit/hillclimb/extract-profile-reference.json"
+await mkdir(".audit/hillclimb", { recursive: true })
 
 const fixture = async (name, mimeType) => ({ name, file: { bytes: new Uint8Array(await readFile(`scripts/fixtures/${name}`)), mimeType } })
 const resumeMd = await fixture("sample-resume.md", "text/markdown")
@@ -203,7 +204,6 @@ const perCall = Object.fromEntries(
   })
 )
 const summary = { label, at: new Date().toISOString(), route, perCall, trials }
-await mkdir(".audit/hillclimb", { recursive: true })
 await appendFile(".audit/hillclimb/extract-eval.jsonl", `${JSON.stringify(summary)}\n`)
 console.log(`${label}: ${purposes.map((p) => `${p} ${route[p].model ?? route[p].tier}/${route[p].effort} $${perCall[p].toFixed(4)} per call`).join("; ")}`)
 process.exit(0)

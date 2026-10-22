@@ -230,10 +230,10 @@ export default function Home() {
           </h2>
           <div className="mt-6 space-y-4 text-pretty">
             <p>
-              Turn on the daily search and Provenfit checks again each morning,
-              showing only postings you haven&apos;t seen. When it finds a good
-              match, you get a Windows notification, or a phone notification
-              through the free ntfy app.
+              Turn on the daily search and Provenfit checks again about once a
+              day, showing only postings you haven&apos;t seen. When it finds a
+              good match, you get a Windows notification, or a phone
+              notification through the free ntfy app.
             </p>
             <p className="text-muted">
               It also leaves out jobs that can&apos;t hire where you live, drops

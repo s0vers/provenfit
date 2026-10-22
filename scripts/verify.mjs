@@ -41,6 +41,8 @@ async function search(criteria) {
 }
 
 await db.query("create schema if not exists verify_backup")
+const leftover = await db.query("select table_name from information_schema.tables where table_schema = 'verify_backup'")
+if (leftover.rows.length) throw new Error(`verify_backup still holds ${leftover.rows.map((r) => r.table_name).join(", ")} from a run that did not finish restoring. Restore those tables by hand before running verify again.`)
 for (const [table, columns] of Object.entries(tables)) {
   await db.query(`drop table if exists verify_backup.${table}`)
   await db.query(`create table verify_backup.${table} as select ${columns} from public.${table}`)
@@ -251,15 +253,15 @@ try {
   assert.ok(historyFacts.some((f) => f.title.includes(application.job.company)), "marking it applied wrote a history fact")
   pass("history fact", historyFacts.map((f) => f.title).join("; "))
 
-  await mkdir(new URL("../.audit/", import.meta.url), { recursive: true })
+  await mkdir(new URL("../docs/samples/", import.meta.url), { recursive: true })
   for (const doc of ["resume.pdf", "cover-letter.pdf"]) {
     const res = await fetch(`${base}/api/applications/${applicationId}/${doc}`)
     const bytes = Buffer.from(await res.arrayBuffer())
     assert.equal(res.headers.get("content-type"), "application/pdf")
     assert.equal(bytes.subarray(0, 5).toString(), "%PDF-", `${doc} is a PDF`)
     assert.ok(bytes.length > 2000, `${doc} has content`)
-    await writeFile(new URL(`../.audit/sample-${doc}`, import.meta.url), bytes)
-    pass(doc, `${bytes.length} bytes, saved to .audit/sample-${doc}`)
+    await writeFile(new URL(`../docs/samples/sample-${doc}`, import.meta.url), bytes)
+    pass(doc, `${bytes.length} bytes, saved to docs/samples/sample-${doc}`)
   }
 } finally {
   for (const [table, columns] of Object.entries(tables)) {

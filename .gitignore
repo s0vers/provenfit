@@ -47,10 +47,8 @@ next-env.d.ts
 # Local embedding model weights
 /.cache/
 
-# Hillclimb measurements, decision logs, and run notes
-/.audit/hillclimb/
-/.audit/nap-run.md
-/.audit/decisions.tsv
+# Eval output, verify reports, decision logs, and run notes
+/.audit/
 /.claude/worktrees/
 
 # Personal Claude Code settings

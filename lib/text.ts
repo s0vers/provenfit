@@ -34,6 +34,7 @@ export function htmlToText(html: string): string {
       .replace(/<[^>]+>/g, " ")
   )
     .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n+/g, "\n")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n+/g, "\n")
     .trim()
 }

@@ -160,7 +160,7 @@ const summary = {
   postings: rows.length,
   written: rows.length - errors,
   errors,
-  medianCost: (costs[1] + costs[2]) / 2,
+  medianCost: costs[Math.floor((costs.length - 1) / 2)] ?? 0,
   totalCost: costs.reduce((s, c) => s + c, 0),
   referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
   rows,

@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The app uses port 7586, so both can run at once. `npm run build` and `npm run lint` are the checks to pass before deploying.
+Open http://localhost:3001. The app uses port 7586, so both can run at once. `npm run build` and `npm run lint` are the checks to pass before deploying.
 
 ## Deploy on Vercel
 
@@ -24,7 +24,6 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 | Path | What it owns |
 | --- | --- |
 | `app/page.tsx` | The page: every section, its copy, and the JSON-LD |
-| `app/review-card.tsx` | The fit review illustration, built from the fictional fixture profile |
 | `app/copy-button.tsx` | The only client component, the copy button on the install commands |
 | `app/site.ts` | The site URL, the repository URL, the description, and the install commands |
 | `app/layout.tsx` | Fonts and metadata |

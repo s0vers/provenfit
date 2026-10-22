@@ -133,7 +133,7 @@ Two edits to one application never overwrite each other. Each save carries a rev
 
 ## A job you found somewhere else
 
-The **Tailor for a job you found** card on the Applications page takes a link, the posting's text, or a saved PDF, Markdown, or text file. One Haiku call reads it into a posting, and from there it goes through the same requirement extraction, fit review, grounded writer, claim check, and ATS score as a search match.
+The **Tailor for a job you found** card on the Applications page takes a link, the posting's text, or a saved PDF, Markdown, or text file. One fast-tier call reads it into a posting, and from there it goes through the same requirement extraction, fit review, grounded writer, claim check, and ATS score as a search match.
 
 Links to Ashby, Lever, and Greenhouse postings are read through those boards' public posting APIs, because Ashby builds its pages with JavaScript and a script sees no posting there. Any other link is read as a page, at most 2 MB, in the charset the page declares. LinkedIn and some boards hide postings from scripts, and Provenfit then says to paste the text instead. A link that points at this computer or the local network is refused, since the server fetches it.
 
@@ -148,7 +148,7 @@ An instruction changes one resume. A rule you want on every future document, suc
 There is no standard ATS score, because real systems differ. Provenfit counts what a keyword-matching ATS would, the way tools like Jobscan do, and shows every part of the count.
 
 - **It reads the PDF you download.** The one-page fit can drop bullets and skills the draft had, so the score comes from the text extracted from the printed PDF with `unpdf`, not from the draft.
-- **Keywords come from what the posting asks of you.** One Haiku call lists them once per posting, cached on the job. It sees the posting's stated requirements, so a term is a must-have only when a must requirement names it. A tool from the company's stack is a nice-to-have, and the company's own industry, product, and customers are never keywords. Each keyword carries the posting's words it came from, shown on the card, and one whose quote is not in the posting is dropped.
+- **Keywords come from what the posting asks of you.** One fast-tier call lists them once per posting, cached on the job. It sees the posting's stated requirements, so a term is a must-have only when a must requirement names it. A tool from the company's stack is a nice-to-have, and the company's own industry, product, and customers are never keywords. Each keyword carries the posting's words it came from, shown on the card, and one whose quote is not in the posting is dropped.
 - **The score.** Keyword coverage is worth 85 points, must-haves counting twice. Five parse checks are worth 15: readable text, your email and phone, the posting's title, standard section headings, and one page.
 - **Your ceiling.** Missing keywords are split into ones your career facts state, which an honest edit could add, and gaps. A fact that names a skill to deny it ("has never used Python") is a gap. The ceiling is the score with every stated keyword on the page.
 - **Improve.** One click tells the editor every keyword to keep and every one to add, puts keyword skills first so the one-page cut cannot drop them, rescores, and repeats up to three rounds, keeping the best. A round that adds unsupported claims, or whose claim check failed, never wins. The result is one version with one undo.
@@ -223,4 +223,4 @@ If you want it on a network, put it behind your own login, such as a reverse pro
 | `test/`                                                                                                 | Unit tests for the pure parts of `lib/`, run by `npm test` on plain Node                                              |
 | `scripts/verify.mjs`, `scripts/eval-*.mjs`, `scripts/check-providers.mjs`                               | End-to-end verification, the evals, and the request each provider would be sent                                       |
 | `site/`                                                                                                 | The public homepage, a separate Next.js project deployed on Vercel                                                    |
-| `.audit/`                                                                                               | Eval results, the last verify report, and sample PDFs                                                                 |
+| `docs/samples/`                                                                                         | The sample resume and cover letter the README links to, written by `npm run verify`                                   |

@@ -26,7 +26,7 @@ services:
     environment:
       DATABASE_URL: postgres://provenfit:${POSTGRES_PASSWORD:-provenfit}@db:5432/provenfit
       TZ: ${TZ:-UTC}
-      PROVENFIT_URL: http://localhost:${PROVENFIT_PORT:-7586}
+      PROVENFIT_URL: ${PROVENFIT_URL:-http://localhost:${PROVENFIT_PORT:-7586}}
     # Provenfit has no accounts, so it listens on this machine only. Change the address only behind your own auth.
     ports:
       - "127.0.0.1:${PROVENFIT_PORT:-7586}:7586"

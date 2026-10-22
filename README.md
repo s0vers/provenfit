@@ -6,7 +6,7 @@ You give it your resume. It searches job boards for open postings, picks the one
 
 Provenfit runs on your own computer. Your resume and everything it writes stay there. It is free and open source.
 
-Here is a [sample tailored resume](.audit/sample-resume.pdf) and [cover letter](.audit/sample-cover-letter.pdf) it wrote for a made-up person.
+Here is a [sample tailored resume](docs/samples/sample-resume.pdf) and [cover letter](docs/samples/sample-cover-letter.pdf) it wrote for a made-up person.
 
 ## What you need
 
@@ -27,7 +27,7 @@ You type a few commands in a terminal. That is the Terminal app on a Mac, or Pow
 1. **Download Provenfit.** Run `git clone https://github.com/s0vers/provenfit.git`, then `cd provenfit`. If you do not have git, click **Code**, then **Download ZIP** on this page, unzip it, and open a terminal in that folder.
 2. **Make your settings file.** Run `cp .env.example .env`. This copies the example settings into a file called `.env`.
 3. **Add your key.** Open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on a Mac). Paste your key after the matching name, for example `ANTHROPIC_API_KEY=sk-ant-...`. You only need one.
-4. **Set your time zone.** In the same file, change `TZ=UTC` to your time zone, such as `TZ=Asia/Dhaka` or `TZ=America/New_York`. The daily search then runs on your day. Save the file.
+4. **Set your time zone.** In the same file, change `TZ=UTC` to your time zone, such as `TZ=Asia/Dhaka` or `TZ=America/New_York`. The times Provenfit shows for the daily search then match your clock. Save the file.
 5. **Start Provenfit.** Run `docker compose up -d`. The first start takes a while, because Docker builds Provenfit and downloads a 130 MB model that reads text on your computer.
 6. **Open it** at http://localhost:7586.
 7. **Optional: get a Windows notification.** Run `powershell -ExecutionPolicy Bypass -File scripts/windows-notifications.ps1 -Install` once. Windows then shows a notification when the daily search finds new matches or fails, and clicking it opens that search in your browser. Nothing stays open on your screen.

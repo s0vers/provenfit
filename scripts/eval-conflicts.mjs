@@ -31,7 +31,7 @@ const cases = [
   { id: "t-wcag-detail", contradicts: null, text: "Runs axe-core in CI to catch accessibility regressions before release." },
 ]
 
-const profile = JSON.parse(await readFile(".audit/hillclimb/extract-profile-reference.json", "utf8"))
+const profile = JSON.parse(await readFile(".audit/hillclimb/extract-profile-reference.json", "utf8").catch(() => { throw new Error("No reference profile yet. Run node scripts/eval-extract.mjs --save-reference first.") }))
 const chunks = profileChunks(profile, "eval")
 const chunkVectors = []
 for (const c of chunks) chunkVectors.push((await embed([embeddingText(c)], "RETRIEVAL_DOCUMENT"))[0])

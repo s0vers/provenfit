@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "portal",
+      "name": "provenfit",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 7586
