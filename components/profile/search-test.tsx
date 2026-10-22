@@ -92,7 +92,7 @@ export function SearchTest({ facts }: { facts: Chunk[] }) {
           <InputGroupInput
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="What would a recruiter ask?"
+            placeholder="Search your facts"
             aria-label="Search your facts"
             className="text-base md:text-sm"
             autoComplete="off"
@@ -132,22 +132,15 @@ export function SearchTest({ facts }: { facts: Chunk[] }) {
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!result && !error && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-pretty text-muted-foreground">
-              Every job requirement runs this search before Provenfit judges
-              fit. Try what a posting asks for and see which of your facts
-              answer it.
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {examples.map((e) => (
-                <Suggestion
-                  key={e}
-                  suggestion={e}
-                  onClick={(s) => void search(s)}
-                  className="h-auto py-1"
-                />
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-1.5">
+            {examples.map((e) => (
+              <Suggestion
+                key={e}
+                suggestion={e}
+                onClick={(s) => void search(s)}
+                className="h-auto py-1"
+              />
+            ))}
           </div>
         )}
         {result && (
@@ -156,12 +149,6 @@ export function SearchTest({ facts }: { facts: Chunk[] }) {
               {result.hits.length} facts for “{result.query}” ·{" "}
               {result.embedMs + result.searchMs} ms
             </p>
-            {result.hits.length === 0 && (
-              <p className="text-sm text-pretty text-muted-foreground">
-                Nothing matches. When a posting asks for this, Provenfit will
-                mark it missing.
-              </p>
-            )}
             <ol className="flex flex-col gap-2">
               {result.hits.map((hit, i) => {
                 const fact = byId.get(hit.chunkId)

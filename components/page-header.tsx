@@ -1,10 +1,10 @@
 export function PageHeader({
   title,
-  description,
+  meta,
   children,
 }: {
   title: string
-  description: string
+  meta?: string
   children?: React.ReactNode
 }) {
   return (
@@ -13,9 +13,7 @@ export function PageHeader({
         <h1 className="font-display text-[length:calc(var(--display-scale)*2.75rem)] text-balance">
           <span className="display-mark">{title}</span>
         </h1>
-        <p className="max-w-2xl text-sm text-pretty text-muted-foreground">
-          {description}
-        </p>
+        {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
       </div>
       {children && <div className="flex shrink-0 gap-2">{children}</div>}
     </div>

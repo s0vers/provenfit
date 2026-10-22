@@ -88,9 +88,7 @@ export function SearchWorkspace({
     if (enabled !== previous)
       toast.add({
         title: enabled ? "Daily search on" : "Daily search off",
-        description: enabled
-          ? `"${criteria.query}" runs once a day while Provenfit is running.`
-          : "Nothing runs on its own now.",
+        description: enabled ? criteria.query : undefined,
         type: "success",
       })
     // A refresh remounts the workspace and freezes a live run; the next idle refresh picks the change up.
@@ -128,11 +126,7 @@ export function SearchWorkspace({
       return toast.add({ title: "Could not clear the memory", type: "error" })
     }
     setRemembered(0)
-    toast.add({
-      title: "Seen jobs forgotten",
-      description: "Your next search can show them again.",
-      type: "success",
-    })
+    toast.add({ title: "Seen jobs forgotten", type: "success" })
   }
 
   async function start(criteria: SearchCriteria) {

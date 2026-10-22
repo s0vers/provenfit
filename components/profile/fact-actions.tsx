@@ -181,9 +181,9 @@ export function ChangeCard({
               !event.before && "@lg/change:col-span-2"
             )}
           >
-            <p className="mb-1 text-xs text-muted-foreground">
-              {event.before ? "After" : "Text"}
-            </p>
+            {event.before && (
+              <p className="mb-1 text-xs text-muted-foreground">After</p>
+            )}
             <p className="whitespace-pre-line">{event.after.text}</p>
           </div>
         )}

@@ -1,12 +1,6 @@
 import { CircleCheckIcon, CircleXIcon } from "lucide-react"
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 
 export type SetupStep = {
   title: string
@@ -21,23 +15,10 @@ export type SetupStep = {
 export function SetupCheck({ steps }: { steps: SetupStep[] }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-6 lg:py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-[length:calc(var(--display-scale)*2.5rem)] text-balance">
-          <span className="display-mark">Finish setting up Provenfit</span>
-        </h1>
-        <p className="text-sm text-pretty text-muted-foreground">
-          Fix the steps marked below, then reload this page. Under Docker,
-          restart after editing <code className="font-mono">.env</code> with{" "}
-          <code className="font-mono">docker compose up -d</code>.
-        </p>
-      </div>
+      <h1 className="font-display text-[length:calc(var(--display-scale)*2.5rem)] text-balance">
+        <span className="display-mark">Finish setting up Provenfit</span>
+      </h1>
       <Card>
-        <CardHeader>
-          <CardTitle>Setup</CardTitle>
-          <CardDescription>
-            Provenfit needs an AI provider and its database.
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <ol className="flex flex-col gap-5">
             {steps.map((step) => (

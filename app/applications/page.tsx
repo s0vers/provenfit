@@ -3,10 +3,7 @@ import Link from "next/link"
 import { connection } from "next/server"
 import { DownloadIcon, FileTextIcon } from "lucide-react"
 
-import {
-  ApplicationStatusSelect,
-  statusLabels,
-} from "@/components/application-status"
+import { ApplicationStatusSelect } from "@/components/application-status"
 import { PageHeader } from "@/components/page-header"
 import { PasteJob } from "@/components/paste-job"
 import { Badge } from "@/components/ui/badge"
@@ -22,12 +19,11 @@ import {
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { applicationStatuses } from "@/lib/domain"
+import { applicationStatuses, applicationStatusLabels } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import { store } from "@/lib/store"
 
@@ -44,10 +40,7 @@ export default async function ApplicationsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Applications"
-        description="Every cover letter and tailored resume Provenfit has written, and where each one stands. Edit a letter before you send it; the PDF follows your edits."
-      />
+      <PageHeader title="Applications" />
       <PasteJob />
       {applications.length ? (
         <>
@@ -58,7 +51,7 @@ export default async function ApplicationsPage() {
                 variant={n ? "secondary" : "outline"}
                 className="tabular-nums"
               >
-                {statusLabels[status]} {n}
+                {applicationStatusLabels[status]} {n}
               </Badge>
             ))}
           </div>
@@ -148,11 +141,6 @@ export default async function ApplicationsPage() {
               <FileTextIcon />
             </EmptyMedia>
             <EmptyTitle>No applications yet</EmptyTitle>
-            <EmptyDescription>
-              Paste a job you found above, or run a search. Postings that clear
-              your match threshold get a cover letter and resume written
-              automatically.
-            </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button nativeButton={false} render={<Link href="/search" />}>

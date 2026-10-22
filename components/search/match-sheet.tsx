@@ -201,7 +201,6 @@ export function MatchSheet({
                               />
                             }
                           >
-                            How the evidence was found:{" "}
                             {judgement.perRequirement.length} requirement
                             searches
                           </CollapsibleTrigger>
@@ -244,8 +243,7 @@ export function MatchSheet({
                   </section>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {state.failures[job.id] ??
-                      "Ranked by retrieval only. Raise the review count in your criteria to have it read in full."}
+                    {state.failures[job.id] ?? "Ranked by retrieval only"}
                   </p>
                 )}
                 {rank?.rerank !== undefined && (
@@ -295,7 +293,7 @@ export function MatchSheet({
                   }
                 >
                   <ExternalLinkIcon data-icon="inline-start" />
-                  {closed ? "Posting (closed)" : "Open posting"}
+                  Open posting
                 </Button>
               )}
               {applicationId ? (

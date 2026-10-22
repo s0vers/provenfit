@@ -98,7 +98,7 @@ function ClaimCheckCard({
             : stale
               ? "You edited the letter after the last check."
               : check.unsupported.length
-                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "claim goes" : "claims go"} beyond your resume. Fix or cut before sending.`
+                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "claim goes" : "claims go"} beyond your resume.`
                 : `Every sentence matches your resume${check.revisedFrom ? `, after revising ${check.revisedFrom} unsupported ${check.revisedFrom === 1 ? "claim" : "claims"} out of the first draft` : ""}.`}
         </CardDescription>
         <CardAction>
@@ -211,7 +211,7 @@ function AtsCard({
         <CardTitle>ATS match</CardTitle>
         <CardDescription>
           {ats
-            ? `${ats.matched.length} of ${total} posting keywords appear in the printed PDF.`
+            ? `${ats.matched.length} of ${total} posting keywords matched`
             : scoring
               ? "Scoring…"
               : "Not scored yet."}
@@ -265,8 +265,8 @@ function AtsCard({
                 <SparklesIcon data-icon="inline-start" />
               )}
               {busy
-                ? "Improving, up to a couple of minutes…"
-                : `Improve toward ${ats.ceiling ?? "the best score"}: all ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} at once`}
+                ? "Improving…"
+                : `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`}
             </Button>
           )}
           {workable.length > 0 && (
@@ -287,12 +287,7 @@ function AtsCard({
           )}
           {gaps.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="font-medium">
-                Not in your profile{" "}
-                <span className="font-normal text-muted-foreground">
-                  (gaps it will not invent)
-                </span>
-              </p>
+              <p className="font-medium">Not in your profile</p>
               <ul className="flex flex-col gap-2">
                 {gaps.map((m) => (
                   <li key={m.term} className="flex flex-col gap-0.5">
@@ -357,10 +352,6 @@ function AtsCard({
               </li>
             ))}
           </ul>
-          <p className="text-xs text-pretty text-muted-foreground">
-            Real ATS systems differ. This counts the posting&apos;s keywords in
-            the PDF&apos;s text, the way keyword-matching ATS tools do.
-          </p>
         </CardContent>
       )}
     </Card>
@@ -446,9 +437,6 @@ function ResumeEditCard({
           <SparklesIcon className="size-4 text-muted-foreground" />
           Ask AI to change it
         </CardTitle>
-        <CardDescription>
-          Edits use only facts from your profile and are claim-checked.
-        </CardDescription>
         {last && (
           <CardAction>
             <Button
@@ -648,11 +636,7 @@ export function ApplicationView({
       if (!response.ok) throw new Error(data.error)
       setApplication(data)
       setDraft(null)
-      toast.add({
-        title: "Letter saved",
-        description: "The PDF now uses your version.",
-        type: "success",
-      })
+      toast.add({ title: "Letter saved", type: "success" })
     } catch (error) {
       toast.add({
         title: "Could not save the letter",
@@ -681,13 +665,11 @@ export function ApplicationView({
           <Card className="min-w-0 lg:col-span-2">
             <CardHeader>
               <CardTitle>Cover letter</CardTitle>
-              <CardDescription>
-                {draft
-                  ? "Your edits replace the model's text in the PDF. Citations stay with each paragraph's position."
-                  : application.editedAt
-                    ? `Edited by you on ${formatDate(application.editedAt)}.`
-                    : "Each paragraph lists the profile chunks it was written from."}
-              </CardDescription>
+              {!draft && application.editedAt && (
+                <CardDescription>
+                  Edited {formatDate(application.editedAt)}
+                </CardDescription>
+              )}
               {!draft && (
                 <CardAction className="flex gap-2">
                   <Button
@@ -848,9 +830,6 @@ export function ApplicationView({
             <Card size="sm">
               <CardHeader>
                 <CardTitle>Posting keywords addressed</CardTitle>
-                <CardDescription>
-                  Terms from the posting the documents speak to.
-                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-1.5">
                 {keywordsCovered.map((k) => (

@@ -5,7 +5,6 @@ import "./globals.css"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { Separator } from "@/components/ui/separator"
 import {
   SidebarInset,
   SidebarProvider,
@@ -51,13 +50,6 @@ export default function RootLayout({
                 <SidebarInset className="min-w-0">
                   <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
                     <SidebarTrigger className="-ml-1" />
-                    <Separator
-                      orientation="vertical"
-                      className="mr-1 data-vertical:h-4 data-vertical:self-center"
-                    />
-                    <span className="truncate text-sm text-muted-foreground">
-                      Jobs you truly fit, with the receipts
-                    </span>
                     <div className="ml-auto">
                       <ThemeToggle />
                     </div>

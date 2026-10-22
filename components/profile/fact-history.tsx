@@ -9,12 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { FactEvent } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
@@ -61,10 +56,6 @@ export function FactHistory({
       <Empty className="border">
         <EmptyHeader>
           <EmptyTitle>No changes yet</EmptyTitle>
-          <EmptyDescription>
-            Every fact added, corrected, or retired shows up here with where it
-            came from.
-          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -78,10 +69,6 @@ export function FactHistory({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">
-        Each fact&apos;s latest change can be undone. Undoing is recorded here
-        too.
-      </p>
       {[...days.entries()].map(([day, dayEvents], d) => (
         <Collapsible key={day} defaultOpen={d === 0} className="group/day">
           <CollapsibleTrigger className="flex w-full items-center gap-2 py-1.5 text-left text-sm">

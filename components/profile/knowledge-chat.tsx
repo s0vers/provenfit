@@ -6,7 +6,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
-  CircleHelpIcon,
   HistoryIcon,
   ScanSearchIcon,
   SearchIcon,
@@ -50,14 +49,6 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group"
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import {
@@ -95,26 +86,6 @@ const examples = [
     text: "My start date at Acme is January 2026, not 2025.",
   },
 ]
-
-const steps = [
-  [
-    "Facts, not a document",
-    "Provenfit keeps what it knows as single facts, each with where it came from.",
-  ],
-  ["Ask", "It searches your facts and answers only from them."],
-  [
-    "Tell",
-    "It changes only the facts involved. Every change appears as a card you can undo.",
-  ],
-  [
-    "Review",
-    "Conflicts, guesses, and outdated details are never claimed in an application until you confirm them.",
-  ],
-  [
-    "Sources and history",
-    "Resumes and notes merge in under Sources. History keeps every version.",
-  ],
-] as const
 
 function applyEvent(parts: ChatPart[], event: ChatEvent): ChatPart[] {
   if (event.type === "text") {
@@ -254,42 +225,6 @@ function Activity({
         </p>
       )}
     </div>
-  )
-}
-
-function HowItWorks() {
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button variant="ghost" size="icon-sm" aria-label="How it works" />
-        }
-      >
-        <CircleHelpIcon />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))]">
-        <PopoverHeader>
-          <PopoverTitle>How this chat works</PopoverTitle>
-          <PopoverDescription>
-            The model reads and edits your knowledge base with a few tools.
-            Nothing changes behind your back.
-          </PopoverDescription>
-        </PopoverHeader>
-        <ol className="mt-3 flex flex-col gap-2.5 text-sm">
-          {steps.map(([title, body], i) => (
-            <li key={title} className="flex gap-2.5">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs tabular-nums">
-                {i + 1}
-              </span>
-              <span>
-                <span className="font-medium">{title}.</span>{" "}
-                <span className="text-muted-foreground">{body}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </PopoverContent>
-    </Popover>
   )
 }
 
@@ -477,20 +412,11 @@ export function KnowledgeChat({
         <span className="flex size-9 items-center justify-center rounded-xl bg-signal/25">
           <BrandMark className="size-5" />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-sm font-semibold">
-            {searching
-              ? "Search test"
-              : (conversation?.title ?? "New conversation")}
-          </h2>
-          <p className="truncate text-xs text-muted-foreground">
-            {!ready
-              ? "Add a resume to get started"
-              : searching
-                ? "What Provenfit retrieves for a question"
-                : `Provenfit · knows ${facts.length} facts about you`}
-          </p>
-        </div>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {searching
+            ? "Search test"
+            : (conversation?.title ?? "New conversation")}
+        </h2>
         <div className="flex shrink-0 items-center">
           <Tooltip>
             <TooltipTrigger
@@ -511,7 +437,6 @@ export function KnowledgeChat({
               {searching ? "Back to the conversation" : "Search test"}
             </TooltipContent>
           </Tooltip>
-          <HowItWorks />
           <Tooltip>
             <TooltipTrigger
               render={
@@ -617,18 +542,11 @@ export function KnowledgeChat({
             <ConversationContent className="gap-7 px-4 py-6">
               {messages.length === 0 ? (
                 <ConversationEmptyState className="items-stretch justify-start gap-5 p-0 text-left">
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-base font-semibold text-balance">
-                      {ready
-                        ? `Everything Provenfit knows about ${name || "you"}, one message away`
-                        : "Nothing to talk about yet"}
-                    </h3>
-                    <p className="text-sm text-pretty text-muted-foreground">
-                      {ready
-                        ? "Ask a question, tell it something new, or correct a detail. Only the facts involved change, and each change can be undone."
-                        : "Add your resume under Sources first. Then this is the easiest way to keep it current."}
-                    </p>
-                  </div>
+                  <h3 className="text-base font-semibold text-balance">
+                    {ready
+                      ? `Ask Provenfit about ${name || "your profile"}`
+                      : "Add your resume first"}
+                  </h3>
                   {ready && (
                     <ul className="flex flex-col gap-2">
                       {examples.map((e) => (
@@ -746,12 +664,8 @@ export function KnowledgeChat({
               />
               <InputGroupAddon
                 align="block-end"
-                className="justify-between px-3 pb-2.5"
+                className="justify-end px-3 pb-2.5"
               >
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  <kbd className="font-sans">Enter</kbd> to send ·{" "}
-                  <kbd className="font-sans">Shift Enter</kbd> for a new line
-                </span>
                 {pending ? (
                   <InputGroupButton
                     type="button"
@@ -771,6 +685,7 @@ export function KnowledgeChat({
                     className="ml-auto size-8 rounded-xl"
                     disabled={!ready || !input.trim()}
                     aria-label="Send"
+                    aria-keyshortcuts="Enter"
                   >
                     <ArrowUpIcon className="size-4" />
                   </InputGroupButton>

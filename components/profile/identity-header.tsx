@@ -53,9 +53,6 @@ export function IdentityHeader({
     <header className="flex flex-col gap-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex min-w-0 flex-col gap-3">
-          <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
-            User information
-          </p>
           <h1 className="font-display text-[length:calc(var(--display-scale)*2.75rem)] leading-none text-balance">
             <span className="display-mark">{profile.name}</span>
           </h1>

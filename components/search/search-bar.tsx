@@ -292,11 +292,6 @@ function SettingsPanel({
       <Field orientation="horizontal">
         <FieldContent>
           <FieldTitle>Repeat daily</FieldTitle>
-          <FieldDescription>
-            Runs this search once a day while Provenfit is running and tells you
-            when it finds new matches. Each search you run with this on becomes
-            the one repeated.
-          </FieldDescription>
         </FieldContent>
         <Switch
           checked={daily}
@@ -309,9 +304,6 @@ function SettingsPanel({
       <Field orientation="horizontal">
         <FieldContent>
           <FieldTitle>Remote only</FieldTitle>
-          <FieldDescription>
-            On-site postings are dropped before any model reads them.
-          </FieldDescription>
         </FieldContent>
         <Switch
           checked={criteria.remoteOnly}
@@ -323,7 +315,7 @@ function SettingsPanel({
         <FieldContent>
           <FieldTitle>Show jobs I have seen</FieldTitle>
           <FieldDescription>
-            {remembered} remembered, including reposts under new titles.{" "}
+            {remembered} remembered{" "}
             {remembered > 0 && (
               <Button
                 type="button"
@@ -346,10 +338,6 @@ function SettingsPanel({
       <Field orientation="horizontal">
         <FieldContent>
           <FieldTitle>Only jobs open to me</FieldTitle>
-          <FieldDescription>
-            Leaves out postings that only hire in places that exclude where you
-            live, using your location and preferences.
-          </FieldDescription>
         </FieldContent>
         <Switch
           checked={criteria.onlyEligible}
@@ -373,14 +361,11 @@ function SettingsPanel({
           onValueChange={(v) => set("minScore", sliderValue(v))}
           aria-label="Match threshold"
         />
-        <FieldDescription>
-          Jobs scored at or above this get a letter and resume written.
-        </FieldDescription>
       </Field>
       <div className="grid grid-cols-2 gap-5">
         <Field>
           <div className="flex items-center justify-between">
-            <FieldTitle>Review</FieldTitle>
+            <FieldTitle>Review top</FieldTitle>
             <span className="font-mono text-sm tabular-nums">
               {criteria.maxJudged}
             </span>
@@ -395,7 +380,7 @@ function SettingsPanel({
         </Field>
         <Field>
           <div className="flex items-center justify-between">
-            <FieldTitle>Write</FieldTitle>
+            <FieldTitle>Write up to</FieldTitle>
             <span className="font-mono text-sm tabular-nums">
               {criteria.maxGenerated}
             </span>
@@ -434,11 +419,11 @@ function SettingsPanel({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <FieldDescription>
-          {webSearch
-            ? "Web search looks beyond the boards, centered on where you live. It adds about a minute and is the costliest step in a search."
-            : "Web search needs an Anthropic, OpenAI, or Google key. Your model provider has no search of its own, so searches use the job boards."}
-        </FieldDescription>
+        {!webSearch && (
+          <FieldDescription>
+            Web search needs an Anthropic, OpenAI, or Google key.
+          </FieldDescription>
+        )}
       </FieldSet>
     </FieldGroup>
   )

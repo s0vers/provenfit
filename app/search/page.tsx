@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -40,10 +39,7 @@ export default async function SearchPage({
 
   return (
     <>
-      <PageHeader
-        title="Find jobs"
-        description="Five live job boards, ranked against your facts and reviewed requirement by requirement."
-      />
+      <PageHeader title="Find jobs" />
       {kb ? (
         <SearchWorkspace
           key={run?.id ?? `new-${q ?? ""}`}
@@ -73,10 +69,6 @@ export default async function SearchPage({
               <UserRoundIcon />
             </EmptyMedia>
             <EmptyTitle>Add your resume first</EmptyTitle>
-            <EmptyDescription>
-              Matching is grounded in your experience, so it needs your resume
-              before it can search.
-            </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button

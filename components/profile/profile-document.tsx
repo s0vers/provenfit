@@ -26,38 +26,18 @@ import type { KnowledgeBaseView } from "@/lib/views"
 type Actions = { onChanged: () => void; onDiscuss: (fact: Chunk) => void }
 
 /** Kinds shown in "Context Provenfit uses", in this order, for facts no section above already shows. */
-const contextGroups: { kind: ChunkKind; label: string; hint: string }[] = [
-  {
-    kind: "guidance",
-    label: "Search rules",
-    hint: "Applied to every posting Provenfit reviews.",
-  },
-  {
-    kind: "history",
-    label: "Application history",
-    hint: "Where you have applied, so reviews can say so.",
-  },
-  { kind: "about", label: "In your words", hint: "How you describe yourself." },
-  {
-    kind: "preferences",
-    label: "Preferences",
-    hint: "What you are looking for, as Provenfit reads it.",
-  },
-  {
-    kind: "note",
-    label: "Notes",
-    hint: "Background that does not fit a section.",
-  },
-  {
-    kind: "project",
-    label: "Project details",
-    hint: "Extra facts about projects above.",
-  },
-  { kind: "summary", label: "Other summaries", hint: "" },
-  { kind: "skills", label: "Other skills", hint: "" },
-  { kind: "education", label: "Other education", hint: "" },
-  { kind: "experience", label: "Other experience", hint: "" },
-  { kind: "certifications", label: "Certifications", hint: "" },
+const contextGroups: { kind: ChunkKind; label: string }[] = [
+  { kind: "guidance", label: "Search rules" },
+  { kind: "history", label: "Application history" },
+  { kind: "about", label: "In your words" },
+  { kind: "preferences", label: "Preferences" },
+  { kind: "note", label: "Notes" },
+  { kind: "project", label: "Project details" },
+  { kind: "summary", label: "Other summaries" },
+  { kind: "skills", label: "Other skills" },
+  { kind: "education", label: "Other education" },
+  { kind: "experience", label: "Other experience" },
+  { kind: "certifications", label: "Certifications" },
 ]
 
 function Section({
@@ -187,11 +167,6 @@ export function ProfileDocument({
     <div className="flex flex-col gap-12">
       {flagged.length > 0 && (
         <Section id="review" title={`Needs your review · ${flagged.length}`}>
-          <p className="-mt-1 text-sm text-pretty text-muted-foreground">
-            Provenfit will not claim these in an application until you decide.
-            Confirm what is right, retire what is wrong, or correct it with
-            Provenfit.
-          </p>
           <ReviewQueue
             facts={flagged}
             onChanged={actions.onChanged}
@@ -341,10 +316,6 @@ export function ProfileDocument({
 
       {context.length > 0 && (
         <Section title="Context Provenfit uses">
-          <p className="-mt-1 text-sm text-pretty text-muted-foreground">
-            Not printed on your resume, but read by Provenfit when it judges
-            jobs and writes applications.
-          </p>
           <div className="flex flex-col divide-y rounded-xl border">
             {context.map((group) => (
               <ContextGroup key={group.kind} {...group} actions={actions} />
@@ -358,12 +329,10 @@ export function ProfileDocument({
 
 function ContextGroup({
   label,
-  hint,
   facts,
   actions,
 }: {
   label: string
-  hint: string
   facts: Chunk[]
   actions: Actions
 }) {
@@ -371,16 +340,11 @@ function ContextGroup({
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="group/ctx">
       <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">
-            {label}{" "}
-            <span className="font-normal text-muted-foreground tabular-nums">
-              {facts.length}
-            </span>
+        <span className="min-w-0 flex-1 text-sm font-medium">
+          {label}{" "}
+          <span className="font-normal text-muted-foreground tabular-nums">
+            {facts.length}
           </span>
-          {hint && (
-            <span className="text-xs text-muted-foreground">{hint}</span>
-          )}
         </span>
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-open/ctx:rotate-180" />
       </CollapsibleTrigger>

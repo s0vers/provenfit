@@ -7,13 +7,7 @@ import { PenLineIcon } from "lucide-react"
 import { FileDrop, postingFiles } from "@/components/profile/file-drop"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -96,11 +90,6 @@ export function PasteJob() {
     <Card>
       <CardHeader>
         <CardTitle>Tailor for a job you found</CardTitle>
-        <CardDescription>
-          Found a posting somewhere else? Give Provenfit the link, the text, or
-          a saved copy. It reviews your fit and writes a cover letter and resume
-          grounded in your facts, the same as for a search match.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
@@ -178,7 +167,7 @@ export function PasteJob() {
             </Button>
             {running && (
               <p className="text-sm text-muted-foreground" aria-live="polite">
-                {stage}. This takes a minute or two.
+                {stage}
               </p>
             )}
           </div>

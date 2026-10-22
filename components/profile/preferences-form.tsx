@@ -4,17 +4,10 @@ import { useState } from "react"
 import { SaveIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Field,
   FieldContent,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
   FieldSeparator,
@@ -145,12 +138,6 @@ export function PreferencesForm({
       className="flex flex-col gap-4"
     >
       <Card size="sm">
-        <CardHeader>
-          <CardTitle>Preferences</CardTitle>
-          <CardDescription>
-            What you want next. The chat can change these too.
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <FieldGroup>
             <Field>
@@ -172,9 +159,6 @@ export function PreferencesForm({
                 onChange={(e) => setRoles(e.target.value)}
                 placeholder="Senior Frontend Engineer, Full-stack Engineer"
               />
-              <FieldDescription>
-                Separate with commas. The first one is the default search.
-              </FieldDescription>
             </Field>
             <div className="grid gap-6 sm:grid-cols-2">
               <Field>
@@ -230,10 +214,6 @@ export function PreferencesForm({
             <Field orientation="horizontal">
               <FieldContent>
                 <FieldTitle>Remote only</FieldTitle>
-                <FieldDescription>
-                  Postings that need you on site are filtered out before any
-                  model call.
-                </FieldDescription>
               </FieldContent>
               <Switch
                 checked={remoteOnly}
@@ -259,11 +239,7 @@ export function PreferencesForm({
             )}
           />
           <span className="truncate">
-            {pending
-              ? "Saving"
-              : dirty
-                ? "You have unsaved changes."
-                : "Everything is saved."}
+            {pending ? "Saving" : dirty ? "Unsaved changes" : "Saved"}
           </span>
         </p>
         <div className="flex shrink-0 items-center gap-2">

@@ -397,6 +397,14 @@ export const applicationStatuses = [
 ] as const
 export type ApplicationStatus = (typeof applicationStatuses)[number]
 
+export const applicationStatusLabels: Record<ApplicationStatus, string> = {
+  draft: "Draft",
+  applied: "Applied",
+  interviewing: "Interviewing",
+  offer: "Offer",
+  rejected: "Closed",
+}
+
 export const ApplicationPatchSchema = z.union([
   z.object({ status: z.enum(applicationStatuses) }),
   z.object({

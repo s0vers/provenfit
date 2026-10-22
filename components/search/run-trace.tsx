@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -104,10 +98,6 @@ export function RunTrace({
     <Card>
       <CardHeader>
         <CardTitle>Run trace</CardTitle>
-        <CardDescription>
-          Every model call this run made, at list price. Input includes cached
-          tokens, which cost the cache rate.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <Table>

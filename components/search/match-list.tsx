@@ -1,4 +1,4 @@
-import { FileCheck2Icon, SearchIcon } from "lucide-react"
+import { FileCheck2Icon, SearchIcon, SearchXIcon } from "lucide-react"
 
 import { FitGauge } from "@/components/fit-gauge"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -46,11 +45,6 @@ export function MatchList({
             <SearchIcon />
           </EmptyMedia>
           <EmptyTitle>No search yet</EmptyTitle>
-          <EmptyDescription>
-            Set your criteria and run a search. A typical run reads around a
-            hundred postings and reviews the best six in one to five minutes,
-            depending on your model quota.
-          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -66,10 +60,10 @@ export function MatchList({
     ) : (
       <Empty className="min-h-60 border">
         <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <SearchXIcon />
+          </EmptyMedia>
           <EmptyTitle>No postings matched the filters</EmptyTitle>
-          <EmptyDescription>
-            Try broader keywords, clear the location, or turn off remote only.
-          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -84,15 +78,16 @@ export function MatchList({
       <CardHeader>
         <CardTitle>Matches</CardTitle>
         <CardDescription>
-          {reviewed} reviewed in full, {jobs.length - reviewed} more ranked by
-          retrieval only
-          {state.hiddenSeen > 0 &&
-            `, ${state.hiddenSeen} you have seen before left out`}
-          {state.hiddenIneligible > 0 &&
-            `, ${state.hiddenIneligible} that cannot hire in ${state.home || "your country"} left out`}
-          {state.hiddenClosed > 0 &&
-            `, ${state.hiddenClosed} that have closed left out`}
-          . Select one to see the evidence.
+          {[
+            `${reviewed} reviewed`,
+            `${jobs.length - reviewed} ranked by retrieval`,
+            state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
+            state.hiddenIneligible > 0 &&
+              `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
+            state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </CardDescription>
       </CardHeader>
       <CardContent>

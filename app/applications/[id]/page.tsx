@@ -52,7 +52,7 @@ export default async function ApplicationPage({
       </Button>
       <PageHeader
         title={application.job.title}
-        description={`${[job.company, job.location].filter(Boolean).join(" · ")}. Hover a citation to see the part of your profile a sentence is grounded in.`}
+        meta={[job.company, job.location].filter(Boolean).join(" · ")}
       >
         {job.url && (
           <Button
@@ -82,9 +82,8 @@ export default async function ApplicationPage({
           <CircleSlashIcon />
           <AlertTitle>This posting has closed</AlertTitle>
           <AlertDescription>
-            {application.job.company} no longer lists it (checked{" "}
-            {formatDate(posting.checkedAt)}). The draft stays here in case the
-            role reopens or you want to reuse the letter.
+            {application.job.company} no longer lists it. Checked{" "}
+            {formatDate(posting.checkedAt)}.
           </AlertDescription>
         </Alert>
       )}

@@ -29,7 +29,7 @@ type Upload = {
   endpoint: string
   field: string
   title: string
-  description: (kb: KnowledgeBaseView | null) => string
+  current?: (kb: KnowledgeBaseView) => string
   action: string
   working: string
   icon: typeof GitMergeIcon
@@ -42,10 +42,7 @@ const uploads: Upload[] = [
     endpoint: "/api/profile",
     field: "resume",
     title: "Resume",
-    description: (kb) =>
-      kb
-        ? `Last read: ${kb.resumeFileName || "none"}. A newer resume is merged in: changed roles are updated, new ones added, and nothing it leaves out is removed.`
-        : "The model reads it directly, so a PDF exported from any editor works. This starts your knowledge base.",
+    current: (kb) => kb.resumeFileName,
     action: "Merge into my facts",
     working: "Reading and merging",
     icon: GitMergeIcon,
@@ -56,8 +53,6 @@ const uploads: Upload[] = [
     endpoint: "/api/knowledge/documents",
     field: "document",
     title: "Notes and documents",
-    description: () =>
-      "Notes, an exported knowledge base, a log of past applications. Each is split into single facts; anything already known is skipped, and contradictions are flagged.",
     action: "Import facts",
     working: "Extracting facts",
     icon: FilePlus2Icon,
@@ -73,14 +68,16 @@ export function SourcesPanel({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      {uploads.map((upload) => (
-        <UploadCard
-          key={upload.id}
-          upload={upload}
-          kb={kb}
-          onChanged={onChanged}
-        />
-      ))}
+      {uploads
+        .filter((upload) => kb || upload.id === "resume")
+        .map((upload) => (
+          <UploadCard
+            key={upload.id}
+            upload={upload}
+            kb={kb}
+            onChanged={onChanged}
+          />
+        ))}
     </div>
   )
 }
@@ -96,7 +93,7 @@ function UploadCard({
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [pending, setPending] = useState(false)
-  const needsResume = upload.id === "document" && !kb
+  const current = kb && upload.current?.(kb)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -135,11 +132,7 @@ function UploadCard({
     <Card size="sm">
       <CardHeader>
         <CardTitle>{upload.title}</CardTitle>
-        <CardDescription>
-          {needsResume
-            ? "Add a resume first, so facts have someone to belong to."
-            : upload.description(kb)}
-        </CardDescription>
+        {current && <CardDescription>Last read: {current}</CardDescription>}
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -148,7 +141,7 @@ function UploadCard({
             kind={upload.kind}
             file={file}
             onFile={setFile}
-            disabled={pending || needsResume}
+            disabled={pending}
           />
           <Button
             type="submit"

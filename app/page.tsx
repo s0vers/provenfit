@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
+  CardAction,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -23,7 +23,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
-import { Separator } from "@/components/ui/separator"
 import { aiSetup, providerLabels } from "@/lib/ai"
 import { query } from "@/lib/db"
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@/lib/embedding-config"
@@ -33,7 +32,7 @@ import { store } from "@/lib/store"
 const steps = [
   {
     title: "Read",
-    body: "Your resume becomes a typed profile, split by role, project, and skill group. A model writes a line of context for each piece, and every piece is stored in Postgres with its vector.",
+    body: "Your resume goes to your model provider and nowhere else, and becomes a typed profile, split by role, project, and skill group. A model writes a line of context for each piece, and every piece is stored in Postgres with its vector.",
   },
   {
     title: "Rank",
@@ -52,6 +51,21 @@ const steps = [
     body: "Strong matches get a cover letter and a tailored resume. Skills you do not have and roles it never saw are filtered out before the PDF renders.",
   },
 ]
+
+function DetailList({ rows }: { rows: string[][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 truncate font-mono text-xs leading-5">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
 async function SystemCard() {
   const system = await store.system().catch(() => null)
@@ -85,21 +99,9 @@ async function SystemCard() {
     <Card size="sm">
       <CardHeader>
         <CardTitle>System</CardTitle>
-        <CardDescription>
-          What is running this instance right now.
-        </CardDescription>
       </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 truncate font-mono text-xs leading-5">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <DetailList rows={rows} />
       </CardContent>
     </Card>
   )
@@ -177,16 +179,8 @@ export default async function OverviewPage() {
       <div className="grid gap-12 py-6 lg:grid-cols-[1.2fr_1fr] lg:py-12">
         <div className="flex flex-col gap-6">
           <h1 className="font-display text-[length:calc(var(--display-scale)*3rem)] text-balance sm:text-[length:calc(var(--display-scale)*4rem)]">
-            <span className="display-mark">
-              Find the jobs you truly fit, and prove it.
-            </span>
+            <span className="display-mark">Start with your resume.</span>
           </h1>
-          <p className="max-w-lg text-base text-pretty text-muted-foreground">
-            Provenfit reads your resume, searches live job boards, and tells you
-            which roles you match with the evidence from your own experience.
-            For the strong ones it writes a cover letter and a tailored resume
-            where every claim traces back to something you actually did.
-          </p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="signal"
@@ -194,21 +188,14 @@ export default async function OverviewPage() {
               nativeButton={false}
               render={<Link href="/profile" />}
             >
-              Start with your resume
+              Upload resume
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Runs on your machine. Your resume goes to your model provider for
-            reading and nowhere else.
-          </p>
         </div>
         <Card>
           <CardHeader>
             <CardTitle>How Provenfit works</CardTitle>
-            <CardDescription>
-              Retrieval-augmented generation, start to finish
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <HowItWorks />
@@ -276,11 +263,7 @@ export default async function OverviewPage() {
           {best ? (
             <Card>
               <CardHeader>
-                <CardDescription>
-                  Best fit from your search for &ldquo;{latest!.criteria.query}
-                  &rdquo;
-                </CardDescription>
-                <div className="flex items-start justify-between gap-6 pt-2">
+                <div className="flex items-start justify-between gap-6">
                   <div className="flex min-w-0 flex-col gap-1">
                     <CardTitle className="text-2xl leading-tight font-semibold tracking-tight">
                       {best.job.title}
@@ -321,7 +304,7 @@ export default async function OverviewPage() {
                   nativeButton={false}
                   render={<Link href={`/search?run=${latest!.id}`} />}
                 >
-                  See all evidence
+                  All matches for &ldquo;{latest!.criteria.query}&rdquo;
                 </Button>
                 {latest!.applications[best.job.id] && (
                   <Button
@@ -341,10 +324,6 @@ export default async function OverviewPage() {
             <Card>
               <CardHeader>
                 <CardTitle>No matches yet</CardTitle>
-                <CardDescription>
-                  Run a search and your best fit shows up here, with the
-                  evidence behind it.
-                </CardDescription>
               </CardHeader>
               <CardFooter>
                 <Button nativeButton={false} render={<Link href="/search" />}>
@@ -384,30 +363,29 @@ export default async function OverviewPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6 self-start">
-          <Card>
+          <Card size="sm">
             <CardHeader>
-              <CardTitle>How Provenfit works</CardTitle>
-              <CardDescription>
-                Your facts were last updated from{" "}
-                {kb.resumeFileName || "your resume"} on {formatDate(kb.builtAt)}
-                .
-              </CardDescription>
+              <CardTitle>Profile</CardTitle>
+              <CardAction>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href="/profile" />}
+                >
+                  Open
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Button>
+              </CardAction>
             </CardHeader>
             <CardContent>
-              <HowItWorks />
+              <DetailList
+                rows={[
+                  ["Resume", kb.resumeFileName || "Unknown"],
+                  ["Updated", formatDate(kb.builtAt)],
+                ]}
+              />
             </CardContent>
-            <Separator />
-            <CardFooter>
-              <Button
-                variant="ghost"
-                size="sm"
-                nativeButton={false}
-                render={<Link href="/profile" />}
-              >
-                Open user information
-                <ArrowRightIcon data-icon="inline-end" />
-              </Button>
-            </CardFooter>
           </Card>
           <SystemCard />
         </div>

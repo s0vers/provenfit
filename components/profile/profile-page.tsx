@@ -20,7 +20,6 @@ import {
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -160,11 +159,6 @@ export function ProfilePage({
                 ? "What you are looking for"
                 : "Add a resume or notes"}
             </SheetTitle>
-            <SheetDescription>
-              {sheet === "preferences"
-                ? "Saving rewrites only your preference facts. Provenfit can change these too, if you ask."
-                : "Provenfit merges new files into what it knows. Nothing a file leaves out is removed."}
-            </SheetDescription>
           </SheetHeader>
           <div className="p-4">
             {sheet === "sources" && (
@@ -199,16 +193,9 @@ function Welcome({ onStart }: { onStart: () => void }) {
       <span className="flex size-11 items-center justify-center rounded-xl bg-signal/25">
         <BrandMark className="size-6" />
       </span>
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-[length:calc(var(--display-scale)*2.25rem)] leading-none">
-          <span className="display-mark">Start with your resume</span>
-        </h1>
-        <p className="max-w-[55ch] text-pretty text-muted-foreground">
-          Provenfit reads it into single facts it can cite, then keeps them
-          current as you talk to it. Add notes or an exported profile
-          afterwards, and download a clean resume or CV any time.
-        </p>
-      </div>
+      <h1 className="font-display text-[length:calc(var(--display-scale)*2.25rem)] leading-none">
+        <span className="display-mark">Start with your resume</span>
+      </h1>
       <Button variant="signal" size="xl" onClick={onStart}>
         Add your resume
       </Button>
@@ -223,16 +210,18 @@ function Disclosure({
   children,
 }: {
   title: string
-  meta: string
+  meta?: string
   children: React.ReactNode
 }) {
   return (
     <Collapsible className="group/disclosure rounded-xl border">
       <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40">
         <span className="flex-1 font-medium">{title}</span>
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {meta}
-        </span>
+        {meta && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {meta}
+          </span>
+        )}
         <ChevronDownIcon className="size-4 text-muted-foreground transition-transform duration-150 group-data-open/disclosure:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t p-4">
@@ -256,16 +245,10 @@ function UnderTheHood({
 }) {
   return (
     <section className="flex flex-col gap-4 border-t pt-8">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-          Under the hood
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Every change with an undo, and every fact as stored. To see what
-          search finds, use the search test in the chat.
-        </p>
-      </div>
-      <Disclosure title="History" meta="Every change, by day">
+      <h2 className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+        Under the hood
+      </h2>
+      <Disclosure title="History">
         <FactHistory version={`${version}`} onChanged={onChanged} />
       </Disclosure>
       <Disclosure title="All facts" meta={`${kb.chunks.length} facts`}>

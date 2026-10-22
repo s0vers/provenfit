@@ -26,10 +26,10 @@ export function DailySearchCard({
 }) {
   const { last } = daily
   const next = !daily.enabled
-    ? "Off. Turn it on in search settings."
+    ? "Off."
     : daily.nextAt
-      ? `Next run after ${daily.nextAt}, while Provenfit is running.`
-      : "Runs within the hour while Provenfit is running."
+      ? `Next run after ${daily.nextAt}.`
+      : "Next run within the hour."
   const result =
     last &&
     (last.status === "failed"

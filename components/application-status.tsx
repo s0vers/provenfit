@@ -11,15 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { toast } from "@/components/ui/toast"
-import { applicationStatuses, type ApplicationStatus } from "@/lib/domain"
-
-export const statusLabels: Record<ApplicationStatus, string> = {
-  draft: "Draft",
-  applied: "Applied",
-  interviewing: "Interviewing",
-  offer: "Offer",
-  rejected: "Closed",
-}
+import {
+  applicationStatuses,
+  applicationStatusLabels,
+  type ApplicationStatus,
+} from "@/lib/domain"
 
 export function ApplicationStatusSelect({
   id,
@@ -53,14 +49,14 @@ export function ApplicationStatusSelect({
     >
       <SelectTrigger size="sm" className="w-36" aria-label="Application status">
         <SelectValue>
-          {(value: ApplicationStatus) => statusLabels[value]}
+          {(value: ApplicationStatus) => applicationStatusLabels[value]}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
           {applicationStatuses.map((s) => (
             <SelectItem key={s} value={s}>
-              {statusLabels[s]}
+              {applicationStatusLabels[s]}
             </SelectItem>
           ))}
         </SelectGroup>

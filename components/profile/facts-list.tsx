@@ -11,12 +11,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import {
   InputGroup,
   InputGroupAddon,
@@ -103,9 +98,6 @@ export function FactsList({
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>No facts match</EmptyTitle>
-            <EmptyDescription>
-              Clear the filter, or ask the chat what it knows.
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
