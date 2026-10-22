@@ -177,6 +177,15 @@ function pool() {
   return globalForDb.provenfitPool
 }
 
+/** Node socket errors and the Postgres codes for "not accepting connections" and "password failed". */
+const CONNECTION_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "ETIMEDOUT",
+  "57P03",
+  "28P01",
+])
+
 /** Applied once per process, and again when a hot reload brings a changed schema. */
 function ready() {
   if (globalForDb.provenfitSchemaSql !== SCHEMA)
@@ -185,10 +194,12 @@ function ready() {
   globalForDb.provenfitSchema ??= pool()
     .query(SCHEMA)
     .then(() => undefined)
-    .catch((error) => {
+    .catch((error: Error & { code?: string }) => {
       globalForDb.provenfitSchema = undefined
       throw new Error(
-        `Cannot reach Postgres (${(error as Error).message}). Start it with: docker compose up -d`
+        CONNECTION_CODES.has(error.code ?? "")
+          ? `Cannot reach Postgres (${error.message}). Start it with: docker compose up -d`
+          : `Schema setup failed: ${error.message}`
       )
     })
   return globalForDb.provenfitSchema

@@ -679,6 +679,11 @@ export async function* chat(
     messages.push(...turn)
     await save(id, turn)
     if (signal?.aborted) break
+    if (round === MAX_TOOL_ROUNDS - 1)
+      yield {
+        type: "error",
+        message: `Stopped after ${MAX_TOOL_ROUNDS} tool rounds without a reply.`,
+      }
   }
   if (changed) yield { type: "changed" }
   yield { type: "done" }

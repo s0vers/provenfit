@@ -40,7 +40,9 @@ export function traceAttempt(request: { purpose: string; runId?: string }) {
         attempt.ok,
         error,
       ]
-    ).catch(() => {})
+    ).catch((error: Error) =>
+      console.warn(`Could not record the model call: ${error.message}`)
+    )
   }
 }
 
@@ -52,7 +54,7 @@ export const usageOf = (usage: LanguageModelUsage) => ({
   cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
 })
 
-export class ModelRefusal extends Error {}
+class ModelRefusal extends Error {}
 
 /** A structured call that ended without a usable object, explained by why the model stopped. */
 export function explainFailure(error: unknown) {
@@ -117,9 +119,18 @@ export async function generateJson<S extends z.ZodType>(
       maxRetries: 3,
       ...call.settings,
     })
-    if (result.finishReason === "content-filter")
-      throw new ModelRefusal("The model declined this request.")
     const model = result.response.modelId
+    if (result.finishReason === "content-filter") {
+      record({
+        provider: call.provider,
+        model,
+        ok: false,
+        latencyMs: performance.now() - started,
+        error: "The model declined this request.",
+        ...usageOf(result.usage),
+      })
+      throw new ModelRefusal("The model declined this request.")
+    }
     record({
       provider: call.provider,
       model,
@@ -133,6 +144,7 @@ export async function generateJson<S extends z.ZodType>(
       provider: call.provider,
     }
   } catch (error) {
+    if (error instanceof ModelRefusal) throw error
     const failure = explainFailure(error)
     record({
       provider: call.provider,
@@ -140,6 +152,9 @@ export async function generateJson<S extends z.ZodType>(
       ok: false,
       latencyMs: performance.now() - started,
       error: failure,
+      ...(NoObjectGeneratedError.isInstance(error) &&
+        error.usage &&
+        usageOf(error.usage)),
     })
     throw failure
   }

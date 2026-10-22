@@ -17,7 +17,7 @@ import type {
   SearchCriteria,
 } from "@/lib/domain"
 import { fromVector, query, toVector } from "@/lib/db"
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@/lib/embedding-config"
+import { EMBEDDING_MODEL } from "@/lib/embedding-config"
 import type { JobRequirements } from "@/lib/requirements"
 import { tokenize } from "@/lib/rag/lexical"
 
@@ -27,9 +27,9 @@ const RRF_K = 60
  * Weight of full-text ranks in the fusion. The retrieval eval (.audit/eval-retrieval.json) found no gain from
  * down-weighting: paraphrase hit@1 stayed 0.80 at 1.0, 0.5, and 0.3, while keyword hit@1 fell from 1.00 to 0.90.
  */
-export const LEXICAL_WEIGHT = 1
+const LEXICAL_WEIGHT = 1
 /** Reposts of one job across boards or weeks embed almost identically; distinct roles stay well below. */
-export const REPOST_SIMILARITY = 0.95
+const REPOST_SIMILARITY = 0.95
 
 export const memoryKey = (job: Pick<JobPosting, "title" | "company">) =>
   `${job.company}|${job.title}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "")
@@ -70,7 +70,7 @@ const toChunk = ({
   vector: fromVector(embedding),
 })
 
-export type RetrievalMode = "hybrid" | "dense" | "lexical"
+type RetrievalMode = "hybrid" | "dense" | "lexical"
 
 export const store = {
   async knowledgeBase(): Promise<KnowledgeBase | null> {
@@ -89,8 +89,6 @@ export const store = {
       profile: profile.profile,
       preferences: profile.preferences,
       chunks: chunks.map(toChunk),
-      embeddingModel: profile.embedding_model,
-      dimensions: EMBEDDING_DIMENSIONS,
       resumeFileName: profile.resume_file_name,
       builtAt: profile.built_at.toISOString(),
     }

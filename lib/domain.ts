@@ -86,14 +86,8 @@ export type ChunkKind = (typeof chunkKinds)[number]
  * How far a fact can be trusted. The judge and the writer only assert confirmed facts; the others are leads,
  * and a retired fact stays in history but leaves retrieval.
  */
-export const factStatuses = [
-  "confirmed",
-  "inferred",
-  "stale",
-  "conflict",
-  "retired",
-] as const
-export type FactStatus = (typeof factStatuses)[number]
+export type FactStatus =
+  "confirmed" | "inferred" | "stale" | "conflict" | "retired"
 
 /** One atomic fact in the knowledge base. Stored, embedded, and versioned on its own. */
 export type Chunk = {
@@ -102,7 +96,7 @@ export type Chunk = {
   title: string
   /** Situates the chunk inside the whole profile; prepended before embedding (contextual retrieval). */
   header: string
-  /** One or two sentences an LLM wrote about what this chunk shows, given the whole resume. */
+  /** Once an LLM-written sentence about the chunk; nothing writes it any more, and it is empty except on old rows. */
   context: string
   text: string
   experienceIndex?: number
@@ -121,8 +115,6 @@ export type KnowledgeBase = {
   preferences: Preferences
   /** Every fact that is not retired. */
   chunks: IndexedChunk[]
-  embeddingModel: string
-  dimensions: number
   resumeFileName: string
   builtAt: string
 }
@@ -138,7 +130,7 @@ export const sourceIds = [
 export type SourceId = (typeof sourceIds)[number]
 
 /** Where a posting came from: a search source, or pasted in by the candidate. Pasted is never searched. */
-export type PostingOrigin = SourceId | "pasted"
+type PostingOrigin = SourceId | "pasted"
 
 /** Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. */
 export const sourceInfo: Record<
@@ -403,7 +395,6 @@ export const ApplicationPatchSchema = z.union([
     }),
   }),
 ])
-export type ApplicationPatch = z.infer<typeof ApplicationPatchSchema>
 
 /** Your own instruction, or `improve`: work in every ATS keyword the profile supports, in one go. */
 export const ResumeEditSchema = z.union([
@@ -412,7 +403,7 @@ export const ResumeEditSchema = z.union([
 ])
 
 /** A tailored resume as it stood before an AI edit replaced it; `instruction` is that edit and `note` the AI's reply to it. */
-export type ResumeVersion = {
+type ResumeVersion = {
   resume: GeneratedDocs["resume"]
   claimCheck?: ClaimCheck
   instruction: string

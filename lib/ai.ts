@@ -14,7 +14,7 @@ import type { LanguageModel, StepResult, SystemModelMessage, ToolSet } from "ai"
 
 import type { Provider, Purpose } from "@/lib/llm-types"
 
-export type Tier = "smart" | "mid" | "fast"
+type Tier = "smart" | "mid" | "fast"
 type Effort = "low" | "medium" | "high" | "xhigh" | "max"
 type ProviderOptions = NonNullable<SystemModelMessage["providerOptions"]>
 export type Steps = StepResult<ToolSet>[]
@@ -97,8 +97,13 @@ const googleMetadata = (step: StepResult<ToolSet>) =>
 
 /** Google grounding links point at a redirect; the page behind it is what a posting's link must match. */
 async function resolveGoogleRedirect(url: string) {
-  if (!url.includes("vertexaisearch.cloud.google.com")) return url
   try {
+    const parsed = new URL(url)
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname !== "vertexaisearch.cloud.google.com"
+    )
+      return url
     const response = await fetch(url, {
       redirect: "manual",
       signal: AbortSignal.timeout(5000),
@@ -259,7 +264,7 @@ export const providerLabels: Record<Provider, string> = {
 
 const providerIds = Object.keys(providers) as Provider[]
 
-export type AiSetup =
+type AiSetup =
   | {
       ok: true
       provider: Provider

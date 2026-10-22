@@ -30,9 +30,19 @@ import {
 import { extractProfile } from "@/lib/rag/ingest"
 import { store } from "@/lib/store"
 
-export type FactChange =
+type FactChange =
   | { op: "upsert"; fact: Chunk; vector?: number[] }
   | { op: "retire"; id: string }
+
+/** A failure the caller caused and can read as is, with the HTTP status a route should answer with. */
+export class UserFacing extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409
+  ) {
+    super(message)
+  }
+}
 
 /** Two facts this close are one fact said twice. Same-template facts (two past applications) sit near 0.9. */
 const DUPLICATE_SIMILARITY = 0.97
@@ -206,7 +216,7 @@ export async function currentKnowledgeBase(): Promise<KnowledgeBase | null> {
   return store.knowledgeBase()
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "")
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, "")
 const MONTHS = [
   "jan",
   "feb",
@@ -241,7 +251,7 @@ function unionBy<T>(first: T[], second: T[], key: (t: T) => string) {
 /** Above this word overlap, two bullets are one bullet reworded, not two achievements. */
 const REWORDED = 0.6
 const words = (text: string) =>
-  new Set(text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  new Set(text.toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [])
 
 function wordOverlap(a: string, b: string) {
   const x = words(a)
@@ -263,7 +273,7 @@ const mergeBullets = (newer: string[], older: string[]) => [
  * bullets or skills only the older one had are kept. Anything the newer resume leaves out stays, because a
  * resume tailored for one job omits things that are still true.
  */
-export function mergeProfiles(older: Profile, newer: Profile): Profile {
+function mergeProfiles(older: Profile, newer: Profile): Profile {
   const pick = (a: string, b: string) => b.trim() || a
   const roleKey = (r: Profile["experience"][number]) =>
     `${norm(r.company)}|${norm(r.title)}`
@@ -346,19 +356,19 @@ async function readOnce<T>(
   file: { bytes: Uint8Array },
   fileName: string,
   read: () => Promise<T>
-): Promise<T> {
+): Promise<{ value: T; cached: boolean }> {
   const hash = createHash("sha256").update(file.bytes).digest("hex")
   const [cached] = await query<{ extracted: T }>(
     "select extracted from sources where hash = $1 and kind = $2",
     [hash, kind]
   )
-  if (cached) return cached.extracted
+  if (cached) return { value: cached.extracted, cached: true }
   const extracted = await read()
   await query(
     "insert into sources (hash, kind, file_name, extracted) values ($1, $2, $3, $4) on conflict (hash, kind) do nothing",
     [hash, kind, fileName, JSON.stringify(extracted)]
   )
-  return extracted
+  return { value: extracted, cached: false }
 }
 
 /**
@@ -369,10 +379,15 @@ export async function ingestResume(
   file: { bytes: Uint8Array; mimeType: string },
   fileName: string
 ): Promise<{ kb: KnowledgeBase; summary: ChangeSummary }> {
-  const incoming = await readOnce("resume", file, fileName, () =>
-    extractProfile(file)
+  const { value: incoming, cached } = await readOnce(
+    "resume",
+    file,
+    fileName,
+    () => extractProfile(file)
   )
   const before = await currentKnowledgeBase()
+  // The same bytes again carry nothing newer; merging them would undo edits made since.
+  if (cached && before) return { kb: before, summary: emptySummary() }
   const profile = before ? mergeProfiles(before.profile, incoming) : incoming
   const source = `resume:${fileName}`
   const drafts = profileChunks(profile, source)
@@ -397,7 +412,10 @@ export async function ingestResume(
   summary.conflicts = await flagConflicts(
     [...summary.added, ...summary.updated],
     source
-  ).catch(() => [])
+  ).catch((error: Error) => {
+    console.warn(`Conflict check skipped: ${error.message}`)
+    return []
+  })
   return { kb: (await currentKnowledgeBase())!, summary }
 }
 
@@ -406,7 +424,7 @@ export async function savePreferences(
   preferences: Preferences
 ): Promise<ChangeSummary> {
   const kb = await currentKnowledgeBase()
-  if (!kb) throw new Error("Add a resume first.")
+  if (!kb) throw new UserFacing("Add a resume first.", 400)
   const drafts = preferenceChunks(preferences, kb.profile.name)
   const wanted = new Set(drafts.map((d) => d.id))
   const owned = kb.chunks.filter(
@@ -446,11 +464,7 @@ const CONFLICT_SYSTEM = `You keep one person's career knowledge base consistent.
 Report only real contradictions: one thing stated two incompatible ways, such as different start dates for the same role, a different title at the same employer, or numbers that cannot both be true.
 A fact that adds detail, repeats a fact, or covers a different role, project, or time is not a contradiction. When unsure, report nothing.`
 
-/**
- * Compares new and changed facts with their nearest older neighbors and marks an older fact a conflict
- * when the new one contradicts it. The newer fact stays confirmed; chat can resolve the conflict later.
- */
-export type ConflictGroup = { fact: Chunk; neighbors: Chunk[] }
+type ConflictGroup = { fact: Chunk; neighbors: Chunk[] }
 
 /** The model's half of the conflict check: which new facts contradict which listed neighbors. */
 export async function findContradictions(groups: ConflictGroup[]) {
@@ -473,6 +487,10 @@ export async function findContradictions(groups: ConflictGroup[]) {
   )
 }
 
+/**
+ * Compares new and changed facts with their nearest older neighbors and marks an older fact a conflict
+ * when the new one contradicts it. The newer fact stays confirmed; chat can resolve the conflict later.
+ */
 async function flagConflicts(
   ids: string[],
   source: string
@@ -531,9 +549,12 @@ export function chunkTag(c: Chunk) {
   const status =
     c.status === "confirmed"
       ? ""
-      : ` status="${c.status}"${c.note ? ` note="${c.note.replace(/"/g, "'")}"` : ""}`
-  return `<chunk id="${c.id}" kind="${c.kind}"${status}>\n${c.header}${c.context ? `\n${c.context}` : ""}\n${c.text}\n</chunk>`
+      : ` status="${c.status}"${c.note ? ` note="${unforged(c.note).replace(/"/g, "'")}"` : ""}`
+  return `<chunk id="${c.id}" kind="${c.kind}"${status}>\n${unforged(c.header)}${c.context ? `\n${unforged(c.context)}` : ""}\n${unforged(c.text)}\n</chunk>`
 }
+
+/** A posting title or note that contains a chunk tag must not read as one. */
+const unforged = (text: string) => text.replace(/<(?=\/?chunk)/gi, "‹")
 
 /**
  * Every fact, in the store's fixed order, so the block is byte-identical across calls and stays cached. It pays
@@ -551,7 +572,7 @@ const DocumentFactsSchema = z.object({
       title: z
         .string()
         .describe(
-          "Short, specific, and unique, such as 'Applied to ZAAG, Frontend Engineer'"
+          "Short, specific, and unique, such as 'Applied to Acme, Frontend Engineer'"
         ),
       text: z
         .string()
@@ -602,7 +623,7 @@ export async function ingestDocument(
   fileName: string
 ): Promise<ChangeSummary> {
   const kb = await currentKnowledgeBase()
-  const value = await readOnce("document", file, fileName, () =>
+  const { value } = await readOnce("document", file, fileName, () =>
     extractDocumentFacts(file, fileName)
   )
   const source = `document:${fileName}`
@@ -630,9 +651,28 @@ export async function addFacts(
   const unique = [...new Map(drafts.map((d) => [d.id, d])).values()]
   if (!unique.length) return emptySummary()
   const vectors = await embed(unique.map(embeddingText), "RETRIEVAL_DOCUMENT")
+  const known = await store.facts(unique.map((d) => d.id))
   const changes: FactChange[] = []
   let duplicates = 0
   for (const [i, draft] of unique.entries()) {
+    // A draft whose id is already an active fact is a new version of that fact, never a silent replacement.
+    const current = known.get(draft.id)
+    if (current && current.status !== "retired") {
+      if (current.contentHash === contentHash(draft)) duplicates++
+      else
+        changes.push({
+          op: "upsert",
+          fact: {
+            ...current,
+            text: draft.text,
+            status: draft.status,
+            note: draft.note,
+            source: draft.source,
+          },
+          vector: vectors[i],
+        })
+      continue
+    }
     const [nearest] = await store.nearest(vectors[i], 1, [draft.id])
     const duplicate =
       nearest &&
@@ -652,7 +692,12 @@ export async function addFacts(
   }
   const summary = await applyChanges(changes, source, reason)
   summary.unchanged += duplicates
-  summary.conflicts = await flagConflicts(summary.added, source).catch(() => [])
+  summary.conflicts = await flagConflicts(summary.added, source).catch(
+    (error: Error) => {
+      console.warn(`Conflict check skipped: ${error.message}`)
+      return []
+    }
+  )
   return summary
 }
 
@@ -733,7 +778,7 @@ export async function setFactStatus(
 ): Promise<ChangeSummary> {
   const fact = (await store.facts([id])).get(id)
   if (!fact || fact.status === "retired")
-    throw new Error("That fact is no longer active.")
+    throw new UserFacing("That fact is no longer active.", 409)
   const summary =
     status === "retired"
       ? await applyChanges([{ op: "retire", id }], "you", "Retired by you")
@@ -766,13 +811,14 @@ export async function revertEvent(eventId: number): Promise<ChangeSummary> {
      from chunk_events e where e.id = $1`,
     [eventId]
   )
-  if (!event) throw new Error("That change is not in the history.")
+  if (!event) throw new UserFacing("That change is not in the history.", 404)
   if (!event.latest)
-    throw new Error(
-      "This fact changed again since. Undo the newer change first."
+    throw new UserFacing(
+      "This fact changed again since. Undo the newer change first.",
+      409
     )
   const current = (await store.facts([event.chunk_id])).get(event.chunk_id)
-  if (!current) throw new Error("That fact no longer exists.")
+  if (!current) throw new UserFacing("That fact no longer exists.", 404)
   const summary =
     event.action === "added" || !event.before
       ? await applyChanges(
@@ -810,19 +856,21 @@ export async function recordApplication(app: Application) {
   if (!app.status || app.status === "draft") return
   const kb = await currentKnowledgeBase()
   if (!kb) return
-  const title = `Applied to ${app.job.company}, ${app.job.title}`
+  const company = app.job.company.slice(0, 200)
+  const jobTitle = app.job.title.slice(0, 200)
+  const title = `Applied to ${company}, ${jobTitle}`
   const day = (app.statusChangedAt ?? app.createdAt).slice(0, 10)
   await applyChanges(
     [
       {
         op: "upsert",
         fact: {
-          id: factId("history", app.job.company, app.job.title),
+          id: factId("history", company, jobTitle),
           kind: "history",
           title,
           header: factHeader("history", title, kb.profile.name),
           context: "",
-          text: `${app.job.title} at ${app.job.company} (${app.job.location || "location not stated"}), found by Provenfit with a fit score of ${app.score}. As of ${day} the candidate ${statusWords[app.status]}.`,
+          text: `${jobTitle} at ${company} (${app.job.location || "location not stated"}), found by Provenfit with a fit score of ${app.score}. As of ${day} the candidate ${statusWords[app.status]}.`,
           status: "confirmed",
           source: "system",
           note: "",

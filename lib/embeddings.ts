@@ -11,7 +11,7 @@ import {
 import { EMBEDDING_DIMENSIONS } from "@/lib/embedding-config"
 
 /** A retrieval task, so the model can tell a short question from the document that answers it. */
-export type EmbeddingTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"
+type EmbeddingTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"
 
 /** nomic-embed-text was trained with these prefixes; without them, queries and documents land further apart. */
 const PREFIX: Record<EmbeddingTask, string> = {
@@ -51,19 +51,24 @@ export async function embed(
   taskType: EmbeddingTask
 ): Promise<number[][]> {
   if (taskType !== "RETRIEVAL_QUERY") return run(texts, taskType)
-  const missing = [...new Set(texts.filter((t) => !queryCache.has(t)))]
+  // Hits are copied out first: a concurrent call can evict them from the LRU while the model runs.
+  const vectors = new Map<string, number[]>()
+  for (const t of texts) {
+    const hit = queryCache.get(t)
+    if (hit) vectors.set(t, hit)
+  }
+  const missing = [...new Set(texts.filter((t) => !vectors.has(t)))]
   if (missing.length) {
     const fresh = await run(missing, taskType)
-    missing.forEach((text, i) => queryCache.set(text, fresh[i]))
-    while (queryCache.size > QUERY_CACHE_SIZE)
-      queryCache.delete(queryCache.keys().next().value!)
+    missing.forEach((text, i) => vectors.set(text, fresh[i]))
   }
-  return texts.map((t) => {
-    const vector = queryCache.get(t)!
-    queryCache.delete(t)
-    queryCache.set(t, vector)
-    return vector
-  })
+  for (const [text, vector] of vectors) {
+    queryCache.delete(text)
+    queryCache.set(text, vector)
+  }
+  while (queryCache.size > QUERY_CACHE_SIZE)
+    queryCache.delete(queryCache.keys().next().value!)
+  return texts.map((t) => vectors.get(t)!)
 }
 
 async function run(
