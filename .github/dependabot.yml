@@ -4,17 +4,21 @@ updates:
     directory: /
     schedule:
       interval: monthly
+
+  # Minor and patch updates arrive as one grouped pull request, which CI checks together. Each major update
+  # gets its own pull request, since a major can break the build and needs its own review.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
     groups:
-      all:
-        patterns: ["*"]
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: npm
     directory: /site
     schedule:
       interval: monthly
     groups:
-      all:
-        patterns: ["*"]
+      minor-and-patch:
+        update-types: ["minor", "patch"]
