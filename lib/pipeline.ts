@@ -12,8 +12,15 @@ import type {
   Run,
   SearchCriteria,
 } from "@/lib/domain"
+import type { WriteFailed } from "@/lib/run-state"
 import { embed } from "@/lib/embeddings"
-import { eligibility, homeFrom, type Home } from "@/lib/eligibility"
+import {
+  eligibility,
+  homeFrom,
+  placeTerms,
+  type Eligibility,
+  type Home,
+} from "@/lib/eligibility"
 import { checkPostings } from "@/lib/jobs/liveness"
 import { readPastedJob, type PastedJob } from "@/lib/jobs/pasted"
 import { describeSourceError, jobSources } from "@/lib/jobs/sources"
@@ -28,36 +35,17 @@ import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 const MAX_POSTINGS = 60
 const KEEP_RANKED = 25
 const CLOSED_SPARES = 10
+
+/** Everything a run streams: the shared pipeline events plus the write failure only the run page acts on. */
+export type RunEvent = PipelineEvent | WriteFailed
 const JUDGE_CONCURRENCY = 4
 
 const ANYWHERE = /remote|worldwide|anywhere|global/i
 
-/** Boards spell places differently; a search for one spelling should match the others. */
-const LOCATION_ALIASES: string[][] = [
-  [
-    "united states",
-    "usa",
-    "us",
-    "u.s.",
-    "america",
-    "americas",
-    "north america",
-  ],
-  ["united kingdom", "uk", "england", "great britain", "europe", "emea"],
-  ["germany", "deutschland", "europe", "emea"],
-  ["canada", "north america", "americas"],
-  ["india", "apac", "asia"],
-  ["bangladesh", "dhaka", "south asia", "apac", "asia"],
-  ["australia", "apac", "anz"],
-]
-
 function locationTerms(location: string): string[] {
   const wanted = location.trim().toLowerCase()
   if (!wanted) return []
-  return [
-    wanted,
-    ...LOCATION_ALIASES.filter((group) => group.includes(wanted)).flat(),
-  ]
+  return [...new Set([wanted, ...placeTerms(wanted)])]
 }
 
 function matchesLocation(job: JobPosting, terms: string[]) {
@@ -73,14 +61,14 @@ function matchesLocation(job: JobPosting, terms: string[]) {
  * likely matches. Eligibility runs before that cut, so postings the candidate could never take cannot crowd
  * out the ones they can. Dedupe keys on title, company, and location.
  */
-export function prepareJobs(
+function prepareJobs(
   jobs: JobPosting[],
   criteria: SearchCriteria,
   home: Home | null
 ) {
   const seen = new Set<string>()
   const terms = locationTerms(criteria.location)
-  const where = new Map<string, string>()
+  const where = new Map<string, Eligibility>()
   let ineligible = 0
   // Web search often finds a board's own posting; the board's copy has the full description, so it goes first.
   const boardsFirst = [...jobs].sort(
@@ -105,10 +93,13 @@ export function prepareJobs(
       ineligible++
       return false
     }
-    where.set(
-      job.id,
-      verdict.verdict === "eligible" ? verdict.reason : "Unclear where it hires"
-    )
+    where.set(job.id, {
+      verdict: verdict.verdict,
+      reason:
+        verdict.verdict === "eligible"
+          ? verdict.reason
+          : "Unclear where it hires",
+    })
     return true
   })
   const relevance = bm25(
@@ -119,7 +110,7 @@ export function prepareJobs(
   )(criteria.query)
   // Postings known to hire where the candidate lives go first, so vague "Remote" listings cannot fill the cut.
   const certain = (job: JobPosting) =>
-    where.get(job.id)?.startsWith("Open") ? 0 : 1
+    where.get(job.id)?.verdict === "eligible" ? 0 : 1
   const top = kept
     .map((job, i) => ({ job, relevance: relevance[i] }))
     .sort(
@@ -163,7 +154,7 @@ async function embedPostings(jobs: JobPosting[]) {
 export async function* runSearch(
   criteria: SearchCriteria,
   trigger: NonNullable<Run["trigger"]> = "manual"
-): AsyncGenerator<PipelineEvent> {
+): AsyncGenerator<RunEvent> {
   const kb = await currentKnowledgeBase()
   if (!kb) {
     yield {
@@ -306,7 +297,7 @@ export async function* runSearch(
     const ranked = top
       .filter((_, i) => liveness[i].status !== "closed")
       .slice(0, KEEP_RANKED)
-      .map((r) => ({ ...r, eligibility: where.get(r.jobId) }))
+      .map((r) => ({ ...r, eligibility: where.get(r.jobId)?.reason }))
     run.ranked = ranked
     run.jobs = ranked.map((r) => byId.get(r.jobId)!.job)
     await store.saveRun(run)
@@ -327,7 +318,19 @@ export async function* runSearch(
         detail: `Recruiter-style pass over ${ranked.length} postings`,
       }
       try {
-        const reranked = await rerank(kb, run.jobs, ranked, homeName, run.id)
+        const knownEligible = new Set(
+          ranked
+            .filter((r) => where.get(r.jobId)?.verdict === "eligible")
+            .map((r) => r.jobId)
+        )
+        const reranked = await rerank(
+          kb,
+          run.jobs,
+          ranked,
+          homeName,
+          knownEligible,
+          run.id
+        )
         run.ranked = reranked.ranked
         run.hiddenIneligible = (run.hiddenIneligible ?? 0) + reranked.ineligible
         await store.saveRun(run)
@@ -428,7 +431,7 @@ async function* reviewShortlist(
   kb: KnowledgeBase,
   run: Run,
   byId: Candidates
-): AsyncGenerator<PipelineEvent> {
+): AsyncGenerator<RunEvent> {
   const shortlist = run.ranked.slice(0, run.criteria.maxJudged)
   yield {
     type: "stage",
@@ -486,7 +489,7 @@ async function* writeApplications(
   kb: KnowledgeBase,
   run: Run,
   byId: Candidates
-): AsyncGenerator<PipelineEvent> {
+): AsyncGenerator<RunEvent> {
   const { minScore, maxGenerated } = run.criteria
   const matches = Object.entries(run.judged)
     .filter(([, j]) => j.score >= minScore)
@@ -524,7 +527,7 @@ async function* writeApplications(
       yield { type: "application", jobId, applicationId }
     } catch (error) {
       yield {
-        type: "judge-failed",
+        type: "write-failed",
         jobId,
         message: `Writing failed: ${errorMessage(error)}`,
       }

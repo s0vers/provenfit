@@ -4,26 +4,24 @@ import type { DailySearch, Run, SearchCriteria } from "@/lib/domain"
 import { runSearch } from "@/lib/pipeline"
 import { store } from "@/lib/store"
 
-const HOUR = 60 * 60 * 1000
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const CHECK_EVERY = 5 * MINUTE
 
 /**
- * How long after the last scheduled run, by its status, the next one may start. The scheduler checks every
- * hour, so a failed run retries within the hour, and a run still marked running after an hour was cut off.
+ * After a finished run, the next one is due the next day at the same local wall-clock time, rounded down to
+ * the scheduler's five-minute grid, so the run time neither creeps earlier nor drifts later from day to day.
+ * A failed run retries after an hour, and a run still marked running after an hour was cut off.
  */
-const waitAfter: Record<Run["status"], number> = {
-  done: 20 * HOUR,
-  failed: HOUR,
-  running: HOUR,
-}
-
-/** When the next scheduled run may start, or null when the daily search is off. */
-export function nextDue(
-  daily: DailySearch | null,
-  last: Run | null
-): Date | null {
+function nextDue(daily: DailySearch | null, last: Run | null): Date | null {
   if (!daily?.enabled) return null
   if (!last) return new Date(0)
-  return new Date(Date.parse(last.createdAt) + waitAfter[last.status])
+  const started = new Date(last.createdAt)
+  if (last.status !== "done") return new Date(started.getTime() + HOUR)
+  const due = new Date(started)
+  due.setDate(due.getDate() + 1)
+  due.setMinutes(Math.floor(due.getMinutes() / 5) * 5, 0, 0)
+  return due
 }
 
 /** What the search page shows of the daily search, with times already formatted in the PC's own time zone. */
@@ -122,6 +120,12 @@ export function dailyNotice(run: Run): DailyNotice | null {
  * Posts a notice to NOTIFY_URL in ntfy's format: the body as text, the title and click-through link as headers.
  * PROVENFIT_URL is the address the user opens Provenfit at, since the container cannot know its own published port.
  */
+/** HTTP headers carry Latin-1 only; a title in any other script goes as an RFC 2047 encoded word. */
+const headerText = (text: string) =>
+  /[^\u0000-\u00ff]/.test(text)
+    ? `=?UTF-8?B?${Buffer.from(text, "utf8").toString("base64")}?=`
+    : text
+
 async function pushNotice(notice: DailyNotice) {
   const url = process.env.NOTIFY_URL
   if (!url) return
@@ -129,19 +133,25 @@ async function pushNotice(notice: DailyNotice) {
   const response = await fetch(url, {
     method: "POST",
     body: notice.body,
-    headers: { Title: notice.title, Click: link, Tags: "briefcase" },
+    headers: {
+      Title: headerText(notice.title),
+      Click: link,
+      Tags: "briefcase",
+    },
     signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) throw new Error(`NOTIFY_URL answered ${response.status}`)
 }
 
-export type DailyOutcome =
+type DailyOutcome =
   | { ran: false; reason: string }
   | {
       ran: true
       runId: string
       query: string
       status: Run["status"]
+      /** How the scheduled run before this one ended, so a repeat failure is not announced again. */
+      previousStatus?: Run["status"]
       error?: string
       reviewed: number
       matches: number
@@ -149,7 +159,7 @@ export type DailyOutcome =
     }
 
 /** Runs the saved search to the end if it is due. Safe to call as often as the scheduler wakes. */
-export async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
+async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
   const [daily, last] = await Promise.all([
     store.dailySearch(),
     store.lastScheduledRun(),
@@ -176,6 +186,7 @@ export async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
     runId,
     query: run.criteria.query,
     status: run.status,
+    previousStatus: last?.status,
     error: run.error ?? error,
     reviewed: scores.length,
     matches: scores.filter((s) => s >= run.criteria.minScore).length,
@@ -184,7 +195,7 @@ export async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
 }
 
 /**
- * Checks once a minute after the server starts and then every hour, for as long as it runs. One process owns
+ * Checks once a minute after the server starts and then every five minutes, for as long as it runs. One process owns
  * the schedule, and a check is skipped while the previous one is still searching.
  */
 export function scheduleDailySearch() {
@@ -195,13 +206,23 @@ export function scheduleDailySearch() {
     try {
       const outcome = await runDailySearch()
       if (outcome.ran) {
-        const { runId, query, status, error, reviewed, matches, written } =
-          outcome
+        const {
+          runId,
+          query,
+          status,
+          previousStatus,
+          error,
+          reviewed,
+          matches,
+          written,
+        } = outcome
         console.log(
           `Daily search ${status} ${runId} "${query}": ${reviewed} reviewed, ${matches} at or above the threshold, ${written} written${error ? `; ${error}` : ""}`
         )
         const run = await store.run(runId)
-        const notice = run && dailyNotice(run)
+        // A failure that repeats the previous run's is already known; one notification per outage is enough.
+        const repeatFailure = status === "failed" && previousStatus === "failed"
+        const notice = run && !repeatFailure && dailyNotice(run)
         if (notice)
           await pushNotice(notice).catch((e) =>
             console.error(
@@ -218,5 +239,5 @@ export function scheduleDailySearch() {
     }
   }
   setTimeout(check, 60 * 1000).unref()
-  setInterval(check, HOUR).unref()
+  setInterval(check, CHECK_EVERY).unref()
 }

@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import type { JobPosting, KnowledgeBase, RankedJob } from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
+import { neutralizeTags } from "@/lib/requirements"
 
 const RerankSchema = z.object({
   scores: z.array(
@@ -42,6 +43,7 @@ export async function rerank(
   jobs: JobPosting[],
   ranked: RankedJob[],
   home: string,
+  knownEligible: Set<string>,
   runId?: string
 ): Promise<{ ranked: RankedJob[]; ineligible: number }> {
   const { profile, preferences } = kb
@@ -69,7 +71,7 @@ export async function rerank(
     .map((r) => byId.get(r.jobId)!)
     .map(
       (j) =>
-        `<posting id="${j.id}">${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}</posting>`
+        `<posting id="${j.id}">${neutralizeTags(`${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}`)}</posting>`
     )
     .join("\n")
   const { value } = await generateJson(RerankSchema, {
@@ -86,7 +88,7 @@ export async function rerank(
   const scores = new Map(value.scores.map((s) => [s.id, s]))
   const excluded = (r: RankedJob) =>
     home !== "" &&
-    !r.eligibility?.startsWith("Open") &&
+    !knownEligible.has(r.jobId) &&
     scores.get(r.jobId)?.hiresCandidate === false
   const kept = ranked
     .filter((r) => !excluded(r))

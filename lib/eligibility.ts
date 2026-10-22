@@ -68,6 +68,82 @@ const ASIA = [
   "vietnam",
 ]
 
+/**
+ * Spellings boards use for one country, canonical name first. Shared with the search's location filter, so
+ * a search for one spelling matches the others.
+ */
+export const COUNTRY_ALIASES: string[][] = [
+  ["united states", "usa", "us", "u.s.", "u.s.a."],
+  ["united kingdom", "uk", "u.k.", "britain", "great britain", "england"],
+  ["germany", "deutschland"],
+  ["canada"],
+  ["mexico"],
+  ["india"],
+  ["bangladesh"],
+  ["australia"],
+  ["new zealand", "nz"],
+  ["united arab emirates", "uae"],
+  ["netherlands", "the netherlands", "holland"],
+  ["czechia", "czech republic"],
+]
+
+const EU = [
+  "austria",
+  "belgium",
+  "bulgaria",
+  "croatia",
+  "cyprus",
+  "czechia",
+  "denmark",
+  "estonia",
+  "finland",
+  "france",
+  "germany",
+  "greece",
+  "hungary",
+  "ireland",
+  "italy",
+  "latvia",
+  "lithuania",
+  "luxembourg",
+  "malta",
+  "netherlands",
+  "poland",
+  "portugal",
+  "romania",
+  "slovakia",
+  "slovenia",
+  "spain",
+  "sweden",
+]
+const EUROPE = [
+  ...EU,
+  "united kingdom",
+  "norway",
+  "switzerland",
+  "iceland",
+  "serbia",
+  "ukraine",
+]
+const NORTH_AMERICA = ["united states", "canada", "mexico"]
+const LATAM = [
+  "mexico",
+  "brazil",
+  "argentina",
+  "chile",
+  "colombia",
+  "peru",
+  "uruguay",
+  "costa rica",
+]
+const MIDDLE_EAST = [
+  "united arab emirates",
+  "saudi arabia",
+  "qatar",
+  "israel",
+  "turkey",
+]
+
 /** Region words in postings, with the countries each one admits. */
 const REGIONS: { words: string[]; countries: string[] }[] = [
   {
@@ -102,23 +178,30 @@ const REGIONS: { words: string[]; countries: string[] }[] = [
       "vietnam",
     ],
   },
-  { words: ["europe", "eu", "emea", "eea", "uk/eu"], countries: [] },
-  {
-    words: [
-      "north america",
-      "americas",
-      "latam",
-      "latin america",
-      "south america",
-      "na",
-    ],
-    countries: [],
-  },
-  {
-    words: ["africa", "middle east", "mena", "gcc", "oceania", "anz"],
-    countries: [],
-  },
+  { words: ["eu", "eea"], countries: EU },
+  { words: ["europe", "uk/eu"], countries: EUROPE },
+  { words: ["emea"], countries: [...EUROPE, ...MIDDLE_EAST] },
+  { words: ["north america", "na"], countries: NORTH_AMERICA },
+  { words: ["americas"], countries: [...NORTH_AMERICA, ...LATAM] },
+  { words: ["latam", "latin america", "south america"], countries: LATAM },
+  { words: ["middle east", "mena", "gcc"], countries: MIDDLE_EAST },
+  { words: ["oceania", "anz"], countries: ["australia", "new zealand"] },
+  { words: ["africa"], countries: [] },
 ]
+
+/** The canonical country name for any spelling, or the spelling itself. */
+const canonicalCountry = (name: string) =>
+  COUNTRY_ALIASES.find((group) => group.includes(name))?.[0] ?? name
+
+/** Every spelling of a country plus the region words that admit it. */
+export function placeTerms(place: string): string[] {
+  const country = canonicalCountry(place.trim().toLowerCase())
+  const aliases = COUNTRY_ALIASES.find((group) => group[0] === country) ?? []
+  const regions = REGIONS.filter((r) => r.countries.includes(country)).flatMap(
+    (r) => r.words
+  )
+  return [...new Set([...aliases, ...regions])]
+}
 
 const WORLDWIDE =
   /\b(worldwide|anywhere|global(ly)?|international|all countries|any location)\b/
@@ -138,12 +221,14 @@ export function homeFrom(
     .flatMap((l) => l.split(/[,/]|\bor\b/))
     .map((p) => p.trim().toLowerCase())
     .filter((p) => p && !/remote|international|anywhere/.test(p))
-  const country = places.find((p) => COUNTRIES.has(p))
-  if (!country) return null
+  const named = places.find((p) => COUNTRIES.has(p))
+  if (!named) return null
+  const country = canonicalCountry(named)
+  const aliases = COUNTRY_ALIASES.find((group) => group[0] === country) ?? []
   const regions = REGIONS.filter((r) => r.countries.includes(country)).flatMap(
     (r) => r.words
   )
-  return { country, places: [...new Set(places)], regions }
+  return { country, places: [...new Set([...places, ...aliases])], regions }
 }
 
 /** Where a posting hires, judged against the candidate's home. */

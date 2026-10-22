@@ -92,6 +92,9 @@ const request = (url: URL, method: "HEAD" | "GET") =>
  * HEAD first: some boards (Himalayas) refuse a scripted GET with 403 but answer HEAD honestly, redirecting a
  * closed job to /jobs. The GET only reads the page for closed-job wording, and a refused GET trusts the HEAD.
  */
+const discard = (response: PublicResponse) =>
+  response.body?.cancel().catch(() => undefined)
+
 export async function checkPosting(url: string): Promise<Liveness> {
   if (!URL.canParse(url)) return { status: "unknown", reason: "not a link" }
   let current = new URL(url)
@@ -109,6 +112,9 @@ export async function checkPosting(url: string): Promise<Liveness> {
           (head.status >= 300 && head.status < 400))
           ? head
           : await request(current, "GET")
+      if (head && head !== response) await discard(head)
+      // Only the final OK page is read; every other response is released here.
+      if (!response.ok || response.status >= 300) await discard(response)
       if (
         headOk &&
         !response.ok &&

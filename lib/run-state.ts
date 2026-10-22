@@ -65,6 +65,14 @@ export type RunAction =
   | PipelineEvent
   | { type: "start"; criteria: SearchCriteria }
   | { type: "application-added"; jobId: string; applicationId: string }
+  | WriteFailed
+
+/** Writing an application failed after its posting was judged; the UI reads failures[jobId]. */
+export type WriteFailed = {
+  type: "write-failed"
+  jobId: string
+  message: string
+}
 
 export function runReducer(state: RunState, action: RunAction): RunState {
   switch (action.type) {
@@ -105,6 +113,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         judged: { ...state.judged, [action.jobId]: action.judgement },
       }
     case "judge-failed":
+    case "write-failed":
       return {
         ...state,
         judging: state.judging.filter((id) => id !== action.jobId),
@@ -126,14 +135,19 @@ export function runReducer(state: RunState, action: RunAction): RunState {
   }
 }
 
-/** Rebuilds the view state of a finished run from what was stored. */
+/** Rebuilds the view state of a stored run. A run still marked running shows as running, not finished. */
 export function stateFromRun(run: Run): RunState {
   const judgedCount = Object.keys(run.judged).length
   const written = Object.keys(run.applications).length
   const done = (detail: string): StageState => ({ status: "done", detail })
   return {
     ...idleState,
-    status: run.status === "failed" ? "error" : "done",
+    status:
+      run.status === "failed"
+        ? "error"
+        : run.status === "running"
+          ? "running"
+          : "done",
     runId: run.id,
     criteria: run.criteria,
     error: run.error ?? null,

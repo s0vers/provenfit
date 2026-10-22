@@ -34,7 +34,7 @@ const ALWAYS_SHOWN: ChunkKind[] = ["preferences", "guidance"]
 /** Past applications are not evidence of skill, and the always-shown kinds would only take a search slot. */
 const NOT_SEARCHED: ChunkKind[] = ["history", ...ALWAYS_SHOWN]
 
-export type Evidence = {
+type Evidence = {
   requirements: JobRequirements | undefined
   perRequirement: RequirementEvidence[]
   pooled: RetrievalHit[]
@@ -47,7 +47,7 @@ export type Evidence = {
  * one chunk that answers a single requirement, such as a degree, in favor of chunks that loosely match many.
  * A posting without extracted requirements falls back to one search over its own text.
  */
-export async function gatherEvidence(
+async function gatherEvidence(
   job: JobPosting,
   jobVector: number[],
   runId?: string
@@ -422,7 +422,7 @@ function applyFixes(
 
 const MAX_RESUME_SKILLS = 16
 const skillKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#]/g, "")
-const INLINE_CITATION = /\s*\[(?:[\w-]+(?:,\s*)?)+\]/g
+const INLINE_CITATION = /\s*\[[\w-]+(?:,\s*[\w-]+)*\]/g
 
 /** Pulls stray "[exp-0, summary]" tags out of prose and returns them as citations. */
 function splitCitations(text: string, known: Set<string>) {
@@ -442,7 +442,7 @@ function splitCitations(text: string, known: Set<string>) {
  * never hides or invents work history. Profile skills the posting names are added after the model's picks, and
  * the candidate's name is stripped from the sign-off because the PDF prints it below.
  */
-export function groundDocs(
+function groundDocs(
   kb: KnowledgeBase,
   docs: GeneratedDocs,
   job: JobPosting,
@@ -471,14 +471,17 @@ export function groundDocs(
 
   const profileSkills = kb.profile.skills.flatMap((g) => g.items)
   const byKey = new Map(profileSkills.map((s) => [skillKey(s), s]))
-  const posting = skillKey(
-    `${job.title} ${job.tags.join(" ")} ${job.description}`
-  )
+  const posting =
+    `${job.title} ${job.tags.join(" ")} ${job.description}`.toLowerCase()
   const picked = docs.resume.skills
     .map((s) => byKey.get(skillKey(s)))
     .filter((s): s is string => !!s)
+  // Whole words only, so "Go" does not match "Google" and "Java" does not match "JavaScript".
   const inPosting = (s: string) =>
-    skillKey(s).length > 1 && posting.includes(skillKey(s))
+    skillKey(s).length > 1 &&
+    new RegExp(
+      `(^|[^a-z0-9+#])${escapeRegExp(s.trim().toLowerCase())}([^a-z0-9+#]|$)`
+    ).test(posting)
   const mentioned = profileSkills.filter(inPosting)
   // A crowded page prints as few as 10 skills, so the ones the posting names go first and survive the cut.
   const skills = [

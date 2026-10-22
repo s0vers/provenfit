@@ -36,8 +36,34 @@ async function getJson<T>(url: string): Promise<T> {
 const fixMojibake = (s: string) =>
   /Ã.|â€/.test(s) ? Buffer.from(s, "latin1").toString("utf8") : s
 
-const isoDate = (value: string | number) =>
-  new Date(typeof value === "number" ? value * 1000 : value).toISOString()
+/** ISO date for a board's timestamp, or "" when the board sent nothing usable. */
+const isoDate = (value: string | number | null | undefined) => {
+  if (value === null || value === undefined || value === "") return ""
+  const date = new Date(typeof value === "number" ? value * 1000 : value)
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString()
+}
+
+/** Maps a board's items one at a time, so one malformed item is skipped instead of failing the whole board. */
+function mapItems<T>(
+  source: SourceId,
+  items: T[],
+  map: (item: T) => JobPosting
+): JobPosting[] {
+  const out: JobPosting[] = []
+  let skipped = 0
+  for (const item of items) {
+    try {
+      out.push(map(item))
+    } catch {
+      skipped++
+    }
+  }
+  if (skipped)
+    console.warn(
+      `${source}: skipped ${skipped} malformed ${skipped === 1 ? "posting" : "postings"}`
+    )
+  return out
+}
 
 const money = (min?: number | null, max?: number | null, currency = "USD") =>
   min || max
@@ -53,7 +79,7 @@ export const jobSources: Record<SourceId, JobSource> = {
       const data = await getJson<{ jobs: RemotiveJob[] }>(
         `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(query)}&limit=40`
       )
-      return data.jobs.map((j) => ({
+      return mapItems("remotive", data.jobs, (j) => ({
         id: `remotive:${j.id}`,
         source: "remotive",
         title: j.title,
@@ -77,7 +103,7 @@ export const jobSources: Record<SourceId, JobSource> = {
       const data = await getJson<{ jobs: HimalayasJob[] }>(
         `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(query)}${country}`
       )
-      return data.jobs.map((j) => ({
+      return mapItems("himalayas", data.jobs, (j) => ({
         id: `himalayas:${j.guid}`,
         source: "himalayas",
         title: j.title,
@@ -105,7 +131,7 @@ export const jobSources: Record<SourceId, JobSource> = {
       const data = await getJson<{ jobs?: JobicyJob[] }>(
         `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}`
       )
-      return (data.jobs ?? []).map((j) => ({
+      return mapItems("jobicy", data.jobs ?? [], (j) => ({
         id: `jobicy:${j.id}`,
         source: "jobicy",
         title: htmlToText(j.jobTitle),
@@ -134,9 +160,10 @@ export const jobSources: Record<SourceId, JobSource> = {
         )
         if (data.some((j) => "position" in j)) break
       }
-      return data
-        .filter((j): j is RemoteOkJob => "position" in j)
-        .map((j) => ({
+      return mapItems(
+        "remoteok",
+        data.filter((j): j is RemoteOkJob => "position" in j),
+        (j) => ({
           id: `remoteok:${j.id}`,
           source: "remoteok",
           title: fixMojibake(j.position),
@@ -148,7 +175,8 @@ export const jobSources: Record<SourceId, JobSource> = {
           tags: j.tags ?? [],
           salary: money(j.salary_min, j.salary_max),
           postedAt: isoDate(j.date),
-        }))
+        })
+      )
     },
   },
   arbeitnow: {
@@ -157,12 +185,13 @@ export const jobSources: Record<SourceId, JobSource> = {
         "https://www.arbeitnow.com/api/job-board-api"
       )
       const terms = tokenize(query)
-      return data.data
-        .filter((j) => {
+      return mapItems(
+        "arbeitnow",
+        data.data.filter((j) => {
           const haystack = new Set(tokenize(`${j.title} ${j.tags.join(" ")}`))
           return terms.some((t) => haystack.has(t))
-        })
-        .map((j) => ({
+        }),
+        (j) => ({
           id: `arbeitnow:${j.slug}`,
           source: "arbeitnow",
           title: j.title,
@@ -174,7 +203,8 @@ export const jobSources: Record<SourceId, JobSource> = {
           tags: [...j.tags, ...j.job_types],
           salary: "",
           postedAt: isoDate(j.created_at),
-        }))
+        })
+      )
     },
   },
   web: {

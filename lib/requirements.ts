@@ -44,6 +44,10 @@ Ignore company boilerplate, benefits, and equal-opportunity text. Split compound
 Mark a requirement "must" only when the posting states it as required; preferred, bonus, or nice-to-have items are "nice".
 Location and work-authorization constraints count as requirements when stated.`
 
+/** Posting text cannot open or close the tag that wraps it. */
+export const neutralizeTags = (text: string) =>
+  text.replace(/<(?=\/?posting)/gi, "\u2039")
+
 /**
  * Requirements per posting, extracted once and cached on the posting row. Uncached postings go to the fast
  * model in a single batched call, so a run pays for one extraction no matter how many it reviews.
@@ -59,7 +63,7 @@ export async function requirementsFor(
   const postings = missing
     .map(
       (j) =>
-        `<posting id="${j.id}">\n${j.title} at ${j.company}\nLocation: ${j.location}\n${j.description.slice(0, 5000)}\n</posting>`
+        `<posting id="${j.id}">\n${neutralizeTags(`${j.title} at ${j.company}\nLocation: ${j.location}\n${j.description.slice(0, 5000)}`)}\n</posting>`
     )
     .join("\n\n")
   const { value } = await generateJson(BatchSchema, {
@@ -75,7 +79,8 @@ export async function requirementsFor(
   })
   const known = new Set(missing.map((j) => j.id))
   for (const { id, ...requirements } of value.postings) {
-    if (!known.has(id) || !requirements.requirements.length) continue
+    // An empty extraction is cached too, so a posting with nothing to extract is not re-paid every run.
+    if (!known.has(id)) continue
     cached.set(id, requirements)
     await store.saveRequirements(id, requirements)
   }

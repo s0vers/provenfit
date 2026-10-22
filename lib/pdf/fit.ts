@@ -96,10 +96,9 @@ export function clip(text: string, max: number) {
     if ((out ? out.length + 1 : 0) + sentence.length > max) break
     out = out ? `${out} ${sentence}` : sentence
   }
-  return (
-    out ||
-    `${text.slice(0, text.lastIndexOf(" ", max - 1)).replace(/[,;:]$/, "")}…`
-  )
+  if (out) return out
+  const cut = text.lastIndexOf(" ", max - 1)
+  return `${text.slice(0, cut > 0 ? cut : max).replace(/[,;:]$/, "")}…`
 }
 
 const pageCount = (buffer: Buffer) =>

@@ -202,9 +202,12 @@ async function readPage(url: string) {
         ? response.headers.get("location")
         : null
     if (!location) break
+    await response?.body?.cancel().catch(() => undefined)
     current = new URL(location, current)
     response = null
   }
+  if (response && !response.ok)
+    await response.body?.cancel().catch(() => undefined)
   const text = response?.ok ? pageText(await readBody(response)) : ""
   if (text.length < MIN_PAGE_TEXT) throw new Error(HIDDEN_PAGE)
   return text

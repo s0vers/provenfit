@@ -32,6 +32,13 @@ const fact = (
 export function profileChunks(profile: Profile, source: string): Chunk[] {
   const who = profile.name || "The candidate"
   const chunks: Chunk[] = []
+  // Two stints with one title at one company, or two names that slug alike, must not share an id.
+  const used = new Map<string, number>()
+  const unique = (id: string) => {
+    const n = (used.get(id) ?? 0) + 1
+    used.set(id, n)
+    return n === 1 ? id : `${id}-${n}`
+  }
 
   if (profile.summary) {
     chunks.push(
@@ -48,7 +55,7 @@ export function profileChunks(profile: Profile, source: string): Chunk[] {
   profile.experience.forEach((role, i) => {
     chunks.push(
       fact(source, {
-        id: factId("experience", role.company, role.title),
+        id: unique(factId("experience", role.company, role.title)),
         kind: "experience",
         title: `${role.title} at ${role.company}`,
         header: `${who}'s work experience: ${role.title} at ${role.company}${role.location ? ` (${role.location})` : ""}, ${role.start} to ${role.end}.`,
@@ -61,7 +68,7 @@ export function profileChunks(profile: Profile, source: string): Chunk[] {
   profile.projects.forEach((project) => {
     chunks.push(
       fact(source, {
-        id: factId("project", project.name),
+        id: unique(factId("project", project.name)),
         kind: "project",
         title: project.name,
         header: `${who}'s project "${project.name}"${project.tech.length ? `, built with ${project.tech.join(", ")}` : ""}.`,
@@ -73,7 +80,7 @@ export function profileChunks(profile: Profile, source: string): Chunk[] {
   profile.skills.forEach((group) => {
     chunks.push(
       fact(source, {
-        id: factId("skills", group.category),
+        id: unique(factId("skills", group.category)),
         kind: "skills",
         title: `${group.category} skills`,
         header: `${who}'s ${group.category} skills.`,

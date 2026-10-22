@@ -62,8 +62,18 @@ const normalize = (url: string) => {
   }
 }
 
-const grounded = (url: string, evidence: string) =>
-  evidence.includes(normalize(url)) || evidence.includes(url.toLowerCase())
+const isHttp = (url: string) => /^https?:\/\//i.test(url)
+
+/** Every http(s) link the search tools returned, normalized, so a posting's link must equal one of them. */
+const evidenceUrls = (evidence: string) =>
+  new Set(
+    (evidence.match(/https?:\/\/[^\s"'<>\\]+/g) ?? []).map((u) =>
+      normalize(u.replace(/[.,;:)]+$/, ""))
+    )
+  )
+
+const grounded = (url: string, urls: Set<string>) =>
+  isHttp(url) && urls.has(normalize(url))
 
 /**
  * A job source that searches the live web with the provider's own search tool, centered on where the candidate
@@ -148,7 +158,8 @@ export async function searchWebForJobs(
     }
 
     const evidence = await search.evidence(steps)
-    const kept = postings.filter((p) => grounded(p.url, evidence))
+    const urls = evidenceUrls(evidence)
+    const kept = postings.filter((p) => grounded(p.url, urls))
     const dropped = postings.length - kept.length
     trace(
       kept.length > 0,
