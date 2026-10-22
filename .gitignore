@@ -54,3 +54,6 @@ next-env.d.ts
 # Personal Claude Code settings
 /.claude/settings.json
 /.claude/settings.local.json
+
+# Personal study notes, not part of the project
+/teach/

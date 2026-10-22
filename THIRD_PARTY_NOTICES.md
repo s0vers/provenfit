@@ -1,6 +1,6 @@
 # Third-party notices
 
-Provenfit's own code is under the [MIT license](LICENSE). It builds on the work below, which keeps its own license. The Docker image bundles the npm packages and the embedding model, so these notices travel with it.
+Provenfit's own code is under the [MIT license](LICENSE). It builds on the work below, which keeps its own license. The Docker image bundles the npm packages, so their notices travel with it. The embedding model is not in the image. It downloads from Hugging Face on first start, into a Docker volume.
 
 ## Software
 

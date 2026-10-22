@@ -24,8 +24,9 @@ import { tokenize } from "@/lib/rag/lexical"
 /** Reciprocal rank fusion constant from Cormack et al.; damps the dominance of any single top rank. */
 const RRF_K = 60
 /**
- * Weight of full-text ranks in the fusion. The retrieval eval (.audit/eval-retrieval.json) found no gain from
- * down-weighting: paraphrase hit@1 stayed 0.80 at 1.0, 0.5, and 0.3, while keyword hit@1 fell from 1.00 to 0.90.
+ * Weight of full-text ranks in the fusion. In the last retrieval eval (scripts/eval-retrieval.mjs), 0.5 beat 1.0
+ * on paraphrases by one question in ten (hit@1 0.70 against 0.60) and tied on keywords (0.85). One question is
+ * within noise for a 30-question set, so the weight stays at 1 until a larger eval shows a real gap.
  */
 const LEXICAL_WEIGHT = 1
 /** Reposts of one job across boards or weeks embed almost identically; distinct roles stay well below. */
@@ -34,13 +35,18 @@ const REPOST_SIMILARITY = 0.95
 export const memoryKey = (job: Pick<JobPosting, "title" | "company">) =>
   `${job.company}|${job.title}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "")
 
-/** An OR query over the meaningful words, so a long posting matches chunks that share any of them. */
-function orQuery(text: string) {
+/**
+ * An OR query over the meaningful words, so a long posting matches chunks that share any of them. Postgres indexes
+ * "C++", "C#", and "C" all as "c", so a one-letter word is kept when it was written with + or #; a bare letter is noise.
+ */
+export function orQuery(text: string) {
   const words = [
     ...new Set(
-      tokenize(text)
-        .flatMap((t) => t.split(/[^a-z0-9]+/))
-        .filter((t) => t.length > 1)
+      tokenize(text).flatMap((t) =>
+        t
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length > 1 || (w && /^[a-z][+#]/.test(t)))
+      )
     ),
   ]
   return words.slice(0, 80).join(" | ") || "zzznomatch"
