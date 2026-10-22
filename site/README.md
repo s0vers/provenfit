@@ -1,0 +1,35 @@
+# Provenfit homepage
+
+The public homepage for Provenfit. It is a separate Next.js project from the app in the repository root, with its own dependencies, and it imports nothing from outside this folder. Every page is rendered at build time.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The app uses port 7586, so both can run at once. `npm run build` and `npm run lint` are the checks to pass before deploying.
+
+## Deploy on Vercel
+
+Import the repository and set the project's **Root Directory** to `site`. Vercel detects Next.js and needs no other build settings.
+
+Set `NEXT_PUBLIC_SITE_URL` to the public address, such as `https://provenfit.example.com`, with no trailing slash. The canonical link, Open Graph URLs, `sitemap.xml`, and `robots.txt` are built from it. Without it, the site falls back to Vercel's production domain, and to `http://localhost:3001` outside Vercel.
+
+The Open Graph image downloads its font from Google Fonts at build time, as `next/font` does for the page, so the build needs network access.
+
+## Where things live
+
+| Path | What it owns |
+| --- | --- |
+| `app/page.tsx` | The page: every section, its copy, and the JSON-LD |
+| `app/review-card.tsx` | The fit review illustration, built from the fictional fixture profile |
+| `app/copy-button.tsx` | The only client component, the copy button on the install commands |
+| `app/site.ts` | The site URL, the repository URL, the description, and the install commands |
+| `app/layout.tsx` | Fonts and metadata |
+| `app/opengraph-image.tsx`, `app/sitemap.ts`, `app/robots.ts`, `app/icon.svg` | Generated metadata files |
+
+`app/icon.svg` is written by `node scripts/make-icons.mjs` in the repository root, with the app's favicons. The mark's two paths also appear in `app/page.tsx` and `app/opengraph-image.tsx`, so change them together.
+
+Claims on the page come from the repository README. When the README changes, check the page against it.

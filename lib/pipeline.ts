@@ -1,0 +1,590 @@
+import "server-only"
+
+import { createHash } from "node:crypto"
+
+import { scoreResume } from "@/lib/ats"
+import type {
+  Application,
+  JobPosting,
+  KnowledgeBase,
+  PasteEvent,
+  PipelineEvent,
+  Run,
+  SearchCriteria,
+} from "@/lib/domain"
+import { embed } from "@/lib/embeddings"
+import { eligibility, homeFrom, type Home } from "@/lib/eligibility"
+import { checkPostings } from "@/lib/jobs/liveness"
+import { readPastedJob, type PastedJob } from "@/lib/jobs/pasted"
+import { describeSourceError, jobSources } from "@/lib/jobs/sources"
+import { judge, writeApplication } from "@/lib/match"
+import { currentKnowledgeBase } from "@/lib/knowledge"
+import { bm25 } from "@/lib/rag/lexical"
+import { jobText, rankJobs } from "@/lib/rag/retrieve"
+import { rerank } from "@/lib/rerank"
+import { requirementsFor } from "@/lib/requirements"
+import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
+
+const MAX_POSTINGS = 60
+const KEEP_RANKED = 25
+const CLOSED_SPARES = 10
+const JUDGE_CONCURRENCY = 4
+
+const ANYWHERE = /remote|worldwide|anywhere|global/i
+
+/** Boards spell places differently; a search for one spelling should match the others. */
+const LOCATION_ALIASES: string[][] = [
+  [
+    "united states",
+    "usa",
+    "us",
+    "u.s.",
+    "america",
+    "americas",
+    "north america",
+  ],
+  ["united kingdom", "uk", "england", "great britain", "europe", "emea"],
+  ["germany", "deutschland", "europe", "emea"],
+  ["canada", "north america", "americas"],
+  ["india", "apac", "asia"],
+  ["bangladesh", "dhaka", "south asia", "apac", "asia"],
+  ["australia", "apac", "anz"],
+]
+
+function locationTerms(location: string): string[] {
+  const wanted = location.trim().toLowerCase()
+  if (!wanted) return []
+  return [
+    wanted,
+    ...LOCATION_ALIASES.filter((group) => group.includes(wanted)).flat(),
+  ]
+}
+
+function matchesLocation(job: JobPosting, terms: string[]) {
+  if (!terms.length || ANYWHERE.test(job.location)) return true
+  const words = new Set(job.location.toLowerCase().split(/[^a-z.]+/))
+  const text = job.location.toLowerCase()
+  return terms.some((t) => (t.includes(" ") ? text.includes(t) : words.has(t)))
+}
+
+/**
+ * Drops reposts and postings the hard filters rule out, including any that cannot hire where the candidate
+ * lives, then keeps the postings that share the most terms with the query, so the embedding budget goes to
+ * likely matches. Eligibility runs before that cut, so postings the candidate could never take cannot crowd
+ * out the ones they can. Dedupe keys on title, company, and location.
+ */
+export function prepareJobs(
+  jobs: JobPosting[],
+  criteria: SearchCriteria,
+  home: Home | null
+) {
+  const seen = new Set<string>()
+  const terms = locationTerms(criteria.location)
+  const where = new Map<string, string>()
+  let ineligible = 0
+  // Web search often finds a board's own posting; the board's copy has the full description, so it goes first.
+  const boardsFirst = [...jobs].sort(
+    (a, b) => Number(a.source === "web") - Number(b.source === "web")
+  )
+  const kept = boardsFirst.filter((job) => {
+    const keys = [
+      memoryKey(job),
+      job.url
+        .replace(/^https?:\/\/(www\.)?/, "")
+        .replace(/[/?#]+$/, "")
+        .toLowerCase(),
+    ]
+    if (keys.some((key) => seen.has(key))) return false
+    for (const key of keys) seen.add(key)
+    if (criteria.remoteOnly && !job.remote) return false
+    if (!matchesLocation(job, terms)) return false
+    if (job.description.length <= 80) return false
+    if (!criteria.onlyEligible || !home) return true
+    const verdict = eligibility(job, home)
+    if (verdict.verdict === "ineligible") {
+      ineligible++
+      return false
+    }
+    where.set(
+      job.id,
+      verdict.verdict === "eligible" ? verdict.reason : "Unclear where it hires"
+    )
+    return true
+  })
+  const relevance = bm25(
+    kept.map(
+      (j) =>
+        `${j.title} ${j.title} ${j.tags.join(" ")} ${j.description.slice(0, 1500)}`
+    )
+  )(criteria.query)
+  // Postings known to hire where the candidate lives go first, so vague "Remote" listings cannot fill the cut.
+  const certain = (job: JobPosting) =>
+    where.get(job.id)?.startsWith("Open") ? 0 : 1
+  const top = kept
+    .map((job, i) => ({ job, relevance: relevance[i] }))
+    .sort(
+      (a, b) =>
+        certain(a.job) - certain(b.job) ||
+        b.relevance - a.relevance ||
+        b.job.postedAt.localeCompare(a.job.postedAt)
+    )
+    .slice(0, MAX_POSTINGS)
+    .map(({ job }) => job)
+  return { jobs: top, ineligible, where }
+}
+
+const contentHash = (job: JobPosting) =>
+  createHash("sha256").update(jobText(job)).digest("hex").slice(0, 32)
+
+/** Embeds only postings whose text has not been embedded before; the rest come from Postgres. */
+async function embedPostings(jobs: JobPosting[]) {
+  const hashes = jobs.map(contentHash)
+  const cached = await store.cachedEmbeddings(hashes)
+  const missing = jobs
+    .map((job, i) => ({ job, i }))
+    .filter(({ i }) => !cached.has(hashes[i]))
+  const fresh = missing.length
+    ? await embed(
+        missing.map(({ job }) => jobText(job)),
+        "RETRIEVAL_QUERY"
+      )
+    : []
+  const vectors = hashes.map((h) => cached.get(h))
+  missing.forEach(({ i }, k) => (vectors[i] = fresh[k]))
+  const postings = jobs.map((job, i) => ({
+    job,
+    hash: hashes[i],
+    vector: vectors[i]!,
+  }))
+  await store.savePostings(postings)
+  return { postings, cachedCount: jobs.length - missing.length }
+}
+
+export async function* runSearch(
+  criteria: SearchCriteria,
+  trigger: NonNullable<Run["trigger"]> = "manual"
+): AsyncGenerator<PipelineEvent> {
+  const kb = await currentKnowledgeBase()
+  if (!kb) {
+    yield {
+      type: "error",
+      message: "Upload your resume on the User information page first.",
+    }
+    return
+  }
+
+  const run: Run = {
+    id: newId(),
+    criteria,
+    createdAt: new Date().toISOString(),
+    status: "running",
+    trigger,
+    sources: [],
+    jobs: [],
+    ranked: [],
+    judged: {},
+    applications: {},
+  }
+  await store.saveRun(run)
+  yield { type: "run", runId: run.id }
+
+  try {
+    yield {
+      type: "stage",
+      stage: "fetch",
+      status: "running",
+      detail: `Querying ${criteria.sources.length} job sources`,
+    }
+    const home = homeFrom(kb.profile, kb.preferences)
+    const settled = await Promise.allSettled(
+      criteria.sources.map((s) => jobSources[s].fetch(criteria, home, run.id))
+    )
+    run.sources = settled.map((r, i) => {
+      const source = criteria.sources[i]
+      return r.status === "fulfilled"
+        ? { source, count: r.value.length }
+        : { source, count: 0, error: describeSourceError(source, r.reason) }
+    })
+    const { jobs, ineligible, where } = prepareJobs(
+      settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+      criteria,
+      home
+    )
+    run.hiddenIneligible = ineligible
+    const homeName = home
+      ? home.country.replace(/\b\w/g, (c) => c.toUpperCase())
+      : ""
+    yield { type: "sources", results: run.sources }
+    if (ineligible)
+      yield { type: "eligibility", hidden: ineligible, home: homeName }
+    yield {
+      type: "stage",
+      stage: "fetch",
+      status: "done",
+      detail: `${jobs.length} postings open to you${ineligible ? `, ${ineligible} that cannot hire in ${homeName} left out` : ""}`,
+    }
+
+    if (!jobs.length) {
+      for (const stage of [
+        "embed",
+        "rank",
+        "rerank",
+        "judge",
+        "generate",
+      ] as const) {
+        yield {
+          type: "stage",
+          stage,
+          status: "skipped",
+          detail: "No postings to process",
+        }
+      }
+      run.status = "done"
+      await store.saveRun(run)
+      yield { type: "done", runId: run.id }
+      return
+    }
+
+    yield {
+      type: "stage",
+      stage: "embed",
+      status: "running",
+      detail: `Embedding ${jobs.length} postings`,
+    }
+    const { postings, cachedCount } = await embedPostings(jobs)
+    yield {
+      type: "stage",
+      stage: "embed",
+      status: "done",
+      detail: `${jobs.length - cachedCount} embedded, ${cachedCount} from the embedding cache`,
+    }
+
+    yield {
+      type: "stage",
+      stage: "rank",
+      status: "running",
+      detail: "Checking memory, then fusing dense and BM25 rankings",
+    }
+    const seen = criteria.includeSeen
+      ? new Set<number>()
+      : await store.seenBefore(postings)
+    const candidates = postings.filter((_, i) => !seen.has(i))
+    run.hiddenSeen = seen.size
+    yield {
+      type: "memory",
+      hidden: seen.size,
+      remembered: await store.rememberedCount(),
+    }
+
+    const byId = new Map(candidates.map((c) => [c.job.id, c]))
+    // Boards keep listing some closed jobs, and web search reads a lagging index, so every link is checked
+    // before a model reads the posting. The spares replace the ones that turn out closed.
+    const top = rankJobs(
+      kb,
+      candidates.map((c) => c.job),
+      candidates.map((c) => c.vector)
+    ).slice(0, KEEP_RANKED + CLOSED_SPARES)
+    yield {
+      type: "stage",
+      stage: "rank",
+      status: "running",
+      detail: `Checking ${top.length} postings are still open`,
+    }
+    const liveness = await checkPostings(
+      top.map((r) => byId.get(r.jobId)!.job.url)
+    )
+    const checkedAt = new Date().toISOString()
+    await store.savePostingChecks(
+      top.map((r, i) => ({
+        jobId: r.jobId,
+        check: { ...liveness[i], checkedAt },
+      }))
+    )
+    const closed = liveness.filter((l) => l.status === "closed").length
+    run.hiddenClosed = closed
+    if (closed) yield { type: "closed", hidden: closed }
+    const ranked = top
+      .filter((_, i) => liveness[i].status !== "closed")
+      .slice(0, KEEP_RANKED)
+      .map((r) => ({ ...r, eligibility: where.get(r.jobId) }))
+    run.ranked = ranked
+    run.jobs = ranked.map((r) => byId.get(r.jobId)!.job)
+    await store.saveRun(run)
+    await store.markShown(run)
+    yield { type: "ranked", jobs: run.jobs, ranked }
+    yield {
+      type: "stage",
+      stage: "rank",
+      status: "done",
+      detail: `Top ${ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
+    }
+
+    if (ranked.length > criteria.maxJudged) {
+      yield {
+        type: "stage",
+        stage: "rerank",
+        status: "running",
+        detail: `Recruiter-style pass over ${ranked.length} postings`,
+      }
+      try {
+        const reranked = await rerank(kb, run.jobs, ranked, homeName, run.id)
+        run.ranked = reranked.ranked
+        run.hiddenIneligible = (run.hiddenIneligible ?? 0) + reranked.ineligible
+        await store.saveRun(run)
+        if (reranked.ineligible)
+          yield {
+            type: "eligibility",
+            hidden: reranked.ineligible,
+            home: homeName,
+          }
+        yield { type: "reranked", ranked: run.ranked }
+        yield {
+          type: "stage",
+          stage: "rerank",
+          status: "done",
+          detail: `Reordered ${run.ranked.length} by fit${reranked.ineligible ? `, ${reranked.ineligible} more that only hire elsewhere left out` : ""}`,
+        }
+      } catch (error) {
+        yield {
+          type: "stage",
+          stage: "rerank",
+          status: "skipped",
+          detail: `Kept retrieval order: ${errorMessage(error)}`,
+        }
+      }
+    } else {
+      yield {
+        type: "stage",
+        stage: "rerank",
+        status: "skipped",
+        detail: "Shortlist already small enough",
+      }
+    }
+
+    yield* reviewShortlist(kb, run, byId)
+    yield* writeApplications(kb, run, byId)
+
+    run.status = "done"
+    await store.saveRun(run)
+    await store.markShown(run)
+    yield { type: "done", runId: run.id }
+  } catch (error) {
+    run.status = "failed"
+    run.error = errorMessage(error)
+    await store.saveRun(run)
+    yield { type: "error", message: run.error }
+  } finally {
+    if (run.status === "running") {
+      run.status = "failed"
+      run.error =
+        trigger === "manual"
+          ? "The browser left before the run finished."
+          : "The daily search stopped before it finished."
+      await store.saveRun(run)
+    }
+  }
+}
+
+/** A job the candidate found elsewhere gets the same review and grounded documents a search match gets. */
+export async function* tailorPastedJob(
+  input: PastedJob
+): AsyncGenerator<PasteEvent> {
+  try {
+    const kb = await currentKnowledgeBase()
+    if (!kb)
+      throw new Error("Upload your resume on the User information page first.")
+    const traceId = newId()
+    yield { type: "stage", stage: "read", detail: "Reading the posting" }
+    const job = await readPastedJob(input, traceId)
+    const [{ vector }] = (await embedPostings([job])).postings
+    yield {
+      type: "stage",
+      stage: "review",
+      detail: `Pulling out what ${job.company || "the employer"} requires`,
+    }
+    await requirementsFor([job], traceId).catch(() => undefined)
+    yield {
+      type: "stage",
+      stage: "write",
+      detail: "Reviewing fit and writing the letter and resume",
+    }
+    // A failed review must not cost the documents; a score of 0 is one the UI already hides.
+    const score = judge(kb, job, vector, traceId).then(
+      (j) => j.score,
+      () => 0
+    )
+    yield {
+      type: "done",
+      applicationId: await createApplication(traceId, job, vector, score, kb),
+    }
+  } catch (error) {
+    yield { type: "error", message: errorMessage(error) }
+  }
+}
+
+type Candidates = Map<string, { job: JobPosting; vector: number[] }>
+
+async function* reviewShortlist(
+  kb: KnowledgeBase,
+  run: Run,
+  byId: Candidates
+): AsyncGenerator<PipelineEvent> {
+  const shortlist = run.ranked.slice(0, run.criteria.maxJudged)
+  yield {
+    type: "stage",
+    stage: "judge",
+    status: "running",
+    detail: `Extracting requirements for ${shortlist.length} postings`,
+  }
+  await requirementsFor(
+    shortlist.map((r) => byId.get(r.jobId)!.job),
+    run.id
+  ).catch(() => undefined)
+  yield {
+    type: "stage",
+    stage: "judge",
+    status: "running",
+    detail: `Requirement-level review of the top ${shortlist.length}`,
+  }
+
+  let failures = 0
+  // The first review runs alone so it writes the knowledge-base cache; calls started together cannot read
+  // an entry none of them has finished writing.
+  for (let i = 0; i < shortlist.length; i += i === 0 ? 1 : JUDGE_CONCURRENCY) {
+    const batch = shortlist.slice(i, i === 0 ? 1 : i + JUDGE_CONCURRENCY)
+    for (const r of batch) yield { type: "judging", jobId: r.jobId }
+    const results = await Promise.allSettled(
+      batch.map((r) =>
+        judge(kb, byId.get(r.jobId)!.job, byId.get(r.jobId)!.vector, run.id)
+      )
+    )
+    for (const [k, result] of results.entries()) {
+      const jobId = batch[k].jobId
+      if (result.status === "fulfilled") {
+        run.judged[jobId] = result.value
+        yield { type: "judged", jobId, judgement: result.value }
+      } else {
+        failures++
+        yield {
+          type: "judge-failed",
+          jobId,
+          message: errorMessage(result.reason),
+        }
+      }
+    }
+    await store.saveRun(run)
+  }
+  yield {
+    type: "stage",
+    stage: "judge",
+    status: "done",
+    detail: `${Object.keys(run.judged).length} reviewed${failures ? `, ${failures} failed` : ""}`,
+  }
+}
+
+async function* writeApplications(
+  kb: KnowledgeBase,
+  run: Run,
+  byId: Candidates
+): AsyncGenerator<PipelineEvent> {
+  const { minScore, maxGenerated } = run.criteria
+  const matches = Object.entries(run.judged)
+    .filter(([, j]) => j.score >= minScore)
+    .sort((a, b) => b[1].score - a[1].score)
+    .slice(0, maxGenerated)
+  if (!matches.length) {
+    yield {
+      type: "stage",
+      stage: "generate",
+      status: "skipped",
+      detail: maxGenerated
+        ? `No posting reached ${minScore}`
+        : "Automatic writing is off",
+    }
+    return
+  }
+  yield {
+    type: "stage",
+    stage: "generate",
+    status: "running",
+    detail: `Writing ${matches.length} tailored ${matches.length === 1 ? "application" : "applications"}`,
+  }
+  for (const [jobId, judgement] of matches) {
+    const { job, vector } = byId.get(jobId)!
+    try {
+      const applicationId = await createApplication(
+        run.id,
+        job,
+        vector,
+        judgement.score,
+        kb
+      )
+      run.applications[jobId] = applicationId
+      await store.saveRun(run)
+      yield { type: "application", jobId, applicationId }
+    } catch (error) {
+      yield {
+        type: "judge-failed",
+        jobId,
+        message: `Writing failed: ${errorMessage(error)}`,
+      }
+    }
+  }
+  const written = Object.keys(run.applications).length
+  yield {
+    type: "stage",
+    stage: "generate",
+    status: "done",
+    detail: `${written} ${written === 1 ? "application" : "applications"} ready`,
+  }
+}
+
+/** A pasted job reviews and writes at once, so its score may still be on the way while the letter is written. */
+export async function createApplication(
+  runId: string,
+  job: JobPosting,
+  jobVector: number[],
+  score: number | Promise<number>,
+  kb: KnowledgeBase
+) {
+  const [{ docs, evidence, model, claimCheck }, fit] = await Promise.all([
+    writeApplication(kb, job, jobVector, runId),
+    score,
+  ])
+  const id = newId()
+  const application: Application = {
+    id,
+    runId,
+    job,
+    score: fit,
+    docs,
+    evidence,
+    model,
+    claimCheck,
+    createdAt: new Date().toISOString(),
+  }
+  // A failed score must not cost the application; the page scores it again when it opens.
+  const ats = await scoreResume(kb, application).catch(() => undefined)
+  await store.saveApplication({ ...application, ats })
+  await store.setApplication(job.id, id)
+  return id
+}
+
+export function errorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (
+    /RESOURCE_EXHAUSTED|"code":\s*429|\b429 Too Many|Too Many Requests|rate.?limit/i.test(
+      message
+    )
+  ) {
+    return "The model provider is rate-limited right now. Try again shortly."
+  }
+  return message.length > 240 ? `${message.slice(0, 240)}...` : message
+}
+
+/** A save from a stale copy is a conflict the user resolves by reloading; anything else failed upstream. */
+export const errorResponse = (error: unknown) =>
+  Response.json(
+    { error: errorMessage(error) },
+    { status: error instanceof StaleApplication ? 409 : 502 }
+  )

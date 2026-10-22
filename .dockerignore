@@ -1,0 +1,15 @@
+.git
+.next
+node_modules
+.cache
+.env*
+!.env.example
+.audit
+.claude
+data
+data-json-legacy
+userInfo
+site
+*.tsbuildinfo
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,178 @@
+// Cost and faithfulness of the application writer, against a running server.
+// Writes one application for each fixed posting through POST /api/applications, prices the writer's own model
+// calls from llm_calls, then fact-checks each final draft with a frozen reference checker that never changes
+// with the app, so quality is compared on one scale across experiments. The postings are the four that scored
+// highest in an earlier search run of your own; pass that run's id. The reference checker always runs on Claude
+// Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY.
+// Usage: node --env-file=.env scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
+//        node --env-file=.env scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
+import { appendFile, mkdir, readFile } from "node:fs/promises"
+import { parseArgs } from "node:util"
+
+import { anthropic } from "@ai-sdk/anthropic"
+import { generateText, Output } from "ai"
+import pg from "pg"
+import { z } from "zod"
+
+import { costUsd } from "../lib/pricing.ts"
+
+const {
+  values: { run: RUN_ID, base, recheck },
+  positionals: [label],
+} = parseArgs({
+  allowPositionals: true,
+  options: { run: { type: "string" }, base: { type: "string", default: "http://localhost:7586" }, recheck: { type: "string" } },
+})
+if (!label) throw new Error("Pass a label for this measurement")
+if (!RUN_ID && !recheck) throw new Error("Pass --run <id of an earlier search run>")
+const WRITER_PURPOSES = ["write", "revise", "check-claims"]
+
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
+
+const ReferenceSchema = z.object({
+  claims: z.array(
+    z.object({
+      location: z.string(),
+      claim: z.string(),
+      evidence: z.string(),
+      verdict: z.enum(["supported", "unsupported"]),
+      reason: z.string(),
+    })
+  ),
+})
+
+// Frozen copy of the claim checker as of commit 7cf8f52. Do not edit: it is the ruler, not the thing measured.
+const REFERENCE_SYSTEM = `You fact-check application documents against the candidate's resume, which is the only source of truth.
+Split every passage into its factual claims about the candidate: each activity, responsibility, scope, frequency, skill, metric, and outcome. Judge each one separately, and list every claim, not only the problems.
+A claim is supported only when a resume chunk states it or plainly implies it; name that chunk. It is unsupported when it adds anything the resume does not contain, even if it sounds plausible for the role. Words like "routinely", "independently", "led", or "owned" are claims too and need support.
+Skip statements about the employer, the role, or the candidate's interest in it. Refer to the person only as "the resume" or "the candidate", never with a pronoun.`
+
+function passages(docs, profile) {
+  const out = docs.coverLetter.paragraphs.map((p, i) => ({ location: `P${i + 1}`, text: p.text }))
+  out.push({ location: "S", text: docs.resume.summary })
+  for (const role of docs.resume.experience) {
+    const original = new Set(profile.experience[role.experienceIndex]?.bullets ?? [])
+    role.bullets.forEach((b, i) => {
+      if (!original.has(b.text)) out.push({ location: `B${role.experienceIndex}.${i}`, text: b.text })
+    })
+  }
+  return out
+}
+
+async function referenceCheck(docs) {
+  const [{ profile }] = (await db.query("select profile from profile where id = 1")).rows
+  const chunks = (
+    await db.query(
+      "select id, header, text from chunks where status = 'confirmed' and kind not in ('guidance', 'history') order by kind, experience_index nulls last, id"
+    )
+  ).rows
+  const resume = chunks.map((c) => `<chunk id="${c.id}">\n${c.header}\n${c.text}\n</chunk>`).join("\n")
+  const text = passages(docs, profile)
+    .map((p) => `[${p.location}] ${p.text}`)
+    .join("\n\n")
+  const { output } = await generateText({
+    model: anthropic("claude-opus-5-5"),
+    maxOutputTokens: 16000,
+    instructions: REFERENCE_SYSTEM,
+    prompt: `RESUME\n${resume}\n\nPASSAGES TO CHECK\n${text}`,
+    output: Output.object({ schema: ReferenceSchema }),
+    providerOptions: { anthropic: { effort: "medium" } },
+  })
+  return output.claims.filter((c) => c.verdict === "unsupported")
+}
+
+if (recheck) {
+  const lines = (await readFile(".audit/hillclimb/writer-eval.jsonl", "utf8")).trim().split("\n").map((l) => JSON.parse(l))
+  const source = lines.findLast((l) => l.label === recheck)
+  if (!source) throw new Error(`No measurement labeled ${recheck}`)
+  let total = 0
+  for (const row of source.rows.filter((r) => r.applicationId)) {
+    const [{ doc }] = (await db.query("select doc from applications where id = $1", [row.applicationId])).rows
+    const unsupported = await referenceCheck(doc.docs)
+    total += unsupported.length
+    console.log(`${row.jobId.split("/").at(-3)} ref=${unsupported.length}`)
+  }
+  console.log(`${label}: rechecked ${recheck}, reference unsupported ${total}`)
+  await db.end()
+  process.exit(0)
+}
+
+const [source] = (await db.query("select doc from runs where id = $1", [RUN_ID])).rows
+if (!source) throw new Error(`No search run ${RUN_ID}`)
+const POSTINGS = Object.entries(source.doc.judged)
+  .sort((a, b) => b[1].score - a[1].score)
+  .slice(0, 4)
+  .map(([jobId]) => jobId)
+const rows = []
+let errors = 0
+for (const jobId of POSTINGS) {
+  const mark = Number((await db.query("select coalesce(max(id), 0) as id from llm_calls")).rows[0].id)
+  const started = performance.now()
+  const response = await fetch(`${base}/api/applications`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ runId: RUN_ID, jobId }),
+  })
+  const body = await response.json()
+  const seconds = (performance.now() - started) / 1000
+  const calls = (
+    await db.query(
+      `select purpose, model, ok, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches
+       from llm_calls where id > $1 and run_id = $2 and purpose = any($3) order by id`,
+      [mark, RUN_ID, WRITER_PURPOSES]
+    )
+  ).rows
+  const cost = calls.reduce(
+    (sum, c) =>
+      sum +
+      (costUsd(c.model, {
+        inputTokens: c.input_tokens,
+        outputTokens: c.output_tokens,
+        cacheReadTokens: c.cache_read_tokens,
+        cacheWriteTokens: c.cache_write_tokens,
+        webSearches: c.web_searches,
+      }) ?? NaN),
+    0
+  )
+  if (!response.ok || !body.applicationId) {
+    errors++
+    rows.push({ jobId, error: body.error ?? response.status, cost, seconds })
+    continue
+  }
+  const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
+  const unsupported = await referenceCheck(doc.docs)
+  rows.push({
+    jobId,
+    applicationId: body.applicationId,
+    cost,
+    seconds,
+    calls: calls.map((c) => `${c.purpose}:${c.model}${c.ok ? "" : "!"}`).join(" "),
+    selfUnsupported: doc.claimCheck?.unsupported.length ?? null,
+    referenceUnsupported: unsupported.length,
+    referenceClaims: unsupported.map((u) => `${u.location} ${u.claim}`),
+  })
+}
+
+const costs = rows.map((r) => r.cost).sort((a, b) => a - b)
+const summary = {
+  label,
+  at: new Date().toISOString(),
+  postings: rows.length,
+  written: rows.length - errors,
+  errors,
+  medianCost: (costs[1] + costs[2]) / 2,
+  totalCost: costs.reduce((s, c) => s + c, 0),
+  referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
+  rows,
+}
+await mkdir(".audit/hillclimb", { recursive: true })
+await appendFile(".audit/hillclimb/writer-eval.jsonl", `${JSON.stringify(summary)}\n`)
+for (const r of rows) {
+  console.log(
+    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `self=${r.selfUnsupported} ref=${r.referenceUnsupported} | ${r.calls}`}`
+  )
+}
+console.log(
+  `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}`
+)
+await db.end()

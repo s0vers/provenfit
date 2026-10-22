@@ -1,0 +1,214 @@
+"use client"
+
+import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
+
+import { DailySearchCard } from "@/components/search/daily-search-card"
+import { MatchList } from "@/components/search/match-list"
+import { MatchSheet } from "@/components/search/match-sheet"
+import { PipelineProgress } from "@/components/search/pipeline-progress"
+import { RunTrace } from "@/components/search/run-trace"
+import { SearchBar, type RecentRun } from "@/components/search/search-bar"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { toast } from "@/components/ui/toast"
+import type { DailySearchView } from "@/lib/daily-search"
+import {
+  sourceIds,
+  type PipelineEvent,
+  type Run,
+  type SearchCriteria,
+} from "@/lib/domain"
+import {
+  idleState,
+  orderedJobs,
+  runReducer,
+  stateFromRun,
+} from "@/lib/run-state"
+import type { KnowledgeBaseView } from "@/lib/views"
+
+export function SearchWorkspace({
+  kb,
+  initialRun,
+  recentRuns,
+  remembered: initialRemembered,
+  autoQuery,
+  daily,
+  webSearch,
+}: {
+  kb: KnowledgeBaseView
+  daily: DailySearchView | null
+  initialRun: Run | null
+  recentRuns: RecentRun[]
+  remembered: number
+  /** A role typed on the Overview: the search starts as soon as the page opens. */
+  autoQuery?: string
+  /** Whether the configured model provider can search the web. */
+  webSearch: boolean
+}) {
+  const [state, dispatch] = useReducer(runReducer, initialRun, (run) =>
+    run ? stateFromRun(run) : idleState
+  )
+  const [remembered, setRemembered] = useState(initialRemembered)
+  const [openJobId, setOpenJobId] = useState<string | null>(null)
+  const chunks = useMemo(
+    () => new Map(kb.chunks.map((c) => [c.id, c])),
+    [kb.chunks]
+  )
+  const jobs = orderedJobs(state)
+  const openJob = jobs.find((j) => j.id === openJobId) ?? null
+  const started = useRef(false)
+  const router = useRouter()
+  const [dailyOn, setDailyOn] = useState(daily?.enabled ?? false)
+
+  async function saveDaily(enabled: boolean, criteria: SearchCriteria) {
+    const previous = dailyOn
+    setDailyOn(enabled)
+    const response = await fetch("/api/daily-search", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled, criteria }),
+    })
+    if (!response.ok) {
+      setDailyOn(previous)
+      return toast.add({
+        title: "Could not save the daily search",
+        type: "error",
+      })
+    }
+    if (enabled !== previous)
+      toast.add({
+        title: enabled ? "Daily search on" : "Daily search off",
+        description: enabled
+          ? `"${criteria.query}" runs once a day while Provenfit is running.`
+          : "Nothing runs on its own now.",
+        type: "success",
+      })
+    router.refresh()
+  }
+
+  const defaults: SearchCriteria = initialRun
+    ? {
+        ...initialRun.criteria,
+        includeSeen: initialRun.criteria.includeSeen ?? false,
+        onlyEligible: initialRun.criteria.onlyEligible ?? true,
+      }
+    : daily?.criteria && !autoQuery
+      ? daily.criteria
+      : {
+          includeSeen: false,
+          onlyEligible: true,
+          query:
+            autoQuery ??
+            kb.preferences.desiredRoles[0] ??
+            kb.profile.headline.split(/[,|(]/)[0].trim(),
+          location: "",
+          remoteOnly: kb.preferences.remoteOnly,
+          minScore: 70,
+          maxJudged: 6,
+          maxGenerated: 2,
+          sources: sourceIds.filter((s) => webSearch || s !== "web"),
+        }
+
+  async function forget() {
+    const response = await fetch("/api/memory", { method: "DELETE" })
+    if (!response.ok)
+      return toast.add({ title: "Could not clear the memory", type: "error" })
+    setRemembered(0)
+    toast.add({
+      title: "Seen jobs forgotten",
+      description: "Your next search can show them again.",
+      type: "success",
+    })
+  }
+
+  async function start(criteria: SearchCriteria) {
+    dispatch({ type: "start", criteria })
+    try {
+      const response = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(criteria),
+      })
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}))
+        throw new Error(
+          data.error ?? `Search failed with HTTP ${response.status}`
+        )
+      }
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream())
+        .getReader()
+      let buffer = ""
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += value
+        const lines = buffer.split("\n")
+        buffer = lines.pop() ?? ""
+        for (const line of lines.filter(Boolean)) {
+          const event = JSON.parse(line) as PipelineEvent
+          dispatch(event)
+          if (event.type === "run")
+            window.history.replaceState(null, "", `/search?run=${event.runId}`)
+          if (event.type === "application")
+            toast.add({ title: "Application written", type: "success" })
+        }
+      }
+    } catch (error) {
+      dispatch({ type: "error", message: (error as Error).message })
+    }
+  }
+
+  // The ref keeps React's development double-mount from starting two paid runs.
+  useEffect(() => {
+    if (!autoQuery || initialRun || started.current) return
+    started.current = true
+    void start(defaults)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (initialRun?.trigger === "scheduled" && !initialRun.openedAt)
+      void fetch(`/api/runs/${initialRun.id}/opened`, { method: "POST" })
+  }, [initialRun])
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <SearchBar
+        defaults={defaults}
+        running={state.status === "running"}
+        onSubmit={start}
+        recentRuns={recentRuns}
+        activeRunId={state.runId}
+        remembered={remembered}
+        onForget={forget}
+        daily={dailyOn}
+        onDailyChange={saveDaily}
+        webSearch={webSearch}
+      />
+      {daily && state.status !== "running" && (
+        <DailySearchCard daily={daily} activeRunId={state.runId} />
+      )}
+      {state.status !== "idle" && <PipelineProgress state={state} />}
+      {state.error && (
+        <Alert variant="destructive">
+          <AlertTitle>The search stopped</AlertTitle>
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      )}
+      <MatchList state={state} jobs={jobs} onOpen={setOpenJobId} />
+      {state.runId && state.status !== "running" && (
+        <RunTrace runId={state.runId} refreshKey={state.status} />
+      )}
+      <MatchSheet
+        job={openJob}
+        state={state}
+        chunks={chunks}
+        onClose={() => setOpenJobId(null)}
+        onWritten={(jobId, applicationId) =>
+          dispatch({ type: "application-added", jobId, applicationId })
+        }
+      />
+    </div>
+  )
+}

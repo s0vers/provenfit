@@ -1,0 +1,107 @@
+# Configuration
+
+Every setting lives in a file called `.env` in the Provenfit folder. Make it by copying `.env.example`, which lists them all. After you change `.env`, run `docker compose up -d` again so Provenfit picks up the change.
+
+You only need one setting: a key for one AI provider, or the address of a local model.
+
+## All settings
+
+| Setting                                                                  | Needed                                                 | What it does                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GOOGLE_GENERATIVE_AI_API_KEY` | One of them, or `AI_BASE_URL`                          | Picks the provider. When more than one is set, the first in this order wins.                                                                                                                                                                                                     |
+| `AI_PROVIDER`                                                            | No                                                     | `anthropic`, `openai`, `google`, or `openai-compatible`, to choose explicitly.                                                                                                                                                                                                   |
+| `AI_BASE_URL`, `AI_API_KEY`                                              | For a local model or another OpenAI-compatible service | The address of the model server and its key, for OpenRouter, Ollama, LM Studio, or vLLM. The key is optional, since most local servers need none. Setting `AI_BASE_URL` alone is enough to pick this provider.                                                                   |
+| `AI_MODEL_SMART`, `AI_MODEL_MID`, `AI_MODEL_FAST`                        | For `openai-compatible`                                | The model for each tier. Reviews and chat use smart, reading documents into facts uses mid, everything else uses fast. On an OpenAI-compatible server, a tier you leave empty uses the first one set of smart, mid, and fast. On the other providers they override the defaults. |
+| `TZ`                                                                     | No                                                     | Your time zone, as a name from the [tz database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Asia/Dhaka` or `America/New_York`. The daily search runs on your day, and times show in it. Defaults to UTC.                                            |
+| `NOTIFY_URL`                                                             | No                                                     | An ntfy topic address. Provenfit posts there when the daily search finds matches or fails. See [Notifications](#notifications).                                                                                                                                                      |
+| `PROVENFIT_URL`                                                              | No                                                     | The address you open Provenfit at, used for the link in an ntfy notification. Defaults to http://localhost:7586. Set it if you changed `PROVENFIT_PORT` or reach Provenfit by another name.                                                                                                  |
+| `PROVENFIT_PORT`                                                             | No                                                     | The port Provenfit opens on. Defaults to 7586, so Provenfit is at http://localhost:7586.                                                                                                                                                                                                 |
+| `PROVENFIT_ALLOWED_HOSTS`                                                    | No                                                     | Extra host names Provenfit answers to, comma separated, if you put it behind a reverse proxy. See [Running behind a reverse proxy](#running-behind-a-reverse-proxy).                                                                                                                 |
+| `POSTGRES_PASSWORD`                                                      | No                                                     | The database password. Defaults to `provenfit`.                                                                                                                                                                                                                                      |
+| `DB_PORT`                                                                | No                                                     | The port the database is published on, at 127.0.0.1. Defaults to 7587.                                                                                                                                                                                                           |
+| `DATABASE_URL`                                                           | Only outside Docker                                    | Where `npm run dev` finds the database. Defaults to `postgres://provenfit:provenfit@localhost:7587/provenfit`.                                                                                                                                                                               |
+
+The two ports, 7586 and 7587, were picked so they do not clash with other development servers, which often sit on 3000, or on 5432 for a local Postgres. If something else already uses one, set `PROVENFIT_PORT` or `DB_PORT` to a free port.
+
+## Providers
+
+| Provider          | Where to get a key                                     | Default models (smart, mid, fast)                       | Web search for jobs                        |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------ |
+| Anthropic         | [console.anthropic.com](https://console.anthropic.com) | Claude Opus 5.5, Sonnet 5.5, Haiku 5.5                  | Yes                                        |
+| OpenAI            | [platform.openai.com](https://platform.openai.com)     | GPT-6 Astra, GPT-6.1 Sol, GPT-6 Luna                    | Yes                                        |
+| Google            | [aistudio.google.com](https://aistudio.google.com)     | Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite | Yes                                        |
+| OpenAI-compatible | Depends on the service. Local servers need none.       | You choose                                              | No. Searches use the five job boards only. |
+
+Each step's model was chosen by measuring quality and cost on Claude. Other providers run the same prompts and the same grounding checks, but they have not been measured, so their fit scores may run higher or lower. Embeddings always run locally, whichever provider you use.
+
+You pay your provider for each call. On Anthropic, a web search for jobs came to about $0.06 a search in testing, most of it the provider's flat fee per web search request. You can turn web search off in search settings. A local model costs nothing beyond your own computer's power.
+
+## Using a local model
+
+Provenfit talks to any server that speaks the OpenAI API, which Ollama and LM Studio both do. Provenfit runs inside Docker, so `localhost` from Provenfit's point of view is its own container, not your computer. Docker Desktop gives your computer the name `host.docker.internal` instead.
+
+For Ollama, which listens on port 11434:
+
+```bash
+AI_BASE_URL=http://host.docker.internal:11434/v1
+AI_MODEL_SMART=<a model you have pulled>
+```
+
+For LM Studio, start its local server and use its port, 1234 by default:
+
+```bash
+AI_BASE_URL=http://host.docker.internal:1234/v1
+AI_MODEL_SMART=<the model id LM Studio shows>
+```
+
+Leave the three provider keys empty, or set `AI_PROVIDER=openai-compatible`. Set `AI_MODEL_MID` and `AI_MODEL_FAST` too if you want a smaller model for the cheaper steps. With a local model, nothing leaves your computer except the requests to job boards, and web search for jobs is off.
+
+The quality bars were measured on Claude. A small local model may score postings too generously or write weaker letters, so read its output with that in mind.
+
+## Notifications
+
+Provenfit can tell you when the daily search has run. Both ways below are optional, and you can use both.
+
+### On any phone or computer, with ntfy
+
+[ntfy](https://ntfy.sh) is a free notification service with apps for Android and iPhone.
+
+1. Pick a topic name nobody would guess, such as `provenfit-7f3k9q2m`. Anyone who knows the name can read the notifications.
+2. Add it to `.env`:
+
+   ```bash
+   NOTIFY_URL=https://ntfy.sh/provenfit-7f3k9q2m
+   ```
+
+3. Install the ntfy app and subscribe to the same topic.
+4. Run `docker compose up -d` so Provenfit reads the new setting.
+
+Provenfit posts to the topic when the daily search finds matches or fails. Tapping the notification opens that run, at the address in `PROVENFIT_URL`. If you run your own ntfy server, use its address instead.
+
+### On Windows, with the built-in notifier
+
+`scripts/windows-notifications.ps1` adds a hidden scheduled task. It checks Provenfit when you sign in and every hour after that, and shows a normal Windows notification when the daily search found new matches or failed. Clicking the notification opens that run in your browser. No window stays open.
+
+Install it once, from a PowerShell window in the Provenfit folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/windows-notifications.ps1 -Install
+```
+
+It needs Docker Desktop running with Provenfit up. If you changed `PROVENFIT_PORT`, add `-Port` and your port to the command, such as `-Install -Port 7600`. To see a sample notification right away, run the same command with `-Test` instead of `-Install`. To remove it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/windows-notifications.ps1 -Remove
+```
+
+## Running behind a reverse proxy
+
+Provenfit has no accounts. Anyone who can reach it can read your data and spend your provider credit. That is why Docker publishes it on `127.0.0.1` only, and why Provenfit refuses requests that name any host other than localhost.
+
+To use it from another device, put it behind a reverse proxy that asks for a login, such as Caddy or nginx with authentication. Then list the host names you reach it by:
+
+```bash
+PROVENFIT_ALLOWED_HOSTS=provenfit.example.com
+```
+
+The port mapping in `docker-compose.yml` stays on `127.0.0.1`, so run the proxy on the same computer. Do not change that address unless something else asks for a login first. [How it works](how-it-works.md#security-model) has the full security model.

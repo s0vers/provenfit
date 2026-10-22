@@ -1,0 +1,896 @@
+"use client"
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  PencilLineIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  Undo2Icon,
+  XIcon,
+} from "lucide-react"
+
+import { ApplicationStatusSelect } from "@/components/application-status"
+import { ChunkChip } from "@/components/chunk-chip"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Kbd } from "@/components/ui/kbd"
+import { Spinner } from "@/components/ui/spinner"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
+import type { Application, Chunk } from "@/lib/domain"
+import { formatDate } from "@/lib/format"
+
+function ClaimCheckCard({
+  application,
+  onChecked,
+}: {
+  application: Application
+  onChecked: (a: Application) => void
+}) {
+  const [checking, setChecking] = useState(false)
+  const check = application.claimCheck
+  const stale = Boolean(
+    check && application.editedAt && application.editedAt > check.checkedAt
+  )
+
+  async function run() {
+    setChecking(true)
+    try {
+      const response = await fetch(
+        `/api/applications/${application.id}/check`,
+        { method: "POST" }
+      )
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      onChecked(data)
+    } catch (error) {
+      toast.add({
+        title: "Could not check the claims",
+        description: (error as Error).message,
+        type: "error",
+      })
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {check && !check.unsupported.length && !stale ? (
+            <ShieldCheckIcon className="size-4 text-signal-ink" />
+          ) : (
+            <ShieldAlertIcon className="size-4 text-muted-foreground" />
+          )}
+          Claim check
+        </CardTitle>
+        <CardDescription>
+          {!check
+            ? "Not checked yet."
+            : stale
+              ? "You edited the letter after the last check."
+              : check.unsupported.length
+                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "claim goes" : "claims go"} beyond your resume. Fix or cut before sending.`
+                : `Every sentence matches your resume${check.revisedFrom ? `, after revising ${check.revisedFrom} unsupported ${check.revisedFrom === 1 ? "claim" : "claims"} out of the first draft` : ""}.`}
+        </CardDescription>
+        <CardAction>
+          <Button size="xs" variant="outline" onClick={run} disabled={checking}>
+            {checking && <Spinner data-icon="inline-start" />}
+            {check ? "Recheck" : "Check"}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {check && check.unsupported.length > 0 && (
+        <CardContent>
+          <ul className="flex flex-col gap-3">
+            {check.unsupported.map((c, i) => (
+              <li
+                key={i}
+                className="flex flex-col gap-1 border-l-2 border-destructive/60 pl-3 text-sm"
+              >
+                <span className="font-mono text-[0.7rem] text-muted-foreground">
+                  {c.location}
+                </span>
+                <span className="text-pretty">&ldquo;{c.claim}&rdquo;</span>
+                <span className="text-xs text-muted-foreground">
+                  {c.reason}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+const RESUME_SUGGESTIONS = [
+  "Lead with what this posting asks for most",
+  "Tighten the summary to two sentences",
+  "Open the summary with my team-lead experience",
+  "Make the bullets more concrete with my numbers",
+]
+
+/** An instruction of your own, `{ improve: true }` for the one-click ATS pass, or `null` to undo. Resolves true on success. */
+type Revise = (edit: string | { improve: true } | null) => Promise<boolean>
+
+const ATS_BANDS = [
+  { min: 80, label: "Strong", variant: "default" },
+  { min: 65, label: "Good", variant: "secondary" },
+  { min: 50, label: "Fair", variant: "outline" },
+  { min: 0, label: "Weak", variant: "destructive" },
+] as const
+
+const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
+  [...items].sort(
+    (a, b) => Number(a.importance === "nice") - Number(b.importance === "nice")
+  )
+
+function AtsCard({
+  application,
+  onScored,
+  revise,
+  busy,
+}: {
+  application: Application
+  onScored: (a: Application) => void
+  revise: Revise
+  busy: boolean
+}) {
+  const [scoring, setScoring] = useState(false)
+  const autoScored = useRef(false)
+  const ats = application.ats
+
+  async function score() {
+    setScoring(true)
+    try {
+      const response = await fetch(`/api/applications/${application.id}/ats`, {
+        method: "POST",
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      onScored(data)
+    } catch (error) {
+      toast.add({
+        title: "Could not score the resume",
+        description: (error as Error).message,
+        type: "error",
+      })
+    } finally {
+      setScoring(false)
+    }
+  }
+
+  useEffect(() => {
+    // The ref keeps a dev-mode double mount from scoring twice.
+    if (ats || autoScored.current) return
+    autoScored.current = true
+    void score()
+  })
+
+  const total = ats ? ats.matched.length + ats.missing.length : 0
+  const workable = byImportance(ats?.missing.filter((m) => m.inProfile) ?? [])
+  const gaps = byImportance(ats?.missing.filter((m) => !m.inProfile) ?? [])
+  const band = ats && ATS_BANDS.find((b) => ats.score >= b.min)
+  const worstGap = [...gaps].sort(
+    (a, b) => (b.points ?? 0) - (a.points ?? 0)
+  )[0]
+  const workIn = () => revise({ improve: true })
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>ATS match</CardTitle>
+        <CardDescription>
+          {ats
+            ? `${ats.matched.length} of ${total} posting keywords appear in the printed PDF.`
+            : scoring
+              ? "Scoring…"
+              : "Not scored yet."}
+        </CardDescription>
+        <CardAction>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={score}
+            disabled={scoring || busy}
+          >
+            {scoring && <Spinner data-icon="inline-start" />}
+            {ats ? "Rescore" : "Score"}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {ats && (
+        <CardContent className="flex flex-col gap-4 text-sm">
+          <div className="flex flex-col gap-1.5">
+            <p className="flex items-baseline gap-2">
+              <span className="font-mono text-4xl leading-none font-semibold tabular-nums">
+                {ats.score}
+              </span>
+              <span className="font-mono text-muted-foreground tabular-nums">
+                /100
+              </span>
+              {band && <Badge variant={band.variant}>{band.label}</Badge>}
+            </p>
+            {ats.ceiling !== undefined && (
+              <p className="text-pretty text-muted-foreground">
+                {ats.ceiling > ats.score
+                  ? `You can reach ${ats.ceiling} with what your profile already shows.`
+                  : "This is the best your profile supports for this posting."}
+                {worstGap?.points && worstGap.importance === "must"
+                  ? ` The biggest drag is ${worstGap.term}, a must-have you don't have (${Math.round(worstGap.points)} points).`
+                  : ""}
+              </p>
+            )}
+          </div>
+          {workable.length > 0 && (
+            <Button
+              variant="signal"
+              size="sm"
+              className="w-full"
+              disabled={busy}
+              onClick={workIn}
+            >
+              {busy ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <SparklesIcon data-icon="inline-start" />
+              )}
+              {busy
+                ? "Improving, up to a couple of minutes…"
+                : `Improve toward ${ats.ceiling ?? "the best score"}: all ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} at once`}
+            </Button>
+          )}
+          {workable.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">In your profile, not on this resume</p>
+              <div className="flex flex-wrap gap-1.5">
+                {workable.map((m) => (
+                  <Badge
+                    key={m.term}
+                    variant="outline"
+                    title={m.quote && `Posting: “${m.quote}”`}
+                  >
+                    {m.term}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+          {gaps.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">
+                Not in your profile{" "}
+                <span className="font-normal text-muted-foreground">
+                  (gaps it will not invent)
+                </span>
+              </p>
+              <ul className="flex flex-col gap-2">
+                {gaps.map((m) => (
+                  <li key={m.term} className="flex flex-col gap-0.5">
+                    <span className="flex items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className="text-muted-foreground"
+                      >
+                        {m.term}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {m.importance === "must" ? "must-have" : "nice-to-have"}
+                      </span>
+                    </span>
+                    {m.quote && (
+                      <span className="text-xs text-pretty text-muted-foreground">
+                        Posting: &ldquo;{m.quote}&rdquo;
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {ats.matched.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">Matched</p>
+              <div className="flex flex-wrap gap-1.5">
+                {ats.matched.map((m) => (
+                  <Badge
+                    key={m.term}
+                    variant="secondary"
+                    className="text-muted-foreground"
+                    title={m.quote && `Posting: “${m.quote}”`}
+                  >
+                    {m.term}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+          <ul className="flex flex-col gap-2">
+            {ats.checks.map((c) => (
+              <li key={c.id} className="flex gap-2">
+                {c.ok ? (
+                  <CheckIcon
+                    className="mt-0.5 size-4 shrink-0 text-signal-ink"
+                    aria-label="Passed"
+                  />
+                ) : (
+                  <XIcon
+                    className="mt-0.5 size-4 shrink-0 text-destructive"
+                    aria-label="Failed"
+                  />
+                )}
+                <span className="flex flex-col">
+                  <span>{c.label}</span>
+                  <span className="text-xs text-pretty text-muted-foreground">
+                    {c.detail}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-pretty text-muted-foreground">
+            Real ATS systems differ. This counts the posting&apos;s keywords in
+            the PDF&apos;s text, the way keyword-matching ATS tools do.
+          </p>
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+function ResumeEdit({
+  version,
+}: {
+  version: NonNullable<Application["resumeVersions"]>[number]
+}) {
+  return (
+    <li className="flex flex-col gap-1.5">
+      <p className="self-end rounded-lg bg-muted px-3 py-1.5 text-pretty">
+        {version.instruction}
+      </p>
+      {version.note && (
+        <p className="border-l-2 border-signal-ink/60 pl-3 text-pretty text-muted-foreground">
+          {version.note}
+        </p>
+      )}
+    </li>
+  )
+}
+
+const noSubscription = () => () => {}
+
+function readDraft(key: string) {
+  try {
+    return localStorage.getItem(key) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function writeDraft(key: string, text: string) {
+  try {
+    if (text) localStorage.setItem(key, text)
+    else localStorage.removeItem(key)
+  } catch {}
+}
+
+function ResumeEditCard({
+  application,
+  revise,
+  busy,
+}: {
+  application: Application
+  revise: Revise
+  busy: boolean
+}) {
+  const draftKey = `provenfit:resume-instruction:${application.id}`
+  // A reload must not cost an instruction you have typed but not sent. The server renders no draft and the
+  // browser then reads it, so the box and its button agree after hydration.
+  const saved = useSyncExternalStore(
+    noSubscription,
+    () => readDraft(draftKey),
+    () => ""
+  )
+  const [typed, setTyped] = useState<string | null>(null)
+  const instruction = typed ?? saved
+  const versions = application.resumeVersions ?? []
+  const last = versions.at(-1)
+  const earlier = versions.slice(0, -1)
+
+  function setInstruction(next: string) {
+    setTyped(next)
+    writeDraft(draftKey, next)
+  }
+
+  async function send(method: "POST" | "DELETE") {
+    if (method === "DELETE") return void (await revise(null))
+    // Cleared before the request, so an edit that finishes after you leave is not offered again on return.
+    writeDraft(draftKey, "")
+    if (await revise(instruction)) setInstruction("")
+    else writeDraft(draftKey, instruction)
+  }
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <SparklesIcon className="size-4 text-muted-foreground" />
+          Ask AI to change it
+        </CardTitle>
+        <CardDescription>
+          Edits use only facts from your profile and are claim-checked.
+        </CardDescription>
+        {last && (
+          <CardAction>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => send("DELETE")}
+              disabled={busy}
+              title={`Undo “${last.instruction}”`}
+            >
+              <Undo2Icon data-icon="inline-start" />
+              Undo
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {earlier.length > 0 && (
+          <Collapsible className="group/history">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 text-left text-sm text-muted-foreground">
+              <ChevronDownIcon className="size-4 -rotate-90 transition-transform duration-150 group-data-open/history:rotate-0" />
+              {earlier.length} earlier {earlier.length === 1 ? "edit" : "edits"}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ol className="flex flex-col gap-3 pt-3 text-sm">
+                {earlier.map((v) => (
+                  <ResumeEdit key={v.editedAt} version={v} />
+                ))}
+              </ol>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+        {last && (
+          <ol className="text-sm">
+            <ResumeEdit version={last} />
+          </ol>
+        )}
+        <Textarea
+          aria-label="What to change"
+          rows={3}
+          placeholder="Emphasize accessibility"
+          value={instruction}
+          disabled={busy}
+          onChange={(e) => setInstruction(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault()
+              if (instruction.trim().length >= 3) void send("POST")
+            }
+          }}
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {RESUME_SUGGESTIONS.map((s) => (
+            <Button
+              key={s}
+              size="xs"
+              variant="secondary"
+              className="h-auto max-w-full py-1 text-left whitespace-normal"
+              disabled={busy}
+              onClick={() => setInstruction(s)}
+            >
+              {s}
+            </Button>
+          ))}
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <Kbd className="hidden md:inline-flex">Ctrl ↵</Kbd>
+          <Button
+            size="sm"
+            variant="signal"
+            onClick={() => send("POST")}
+            disabled={busy || instruction.trim().length < 3}
+          >
+            {busy && <Spinner data-icon="inline-start" />}
+            Revise resume
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+/**
+ * Plain text for forms and plain-text email, and HTML with real paragraphs, so a paste into Gmail or Docs keeps
+ * the spacing. The sign-off and the name sit on separate lines with no gap, as on the PDF.
+ */
+async function copyLetter(
+  letter: Application["docs"]["coverLetter"],
+  name: string
+) {
+  const blocks = [
+    letter.greeting,
+    ...letter.paragraphs.map((p) => p.text),
+    `${letter.closing}\n${name}`,
+  ]
+  const text = blocks.join("\n\n")
+  const html = blocks
+    .map((b) => `<p>${escapeHtml(b).replace(/\n/g, "<br>")}</p>`)
+    .join("")
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }),
+        "text/html": new Blob([html], { type: "text/html" }),
+      }),
+    ])
+  } catch {
+    await navigator.clipboard.writeText(text)
+  }
+}
+
+export function ApplicationView({
+  application: initial,
+  chunks,
+  name,
+}: {
+  application: Application
+  chunks: Chunk[]
+  /** The writer leaves the name out of the sign-off, because the PDF prints it on its own line. */
+  name: string
+}) {
+  const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks])
+  const [application, setApplication] = useState(initial)
+  const [draft, setDraft] = useState<{
+    greeting: string
+    paragraphs: string[]
+    closing: string
+  } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [revising, setRevising] = useState(false)
+  // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
+  const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
+  const { coverLetter, keywordsCovered } = application.docs
+
+  function startEditing() {
+    setDraft({
+      greeting: coverLetter.greeting,
+      paragraphs: coverLetter.paragraphs.map((p) => p.text),
+      closing: coverLetter.closing,
+    })
+  }
+
+  const revise: Revise = async (edit) => {
+    setRevising(true)
+    try {
+      const response = await fetch(
+        `/api/applications/${application.id}/revise`,
+        edit === null
+          ? { method: "DELETE" }
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(
+                typeof edit === "string" ? { instruction: edit } : edit
+              ),
+            }
+      )
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      setApplication(data)
+      return true
+    } catch (error) {
+      toast.add({
+        title:
+          edit === null
+            ? "Could not undo the edit"
+            : typeof edit === "string"
+              ? "Could not revise the resume"
+              : "Could not improve the score",
+        description: (error as Error).message,
+        type: "error",
+      })
+      return false
+    } finally {
+      setRevising(false)
+    }
+  }
+
+  async function save() {
+    if (!draft) return
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/applications/${application.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          coverLetter: {
+            ...draft,
+            paragraphs: draft.paragraphs.filter((p) => p.trim()),
+          },
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      setApplication(data)
+      setDraft(null)
+      toast.add({
+        title: "Letter saved",
+        description: "The PDF now uses your version.",
+        type: "success",
+      })
+    } catch (error) {
+      toast.add({
+        title: "Could not save the letter",
+        description: (error as Error).message,
+        type: "error",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Tabs defaultValue="letter" className="gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList>
+          <TabsTrigger value="letter">Cover letter</TabsTrigger>
+          <TabsTrigger value="resume">Tailored resume</TabsTrigger>
+        </TabsList>
+        <ApplicationStatusSelect
+          id={application.id}
+          initial={application.status ?? "draft"}
+        />
+      </div>
+      <TabsContent value="letter">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="min-w-0 lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Cover letter</CardTitle>
+              <CardDescription>
+                {draft
+                  ? "Your edits replace the model's text in the PDF. Citations stay with each paragraph's position."
+                  : application.editedAt
+                    ? `Edited by you on ${formatDate(application.editedAt)}.`
+                    : "Each paragraph lists the profile chunks it was written from."}
+              </CardDescription>
+              {!draft && (
+                <CardAction className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await copyLetter(coverLetter, name)
+                        setCopied(true)
+                        setTimeout(() => setCopied(false), 2000)
+                      } catch (error) {
+                        toast.add({
+                          title: "Could not copy the letter",
+                          description: (error as Error).message,
+                          type: "error",
+                        })
+                      }
+                    }}
+                  >
+                    {copied ? (
+                      <CheckIcon data-icon="inline-start" />
+                    ) : (
+                      <CopyIcon data-icon="inline-start" />
+                    )}
+                    {copied ? "Copied" : "Copy"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={startEditing}>
+                    <PencilLineIcon data-icon="inline-start" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    nativeButton={false}
+                    render={
+                      <a
+                        href={`/api/applications/${application.id}/cover-letter.pdf?download&v=${application.editedAt ?? ""}`}
+                      />
+                    }
+                  >
+                    <DownloadIcon data-icon="inline-start" />
+                    PDF
+                  </Button>
+                </CardAction>
+              )}
+            </CardHeader>
+            {draft ? (
+              <>
+                <CardContent className="pb-20">
+                  <FieldGroup
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                        e.preventDefault()
+                        void save()
+                      }
+                    }}
+                  >
+                    <Field>
+                      <FieldLabel htmlFor="greeting">Greeting</FieldLabel>
+                      <Input
+                        id="greeting"
+                        value={draft.greeting}
+                        onChange={(e) =>
+                          setDraft({ ...draft, greeting: e.target.value })
+                        }
+                      />
+                    </Field>
+                    {draft.paragraphs.map((text, i) => (
+                      <Field key={i}>
+                        <FieldLabel htmlFor={`paragraph-${i}`}>
+                          Paragraph {i + 1}
+                        </FieldLabel>
+                        <Textarea
+                          id={`paragraph-${i}`}
+                          rows={5}
+                          value={text}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              paragraphs: draft.paragraphs.map((p, k) =>
+                                k === i ? e.target.value : p
+                              ),
+                            })
+                          }
+                        />
+                      </Field>
+                    ))}
+                    <Field>
+                      <FieldLabel htmlFor="closing">Sign-off</FieldLabel>
+                      <Input
+                        id="closing"
+                        value={draft.closing}
+                        onChange={(e) =>
+                          setDraft({ ...draft, closing: e.target.value })
+                        }
+                      />
+                    </Field>
+                  </FieldGroup>
+                </CardContent>
+                <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border border-signal-ink/40 bg-background/95 py-2.5 pr-2.5 pl-4 shadow-[0_8px_24px_-8px_oklch(0_0_0/0.25)] backdrop-blur">
+                  <p className="flex min-w-0 items-center gap-2 text-sm">
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full bg-signal-ink"
+                    />
+                    <span className="truncate">Editing the letter</span>
+                    <Kbd className="hidden md:inline-flex">Ctrl ↵</Kbd>
+                  </p>
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      variant="ghost"
+                      size="lg"
+                      onClick={() => setDraft(null)}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="signal"
+                      size="lg"
+                      onClick={save}
+                      disabled={saving}
+                    >
+                      {saving && <Spinner data-icon="inline-start" />}
+                      Save letter
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <CardContent className="flex flex-col gap-5 text-sm leading-relaxed">
+                <p>{coverLetter.greeting}</p>
+                {coverLetter.paragraphs.map((p, i) => (
+                  <div key={i} className="flex flex-col gap-2">
+                    <p className="text-pretty">{p.text}</p>
+                    {p.citations.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {p.citations.map((id) => (
+                          <ChunkChip key={id} id={id} chunks={byId} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <p>
+                  {coverLetter.closing}
+                  <br />
+                  {name}
+                </p>
+              </CardContent>
+            )}
+          </Card>
+          <div className="flex min-w-0 flex-col gap-6">
+            <ClaimCheckCard
+              application={application}
+              onChecked={setApplication}
+            />
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Posting keywords addressed</CardTitle>
+                <CardDescription>
+                  Terms from the posting the documents speak to.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-1.5">
+                {keywordsCovered.map((k) => (
+                  <Badge key={k} variant="secondary">
+                    {k}
+                  </Badge>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </TabsContent>
+      <TabsContent value="resume">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="min-w-0 overflow-hidden p-0 lg:col-span-2">
+            <iframe
+              title="Tailored resume"
+              src={`/api/applications/${application.id}/resume.pdf?v=${resumeVersion}`}
+              className="h-[80svh] w-full bg-muted"
+            />
+          </Card>
+          <div className="flex min-w-0 flex-col gap-6">
+            <AtsCard
+              application={application}
+              onScored={setApplication}
+              revise={revise}
+              busy={revising}
+            />
+            <ResumeEditCard
+              application={application}
+              revise={revise}
+              busy={revising}
+            />
+            <ClaimCheckCard
+              application={application}
+              onChecked={setApplication}
+            />
+          </div>
+        </div>
+      </TabsContent>
+    </Tabs>
+  )
+}

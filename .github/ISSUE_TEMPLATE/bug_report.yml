@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Provenfit does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `docker compose logs app --tail 100`, or the dev server output. Remove anything personal first.
+      render: text
+  - type: input
+    id: provider
+    attributes:
+      label: AI provider and models
+      placeholder: anthropic, default models
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How you run it
+      options:
+        - Docker Compose
+        - npm run dev
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system

@@ -1,0 +1,42 @@
+name: provenfit
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: provenfit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-provenfit}
+      POSTGRES_DB: provenfit
+    # Published on 127.0.0.1 only, for `npm run dev` outside Docker. 5432 is often taken by a local Postgres.
+    ports:
+      - "127.0.0.1:${DB_PORT:-7587}:5432"
+    volumes:
+      - provenfit-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provenfit -d provenfit"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: provenfit:local
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://provenfit:${POSTGRES_PASSWORD:-provenfit}@db:5432/provenfit
+      TZ: ${TZ:-UTC}
+      PROVENFIT_URL: http://localhost:${PROVENFIT_PORT:-7586}
+    # Provenfit has no accounts, so it listens on this machine only. Change the address only behind your own auth.
+    ports:
+      - "127.0.0.1:${PROVENFIT_PORT:-7586}:7586"
+    volumes:
+      - provenfit-models:/app/.cache
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  provenfit-db:
+  provenfit-models:

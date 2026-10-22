@@ -1,0 +1,30 @@
+# Third-party notices
+
+Provenfit's own code is under the [MIT license](LICENSE). It builds on the work below, which keeps its own license. The Docker image bundles the npm packages and the embedding model, so these notices travel with it.
+
+## Software
+
+| Component | License | Notes |
+| --- | --- | --- |
+| npm dependencies | Mostly MIT, Apache-2.0, ISC, and BSD | `package-lock.json` lists every package with its license. Run `npm ls --omit=dev` to see the tree. |
+| [libvips](https://github.com/libvips/libvips), through [sharp](https://sharp.pixelplumbing.com/) | LGPL-3.0-or-later | Shipped unmodified as a separate shared library in the `@img/sharp-libvips-*` packages, which Next.js and the embedding library pull in for image handling. Its source is at the link. |
+| [PostgreSQL](https://www.postgresql.org/) and [pgvector](https://github.com/pgvector/pgvector) | PostgreSQL License | Run from the `pgvector/pgvector` Docker image. Not modified. |
+| [Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react) | MIT | |
+| [shadcn/ui](https://github.com/shadcn-ui/ui) components in `components/ui/` and [AI Elements](https://github.com/vercel/ai-elements) in `components/ai-elements/` | MIT | Copied into this repository and edited. |
+| [Lucide](https://github.com/lucide-icons/lucide) icons | ISC | |
+
+## Model
+
+| Component | License | Notes |
+| --- | --- | --- |
+| [nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) | Apache-2.0 | Downloaded from Hugging Face on first start, not stored in this repository. Runs locally for embeddings. |
+
+## Fonts
+
+Archivo, JetBrains Mono, Newsreader, and IBM Plex Mono are under the [SIL Open Font License 1.1](https://openfontlicense.org/). They load through `next/font` at build time.
+
+## Job boards and AI providers
+
+Postings come from the public APIs of [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), and [Arbeitnow](https://www.arbeitnow.com). Each asks that a posting link back to it, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
+
+Calls to Anthropic, OpenAI, Google, or any other AI provider you configure are covered by your own agreement with that provider.

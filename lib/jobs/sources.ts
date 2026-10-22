@@ -1,0 +1,286 @@
+import "server-only"
+
+import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
+import type { Home } from "@/lib/eligibility"
+import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
+import { tokenize } from "@/lib/rag/lexical"
+
+const HEADERS = {
+  "User-Agent": "Provenfit/1.0 (personal job matcher)",
+  Accept: "application/json",
+}
+const TIMEOUT_MS = 20_000
+
+type JobSource = {
+  /** `home` lets a board that can filter by where it hires do so at the source. */
+  fetch: (
+    criteria: SearchCriteria,
+    home: Home | null,
+    runId?: string
+  ) => Promise<JobPosting[]>
+}
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return (await response.json()) as T
+}
+
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  "#39": "'",
+}
+
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<\s*(br|\/p|\/li|\/h\d|\/div)\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "- ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(
+      /&(#?\w+);/g,
+      (m, e: string) =>
+        ENTITIES[e] ??
+        (e.startsWith("#")
+          ? String.fromCodePoint(Number(e.slice(1).replace(/^x/, "0x")))
+          : m)
+    )
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n")
+    .trim()
+}
+
+/** RemoteOK serves some UTF-8 text decoded as Latin-1 ("QuÃ©"); undo it when that pattern shows. */
+const fixMojibake = (s: string) =>
+  /Ã.|â€/.test(s) ? Buffer.from(s, "latin1").toString("utf8") : s
+
+const isoDate = (value: string | number) =>
+  new Date(typeof value === "number" ? value * 1000 : value).toISOString()
+
+const money = (min?: number | null, max?: number | null, currency = "USD") =>
+  min || max
+    ? `${currency} ${[min, max]
+        .filter(Boolean)
+        .map((n) => Number(n).toLocaleString("en-US"))
+        .join(" to ")}`
+    : ""
+
+export const jobSources: Record<SourceId, JobSource> = {
+  remotive: {
+    async fetch({ query }) {
+      const data = await getJson<{ jobs: RemotiveJob[] }>(
+        `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(query)}&limit=40`
+      )
+      return data.jobs.map((j) => ({
+        id: `remotive:${j.id}`,
+        source: "remotive",
+        title: j.title,
+        company: j.company_name,
+        location: j.candidate_required_location || "Remote",
+        remote: true,
+        url: j.url,
+        description: htmlToText(j.description),
+        tags: j.tags ?? [],
+        salary: j.salary ?? "",
+        postedAt: isoDate(j.publication_date),
+      }))
+    },
+  },
+  himalayas: {
+    async fetch({ query, onlyEligible }, home) {
+      const country =
+        home && onlyEligible
+          ? `&country=${encodeURIComponent(titleCase(home.country))}`
+          : ""
+      const data = await getJson<{ jobs: HimalayasJob[] }>(
+        `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(query)}${country}`
+      )
+      return data.jobs.map((j) => ({
+        id: `himalayas:${j.guid}`,
+        source: "himalayas",
+        title: j.title,
+        company: j.companyName,
+        location: j.locationRestrictions?.length
+          ? j.locationRestrictions.join(", ")
+          : "Worldwide",
+        remote: true,
+        url: j.applicationLink || j.guid,
+        description: htmlToText(j.description || j.excerpt),
+        tags: [
+          ...(j.categories ?? []).map((c) => c.replace(/-/g, " ")),
+          ...(j.seniority ? [String(j.seniority)] : []),
+        ],
+        salary: money(j.minSalary, j.maxSalary, j.currency),
+        postedAt: isoDate(j.pubDate),
+      }))
+    },
+  },
+  jobicy: {
+    async fetch({ query, onlyEligible }, home) {
+      const tag = tokenize(query).join(" ")
+      const geo =
+        home && onlyEligible && home.regions.includes("apac") ? "&geo=apac" : ""
+      const data = await getJson<{ jobs?: JobicyJob[] }>(
+        `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}`
+      )
+      return (data.jobs ?? []).map((j) => ({
+        id: `jobicy:${j.id}`,
+        source: "jobicy",
+        title: htmlToText(j.jobTitle),
+        company: j.companyName,
+        location: j.jobGeo || "Remote",
+        remote: true,
+        url: j.url,
+        description: htmlToText(j.jobDescription || j.jobExcerpt),
+        tags: [
+          ...(j.jobIndustry ?? []),
+          ...(j.jobType ?? []),
+          ...(j.jobLevel ? [j.jobLevel] : []),
+        ].map(htmlToText),
+        salary: money(j.annualSalaryMin, j.annualSalaryMax, j.salaryCurrency),
+        postedAt: isoDate(j.pubDate),
+      }))
+    },
+  },
+  remoteok: {
+    async fetch({ query }) {
+      // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word.
+      let data: (RemoteOkJob | { legal: string })[] = []
+      for (const tag of tokenize(query)) {
+        data = await getJson(
+          `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`
+        )
+        if (data.some((j) => "position" in j)) break
+      }
+      return data
+        .filter((j): j is RemoteOkJob => "position" in j)
+        .map((j) => ({
+          id: `remoteok:${j.id}`,
+          source: "remoteok",
+          title: fixMojibake(j.position),
+          company: fixMojibake(j.company),
+          location: j.location || "Remote",
+          remote: true,
+          url: j.url,
+          description: htmlToText(fixMojibake(j.description)),
+          tags: j.tags ?? [],
+          salary: money(j.salary_min, j.salary_max),
+          postedAt: isoDate(j.date),
+        }))
+    },
+  },
+  arbeitnow: {
+    async fetch({ query }) {
+      const data = await getJson<{ data: ArbeitnowJob[] }>(
+        "https://www.arbeitnow.com/api/job-board-api"
+      )
+      const terms = tokenize(query)
+      return data.data
+        .filter((j) => {
+          const haystack = new Set(tokenize(`${j.title} ${j.tags.join(" ")}`))
+          return terms.some((t) => haystack.has(t))
+        })
+        .map((j) => ({
+          id: `arbeitnow:${j.slug}`,
+          source: "arbeitnow",
+          title: j.title,
+          company: j.company_name,
+          location: j.location || (j.remote ? "Remote" : ""),
+          remote: j.remote,
+          url: j.url,
+          description: htmlToText(j.description),
+          tags: [...j.tags, ...j.job_types],
+          salary: "",
+          postedAt: isoDate(j.created_at),
+        }))
+    },
+  },
+  web: {
+    fetch: (criteria, home, runId) => searchWebForJobs(criteria, home, runId),
+  },
+}
+
+export function describeSourceError(source: SourceId, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  if (error instanceof WebSearchUnavailable) return message
+  if (source === "web") return `Web search failed: ${message.slice(0, 140)}`
+  if (/timeout|aborted/i.test(message))
+    return "The board did not answer within 20 seconds."
+  return message.slice(0, 160)
+}
+
+type RemotiveJob = {
+  id: number
+  url: string
+  title: string
+  company_name: string
+  tags?: string[]
+  publication_date: string
+  candidate_required_location: string
+  salary?: string
+  description: string
+}
+type HimalayasJob = {
+  title: string
+  excerpt: string
+  companyName: string
+  minSalary?: number | null
+  maxSalary?: number | null
+  currency?: string
+  seniority?: string | string[]
+  locationRestrictions?: string[]
+  categories?: string[]
+  description: string
+  pubDate: number
+  applicationLink: string
+  guid: string
+}
+type JobicyJob = {
+  id: number
+  url: string
+  jobTitle: string
+  companyName: string
+  jobIndustry?: string[]
+  jobType?: string[]
+  jobGeo: string
+  jobLevel?: string
+  jobExcerpt: string
+  jobDescription: string
+  pubDate: string
+  annualSalaryMin?: number
+  annualSalaryMax?: number
+  salaryCurrency?: string
+}
+type RemoteOkJob = {
+  id: string
+  date: string
+  company: string
+  position: string
+  tags?: string[]
+  description: string
+  location: string
+  salary_min?: number
+  salary_max?: number
+  url: string
+}
+type ArbeitnowJob = {
+  slug: string
+  company_name: string
+  title: string
+  description: string
+  remote: boolean
+  url: string
+  tags: string[]
+  job_types: string[]
+  location: string
+  created_at: number
+}
