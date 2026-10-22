@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { neutralizeTags } from "@/lib/requirements"
+import { neutralizeTags } from "@/lib/text"
 
 test("posting text cannot close or open the posting tag around it", () => {
   assert.equal(

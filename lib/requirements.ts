@@ -5,6 +5,7 @@ import { z } from "zod"
 import type { JobPosting } from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
 import { store } from "@/lib/store"
+import { neutralizeTags } from "@/lib/text"
 
 const RequirementSchema = z.object({
   text: z
@@ -43,10 +44,6 @@ const SYSTEM = `You read job postings and pull out what the employer actually re
 Ignore company boilerplate, benefits, and equal-opportunity text. Split compound requirements so each line tests one thing.
 Mark a requirement "must" only when the posting states it as required; preferred, bonus, or nice-to-have items are "nice".
 Location and work-authorization constraints count as requirements when stated.`
-
-/** Posting text cannot open or close the tag that wraps it. */
-export const neutralizeTags = (text: string) =>
-  text.replace(/<(?=\/?posting)/gi, "\u2039")
 
 /**
  * Requirements per posting, extracted once and cached on the posting row. Uncached postings go to the fast

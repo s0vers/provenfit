@@ -13,7 +13,7 @@ import {
 } from "@/lib/jobs/public-fetch"
 import { generateJson } from "@/lib/llm"
 import type { LlmPart } from "@/lib/llm-types"
-import { decodeEntities } from "@/lib/text"
+import { decodeEntities, pageText } from "@/lib/text"
 
 export type PastedJob =
   | { kind: "link"; url: string }
@@ -23,43 +23,10 @@ export type PastedJob =
 const PAGE_LIMIT = 30_000
 const MIN_PAGE_TEXT = 300
 const BODY_LIMIT = 2_000_000
-const JSON_LD_LIMIT = 12_000
 const MAX_HOPS = 4
 
 const HIDDEN_PAGE =
   "That page did not show the posting to Provenfit. LinkedIn and some boards hide postings from scripts. Paste the posting's text instead."
-
-/**
- * Many boards embed a schema.org JobPosting as JSON-LD, which often holds the full posting when the markup does
- * not. Only JobPosting blocks are kept, each capped, so site-wide JSON-LD cannot push the posting out of the page limit.
- */
-function pageText(html: string) {
-  const jsonLd = [
-    ...html.matchAll(
-      /<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi
-    ),
-  ]
-    .map((m) => m[1].trim())
-    .filter((block) => block.includes("JobPosting"))
-    .map((block) => block.slice(0, JSON_LD_LIMIT))
-  const body = html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(
-      /<(script|style|noscript|template|svg|nav|footer)\b[\s\S]*?<\/\1>/gi,
-      " "
-    )
-    .replace(
-      /<\/?(p|div|li|ul|ol|h[1-6]|br|tr|section|article)\b[^>]*>/gi,
-      "\n"
-    )
-    .replace(/<[^>]+>/g, " ")
-  return [...jsonLd, decodeEntities(body)]
-    .join("\n")
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/\s*\n\s*/g, "\n")
-    .trim()
-    .slice(0, PAGE_LIMIT)
-}
 
 /** Reads at most BODY_LIMIT bytes, decoded with the charset the page declares, so a windows-1252 page is not garbled. */
 async function readBody(response: PublicResponse) {
@@ -95,7 +62,7 @@ const getJson = async (url: string) => {
   })
   return response.ok ? response.json() : null
 }
-const htmlToText = (html: string) => pageText(html)
+const htmlToText = (html: string) => pageText(html, PAGE_LIMIT)
 
 type Posted = { title?: string; location?: string; text: string }
 
@@ -208,7 +175,9 @@ async function readPage(url: string) {
   }
   if (response && !response.ok)
     await response.body?.cancel().catch(() => undefined)
-  const text = response?.ok ? pageText(await readBody(response)) : ""
+  const text = response?.ok
+    ? pageText(await readBody(response), PAGE_LIMIT)
+    : ""
   if (text.length < MIN_PAGE_TEXT) throw new Error(HIDDEN_PAGE)
   return text
 }

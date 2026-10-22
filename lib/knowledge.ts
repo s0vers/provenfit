@@ -29,6 +29,7 @@ import {
 } from "@/lib/rag/chunk"
 import { extractProfile } from "@/lib/rag/ingest"
 import { store } from "@/lib/store"
+import { neutralizeTags } from "@/lib/text"
 
 type FactChange =
   | { op: "upsert"; fact: Chunk; vector?: number[] }
@@ -36,11 +37,11 @@ type FactChange =
 
 /** A failure the caller caused and can read as is, with the HTTP status a route should answer with. */
 export class UserFacing extends Error {
-  constructor(
-    message: string,
-    readonly status: 400 | 404 | 409
-  ) {
+  readonly status: 400 | 404 | 409
+
+  constructor(message: string, status: 400 | 404 | 409) {
     super(message)
+    this.status = status
   }
 }
 
@@ -549,12 +550,9 @@ export function chunkTag(c: Chunk) {
   const status =
     c.status === "confirmed"
       ? ""
-      : ` status="${c.status}"${c.note ? ` note="${unforged(c.note).replace(/"/g, "'")}"` : ""}`
-  return `<chunk id="${c.id}" kind="${c.kind}"${status}>\n${unforged(c.header)}${c.context ? `\n${unforged(c.context)}` : ""}\n${unforged(c.text)}\n</chunk>`
+      : ` status="${c.status}"${c.note ? ` note="${neutralizeTags(c.note).replace(/"/g, "'")}"` : ""}`
+  return `<chunk id="${c.id}" kind="${c.kind}"${status}>\n${neutralizeTags(c.header)}${c.context ? `\n${neutralizeTags(c.context)}` : ""}\n${neutralizeTags(c.text)}\n</chunk>`
 }
-
-/** A posting title or note that contains a chunk tag must not read as one. */
-const unforged = (text: string) => text.replace(/<(?=\/?chunk)/gi, "‹")
 
 /**
  * Every fact, in the store's fixed order, so the block is byte-identical across calls and stays cached. It pays

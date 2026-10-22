@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import type { JobPosting, KnowledgeBase, RankedJob } from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
-import { neutralizeTags } from "@/lib/requirements"
+import { neutralizeTags } from "@/lib/text"
 
 const RerankSchema = z.object({
   scores: z.array(

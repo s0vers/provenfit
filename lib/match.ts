@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { checkClaims } from "@/lib/claims"
 import { claimPassages } from "@/lib/passages"
-import { escapeRegExp } from "@/lib/text"
+import { escapeRegExp, neutralizeTags } from "@/lib/text"
 import {
   GeneratedDocsSchema,
   JudgementSchema,
@@ -127,8 +127,11 @@ function requirementsBlock(evidence: Evidence) {
     .join("\n")
 }
 
-const postingBlock = (job: JobPosting) =>
-  `${job.title} at ${job.company}\nLocation: ${job.location}${job.remote ? " (remote)" : ""}\n${job.salary ? `Salary: ${job.salary}\n` : ""}\n${job.description.slice(0, 6000)}`
+/** The posting as the review and the writer read it, next to the knowledge base. It cannot forge a <chunk>. */
+export const postingBlock = (job: JobPosting) =>
+  neutralizeTags(
+    `${job.title} at ${job.company}\nLocation: ${job.location}${job.remote ? " (remote)" : ""}\n${job.salary ? `Salary: ${job.salary}\n` : ""}\n${job.description.slice(0, 6000)}`
+  )
 
 const MUST_HAVE_CAP = 55
 
