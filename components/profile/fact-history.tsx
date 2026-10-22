@@ -27,19 +27,26 @@ export function FactHistory({
   version: string
   onChanged: () => void
 }) {
-  const [events, setEvents] = useState<FactEvent[] | null>(null)
+  const [events, setEvents] = useState<FactEvent[] | null | "failed">(null)
 
   useEffect(() => {
     let live = true
     fetch("/api/knowledge/history")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((data: FactEvent[]) => live && setEvents(data))
-      .catch(() => live && setEvents([]))
+      .catch(() => live && setEvents("failed"))
     return () => {
       live = false
     }
   }, [version])
 
+  if (events === "failed") {
+    return (
+      <p className="text-sm text-destructive">
+        Could not load the history. Reload the page to try again.
+      </p>
+    )
+  }
   if (!events) {
     return (
       <div className="flex flex-col gap-2">

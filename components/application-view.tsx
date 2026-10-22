@@ -135,7 +135,7 @@ function ClaimCheckCard({
 const RESUME_SUGGESTIONS = [
   "Lead with what this posting asks for most",
   "Tighten the summary to two sentences",
-  "Open the summary with my team-lead experience",
+  "Open the summary with my most relevant experience",
   "Make the bullets more concrete with my numbers",
 ]
 
@@ -631,7 +631,7 @@ export function ApplicationView({
   }
 
   async function save() {
-    if (!draft) return
+    if (!draft || saving) return
     setSaving(true)
     try {
       const response = await fetch(`/api/applications/${application.id}`, {

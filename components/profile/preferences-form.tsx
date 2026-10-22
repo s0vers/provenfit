@@ -203,7 +203,7 @@ export function PreferencesForm({
                   id="locations"
                   value={locations}
                   onChange={(e) => setLocations(e.target.value)}
-                  placeholder="Canada, Remote"
+                  placeholder="United States, Remote"
                 />
               </Field>
               <Field>
@@ -214,7 +214,7 @@ export function PreferencesForm({
                   id="authorization"
                   value={workAuthorization}
                   onChange={(e) => setWorkAuthorization(e.target.value)}
-                  placeholder="Canadian citizen"
+                  placeholder="US citizen"
                 />
               </Field>
               <Field>
@@ -223,7 +223,7 @@ export function PreferencesForm({
                   id="salary"
                   value={salaryNote}
                   onChange={(e) => setSalaryNote(e.target.value)}
-                  placeholder="BDT 150k a month or more"
+                  placeholder="USD 120k or more"
                 />
               </Field>
             </div>

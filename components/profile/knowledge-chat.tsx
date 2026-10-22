@@ -74,6 +74,7 @@ import {
 } from "@/lib/chat-types"
 import type { Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
+import { readNdjson } from "@/lib/ndjson"
 import { cn } from "@/lib/utils"
 
 type ToolPart = Extract<ChatPart, { type: "tool" }>
@@ -87,9 +88,12 @@ const examples = [
   { label: "Ask", text: "Where have I already applied?" },
   {
     label: "Tell",
-    text: "I also built a mobile app with Expo and React Native.",
+    text: "I also built a mobile app with React Native.",
   },
-  { label: "Fix", text: "My Team Lead start date is January 2026, not 2025." },
+  {
+    label: "Fix",
+    text: "My start date at Acme is January 2026, not 2025.",
+  },
 ]
 
 const steps = [
@@ -312,6 +316,10 @@ export function KnowledgeChat({
   focusSignal,
   onChanged,
   framed = true,
+  pending,
+  setPending,
+  controller,
+  setController,
 }: {
   /** Owned by the page, so the desktop rail and the mobile drawer show one conversation. */
   messages: ChatMessage[]
@@ -328,12 +336,15 @@ export function KnowledgeChat({
   onChanged: () => void
   /** False inside a drawer, which already draws its own edge. */
   framed?: boolean
+  /** Shared by every instance, so a drawer closing mid-reply does not orphan the run. */
+  pending: boolean
+  setPending: (pending: boolean) => void
+  controller: AbortController | null
+  setController: (controller: AbortController | null) => void
 }) {
-  const [pending, setPending] = useState(false)
-  const [past, setPast] = useState<ChatConversation[] | null>(null)
+  const [past, setPast] = useState<ChatConversation[] | null | "failed">(null)
   const [searching, setSearching] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
-  const controller = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (focusSignal) textarea.current?.focus()
@@ -354,7 +365,8 @@ export function KnowledgeChat({
     ])
     onInput("")
     setPending(true)
-    controller.current = new AbortController()
+    const run = new AbortController()
+    setController(run)
     const update = (event: ChatEvent) =>
       setMessages((m) =>
         m.map((msg) =>
@@ -371,7 +383,7 @@ export function KnowledgeChat({
           message,
           conversationId: conversation?.id ?? null,
         }),
-        signal: controller.current.signal,
+        signal: run.signal,
       })
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}))
@@ -379,18 +391,10 @@ export function KnowledgeChat({
           data.error ?? `The chat failed with HTTP ${response.status}`
         )
       }
-      const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += value
-        const lines = buffer.split("\n")
-        buffer = lines.pop() ?? ""
-        for (const line of lines.filter(Boolean)) {
-          const event = JSON.parse(line) as ChatEvent
+      await readNdjson(
+        response,
+        (raw) => {
+          const event = raw as ChatEvent
           if (event.type === "conversation")
             setConversation({
               id: event.id,
@@ -399,10 +403,11 @@ export function KnowledgeChat({
             })
           update(event)
           if (event.type === "tool-result" && event.changes?.length) onChanged()
-        }
-      }
+        },
+        run.signal
+      )
     } catch (error) {
-      if (controller.current?.signal.aborted)
+      if (run.signal.aborted)
         update({
           type: "text",
           text: "\n\n_Stopped. Changes made before you stopped are kept._",
@@ -410,7 +415,7 @@ export function KnowledgeChat({
       else update({ type: "error", message: (error as Error).message })
     } finally {
       setPending(false)
-      controller.current = null
+      setController(null)
       textarea.current?.focus()
     }
   }
@@ -422,14 +427,16 @@ export function KnowledgeChat({
   }
 
   async function open(next: ChatConversation) {
-    const response = await fetch(`/api/chat?id=${encodeURIComponent(next.id)}`)
-    if (!response.ok)
-      return toast.add({
-        title: "Could not open that conversation",
-        type: "error",
-      })
-    setMessages(await response.json())
-    setConversation(next)
+    try {
+      const response = await fetch(
+        `/api/chat?id=${encodeURIComponent(next.id)}`
+      )
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setMessages(await response.json())
+      setConversation(next)
+    } catch {
+      toast.add({ title: "Could not open that conversation", type: "error" })
+    }
   }
 
   async function remove() {
@@ -438,15 +445,18 @@ export function KnowledgeChat({
       !window.confirm("Delete this conversation? Your facts stay as they are.")
     )
       return
-    const response = await fetch(
-      `/api/chat?id=${encodeURIComponent(conversation.id)}`,
-      { method: "DELETE" }
-    )
-    if (!response.ok)
+    try {
+      const response = await fetch(
+        `/api/chat?id=${encodeURIComponent(conversation.id)}`,
+        { method: "DELETE" }
+      )
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    } catch {
       return toast.add({
         title: "Could not delete the conversation",
         type: "error",
       })
+    }
     startNew()
   }
 
@@ -522,9 +532,9 @@ export function KnowledgeChat({
             onOpenChange={(isOpen) => {
               if (!isOpen) return
               fetch("/api/chat/conversations")
-                .then((r) => r.json())
+                .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
                 .then(setPast)
-                .catch(() => setPast([]))
+                .catch(() => setPast("failed"))
             }}
           >
             <DropdownMenuTrigger
@@ -545,6 +555,10 @@ export function KnowledgeChat({
                 {past === null ? (
                   <p className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
                     <Spinner /> Loading
+                  </p>
+                ) : past === "failed" ? (
+                  <p className="px-2 py-1.5 text-sm text-destructive">
+                    Could not load past conversations.
                   </p>
                 ) : past.length === 0 ? (
                   <p className="px-2 py-1.5 text-sm text-muted-foreground">
@@ -744,7 +758,7 @@ export function KnowledgeChat({
                     variant="outline"
                     size="icon-sm"
                     className="ml-auto size-8 rounded-xl"
-                    onClick={() => controller.current?.abort()}
+                    onClick={() => controller?.abort()}
                     aria-label="Stop"
                   >
                     <SquareIcon className="size-3 fill-current" />

@@ -23,6 +23,7 @@ export function ChunkChip({
         render={
           <Badge
             variant="outline"
+            render={<button type="button" />}
             className="cursor-help gap-1.5 font-mono before:size-1.5 before:rounded-full before:bg-signal-ink before:content-['']"
           />
         }

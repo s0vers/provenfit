@@ -45,6 +45,8 @@ export function ProfilePage({
     null
   )
   const [draft, setDraft] = useState("")
+  const [pending, setPending] = useState(false)
+  const [controller, setController] = useState<AbortController | null>(null)
   const [focusSignal, setFocusSignal] = useState(0)
   const [drawer, setDrawer] = useState(false)
   const [sheet, setSheet] = useState<"sources" | "preferences" | null>(
@@ -63,7 +65,8 @@ export function ProfilePage({
 
   function discuss(fact: Chunk) {
     setDraft(`About “${fact.title}”: `)
-    setDrawer(true)
+    // The docked chat is on screen from xl up; the drawer only exists below that width.
+    if (!window.matchMedia("(min-width: 80rem)").matches) setDrawer(true)
     setFocusSignal((n) => n + 1)
   }
 
@@ -79,6 +82,10 @@ export function ProfilePage({
     onInput: setDraft,
     focusSignal,
     onChanged: refresh,
+    pending,
+    setPending,
+    controller,
+    setController,
   }
   const review = kb?.chunks.filter((c) => c.status !== "confirmed").length ?? 0
 

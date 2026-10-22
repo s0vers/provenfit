@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/collapsible"
 import type { Chunk, ChunkKind } from "@/lib/domain"
 import { projectParts, statusLabels } from "@/lib/format"
+import { linkHref } from "@/lib/links"
 import { factId } from "@/lib/rag/chunk"
 import { cn } from "@/lib/utils"
 import type { KnowledgeBaseView } from "@/lib/views"
@@ -261,36 +262,39 @@ export function ProfileDocument({
       {projects.length > 0 && (
         <Section title="Projects">
           <ul className="flex flex-col gap-6">
-            {projects.map(({ project, fact }) => (
-              <li key={project.name}>
-                <Entry fact={fact} actions={actions}>
-                  <h3 className="flex items-center gap-1.5 font-semibold">
-                    {project.url ? (
-                      <a
-                        href={project.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline"
-                      >
-                        {project.name}
-                        <ExternalLinkIcon
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden
-                        />
-                      </a>
-                    ) : (
-                      project.name
+            {projects.map(({ project, fact }) => {
+              const href = project.url ? linkHref(project.url) : null
+              return (
+                <li key={project.name}>
+                  <Entry fact={fact} actions={actions}>
+                    <h3 className="flex items-center gap-1.5 font-semibold">
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline"
+                        >
+                          {project.name}
+                          <ExternalLinkIcon
+                            className="size-3.5 text-muted-foreground"
+                            aria-hidden
+                          />
+                        </a>
+                      ) : (
+                        project.name
+                      )}
+                    </h3>
+                    {project.tech.length > 0 && (
+                      <p className="mt-0.5 font-mono text-xs leading-relaxed text-muted-foreground">
+                        {project.tech.join(" · ")}
+                      </p>
                     )}
-                  </h3>
-                  {project.tech.length > 0 && (
-                    <p className="mt-0.5 font-mono text-xs leading-relaxed text-muted-foreground">
-                      {project.tech.join(" · ")}
-                    </p>
-                  )}
-                  <ProjectText project={project} />
-                </Entry>
-              </li>
-            ))}
+                    <ProjectText project={project} />
+                  </Entry>
+                </li>
+              )
+            })}
           </ul>
         </Section>
       )}

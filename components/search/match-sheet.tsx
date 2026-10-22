@@ -32,6 +32,7 @@ import {
   type Judgement,
   type PostingCheck,
 } from "@/lib/domain"
+import { linkHref } from "@/lib/links"
 import type { RunState } from "@/lib/run-state"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +67,7 @@ export function MatchSheet({
   const [checks, setChecks] = useState<Record<string, PostingCheck>>({})
   const jobId = job?.id
   const closed = jobId ? checks[jobId]?.status === "closed" : false
+  const postingHref = job ? linkHref(job.url) : null
   useEffect(() => {
     if (!jobId || checks[jobId]) return
     void fetch("/api/postings/check", {
@@ -284,14 +286,18 @@ export function MatchSheet({
                   This posting has closed.
                 </p>
               )}
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<a href={job.url} target="_blank" rel="noreferrer" />}
-              >
-                <ExternalLinkIcon data-icon="inline-start" />
-                {closed ? "Posting (closed)" : "Open posting"}
-              </Button>
+              {postingHref && (
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <a href={postingHref} target="_blank" rel="noreferrer" />
+                  }
+                >
+                  <ExternalLinkIcon data-icon="inline-start" />
+                  {closed ? "Posting (closed)" : "Open posting"}
+                </Button>
+              )}
               {applicationId ? (
                 <Button
                   nativeButton={false}

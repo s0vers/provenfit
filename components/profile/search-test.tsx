@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { SearchIcon } from "lucide-react"
 
 import { Suggestion } from "@/components/ai-elements/suggestion"
@@ -46,9 +46,13 @@ export function SearchTest({ facts }: { facts: Chunk[] }) {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const byId = new Map(facts.map((c) => [c.id, c]))
+  const inflight = useRef<AbortController | null>(null)
 
   async function search(q: string, m: Mode = mode) {
     if (q.trim().length < 2) return
+    inflight.current?.abort()
+    const controller = new AbortController()
+    inflight.current = controller
     setQuery(q)
     setPending(true)
     setError(null)
@@ -57,14 +61,16 @@ export function SearchTest({ facts }: { facts: Chunk[] }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: q, mode: m }),
+        signal: controller.signal,
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error)
       setResult({ ...data, query: q })
     } catch (e) {
+      if (controller.signal.aborted) return
       setError((e as Error).message)
     } finally {
-      setPending(false)
+      if (inflight.current === controller) setPending(false)
     }
   }
 

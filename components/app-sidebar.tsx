@@ -80,7 +80,7 @@ export function AppSidebar() {
       <SidebarFooter>
         <p className="px-2 pb-1 text-xs text-pretty text-muted-foreground group-data-[collapsible=icon]:hidden">
           Grounded in your resume with hybrid retrieval over Postgres and
-          pgvector. Your data stays on this machine.
+          pgvector. Your data is stored on this machine.
         </p>
       </SidebarFooter>
       <SidebarRail />

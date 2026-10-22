@@ -32,25 +32,27 @@ import { formatDate, sourceLabel, statusLabels } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 async function send(url: string, init: RequestInit) {
-  const response = await fetch(url, init)
-  if (response.ok) return true
-  const data = await response.json().catch(() => ({}))
-  toast.add({
-    title: "That did not work",
-    description: data.error ?? `HTTP ${response.status}`,
-    type: "error",
-  })
+  let description: string
+  try {
+    const response = await fetch(url, init)
+    if (response.ok) return true
+    const data = await response.json().catch(() => ({}))
+    description = data.error ?? `HTTP ${response.status}`
+  } catch (error) {
+    description = (error as Error).message
+  }
+  toast.add({ title: "That did not work", description, type: "error" })
   return false
 }
 
-export const setStatus = (id: string, status: "confirmed" | "retired") =>
+const setStatus = (id: string, status: "confirmed" | "retired") =>
   send(`/api/knowledge/facts/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   })
 
-export const undo = (eventId: number) =>
+const undo = (eventId: number) =>
   send(`/api/knowledge/events/${eventId}/revert`, { method: "POST" })
 
 const actions: Record<

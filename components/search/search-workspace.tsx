@@ -18,6 +18,7 @@ import {
   type Run,
   type SearchCriteria,
 } from "@/lib/domain"
+import { readNdjson } from "@/lib/ndjson"
 import {
   idleState,
   orderedJobs,
@@ -60,15 +61,24 @@ export function SearchWorkspace({
   const router = useRouter()
   const [dailyOn, setDailyOn] = useState(daily?.enabled ?? false)
 
+  const unmount = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    unmount.current = controller
+    return () => controller.abort()
+  }, [])
+
   async function saveDaily(enabled: boolean, criteria: SearchCriteria) {
     const previous = dailyOn
     setDailyOn(enabled)
-    const response = await fetch("/api/daily-search", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled, criteria }),
-    })
-    if (!response.ok) {
+    try {
+      const response = await fetch("/api/daily-search", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled, criteria }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    } catch {
       setDailyOn(previous)
       return toast.add({
         title: "Could not save the daily search",
@@ -83,7 +93,8 @@ export function SearchWorkspace({
           : "Nothing runs on its own now.",
         type: "success",
       })
-    router.refresh()
+    // A refresh remounts the workspace and freezes a live run; the next idle refresh picks the change up.
+    if (state.status !== "running") router.refresh()
   }
 
   const defaults: SearchCriteria = initialRun
@@ -110,9 +121,12 @@ export function SearchWorkspace({
         }
 
   async function forget() {
-    const response = await fetch("/api/memory", { method: "DELETE" })
-    if (!response.ok)
+    try {
+      const response = await fetch("/api/memory", { method: "DELETE" })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    } catch {
       return toast.add({ title: "Could not clear the memory", type: "error" })
+    }
     setRemembered(0)
     toast.add({
       title: "Seen jobs forgotten",
@@ -128,6 +142,7 @@ export function SearchWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(criteria),
+        signal: unmount.current?.signal,
       })
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}))
@@ -135,26 +150,20 @@ export function SearchWorkspace({
           data.error ?? `Search failed with HTTP ${response.status}`
         )
       }
-      const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += value
-        const lines = buffer.split("\n")
-        buffer = lines.pop() ?? ""
-        for (const line of lines.filter(Boolean)) {
-          const event = JSON.parse(line) as PipelineEvent
+      await readNdjson(
+        response,
+        (raw) => {
+          const event = raw as PipelineEvent
           dispatch(event)
           if (event.type === "run")
             window.history.replaceState(null, "", `/search?run=${event.runId}`)
           if (event.type === "application")
             toast.add({ title: "Application written", type: "success" })
-        }
-      }
+        },
+        unmount.current?.signal
+      )
     } catch (error) {
+      if (unmount.current?.signal.aborted) return
       dispatch({ type: "error", message: (error as Error).message })
     }
   }

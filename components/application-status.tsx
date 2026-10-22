@@ -33,12 +33,14 @@ export function ApplicationStatusSelect({
   async function change(next: ApplicationStatus) {
     const previous = status
     setStatus(next)
-    const response = await fetch(`/api/applications/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next }),
-    })
-    if (!response.ok) {
+    try {
+      const response = await fetch(`/api/applications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    } catch {
       setStatus(previous)
       toast.add({ title: "Could not update the status", type: "error" })
     }

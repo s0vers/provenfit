@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { PenLineIcon } from "lucide-react"
 
@@ -20,6 +20,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type { PasteEvent } from "@/lib/domain"
+import { readNdjson } from "@/lib/ndjson"
 
 type Mode = "link" | "text" | "file"
 
@@ -31,6 +32,13 @@ export function PasteJob() {
   const [file, setFile] = useState<File | null>(null)
   const [stage, setStage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Aborted on unmount so a stream still running cannot route away from the page the user moved to.
+  const unmount = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    unmount.current = controller
+    return () => controller.abort()
+  }, [])
   const running = stage !== null
   const ready =
     mode === "link"
@@ -48,10 +56,12 @@ export function PasteJob() {
     else if (file) body.append("document", file)
     setError(null)
     setStage("Sending the posting")
+    const signal = unmount.current?.signal
     try {
       const response = await fetch("/api/applications/paste", {
         method: "POST",
         body,
+        signal,
       })
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}))
@@ -59,28 +69,24 @@ export function PasteJob() {
           data.error ?? `That failed with HTTP ${response.status}`
         )
       }
-      const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += value
-        const lines = buffer.split("\n")
-        buffer = lines.pop() ?? ""
-        for (const line of lines.filter(Boolean)) {
-          const event = JSON.parse(line) as PasteEvent
+      let applicationId: string | null = null
+      await readNdjson(
+        response,
+        (raw) => {
+          const event = raw as PasteEvent
           if (event.type === "stage") setStage(event.detail)
           if (event.type === "error") throw new Error(event.message)
-          if (event.type === "done")
-            return router.push(`/applications/${event.applicationId}`)
-        }
-      }
+          if (event.type === "done") applicationId = event.applicationId
+        },
+        signal
+      )
+      if (signal?.aborted) return
+      if (applicationId) return router.push(`/applications/${applicationId}`)
       throw new Error(
         "The connection closed before the letter was written. Try again."
       )
     } catch (error) {
+      if (signal?.aborted) return
       setError((error as Error).message)
       setStage(null)
     }

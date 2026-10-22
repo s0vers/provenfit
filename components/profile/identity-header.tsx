@@ -11,6 +11,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
+import { linkHref } from "@/lib/links"
 import type { KnowledgeBaseView } from "@/lib/views"
 
 /**
@@ -39,9 +40,10 @@ export function IdentityHeader({
       label: profile.phone,
       href: `tel:${profile.phone.replace(/[^\d+]/g, "")}`,
     },
-    ...profile.links
-      .filter((l) => l.url)
-      .map((l) => ({ icon: LinkIcon, label: l.label || l.url, href: l.url })),
+    ...profile.links.flatMap((l) => {
+      const href = linkHref(l.url)
+      return href ? [{ icon: LinkIcon, label: l.label || l.url, href }] : []
+    }),
   ].filter(
     (c): c is { icon: typeof MapPinIcon; label: string; href?: string } =>
       Boolean(c)

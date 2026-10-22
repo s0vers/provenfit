@@ -10,6 +10,7 @@ import {
 
 import type { Application, Profile } from "@/lib/domain"
 import { projectParts } from "@/lib/format"
+import { linkHref } from "@/lib/links"
 import {
   clip,
   fullFit,
@@ -91,15 +92,16 @@ function Header({ profile, headline }: { profile: Profile; headline: string }) {
         {contact.map((c) => (
           <Text key={c}>{c}</Text>
         ))}
-        {profile.links.map((l) => (
-          <Link
-            key={l.url}
-            src={l.url.startsWith("http") ? l.url : `https://${l.url}`}
-            style={s.link}
-          >
-            {l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-          </Link>
-        ))}
+        {profile.links.flatMap((l) => {
+          const href = linkHref(l.url)
+          return href
+            ? [
+                <Link key={l.url} src={href} style={s.link}>
+                  {l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                </Link>,
+              ]
+            : []
+        })}
       </View>
     </View>
   )
