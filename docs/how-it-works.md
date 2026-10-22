@@ -153,7 +153,7 @@ There is no standard ATS score, because real systems differ. Provenfit counts wh
 - **Your ceiling.** Missing keywords are split into ones your career facts state, which an honest edit could add, and gaps. A fact that names a skill to deny it ("has never used Python") is a gap. The ceiling is the score with every stated keyword on the page.
 - **Improve.** One click tells the editor every keyword to keep and every one to add, puts keyword skills first so the one-page cut cannot drop them, rescores, and repeats up to three rounds, keeping the best. A round that adds unsupported claims, or whose claim check failed, never wins. The result is one version with one undo.
 
-`npm run check:matchers` checks the keyword matcher and the third-person detector against their source, with no server. "C" must not match "C++", "Go" must not match "go-to-market", a broader alias is dropped, and so on.
+`npm test` runs the unit tests in `test/` with no server. They cover the keyword matcher and the third-person detector, among others: "C" must not match "C++", "Go" must not match "go-to-market", a broader alias is dropped, and so on.
 
 ## Verify it
 
@@ -220,6 +220,7 @@ If you want it on a network, put it behind your own login, such as a reverse pro
 | `lib/ats.ts`                                                                                            | ATS keywords, the score from the printed PDF, and one-click Improve                                                   |
 | `lib/daily-search.ts`                                                                                   | When the daily search is due, and the hourly check that runs it                                                       |
 | `scripts/windows-notifications.ps1`                                                                     | The optional Windows notifier for the daily search                                                                    |
-| `scripts/verify.mjs`, `scripts/eval-*.mjs`, `scripts/check-matchers.mjs`, `scripts/check-providers.mjs` | End-to-end verification, the evals, the matcher checks, and the request each provider would be sent                   |
+| `test/`                                                                                                 | Unit tests for the pure parts of `lib/`, run by `npm test` on plain Node                                              |
+| `scripts/verify.mjs`, `scripts/eval-*.mjs`, `scripts/check-providers.mjs`                               | End-to-end verification, the evals, and the request each provider would be sent                                       |
 | `site/`                                                                                                 | The public homepage, a separate Next.js project deployed on Vercel                                                    |
 | `.audit/`                                                                                               | Eval results, the last verify report, and sample PDFs                                                                 |

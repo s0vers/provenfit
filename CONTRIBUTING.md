@@ -4,7 +4,7 @@ Thanks for helping. Provenfit is a single-user app that people run on their own 
 
 ## Set up
 
-You need Node.js 22 or newer, Docker, and a key for one AI provider (see `.env.example`).
+You need Node.js 22.18 or newer (`.nvmrc` names the version CI uses), Docker, and a key for one AI provider (see `.env.example`).
 
 ```bash
 cp .env.example .env
@@ -22,11 +22,12 @@ To test with fictional data instead of your own, upload `scripts/fixtures/sample
 ```bash
 npm run typecheck
 npm run lint
-npm run format
-npm run check:matchers
+npm run format:check
+npm test
+npm run check:providers
 ```
 
-CI runs the same checks plus a production build and a Docker build.
+`npm run format` fixes what `format:check` reports. CI runs the same checks plus a production build, and builds and starts the Docker image. The tests in `test/` run on plain Node with no server or database. Put a regression test there for every bug you fix in `lib/`.
 
 For changes to search, review, or writing, also run `npm run verify` with the dev server up. It runs the fixture resume through the whole product against live job boards and restores every table afterwards. It makes real model calls, so it costs a few cents.
 

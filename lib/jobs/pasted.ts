@@ -13,6 +13,7 @@ import {
 } from "@/lib/jobs/public-fetch"
 import { generateJson } from "@/lib/llm"
 import type { LlmPart } from "@/lib/llm-types"
+import { decodeEntities } from "@/lib/text"
 
 export type PastedJob =
   | { kind: "link"; url: string }
@@ -27,29 +28,6 @@ const MAX_HOPS = 4
 
 const HIDDEN_PAGE =
   "That page did not show the posting to Provenfit. LinkedIn and some boards hide postings from scripts. Paste the posting's text instead."
-
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-}
-
-function decodeEntities(text: string) {
-  return text.replace(
-    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
-    (match, entity: string) => {
-      if (entity[0] !== "#") return ENTITIES[entity.toLowerCase()] ?? match
-      const code =
-        entity[1] === "x" || entity[1] === "X"
-          ? parseInt(entity.slice(2), 16)
-          : parseInt(entity.slice(1), 10)
-      return code <= 0x10ffff ? String.fromCodePoint(code) : match
-    }
-  )
-}
 
 /**
  * Many boards embed a schema.org JobPosting as JSON-LD, which often holds the full posting when the markup does

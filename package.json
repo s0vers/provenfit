@@ -8,7 +8,7 @@
     "url": "git+https://github.com/s0vers/provenfit.git"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "type": "module",
   "private": true,
@@ -20,8 +20,9 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
+    "test": "node --no-warnings --import ./scripts/ts-register.mjs --test \"test/**/*.test.mjs\"",
+    "check:providers": "node --no-warnings --import ./scripts/ts-register.mjs scripts/check-providers.mjs",
     "verify": "node scripts/verify.mjs",
-    "check:matchers": "node --no-warnings scripts/check-matchers.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx}\""
   },
   "dependencies": {
@@ -51,7 +52,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

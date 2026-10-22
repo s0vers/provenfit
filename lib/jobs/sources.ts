@@ -4,6 +4,7 @@ import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
 import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
 import { tokenize } from "@/lib/rag/lexical"
+import { htmlToText } from "@/lib/text"
 
 const HEADERS = {
   "User-Agent": "Provenfit/1.0 (personal job matcher)",
@@ -29,34 +30,6 @@ async function getJson<T>(url: string): Promise<T> {
   })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return (await response.json()) as T
-}
-
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  "#39": "'",
-}
-
-export function htmlToText(html: string): string {
-  return html
-    .replace(/<\s*(br|\/p|\/li|\/h\d|\/div)\s*\/?>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(
-      /&(#?\w+);/g,
-      (m, e: string) =>
-        ENTITIES[e] ??
-        (e.startsWith("#")
-          ? String.fromCodePoint(Number(e.slice(1).replace(/^x/, "0x")))
-          : m)
-    )
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n+/g, "\n")
-    .trim()
 }
 
 /** RemoteOK serves some UTF-8 text decoded as Latin-1 ("QuÃ©"); undo it when that pattern shows. */

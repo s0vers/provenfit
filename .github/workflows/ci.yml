@@ -21,7 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm run check:matchers
+      - run: npm test
+      - run: npm run check:providers
       - run: npm run build
 
   site:
@@ -49,5 +50,12 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: provenfit:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - run: printf 'TZ=UTC\n' > .env
+      - run: docker compose up -d --wait --no-build
+      - run: docker compose logs app
+        if: failure()
+      - run: docker compose down -v

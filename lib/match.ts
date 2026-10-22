@@ -2,7 +2,9 @@ import "server-only"
 
 import { z } from "zod"
 
-import { checkClaims, claimPassages } from "@/lib/claims"
+import { checkClaims } from "@/lib/claims"
+import { claimPassages } from "@/lib/passages"
+import { escapeRegExp } from "@/lib/text"
 import {
   GeneratedDocsSchema,
   JudgementSchema,
@@ -485,9 +487,7 @@ export function groundDocs(
 
   const projectNames = new Set(kb.profile.projects.map((p) => p.name))
   const signOff = docs.coverLetter.closing.replace(
-    new RegExp(
-      `\\s*${kb.profile.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`
-    ),
+    new RegExp(`\\s*${escapeRegExp(kb.profile.name)}\\s*$`),
     ""
   )
   return {

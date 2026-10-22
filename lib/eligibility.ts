@@ -1,4 +1,5 @@
 import type { JobPosting, Preferences, Profile } from "@/lib/domain"
+import { escapeRegExp } from "@/lib/text"
 
 /** Whether the candidate could take a job at all, decided from where it hires before any model reads it. */
 export type Eligibility = {
@@ -124,9 +125,7 @@ const WORLDWIDE =
 
 const words = (text: string) => text.toLowerCase().replace(/[()]/g, " ")
 const mentions = (text: string, term: string) =>
-  new RegExp(
-    `(^|[^a-z])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`
-  ).test(text)
+  new RegExp(`(^|[^a-z])${escapeRegExp(term)}([^a-z]|$)`).test(text)
 
 /** The candidate's country and places, from their resume location and preferences. Null when no country is named. */
 export function homeFrom(
