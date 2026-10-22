@@ -4,7 +4,7 @@ Thanks for helping. Provenfit is a single-user app that people run on their own 
 
 ## Set up
 
-You need Node.js 22.18 or newer (`.nvmrc` names the version CI uses), Docker, and a key for one AI provider (see `.env.example`).
+You need Node.js 22.19 or newer (`.nvmrc` names the version CI uses), Docker, and a key for one AI provider (see `.env.example`).
 
 ```bash
 cp .env.example .env

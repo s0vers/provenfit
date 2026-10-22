@@ -8,7 +8,7 @@
     "url": "git+https://github.com/s0vers/provenfit.git"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.19"
   },
   "type": "module",
   "private": true,

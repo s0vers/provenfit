@@ -14,6 +14,14 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # typescript-eslint, which eslint-config-next uses, refuses to run on TypeScript 7.
+      # Remove this once typescript-eslint/typescript-eslint#10940 ships.
+      - dependency-name: typescript
+        versions: [">=7"]
+      # The types must describe the oldest Node the app supports (engines in package.json), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /site
@@ -22,3 +30,8 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=7"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
