@@ -11,6 +11,7 @@
   --signal: oklch(0.92 0.2 125);
   --signal-foreground: oklch(0.22 0.05 135);
   --signal-ink: oklch(0.52 0.15 140);
+  --signal-mark: var(--signal);
   --code: oklch(0.2 0.012 265);
   --code-ink: oklch(0.93 0.006 265);
 }
@@ -25,6 +26,7 @@
     --signal: oklch(0.88 0.2 125);
     --signal-foreground: oklch(0.2 0.05 135);
     --signal-ink: oklch(0.84 0.19 128);
+    --signal-mark: oklch(0.42 0.13 128);
     --code: oklch(0.12 0.008 265);
     --code-ink: oklch(0.93 0.006 265);
   }
@@ -81,12 +83,12 @@ html {
   text-wrap: balance;
 }
 
-/* The highlighter swash the app puts on titles and on the evidence it cites. */
+/* The highlighter swash the app puts on titles and on the evidence it cites. Text keeps the ink color, so the swash dims in dark mode. */
 .mark {
   background: linear-gradient(
     transparent 52%,
-    var(--signal) 52%,
-    var(--signal) 92%,
+    var(--signal-mark) 52%,
+    var(--signal-mark) 92%,
     transparent 92%
   );
   box-decoration-break: clone;
