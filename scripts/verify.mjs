@@ -222,7 +222,8 @@ try {
   const application = apps[0].doc
   assert.equal(application.docs.resume.experience.length, 3, "no role dropped from the tailored resume")
   for (const role of application.docs.resume.experience) {
-    if (application.evidence.includes(roleId(role.experienceIndex))) continue
+    assert.equal(role.roleId, roleId(role.experienceIndex), `role ${role.experienceIndex} is stored with its chunk id, so a later re-sort of the profile cannot move its bullets`)
+    if (application.evidence.includes(role.roleId)) continue
     const original = kb.profile.experience[role.experienceIndex].bullets
     assert.deepEqual(role.bullets.map((b) => b.text), original, `role ${role.experienceIndex} was never shown to the writer, so it keeps its own bullets`)
   }

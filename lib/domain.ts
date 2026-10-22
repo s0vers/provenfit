@@ -254,6 +254,32 @@ export type Judgement = z.infer<typeof JudgementSchema> & {
   provider?: string
 }
 
+const ResumeRoleSchema = z.object({
+  experienceIndex: z
+    .number()
+    .int()
+    .describe("Index into the profile's experience list"),
+  bullets: z.array(
+    z.object({
+      text: z
+        .string()
+        .describe(
+          "Starts with a verb; no pronouns, never the candidate's name"
+        ),
+      citation: z
+        .string()
+        .describe("Id of the chunk this bullet is rewritten from"),
+    })
+  ),
+})
+
+/**
+ * A tailored role as stored. The writer names roles by experienceIndex, but ingest re-sorts the experience list,
+ * so the role's chunk id is the key that stays valid; the index is kept for rows written before roleId existed.
+ */
+export type ResumeRole = z.infer<typeof ResumeRoleSchema> & { roleId?: string }
+
+/** What the writer returns. GeneratedDocs is the same shape with each role's chunk id added. */
 export const GeneratedDocsSchema = z.object({
   coverLetter: z.object({
     greeting: z.string(),
@@ -283,26 +309,7 @@ export const GeneratedDocsSchema = z.object({
       .describe(
         "Most relevant skills first; only skills present in the profile"
       ),
-    experience: z.array(
-      z.object({
-        experienceIndex: z
-          .number()
-          .int()
-          .describe("Index into the profile's experience list"),
-        bullets: z.array(
-          z.object({
-            text: z
-              .string()
-              .describe(
-                "Starts with a verb; no pronouns, never the candidate's name"
-              ),
-            citation: z
-              .string()
-              .describe("Id of the chunk this bullet is rewritten from"),
-          })
-        ),
-      })
-    ),
+    experience: z.array(ResumeRoleSchema),
     projectNames: z
       .array(z.string())
       .describe(
@@ -313,7 +320,12 @@ export const GeneratedDocsSchema = z.object({
     .array(z.string())
     .describe("Posting keywords the documents address"),
 })
-export type GeneratedDocs = z.infer<typeof GeneratedDocsSchema>
+type WriterOutput = z.infer<typeof GeneratedDocsSchema>
+export type GeneratedDocs = Omit<WriterOutput, "resume"> & {
+  resume: Omit<WriterOutput["resume"], "experience"> & {
+    experience: ResumeRole[]
+  }
+}
 
 export type ClaimCheck = {
   checkedAt: string

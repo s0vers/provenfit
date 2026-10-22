@@ -460,6 +460,7 @@ function groundDocs(
     const bullets = tailored?.bullets.filter((b) => b.text.trim()) ?? []
     return {
       experienceIndex: i,
+      ...(roleId && { roleId }),
       bullets: bullets.length
         ? bullets.map((b) => ({
             text: clean(b.text),

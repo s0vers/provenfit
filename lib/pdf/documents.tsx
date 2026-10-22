@@ -8,9 +8,10 @@ import {
   View,
 } from "@react-pdf/renderer"
 
-import type { Application, Profile } from "@/lib/domain"
+import type { Application, KnowledgeBase, Profile } from "@/lib/domain"
 import { projectParts } from "@/lib/format"
 import { linkHref } from "@/lib/links"
+import { resumeRole } from "@/lib/passages"
 import {
   clip,
   fullFit,
@@ -159,14 +160,15 @@ function Bullet({ children }: { children: string }) {
 }
 
 export function ResumeDocument({
-  profile,
+  kb,
   application,
   fit = onePageLadder[0],
 }: {
-  profile: Profile
+  kb: KnowledgeBase
   application: Application
   fit?: Fit
 }) {
+  const { profile } = kb
   const { resume } = application.docs
   const projects = resume.projectNames
     .map((name) => profile.projects.find((p) => p.name === name))
@@ -190,10 +192,11 @@ export function ResumeDocument({
           </Section>
         )}
         <Section title="Experience">
-          {resume.experience.map(({ experienceIndex, bullets }) => {
-            const role = profile.experience[experienceIndex]
+          {resume.experience.map((entry) => {
+            const role = resumeRole(kb, entry)
+            if (!role) return null
             return (
-              <View key={experienceIndex}>
+              <View key={entry.roleId ?? entry.experienceIndex}>
                 <View style={s.roleHead} wrap={false}>
                   <Text>
                     <Text style={s.roleTitle}>{role.title}</Text>
@@ -205,7 +208,7 @@ export function ResumeDocument({
                       .join("  ·  ")}
                   </Text>
                 </View>
-                {bullets.slice(0, fit.bullets).map((b, i) => (
+                {entry.bullets.slice(0, fit.bullets).map((b, i) => (
                   <Bullet key={i}>{b.text}</Bullet>
                 ))}
               </View>
@@ -260,9 +263,9 @@ export function ResumeDocument({
 }
 
 /** The tailored resume exactly as it downloads; the ATS score reads this same PDF. */
-export const renderResume = (profile: Profile, application: Application) =>
+export const renderResume = (kb: KnowledgeBase, application: Application) =>
   renderFitted(onePageLadder, 1, (fit) => (
-    <ResumeDocument profile={profile} application={application} fit={fit} />
+    <ResumeDocument kb={kb} application={application} fit={fit} />
   ))
 
 type SkillGroup = Profile["skills"][number]

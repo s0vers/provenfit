@@ -1,5 +1,24 @@
-import type { ClaimCheck, GeneratedDocs, KnowledgeBase } from "@/lib/domain"
+import type {
+  ClaimCheck,
+  GeneratedDocs,
+  KnowledgeBase,
+  Profile,
+  ResumeRole,
+} from "@/lib/domain"
 import { escapeRegExp } from "@/lib/text"
+
+/**
+ * The profile role a tailored entry describes today. A role with a chunk id resolves through that chunk's current
+ * experienceIndex, and is gone when the chunk is retired; a row from before roleId existed falls back to its index.
+ */
+export function resumeRole(
+  kb: KnowledgeBase,
+  role: ResumeRole
+): Profile["experience"][number] | undefined {
+  if (!role.roleId) return kb.profile.experience[role.experienceIndex]
+  const index = kb.chunks.find((c) => c.id === role.roleId)?.experienceIndex
+  return index === undefined ? undefined : kb.profile.experience[index]
+}
 
 /** The prose a reader would hold the candidate to: letter paragraphs, the summary, and rewritten bullets. */
 export function claimPassages(docs: GeneratedDocs, kb: KnowledgeBase) {
@@ -9,9 +28,7 @@ export function claimPassages(docs: GeneratedDocs, kb: KnowledgeBase) {
   }))
   passages.push({ location: "S", text: docs.resume.summary })
   for (const role of docs.resume.experience) {
-    const original = new Set(
-      kb.profile.experience[role.experienceIndex]?.bullets ?? []
-    )
+    const original = new Set(resumeRole(kb, role)?.bullets ?? [])
     role.bullets.forEach((b, i) => {
       if (!original.has(b.text))
         passages.push({

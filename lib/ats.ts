@@ -228,7 +228,7 @@ export async function scoreResume(
 ): Promise<AtsReport> {
   const [keywords, { buffer, pages }] = await Promise.all([
     atsKeywordsFor(application.job, application.runId),
-    renderResume(kb.profile, application),
+    renderResume(kb, application),
   ])
   if (!keywords.length)
     throw new Error("The posting names no keywords to score against.")
