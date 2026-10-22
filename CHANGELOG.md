@@ -4,6 +4,7 @@ Provenfit has no numbered releases yet. `git pull` and `docker compose up -d --b
 
 ## Unreleased
 
+- Page headlines are readable in dark mode. The highlighter behind them is now a deep green there instead of the bright one that washed out the light text.
 - Screens drop their taglines, helper paragraphs and secondary labels. The overview's explainer card is now a short Profile card, and buttons and field labels carry the meaning the removed text used to.
 - The application status counts on the Applications page show their names again. They had rendered as bare numbers.
 - A tailored resume now remembers each role by its fact id, so uploading a newer resume no longer moves old applications' bullets under the wrong employer.
