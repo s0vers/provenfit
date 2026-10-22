@@ -5,3 +5,7 @@ next-env.d.ts
 *.tsbuildinfo
 .vercel
 .env*.local
+
+# The site uses npm; some tools drop pnpm files here.
+pnpm-lock.yaml
+pnpm-workspace.yaml

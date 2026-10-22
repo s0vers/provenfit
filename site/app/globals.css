@@ -1,83 +1,98 @@
 @import "tailwindcss";
 
+/* The app's own tokens, so the page and the product read as one thing. */
 :root {
   color-scheme: light dark;
-  --paper: oklch(0.975 0.008 85);
-  --card: oklch(0.995 0.003 85);
-  --ink: oklch(0.23 0.014 60);
-  --muted: oklch(0.47 0.014 60);
-  --rule: oklch(0.23 0.014 60 / 0.12);
-  --rule-strong: oklch(0.23 0.014 60 / 0.22);
-  --code: oklch(0.23 0.014 60);
-  --code-ink: oklch(0.93 0.01 85);
-  --accent: oklch(0.5 0.13 140);
-  --met: oklch(0.5 0.12 150);
-  --partial: oklch(0.52 0.11 70);
-  --missing: oklch(0.55 0.012 60);
-  --card-shadow: 0 1px 1px oklch(0.23 0.014 60 / 0.04), 0 4px 10px oklch(0.23 0.014 60 / 0.05),
-    0 18px 40px oklch(0.23 0.014 60 / 0.06);
+  --paper: oklch(1 0 0);
+  --ink: oklch(0.2 0.012 265);
+  --muted: oklch(0.47 0.012 265);
+  --wash: oklch(0.975 0.003 265);
+  --rule: oklch(0.2 0.012 265 / 11%);
+  --signal: oklch(0.92 0.2 125);
+  --signal-foreground: oklch(0.22 0.05 135);
+  --signal-ink: oklch(0.52 0.15 140);
+  --code: oklch(0.2 0.012 265);
+  --code-ink: oklch(0.93 0.006 265);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: oklch(0.19 0.009 60);
-    --card: oklch(0.225 0.009 60);
-    --ink: oklch(0.93 0.01 85);
-    --muted: oklch(0.72 0.012 70);
-    --rule: oklch(0.3 0.01 60);
-    --rule-strong: oklch(0.38 0.01 60);
-    --code: oklch(0.145 0.008 60);
-    --code-ink: oklch(0.9 0.01 85);
-    --accent: oklch(0.8 0.16 132);
-    --met: oklch(0.76 0.12 150);
-    --partial: oklch(0.8 0.11 80);
-    --missing: oklch(0.65 0.012 60);
-    --card-shadow: none;
+    --paper: oklch(0.16 0.01 265);
+    --ink: oklch(0.93 0.006 265);
+    --muted: oklch(0.69 0.01 265);
+    --wash: oklch(0.195 0.011 265);
+    --rule: oklch(1 0 0 / 11%);
+    --signal: oklch(0.88 0.2 125);
+    --signal-foreground: oklch(0.2 0.05 135);
+    --signal-ink: oklch(0.84 0.19 128);
+    --code: oklch(0.12 0.008 265);
+    --code-ink: oklch(0.93 0.006 265);
   }
 }
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-card: var(--card);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-wash: var(--wash);
   --color-rule: var(--rule);
-  --color-rule-strong: var(--rule-strong);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-ink: var(--signal-ink);
   --color-code: var(--code);
   --color-code-ink: var(--code-ink);
-  --color-accent: var(--accent);
-  --color-met: var(--met);
-  --color-partial: var(--partial);
-  --color-missing: var(--missing);
-  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, Consolas,
+    monospace;
 }
 
 html {
   background: var(--paper);
   color: var(--ink);
+  font-family: var(--font-sans);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  background: var(--paper);
 }
 
 ::selection {
-  background: color-mix(in oklch, var(--accent) 28%, transparent);
+  background: var(--signal);
+  color: var(--signal-foreground);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--signal-ink);
   outline-offset: 3px;
   border-radius: 2px;
 }
 
 [id] {
   scroll-margin-top: 1.5rem;
+}
+
+/* Headlines in the app's display style: heavy lowercase monospace, tight. */
+.display {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  line-height: 0.98;
+  text-transform: lowercase;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+/* The highlighter swash the app puts on titles and on the evidence it cites. */
+.mark {
+  background: linear-gradient(
+    transparent 52%,
+    var(--signal) 52%,
+    var(--signal) 92%,
+    transparent 92%
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.08em;
+  border-radius: 0.1em;
 }
 
 summary {

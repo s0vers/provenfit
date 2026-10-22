@@ -1,17 +1,14 @@
 import type { Metadata, Viewport } from "next"
-import { IBM_Plex_Mono, Newsreader } from "next/font/google"
+import { Archivo, JetBrains_Mono } from "next/font/google"
 import { description, siteUrl, title } from "./site"
 import "./globals.css"
 
-const newsreader = Newsreader({
+// The app's own faces: Archivo for reading, JetBrains Mono for the lowercase display headlines.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo" })
+const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  axes: ["opsz"],
-  variable: "--font-newsreader",
-})
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-plex-mono",
+  weight: ["400", "500", "800"],
+  variable: "--font-jetbrains",
 })
 
 export const metadata: Metadata = {
@@ -47,8 +44,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f5ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1714" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#121418" },
   ],
 }
 
@@ -58,10 +55,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${plexMono.variable}`}>
-      <body className="font-serif text-[1.0625rem] leading-relaxed">
-        {children}
-      </body>
+    <html lang="en" className={`${archivo.variable} ${jetbrains.variable}`}>
+      <body className="text-[1.0625rem] leading-relaxed">{children}</body>
     </html>
   )
 }

@@ -1,34 +1,31 @@
 import { ImageResponse } from "next/og"
 
 export const alt =
-  "Provenfit. A job search that shows its work. Open source and self-hosted."
+  "Provenfit: jobs you actually fit, with receipts. A free, self-hosted job search."
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
-const paper = "#f8f5ef"
-const ink = "#2a2520"
-const muted = "#6b635b"
-const accent = "#357426"
-const rule = "rgba(42, 37, 32, 0.35)"
-
-// The homepage motif: the margin rule runs down and turns into the long arm of the mark.
-const mark = 72
-const tip = { x: (20.64 / 24) * mark, y: (6.12 / 24) * mark }
+const paper = "#ffffff"
+const ink = "#1c1e24"
+const muted = "#646a76"
+const signal = "#d4f25a"
+const signalInk = "#3f8a2c"
 
 // Satori needs a TTF, which next/font does not expose. Subsetting to the drawn text keeps the download small.
-async function newsreader(text: string) {
+async function googleFont(family: string, weight: number, text: string) {
   const css = await fetch(
-    `https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@72,500&text=${encodeURIComponent(text)}`
+    `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`
   ).then((r) => r.text())
   const url = css.match(/src: url\((.+?)\) format\('truetype'\)/)?.[1]
-  if (!url) throw new Error("Google Fonts returned no TTF for Newsreader")
+  if (!url) throw new Error(`Google Fonts returned no TTF for ${family}`)
   return fetch(url).then((r) => r.arrayBuffer())
 }
 
-const headline = "A job search that shows its work."
+const lead = "jobs you actually fit,"
+const marked = "with receipts."
 const subline =
-  "Every requirement it marks as met cites the fact that meets it."
-const footer = "Open source · Self-hosted · github.com/s0vers/provenfit"
+  "A free job search that runs on your computer and cites the proof behind every match."
+const footer = "github.com/s0vers/provenfit"
 
 export default async function Image() {
   return new ImageResponse(
@@ -37,77 +34,87 @@ export default async function Image() {
         width: "100%",
         height: "100%",
         display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
         background: paper,
         color: ink,
         padding: "72px 88px",
+        fontFamily: "Archivo",
       }}
     >
       <div
         style={{
           display: "flex",
-          flexDirection: "column",
-          width: mark,
-          marginRight: 48,
+          alignItems: "center",
+          gap: 16,
+          fontSize: 40,
+          fontWeight: 600,
         }}
       >
-        <div
-          style={{
-            width: 2,
-            flexGrow: 1,
-            marginLeft: tip.x - 1,
-            background: rule,
-          }}
-        />
-        <svg
-          width={mark}
-          height={mark}
-          viewBox="0 0 24 24"
-          style={{ marginTop: -tip.y }}
-        >
+        <svg width={52} height={52} viewBox="0 0 24 24">
           <path
             d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
-            fill={accent}
+            fill={signalInk}
           />
           <path
             d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
             fill={ink}
           />
         </svg>
+        Provenfit
       </div>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          flexGrow: 1,
-        }}
-      >
-        <div style={{ fontSize: 44 }}>Provenfit</div>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              fontSize: 96,
-              lineHeight: 1.02,
-              letterSpacing: -2,
-              maxWidth: 860,
-            }}
-          >
-            {headline}
-          </div>
-          <div style={{ fontSize: 30, color: muted, marginTop: 32 }}>
-            {subline}
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            fontFamily: "JetBrains Mono",
+            fontWeight: 800,
+            fontSize: 88,
+            lineHeight: 1,
+            letterSpacing: -4,
+          }}
+        >
+          <div>{lead}</div>
+          <div style={{ display: "flex" }}>
+            <div
+              style={{
+                display: "flex",
+                padding: "0 8px",
+                backgroundImage: `linear-gradient(transparent 52%, ${signal} 52%, ${signal} 92%, transparent 92%)`,
+              }}
+            >
+              {marked}
+            </div>
           </div>
         </div>
-        <div style={{ fontSize: 26, color: muted }}>{footer}</div>
+        <div
+          style={{ fontSize: 30, color: muted, marginTop: 36, maxWidth: 900 }}
+        >
+          {subline}
+        </div>
       </div>
+      <div style={{ fontSize: 24, color: muted }}>{footer}</div>
     </div>,
     {
       ...size,
       fonts: [
         {
-          name: "Newsreader",
-          data: await newsreader(`Provenfit${headline}${subline}${footer}`),
-          weight: 500,
+          name: "JetBrains Mono",
+          data: await googleFont("JetBrains Mono", 800, `${lead}${marked}`),
+          weight: 800,
+          style: "normal",
+        },
+        {
+          name: "Archivo",
+          data: await googleFont("Archivo", 400, `${subline}${footer}`),
+          weight: 400,
+          style: "normal",
+        },
+        {
+          name: "Archivo",
+          data: await googleFont("Archivo", 600, "Provenfit"),
+          weight: 600,
           style: "normal",
         },
       ],

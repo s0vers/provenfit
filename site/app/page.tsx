@@ -1,5 +1,6 @@
+import { getImageProps } from "next/image"
+
 import { CopyButton } from "./copy-button"
-import { ReviewCard } from "./review-card"
 import { description, doc, quickstart, readme, repoUrl, siteUrl } from "./site"
 
 const jsonLd = {
@@ -9,156 +10,65 @@ const jsonLd = {
   description,
   url: siteUrl,
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Any system that runs Docker",
+  operatingSystem: "Windows, macOS, Linux (with Docker)",
   license: "https://opensource.org/licenses/MIT",
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   sameAs: [repoUrl],
 }
 
-const pipeline = [
-  {
-    name: "Search",
-    text: "Five free job board APIs, plus your model searching the web around your country and city. A web result is kept only if its link appeared in a page the model searched or opened, so it cannot invent one.",
-  },
-  {
-    name: "Filter",
-    text: "Postings that cannot hire where you live are dropped before any model reads them. Every shortlisted link is checked, and closed postings are dropped too.",
-  },
-  {
-    name: "Skip seen jobs",
-    text: "Jobs you have already seen stay out of later searches, including reposts under a reworded title.",
-  },
-  {
-    name: "Rank",
-    text: "Hybrid retrieval in one SQL query. pgvector similarity and Postgres full-text search, merged by reciprocal rank fusion. Embeddings are computed on your machine. A fast model then rereads the shortlist the way a recruiter would.",
-  },
-  {
-    name: "Review",
-    text: "Each posting is broken into its 4 to 8 hiring requirements. Each requirement runs its own search over your facts, and the reviewer must cite the facts it used.",
-  },
-  {
-    name: "Write",
-    text: "For strong matches, a cover letter and a one-page tailored resume, written only from your facts and then claim-checked. Paste a posting you found elsewhere, by link, text, or PDF, and it gets the same treatment.",
-  },
-  {
-    name: "Score",
-    text: "The resume is scored the way a keyword-matching ATS would read it, from the text of the PDF you download. Improve adds the keywords your facts support, and only those.",
-  },
-]
-
-const statuses = [
-  {
-    term: "confirmed",
-    text: "Stated outright in what you gave it. Only these can be asserted, or meet a requirement on their own.",
-  },
-  {
-    term: "inferred",
-    text: "Read between the lines of your notes. Treated as unverified.",
-  },
-  { term: "stale", text: "Out of date. Treated as unverified." },
-  {
-    term: "conflict",
-    text: "Contradicts a newer fact, such as a different start date for the same role. Both versions are named, and nothing is deleted.",
-  },
-]
-
-const dataFlow = [
-  {
-    what: "Your resume, notes, seen jobs, and everything Provenfit writes",
-    where: "Your local Postgres container",
-  },
-  {
-    what: "Your resume and notes",
-    where:
-      "The AI provider you choose, for the model calls. Nowhere, with a local model.",
-  },
-  {
-    what: "Embeddings",
-    where: "Computed on your machine. No other AI provider sees anything.",
-  },
-  { what: "Your search keywords", where: "The job boards" },
-  {
-    what: "Your search keywords and country",
-    where: "Your provider's web search, if you leave it on",
-  },
-]
-
 const faq = [
   {
     q: "What does it cost?",
-    a: "Provenfit is free and MIT licensed. You pay your AI provider for the calls you make, or nothing with a local model. Each step runs on one of three tiers: a fast model for most steps, a mid model for reading documents into facts, and the smart model for the fit review and the chat. On Anthropic, web search came to about $0.06 a search in testing, mostly the flat fee per search request. You can turn it off.",
+    a: "Provenfit is free. Your AI provider charges a little for each search and each letter it writes. On Anthropic, the web search part of a search is about $0.06. With a model running on your own computer, it costs nothing.",
   },
   {
-    q: "Which AI models does it work with?",
-    a: "Anthropic, OpenAI, and Google Gemini with a key, or any OpenAI-compatible endpoint such as OpenRouter, Ollama, or LM Studio. Embeddings always run on your machine. The quality bars were measured on Claude, so other models may score postings differently. Providers without built-in web search use the job boards only.",
+    q: "Does it apply for me?",
+    a: "No. It finds the postings, explains the fit, and drafts the letter and resume. You read them and send them yourself.",
   },
   {
-    q: "Does it apply to jobs for me?",
-    a: "No. It finds postings, reviews them, and drafts the letter and resume. You read them and send them yourself. Marking an application as applied adds a fact, so later reviews know where you already applied.",
-  },
-  {
-    q: "Where does it find jobs?",
-    a: "Five free public job board APIs, and web search when your provider has it (Anthropic, OpenAI, and Gemini do). Four of the boards list only remote jobs, and Arbeitnow leans toward Germany, so web search fills in around where you live. Ashby, Lever, and Greenhouse links are read through their public APIs. LinkedIn hides postings from scripts, so paste the text instead.",
-  },
-  {
-    q: "Will it show jobs I cannot take?",
-    a: "It reads your country and city from your resume and preferences, then leaves out postings that are on-site elsewhere or limited to other countries, regions, or time zones. A posting that only says Remote goes to the reranker, which reads it for hiring limits. You can turn the check off.",
-  },
-  {
-    q: "What is the ATS score?",
-    a: "There is no standard ATS score, because real systems differ. Provenfit counts what a keyword-matching ATS would look for and shows every part of the count. Each keyword carries the words from the posting it came from. Missing keywords are split into ones your facts support, which an honest edit could add, and real gaps.",
-  },
-  {
-    q: "Can it search every day?",
-    a: "Yes. Turn on Repeat daily, and Provenfit runs that search once a day while Docker is running. A daily run shows only postings you have not seen. Set up ntfy or the Windows notifier, and you get a phone or desktop notification once a day when it finds new matches.",
+    q: "Which AI does it use?",
+    a: "Yours. Paste a key from Anthropic, OpenAI, or Google, or point it at Ollama or LM Studio on your own machine. It was tuned on Claude, so other models may score a little differently.",
   },
   {
     q: "Is there a hosted version?",
-    a: "No. Provenfit has one user and no accounts. It runs on your machine, next to your data.",
+    a: "No, and that is on purpose. Your resume and everything Provenfit writes stay in a database on your computer.",
   },
 ]
 
-type SectionProps = {
-  id: string
-  number: string
-  title: string
-  source: [label: string, href: string]
-  children: React.ReactNode
-}
-
-function Section({
-  id,
-  number,
-  title,
-  source: [label, href],
-  children,
-}: SectionProps) {
+/** A screenshot of the real app, in the reader's color scheme. */
+function Shot({
+  name,
+  alt,
+  width,
+  height,
+  priority = false,
+  sizes = "(min-width: 1152px) 1088px, 100vw",
+}: {
+  name: string
+  alt: string
+  width: number
+  height: number
+  priority?: boolean
+  sizes?: string
+}) {
+  const common = { alt, width, height, priority, sizes }
+  const {
+    props: { srcSet: dark },
+  } = getImageProps({ ...common, src: `/shots/${name}-dark.png` })
+  const { props: light } = getImageProps({
+    ...common,
+    src: `/shots/${name}-light.png`,
+  })
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="grid grid-cols-1 lg:grid-cols-[11rem_minmax(0,1fr)]"
-    >
-      <div className="lg:border-ink/35 flex items-baseline gap-3 pt-16 font-mono text-xs lg:flex-col lg:gap-2 lg:border-r lg:pt-20 lg:pr-6">
-        <span className="text-accent">{number}</span>
-        <a
-          href={href}
-          className="decoration-rule-strong hover:text-ink text-muted underline underline-offset-4 transition-colors duration-150 hover:decoration-current"
-        >
-          {label}
-        </a>
-      </div>
-      <div className="pt-4 pb-4 lg:pt-20 lg:pl-12">
-        <h2
-          id={`${id}-title`}
-          className="max-w-[24ch] text-[2rem] leading-tight font-medium tracking-[-0.01em] text-balance sm:text-[2.5rem]"
-        >
-          {title}
-        </h2>
-        <div className="mt-6 max-w-[64ch] space-y-5">{children}</div>
-      </div>
-    </section>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcSet={dark} />
+      <img
+        {...light}
+        alt={alt}
+        className="border-rule w-full rounded-lg border shadow-[0_1px_2px_oklch(0.2_0.012_265/6%),0_12px_32px_-12px_oklch(0.2_0.012_265/18%)]"
+      />
+    </picture>
   )
 }
 
@@ -168,7 +78,7 @@ function Mark({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <path
         d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
-        className="fill-accent"
+        className="fill-signal-ink"
       />
       <path
         d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
@@ -177,6 +87,9 @@ function Mark({ className }: { className?: string }) {
     </svg>
   )
 }
+
+const link =
+  "underline decoration-rule underline-offset-4 transition-colors duration-150 hover:decoration-current"
 
 export default function Home() {
   return (
@@ -187,256 +100,225 @@ export default function Home() {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <a
           href="#top"
-          className="flex items-center gap-2 text-xl font-semibold tracking-[-0.01em]"
+          className="flex items-center gap-2 text-lg font-semibold"
         >
-          <Mark className="size-7" />
+          <Mark className="size-6" />
           Provenfit
         </a>
-        <nav
-          aria-label="Main"
-          className="flex items-center gap-6 text-[0.9375rem]"
-        >
-          <a
-            href="#how"
-            className="hover:text-ink hidden text-muted transition-colors duration-150 sm:inline"
-          >
-            How it works
-          </a>
-          <a
-            href="#privacy"
-            className="hover:text-ink hidden text-muted transition-colors duration-150 sm:inline"
-          >
-            Privacy
-          </a>
-          <a
-            href="#faq"
-            className="hover:text-ink hidden text-muted transition-colors duration-150 sm:inline"
-          >
-            FAQ
-          </a>
-          <a
-            href={repoUrl}
-            className="decoration-rule-strong font-medium underline underline-offset-4 transition-colors duration-150 hover:decoration-current"
-          >
-            GitHub
-          </a>
-        </nav>
+        <a href={repoUrl} className={`text-[0.9375rem] font-medium ${link}`}>
+          GitHub
+        </a>
       </header>
 
-      <main id="top" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-14 pt-8 pb-8 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:pt-20">
-          <div>
-            <p className="font-mono text-xs tracking-[0.06em] text-muted uppercase">
-              Open source · Self-hosted · MIT
-            </p>
-            <h1 className="mt-5 max-w-[14ch] text-[2.75rem] leading-[1.02] font-medium tracking-[-0.02em] text-balance sm:text-6xl lg:text-[4.5rem]">
-              A job search that shows its work.
-            </h1>
-            <p className="mt-7 max-w-[36rem] text-xl leading-normal">
-              Provenfit searches live job boards, ranks every posting against
-              your own career facts, and reviews the best ones requirement by
-              requirement. Each requirement it marks as met cites the fact that
-              meets it. So does every paragraph it writes.
-            </p>
-            <p className="mt-4 max-w-[36rem] text-muted">
-              It runs on your machine with Docker. Your data stays in your own
-              Postgres. You bring a key for Anthropic, OpenAI, or Gemini, or
-              point it at a local model.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <a
-                href={repoUrl}
-                className="bg-ink text-paper inline-flex h-11 items-center rounded-md px-5 font-medium transition-colors duration-150 hover:bg-[color-mix(in_oklch,var(--ink)_85%,var(--paper))] active:translate-y-px"
-              >
-                View on GitHub
-              </a>
-              <a
-                href="#how"
-                className="decoration-rule-strong underline underline-offset-4 transition-colors duration-150 hover:decoration-current"
-              >
-                How a search runs
-              </a>
-            </div>
-
-            <div className="bg-code text-code-ink mt-10 max-w-[36rem] overflow-hidden rounded-lg">
-              <div className="border-code-ink/10 flex items-center justify-between border-b pl-3.5 sm:pl-4">
-                <p className="text-code-ink/70 font-mono text-xs">
-                  Run it locally
-                </p>
-                <CopyButton text={quickstart.join("\n")} />
-              </div>
-              <pre className="overflow-x-auto px-3.5 py-4 font-mono text-xs leading-relaxed sm:px-4 sm:text-[0.8125rem]">
-                <code>
-                  {quickstart.map((line) => (
-                    <span
-                      key={line}
-                      className={`block ${line.startsWith("#") ? "text-code-ink/55" : ""}`}
-                    >
-                      {!line.startsWith("#") && (
-                        <span className="text-code-ink/40 select-none">$ </span>
-                      )}
-                      {line}
-                    </span>
-                  ))}
-                </code>
-              </pre>
-            </div>
-            <p className="mt-3 max-w-[36rem] text-[0.9375rem] text-muted">
-              Then open{" "}
-              <span className="text-ink font-mono text-[0.8125rem]">
-                localhost:7586
-              </span>
-              , upload your resume, and run a search.
-            </p>
-          </div>
-
-          <div className="lg:pt-3">
-            <ReviewCard />
+      <main id="top" className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="pt-10 sm:pt-16 lg:pt-20">
+          <h1 className="display max-w-[16ch] text-[2.75rem] sm:text-6xl lg:text-[5rem]">
+            jobs you actually fit, <span className="mark">with receipts.</span>
+          </h1>
+          <p className="mt-8 max-w-[38rem] text-xl leading-normal text-pretty">
+            Upload your resume. Provenfit searches job boards every day, checks
+            each posting requirement by requirement against your real
+            experience, and shows you the line from your background behind every
+            match. For the good ones, it writes the cover letter and a tailored
+            resume.
+          </p>
+          <p className="mt-4 max-w-[38rem] text-muted">
+            Free and open source. It runs on your own computer with Docker and
+            your own AI key.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a
+              href={repoUrl}
+              className="bg-ink text-paper inline-flex h-11 items-center rounded-md px-5 font-medium transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_oklch,var(--ink)_85%,var(--paper))] active:translate-y-px"
+            >
+              Get it on GitHub
+            </a>
+            <a href="#setup" className={link}>
+              How to set it up
+            </a>
           </div>
         </div>
 
-        <Section
-          id="how"
-          number="01"
-          title="How a search runs"
-          source={[
-            "How it works › Architecture",
-            doc("how-it-works.md", "architecture"),
-          ]}
-        >
-          <ol className="divide-rule border-rule divide-y border-y">
-            {pipeline.map((step) => (
-              <li
-                key={step.name}
-                className="grid gap-1 py-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <h3 className="font-medium">{step.name}</h3>
-                <p className="text-muted">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </Section>
+        <figure className="mt-14 sm:mt-20">
+          <Shot
+            name="run"
+            alt="Provenfit's search results for a fictional frontend engineer. Each posting has a fit score, and the open review lists every requirement as met, partly met, or missing, with the resume fact that backs each one."
+            width={1440}
+            height={900}
+            priority
+          />
+          <figcaption className="mt-3 text-[0.9375rem] text-muted">
+            A real search for Jordan Rivera, a made-up frontend engineer. Every
+            requirement marked as met names the fact that proves it.
+          </figcaption>
+        </figure>
 
-        <Section
-          id="facts"
-          number="02"
-          title="Your career, kept as single facts"
-          source={[
-            "How it works › A living knowledge base",
-            doc("how-it-works.md", "a-living-knowledge-base"),
-          ]}
+        <section
+          aria-labelledby="work-title"
+          className="mt-24 grid grid-cols-1 items-start gap-10 sm:mt-32 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-20"
         >
-          <p>
-            Upload a resume and any notes. Provenfit splits them into single
-            facts: one role, one project, one skill group. Each fact keeps its
-            source, a status, and a history of every change. The status decides
-            what the reviewer and the writer may say.
-          </p>
-          <dl className="divide-rule border-rule divide-y border-y">
-            {statuses.map((s) => (
-              <div
-                key={s.term}
-                className="grid gap-1 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <dt className="font-mono text-sm">{s.term}</dt>
-                <dd className="text-muted">{s.text}</dd>
-              </div>
-            ))}
-          </dl>
-          <p>
-            To change something, tell the chat. It searches your facts first,
-            then adds, updates, or retires them one at a time, and shows each
-            edit with the text before and after and an Undo. A newer resume
-            merges in. Nothing it leaves out is removed, because a resume
-            tailored to one job omits things that are still true.
-          </p>
-        </Section>
+          <div>
+            <h2 id="work-title" className="display text-4xl sm:text-5xl">
+              it shows its work.
+            </h2>
+            <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+              <p>
+                A job title tells you little. Provenfit breaks each posting into
+                the four to eight things it actually asks for, then searches
+                your experience for each one on its own.
+              </p>
+              <p>
+                You see which requirements you meet, which you partly meet, and
+                which you don&apos;t, with the exact line from your resume or
+                notes behind each answer. A gap stays a gap. It never pretends
+                you have a skill you don&apos;t.
+              </p>
+            </div>
+          </div>
+          <div className="mx-auto w-full max-w-[24rem]">
+            <Shot
+              name="review"
+              alt="A posting's review: each requirement marked met, with the facts from the candidate's experience that back it."
+              width={766}
+              height={1500}
+              sizes="384px"
+            />
+          </div>
+        </section>
 
-        <Section
-          id="grounded"
-          number="03"
-          title="What grounded means, and what it does not"
-          source={[
-            "How it works › What grounded means",
-            doc("how-it-works.md", "what-grounded-does-and-does-not-mean"),
-          ]}
+        <section
+          aria-labelledby="write-title"
+          className="mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
         >
-          <p>Two checks stand between the writer and your PDF.</p>
-          <ol className="space-y-4">
-            <li>
-              <h3 className="inline font-medium">Mechanical checks. </h3>
-              <span className="text-muted">
-                Deterministic, and they always run. Every cited fact exists. No
-                skill is invented. No role is dropped or made up. Roles the
-                writer never saw keep your original bullets.
-              </span>
-            </li>
-            <li>
-              <h3 className="inline font-medium">The claim check. </h3>
-              <span className="text-muted">
-                A model splits every paragraph, the summary, and each rewritten
-                bullet into single claims, and must name the fact behind each
-                one. Unsupported claims get one targeted rewrite and a second
-                check. Anything still unsupported shows on the application, with
-                the reason.
-              </span>
-            </li>
-          </ol>
-          <p className="border-rule-strong border-l-2 pl-4">
-            The claim check is only as good as the model behind it. In earlier
-            testing with a weaker model, it caught &quot;routinely author and
-            drive technical design initiatives&quot; and missed &quot;address
-            systemic technical debt&quot;. Read each letter before you send it.
-          </p>
-        </Section>
+          <div className="lg:order-2">
+            <h2 id="write-title" className="display text-4xl sm:text-5xl">
+              it writes only what&apos;s true.
+            </h2>
+            <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+              <p>
+                For a strong match, it drafts a cover letter and a one-page
+                resume for that job, using only what you have told it.
+              </p>
+              <p>
+                Then a second pass checks every sentence against your facts.
+                Anything it can&apos;t back up gets rewritten, or flagged for
+                you to look at. It also scores the resume the way an applicant
+                tracking system would, and only adds keywords your experience
+                supports.
+              </p>
+            </div>
+          </div>
+          <div className="lg:order-1">
+            <Shot
+              name="letter"
+              alt="An application page with the drafted cover letter, its claim check, and the ATS match score."
+              width={1105}
+              height={890}
+            />
+          </div>
+        </section>
 
-        <Section
-          id="privacy"
-          number="04"
-          title="Where your data goes"
-          source={["README › Privacy", readme("privacy")]}
+        <section
+          aria-labelledby="daily-title"
+          className="mt-24 max-w-[44rem] sm:mt-32"
         >
-          <p>
-            Provenfit has no server of its own. It runs on your machine, and
-            this is what leaves it.
-          </p>
-          <table className="border-rule w-full border-y text-left">
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">Data</th>
-                <th scope="col">Where it goes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-rule divide-y">
-              {dataFlow.map((row) => (
-                <tr
-                  key={row.what}
-                  className="grid gap-1 py-3.5 align-top sm:table-row"
-                >
-                  <th
-                    scope="row"
-                    className="font-medium sm:w-1/2 sm:py-3.5 sm:pr-6"
+          <h2 id="daily-title" className="display text-4xl sm:text-5xl">
+            it looks every day.
+          </h2>
+          <div className="mt-6 space-y-4 text-pretty">
+            <p>
+              Turn on the daily search and Provenfit checks again each morning,
+              showing only postings you haven&apos;t seen. When it finds a good
+              match, you get a Windows notification, or a phone notification
+              through the free ntfy app.
+            </p>
+            <p className="text-muted">
+              It also leaves out jobs that can&apos;t hire where you live, drops
+              postings that have already closed, and keeps your details current
+              when you tell it what changed.
+            </p>
+          </div>
+        </section>
+
+        <section
+          id="setup"
+          aria-labelledby="setup-title"
+          className="border-rule mt-24 border-t pt-16 sm:mt-32"
+        >
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+            <div>
+              <h2 id="setup-title" className="display text-4xl sm:text-5xl">
+                set it up in ten minutes.
+              </h2>
+              <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+                <p>
+                  You need{" "}
+                  <a
+                    href="https://docs.docker.com/get-docker/"
+                    className={link}
                   >
-                    {row.what}
-                  </th>
-                  <td className="text-muted sm:py-3.5">{row.where}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
+                    Docker Desktop
+                  </a>{" "}
+                  and a key from Anthropic, OpenAI, or Google. Or run a model on
+                  your own computer instead.
+                </p>
+                <p className="text-muted">
+                  Your resume, your notes, and everything Provenfit writes stay
+                  in a database on your computer. Only the model calls leave it.{" "}
+                  <a href={readme("privacy")} className={link}>
+                    What leaves your computer
+                  </a>
+                </p>
+              </div>
+            </div>
+            <div>
+              <div className="bg-code text-code-ink overflow-hidden rounded-lg">
+                <div className="border-code-ink/10 flex items-center justify-between border-b pl-4">
+                  <p className="text-code-ink/70 font-mono text-xs">Terminal</p>
+                  <CopyButton text={quickstart.join("\n")} />
+                </div>
+                <pre className="overflow-x-auto px-4 py-4 font-mono text-[0.8125rem] leading-relaxed">
+                  <code>
+                    {quickstart.map((line) => (
+                      <span
+                        key={line}
+                        className={`block ${line.startsWith("#") ? "text-code-ink/55" : ""}`}
+                      >
+                        {!line.startsWith("#") && (
+                          <span className="text-code-ink/40 select-none">
+                            ${" "}
+                          </span>
+                        )}
+                        {line}
+                      </span>
+                    ))}
+                  </code>
+                </pre>
+              </div>
+              <p className="mt-3 text-[0.9375rem] text-muted">
+                Then open{" "}
+                <span className="text-ink font-mono">localhost:7586</span> and
+                upload your resume. The{" "}
+                <a href={readme("set-it-up")} className={link}>
+                  setup guide
+                </a>{" "}
+                walks through every step.
+              </p>
+            </div>
+          </div>
+        </section>
 
-        <Section
-          id="faq"
-          number="05"
-          title="Questions"
-          source={["README › Good to know", readme("good-to-know")]}
+        <section
+          aria-labelledby="faq-title"
+          className="mt-24 max-w-[44rem] sm:mt-32"
         >
-          <div className="divide-rule border-rule divide-y border-y">
+          <h2 id="faq-title" className="display text-4xl sm:text-5xl">
+            questions.
+          </h2>
+          <div className="divide-rule border-rule mt-8 divide-y border-y">
             {faq.map((item) => (
               <details key={item.q} className="group">
                 <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-3 font-medium">
@@ -448,39 +330,28 @@ export default function Home() {
                     +
                   </span>
                 </summary>
-                <p className="pb-5 text-muted">{item.a}</p>
+                <p className="pb-5 text-pretty text-muted">{item.a}</p>
               </details>
             ))}
           </div>
-        </Section>
-
-        <div
-          aria-hidden="true"
-          className="hidden lg:grid lg:grid-cols-[11rem_minmax(0,1fr)]"
-        >
-          <div className="border-ink/35 relative h-24 border-r">
-            {/* The offsets put the tip of the long arm (20.64, 6.12 of 24) on the end of the rule. */}
-            <Mark className="text-ink absolute top-[calc(100%-10.2px)] -right-[5.1px] size-10" />
-          </div>
-        </div>
+          <p className="mt-6 text-[0.9375rem] text-muted">
+            Curious how it works under the hood?{" "}
+            <a href={doc("how-it-works.md", "architecture")} className={link}>
+              Read the technical notes
+            </a>
+            .
+          </p>
+        </section>
       </main>
 
-      <footer className="border-rule mx-auto mt-20 flex max-w-6xl flex-col gap-3 border-t px-4 py-8 text-[0.9375rem] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:mt-12 lg:px-8">
-        <p>Provenfit is open source under the MIT license.</p>
-        <p className="flex gap-6">
-          <a
-            href={repoUrl}
-            className="decoration-rule-strong hover:text-ink underline underline-offset-4 transition-colors duration-150 hover:decoration-current"
-          >
-            GitHub
-          </a>
-          <a
-            href={readme("readme")}
-            className="decoration-rule-strong hover:text-ink underline underline-offset-4 transition-colors duration-150 hover:decoration-current"
-          >
-            README
-          </a>
+      <footer className="border-rule mx-auto mt-24 flex max-w-6xl flex-col gap-3 border-t px-4 py-8 text-[0.9375rem] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p className="flex items-center gap-2">
+          <Mark className="text-ink size-4" />
+          Provenfit is free and open source under the MIT license.
         </p>
+        <a href={repoUrl} className={link}>
+          GitHub
+        </a>
       </footer>
     </>
   )

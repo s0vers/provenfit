@@ -5,9 +5,9 @@ export const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
   (vercelHost ? `https://${vercelHost}` : "http://localhost:3001")
 
-export const title = "Provenfit, a self-hosted job search that shows its work"
+export const title = "Provenfit: jobs you actually fit, with receipts"
 export const description =
-  "Provenfit is an open-source job search app you run with Docker. It reviews each posting requirement by requirement against your own career facts, cites the evidence, and writes cover letters and resumes it claim-checks."
+  "A free, open-source job search that runs on your computer. Provenfit checks each posting against your real experience, shows the proof behind every match, and writes cover letters and resumes that stick to the facts."
 
 export const quickstart = [
   "git clone https://github.com/s0vers/provenfit",
