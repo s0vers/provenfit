@@ -1,5 +1,5 @@
 // Classifies every stored posting against the current profile's home, to check the eligibility rules on real
-// board data before and after changing them. Usage: node scripts/eligibility-report.mjs
+// board data before and after changing them. Usage: node --import ./scripts/ts-register.mjs scripts/eligibility-report.mjs
 import pg from "pg"
 
 import { eligibility, homeFrom } from "../lib/eligibility.ts"
