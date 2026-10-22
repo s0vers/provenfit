@@ -25,8 +25,19 @@ export async function POST(request: Request) {
       conversationId: z.string().max(64).nullish(),
     })
     .safeParse(await request.json().catch(() => null))
-  if (!body.success)
-    return Response.json({ error: "Write a message first." }, { status: 400 })
+  if (!body.success) {
+    const tooLong = body.error.issues.some(
+      (issue) => issue.code === "too_big" && issue.path[0] === "message"
+    )
+    return Response.json(
+      {
+        error: tooLong
+          ? "Keep the message under 8000 characters."
+          : "Write a message first.",
+      },
+      { status: 400 }
+    )
+  }
   const encoder = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {

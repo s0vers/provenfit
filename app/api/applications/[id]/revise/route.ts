@@ -54,13 +54,13 @@ export async function POST(request: Request, { params }: Params) {
       { error: "Say what to change, in 3 to 1000 characters." },
       { status: 400 }
     )
-  const [application, kb] = await Promise.all([
-    store.application(id),
-    currentKnowledgeBase(),
-  ])
-  if (!application || !kb)
-    return Response.json({ error: "Application not found." }, { status: 404 })
   try {
+    const [application, kb] = await Promise.all([
+      store.application(id),
+      currentKnowledgeBase(),
+    ])
+    if (!application || !kb)
+      return Response.json({ error: "Application not found." }, { status: 404 })
     let instruction: string
     let edit: {
       docs: Application["docs"]
@@ -105,29 +105,29 @@ export async function POST(request: Request, { params }: Params) {
 /** Undoes the last AI edit to the tailored resume. */
 export async function DELETE(_request: Request, { params }: Params) {
   const { id } = await params
-  const [application, kb] = await Promise.all([
-    store.application(id),
-    currentKnowledgeBase(),
-  ])
-  if (!application || !kb)
-    return Response.json({ error: "Application not found." }, { status: 404 })
-  const versions = application.resumeVersions ?? []
-  const last = versions.at(-1)
-  if (!last)
-    return Response.json(
-      { error: "There is no edit to undo." },
-      { status: 409 }
-    )
-  const owned = {
-    resume: last.resume,
-    claimCheck: last.claimCheck,
-    resumeVersions: versions.slice(0, -1),
-    ats: await rescore(kb, {
-      ...application,
-      docs: { ...application.docs, resume: last.resume },
-    }),
-  }
   try {
+    const [application, kb] = await Promise.all([
+      store.application(id),
+      currentKnowledgeBase(),
+    ])
+    if (!application || !kb)
+      return Response.json({ error: "Application not found." }, { status: 404 })
+    const versions = application.resumeVersions ?? []
+    const last = versions.at(-1)
+    if (!last)
+      return Response.json(
+        { error: "There is no edit to undo." },
+        { status: 409 }
+      )
+    const owned = {
+      resume: last.resume,
+      claimCheck: last.claimCheck,
+      resumeVersions: versions.slice(0, -1),
+      ats: await rescore(kb, {
+        ...application,
+        docs: { ...application.docs, resume: last.resume },
+      }),
+    }
     return Response.json(
       await store.updateApplication(id, onResume(application, owned))
     )

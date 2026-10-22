@@ -58,6 +58,20 @@ export function sourceLabel(source: string) {
   return words[kind] ?? kind
 }
 
+/** A name as a file name: letters and digits in any script are kept, everything else becomes one hyphen. */
+export const fileSlug = (s: string) =>
+  s
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, "-")
+
+/** A `Content-Disposition` whose ASCII `filename` suits old clients and whose `filename*` carries the real name. */
+export const contentDisposition = (
+  type: "inline" | "attachment",
+  name: string
+) =>
+  `${type}; filename="${name.replace(/[^\x20-\x7e]+/g, "_").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(name)}`
+
 const BULLET_LINE = /^\s*[-*•]\s+/
 
 /**

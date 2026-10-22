@@ -5,16 +5,17 @@ import { NextResponse, type NextRequest } from "next/server"
  * to drive it: a request is refused when it names a host Provenfit does not answer to (DNS rebinding), or when it
  * changes something and comes from another site (CSRF). Scripts and curl send neither header and pass.
  */
+const hostname = (host: string) =>
+  host.trim().toLowerCase().replace(/:\d+$/, "")
+
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
 const allowedHosts = new Set([
   ...LOCAL_HOSTS,
   ...(process.env.PROVENFIT_ALLOWED_HOSTS ?? "")
     .split(",")
-    .map((h) => h.trim().toLowerCase())
+    .map(hostname)
     .filter(Boolean),
 ])
-
-const hostname = (host: string) => host.toLowerCase().replace(/:\d+$/, "")
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
 export function proxy(request: NextRequest) {

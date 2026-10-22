@@ -1,5 +1,5 @@
 import { PreferencesSchema } from "@/lib/domain"
-import { ingestResume, savePreferences } from "@/lib/knowledge"
+import { ingestResume, savePreferences, UserFacing } from "@/lib/knowledge"
 import { acceptedResumeTypes, fileType } from "@/lib/rag/ingest"
 import { errorMessage } from "@/lib/pipeline"
 import { store } from "@/lib/store"
@@ -63,6 +63,9 @@ export async function PUT(request: Request) {
       summary,
     })
   } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 400 })
+    return Response.json(
+      { error: errorMessage(error) },
+      { status: error instanceof UserFacing ? error.status : 502 }
+    )
   }
 }

@@ -1,5 +1,6 @@
 import { createElement } from "react"
 
+import { contentDisposition, fileSlug } from "@/lib/format"
 import {
   GeneralDocument,
   generalDocuments,
@@ -7,12 +8,6 @@ import {
 } from "@/lib/pdf/documents"
 import { renderFitted } from "@/lib/pdf/fit"
 import { store } from "@/lib/store"
-
-const slug = (s: string) =>
-  s
-    .replace(/[^\w]+/g, " ")
-    .trim()
-    .replace(/\s+/g, "-")
 
 /** The all-purpose resume.pdf (always one page) and cv.pdf, rendered from the current profile on every request. */
 export async function GET(
@@ -26,18 +21,16 @@ export async function GET(
     return new Response("Not found", { status: 404 })
 
   const variant = generalDocuments[kind]
-  const { buffer, level, pages } = await renderFitted(
+  const { buffer } = await renderFitted(
     variant.ladder,
     variant.maxPages,
     (fit) => createElement(GeneralDocument, { profile: kb.profile, kind, fit })
   )
-  const fileName = `${slug(kb.profile.name)}-${kind === "cv" ? "CV" : "Resume"}.pdf`
+  const fileName = `${fileSlug(kb.profile.name)}-${kind === "cv" ? "CV" : "Resume"}.pdf`
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
-      "X-Fit-Level": String(level),
-      "X-Pages": String(pages),
+      "Content-Disposition": contentDisposition("attachment", fileName),
     },
   })
 }

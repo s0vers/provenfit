@@ -1,4 +1,4 @@
-import { revertEvent } from "@/lib/knowledge"
+import { revertEvent, UserFacing } from "@/lib/knowledge"
 import { errorMessage } from "@/lib/pipeline"
 
 /** Undoes one change from the history, as long as nothing changed that fact since. */
@@ -12,6 +12,9 @@ export async function POST(
   try {
     return Response.json(await revertEvent(id))
   } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 409 })
+    return Response.json(
+      { error: errorMessage(error) },
+      { status: error instanceof UserFacing ? error.status : 502 }
+    )
   }
 }

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { setFactStatus } from "@/lib/knowledge"
+import { setFactStatus, UserFacing } from "@/lib/knowledge"
 import { errorMessage } from "@/lib/pipeline"
 
 /** Confirms or retires one fact by hand. */
@@ -20,6 +20,9 @@ export async function PATCH(
   try {
     return Response.json(await setFactStatus(id, body.data.status))
   } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 409 })
+    return Response.json(
+      { error: errorMessage(error) },
+      { status: error instanceof UserFacing ? error.status : 502 }
+    )
   }
 }

@@ -225,11 +225,12 @@ export default async function OverviewPage() {
   const matches = latest
     ? Object.entries(latest.judged)
         .sort((a, b) => b[1].score - a[1].score)
-        .map(([jobId, judgement]) => ({
-          job: latest.jobs.find((j) => j.id === jobId)!,
-          judgement,
-        }))
-        .filter((m) => m.job && postings.get(m.job.id)?.status !== "closed")
+        .flatMap(([jobId, judgement]) => {
+          const job = latest.jobs.find((j) => j.id === jobId)
+          return job && postings.get(job.id)?.status !== "closed"
+            ? [{ job, judgement }]
+            : []
+        })
     : []
   const [best, ...rest] = matches
   const threshold = latest?.criteria.minScore ?? 70

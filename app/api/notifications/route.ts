@@ -1,5 +1,3 @@
-import { connection } from "next/server"
-
 import { dailyNotice, type DailyNotice } from "@/lib/daily-search"
 import { store } from "@/lib/store"
 
@@ -10,7 +8,6 @@ const DAY = 24 * 60 * 60 * 1000
  * this and keeps the newest `at` it showed, so each run is announced once. Without `since`, the last day.
  */
 export async function GET(request: Request) {
-  await connection()
   const raw = new URL(request.url).searchParams.get("since")
   const since =
     raw && !Number.isNaN(Date.parse(raw))

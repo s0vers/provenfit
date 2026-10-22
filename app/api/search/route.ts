@@ -1,5 +1,5 @@
 import { SearchCriteriaSchema } from "@/lib/domain"
-import { runSearch } from "@/lib/pipeline"
+import { errorMessage, runSearch } from "@/lib/pipeline"
 
 export const maxDuration = 300
 
@@ -15,9 +15,16 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
-      const { value, done } = await events.next()
-      if (done) controller.close()
-      else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`))
+      const send = (event: unknown) =>
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+      try {
+        const { value, done } = await events.next()
+        if (done) controller.close()
+        else send(value)
+      } catch (error) {
+        send({ type: "error", message: errorMessage(error) })
+        controller.close()
+      }
     },
     async cancel() {
       await events.return(undefined)

@@ -15,18 +15,22 @@ export async function POST(request: Request) {
   const body = Body.safeParse(await request.json().catch(() => null))
   if (!body.success)
     return Response.json({ error: "Missing run or job." }, { status: 400 })
-  const [kb, run] = await Promise.all([
-    currentKnowledgeBase(),
-    store.run(body.data.runId),
-  ])
-  const job = run?.jobs.find((j) => j.id === body.data.jobId)
-  if (!kb || !run || !job)
-    return Response.json(
-      { error: "That posting is no longer available." },
-      { status: 404 }
-    )
-
   try {
+    const [kb, run] = await Promise.all([
+      currentKnowledgeBase(),
+      store.run(body.data.runId),
+    ])
+    const job = run?.jobs.find((j) => j.id === body.data.jobId)
+    if (!kb || !run || !job)
+      return Response.json(
+        { error: "That posting is no longer available." },
+        { status: 404 }
+      )
+    if (run.status === "running")
+      return Response.json(
+        { error: "That search is still running. Try again when it finishes." },
+        { status: 409 }
+      )
     const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")
     const applicationId = await createApplication(
       run.id,

@@ -11,13 +11,13 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const [application, kb] = await Promise.all([
-    store.application(id),
-    currentKnowledgeBase(),
-  ])
-  if (!application || !kb)
-    return Response.json({ error: "Application not found." }, { status: 404 })
   try {
+    const [application, kb] = await Promise.all([
+      store.application(id),
+      currentKnowledgeBase(),
+    ])
+    if (!application || !kb)
+      return Response.json({ error: "Application not found." }, { status: 404 })
     const claimCheck = await checkClaims(
       kb,
       application.docs,
