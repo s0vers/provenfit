@@ -43,8 +43,9 @@ const PostingsSchema = z.object({
   ),
 })
 
-const SYSTEM = `You find currently open job postings on the web for one candidate. Search job boards, company career pages, and professional networks.
+const SYSTEM = `You find currently open job postings on the web for one candidate. Search company career pages, applicant tracking systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, and similar), and job boards.
 Return only individual job postings, one job per URL. Search and listing pages are not postings: open the promising ones and take the individual postings from them.
+Each URL must be the employer's own posting, where the candidate can apply for free without an account on a third-party site. When a board or aggregator lists a job, open it and return the employer's link it points to; if it shows none, skip the job.
 Copy every URL exactly from a search result or a page you opened. Never invent or guess a URL, a company, or a posting.
 Skip anything closed, expired, or older than about 60 days, and anything that clearly cannot hire where the candidate lives.`
 
@@ -63,6 +64,33 @@ const normalize = (url: string) => {
 }
 
 const isHttp = (url: string) => /^https?:\/\//i.test(url)
+
+/** Aggregators that hide the employer's apply link behind their own sign-up or a paid plan. */
+const GATED_HOSTS = [
+  "dailyremote.com",
+  "flexjobs.com",
+  "jooble.org",
+  "ziprecruiter.com",
+  "talent.com",
+  "lensa.com",
+  "jobgether.com",
+  "remoterocketship.com",
+  "virtualvocations.com",
+  "jobleads.com",
+  "bebee.com",
+  "simplyhired.com",
+  "glassdoor.com",
+]
+
+/** Whether a link is a gated aggregator's copy of a job rather than a posting anyone can apply to. */
+export const isGated = (url: string) => {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return GATED_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))
+  } catch {
+    return false
+  }
+}
 
 /** Every http(s) link the search tools returned, normalized, so a posting's link must equal one of them. */
 const evidenceUrls = (evidence: string) =>
@@ -159,19 +187,22 @@ export async function searchWebForJobs(
 
     const evidence = await search.evidence(steps)
     const urls = evidenceUrls(evidence)
-    const kept = postings.filter((p) => grounded(p.url, urls))
-    const dropped = postings.length - kept.length
-    trace(
-      kept.length > 0,
-      dropped
-        ? `${dropped} of ${postings.length} postings had a URL no search or opened page returned`
-        : undefined
-    )
+    const open = postings.filter((p) => !isGated(p.url))
+    const gated = postings.length - open.length
+    const kept = open.filter((p) => grounded(p.url, urls))
+    const ungrounded = open.length - kept.length
+    const notes = [
+      gated &&
+        `${gated} of ${postings.length} postings were on a site that makes you sign up or pay to apply`,
+      ungrounded &&
+        `${ungrounded} of ${postings.length} postings had a URL no search or opened page returned`,
+    ].filter(Boolean)
+    trace(kept.length > 0, notes.length ? notes.join("; ") : undefined)
     if (!kept.length) {
       throw new Error(
-        postings.length
-          ? `Web search found ${postings.length} postings, but none linked to a page it had read, so all were dropped.`
-          : "Web search found no open postings for this search."
+        !postings.length
+          ? "Web search found no open postings for this search."
+          : `Web search found ${postings.length} postings, but none linked to a page it had read on a site that lets you apply for free, so all were dropped.`
       )
     }
     return kept.map((p) => ({
