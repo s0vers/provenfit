@@ -4,6 +4,8 @@ Provenfit has no numbered releases yet. `git pull` and `docker compose up -d --b
 
 ## Unreleased
 
+- Searches stop bringing back jobs you have already seen. **Show jobs I have seen** used to carry over from your last search; it now applies to one search only.
+- Applications can be archived and restored. Archived ones leave the list and sit behind an **Archived** link.
 - Page headlines, in the app and on the website, are readable in dark mode. The highlighter behind them is now a deep green there instead of the bright one that washed out the light text.
 - Screens drop their taglines, helper paragraphs and secondary labels. The overview's explainer card is now a short Profile card, and buttons and field labels carry the meaning the removed text used to.
 - The application status counts on the Applications page show their names again. They had rendered as bare numbers.

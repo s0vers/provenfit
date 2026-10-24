@@ -3,7 +3,7 @@ import { recordApplication } from "@/lib/knowledge"
 import { errorResponse } from "@/lib/pipeline"
 import { store } from "@/lib/store"
 
-/** Moves an application through its status, or saves your edits to the cover letter. */
+/** Moves an application through its status, archives or restores it, or saves your edits to the cover letter. */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -27,6 +27,8 @@ export async function PATCH(
   const change = (latest: Application): Application => {
     if ("status" in data)
       return { ...latest, status: data.status, statusChangedAt: now }
+    if ("archived" in data)
+      return { ...latest, archivedAt: data.archived ? now : undefined }
     const { greeting, paragraphs, closing } = data.coverLetter
     const previous = latest.docs.coverLetter.paragraphs
     return {

@@ -407,6 +407,7 @@ export const applicationStatusLabels: Record<ApplicationStatus, string> = {
 
 export const ApplicationPatchSchema = z.union([
   z.object({ status: z.enum(applicationStatuses) }),
+  z.object({ archived: z.boolean() }),
   z.object({
     coverLetter: z.object({
       greeting: z.string().trim().min(1).max(200),
@@ -445,6 +446,8 @@ export type Application = {
   model?: string
   status?: ApplicationStatus
   statusChangedAt?: string
+  /** Set while the application is archived; the list hides it. */
+  archivedAt?: string
   /** Set once you edit the letter; the PDF then prints your words, not the model's. */
   editedAt?: string
   claimCheck?: ClaimCheck

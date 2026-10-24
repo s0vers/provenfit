@@ -98,7 +98,8 @@ export function SearchWorkspace({
   const defaults: SearchCriteria = initialRun
     ? {
         ...initialRun.criteria,
-        includeSeen: initialRun.criteria.includeSeen ?? false,
+        // Showing seen jobs is for one search; carried over, every later search brings the same jobs back.
+        includeSeen: false,
         onlyEligible: initialRun.criteria.onlyEligible ?? true,
       }
     : daily?.criteria && !autoQuery

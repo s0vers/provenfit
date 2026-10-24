@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { connection } from "next/server"
-import { DownloadIcon, FileTextIcon } from "lucide-react"
+import { ArchiveIcon, DownloadIcon, FileTextIcon } from "lucide-react"
 
 import { ApplicationStatusSelect } from "@/components/application-status"
+import { ArchiveApplication } from "@/components/archive-application"
 import { PageHeader } from "@/components/page-header"
 import { PasteJob } from "@/components/paste-job"
 import { Badge } from "@/components/ui/badge"
@@ -29,9 +30,16 @@ import { store } from "@/lib/store"
 
 export const metadata: Metadata = { title: "Applications" }
 
-export default async function ApplicationsPage() {
+export default async function ApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archived?: string }>
+}) {
   await connection()
-  const applications = await store.applications()
+  const showArchived = "archived" in (await searchParams)
+  const all = await store.applications()
+  const archivedCount = all.filter((a) => a.archivedAt).length
+  const applications = all.filter((a) => !a.archivedAt === !showArchived)
   const postings = await store.postingChecks(applications.map((a) => a.job.id))
   const counts = applicationStatuses.map((s) => ({
     status: s,
@@ -42,9 +50,9 @@ export default async function ApplicationsPage() {
     <>
       <PageHeader title="Applications" />
       <PasteJob />
-      {applications.length ? (
+      {applications.length || archivedCount ? (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {counts.map(({ status, n }) => (
               <Badge
                 key={status}
@@ -54,6 +62,24 @@ export default async function ApplicationsPage() {
                 {applicationStatusLabels[status]} {n}
               </Badge>
             ))}
+            {(archivedCount > 0 || showArchived) && (
+              <Button
+                size="xs"
+                variant="ghost"
+                className="ml-auto tabular-nums"
+                nativeButton={false}
+                render={
+                  <Link
+                    href={
+                      showArchived ? "/applications" : "/applications?archived"
+                    }
+                  />
+                }
+              >
+                <ArchiveIcon data-icon="inline-start" />
+                {showArchived ? "Active" : `Archived ${archivedCount}`}
+              </Button>
+            )}
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {applications.map((app) => (
@@ -123,10 +149,14 @@ export default async function ApplicationsPage() {
                     <DownloadIcon data-icon="inline-start" />
                     Resume
                   </Button>
-                  <div className="ml-auto">
+                  <div className="ml-auto flex items-center gap-1">
                     <ApplicationStatusSelect
                       id={app.id}
                       initial={app.status ?? "draft"}
+                    />
+                    <ArchiveApplication
+                      id={app.id}
+                      archived={Boolean(app.archivedAt)}
                     />
                   </div>
                 </CardFooter>
