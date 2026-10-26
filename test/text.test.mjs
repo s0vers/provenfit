@@ -7,6 +7,7 @@ import {
   htmlToText,
   neutralizeTags,
   pageText,
+  splitList,
 } from "@/lib/text"
 
 test("entities decode in every spelling a board uses, and bad ones stay as written", () => {
@@ -64,4 +65,9 @@ test("posting text cannot open or close a prompt tag", () => {
 test("escaped text matches itself literally", () => {
   const term = "C++ (.NET) [x]"
   assert.equal(new RegExp(`^${escapeRegExp(term)}$`).test(term), true)
+})
+
+test("a comma inside parentheses does not split a list item", () => {
+  assert.deepEqual(splitList("React, data visualization (Chart.js, Recharts, D3), Figma"), ["React", "data visualization (Chart.js, Recharts, D3)", "Figma"])
+  assert.deepEqual(splitList(" Jest ,, Vitest "), ["Jest", "Vitest"])
 })

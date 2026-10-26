@@ -4,7 +4,9 @@ import { test } from "node:test"
 import {
   DENIAL,
   haystack,
+  isScreenable,
   mentions,
+  quotedFrom,
   tightened,
 } from "@/lib/ats-keywords"
 
@@ -42,4 +44,23 @@ test("a denial is not support", () => {
   assert.equal(DENIAL.test("Jordan Rivera has never used Python, FastAPI, or Flask professionally."), true)
   assert.equal(DENIAL.test("Gap: Python/FastAPI/Flask"), true)
   assert.equal(DENIAL.test("Built real-time messaging with Socket.IO and Redis."), false)
+})
+
+test("work style and personality are never screened", () => {
+  assert.equal(isScreenable({ ...keyword("Problem-solving"), kind: "soft" }), false)
+  assert.equal(isScreenable({ ...keyword("Tailwind CSS"), kind: "tool" }), true)
+})
+
+test("a quote the posting never wrote is replaced by the posting sentence that names the term", () => {
+  const posting = [
+    "Frontend Engineer",
+    "Strong skills in JavaScript/TypeScript, React, and modern frontend development.",
+    "Experience with Next.js, CSS, and responsive UI design.",
+  ].join("\n")
+  const quoted = (term, quote) => quotedFrom(posting, { ...keyword(term), quote })?.quote
+  assert.equal(quoted("React", "Strong skills in React"), "Strong skills in JavaScript/TypeScript, React, and modern frontend development.")
+  assert.equal(quoted("CSS", "Experience with CSS and responsive UI design"), "Experience with Next.js, CSS, and responsive UI design.")
+  assert.equal(quoted("Frontend Engineer", "Frontend Engineer at Velocity"), "Frontend Engineer")
+  assert.equal(quoted("Next.js", "Experience with Next.js"), "Experience with Next.js", "a verbatim quote stays")
+  assert.equal(quoted("Kubernetes", "Experience with Kubernetes"), undefined, "a term the posting never names is dropped")
 })
