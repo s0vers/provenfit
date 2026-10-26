@@ -126,6 +126,30 @@ create table if not exists daily_search (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists ats_boards (
+  ats text not null,
+  slug text not null,
+  name text not null,
+  checked_at timestamptz,
+  job_count int,
+  error text,
+  primary key (ats, slug)
+);
+
+create table if not exists ats_postings (
+  id text primary key,
+  ats text not null,
+  slug text not null,
+  company text not null,
+  title text not null,
+  location text not null,
+  remote boolean not null,
+  url text not null,
+  posted_at text not null,
+  description text
+);
+create index if not exists ats_postings_board on ats_postings (ats, slug);
+
 create table if not exists search_plan (
   id int primary key default 1 check (id = 1),
   plan jsonb not null

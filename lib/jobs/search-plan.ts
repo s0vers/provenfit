@@ -21,7 +21,8 @@ const LEVELS = new Set(
   )
 )
 
-const titleTokens = (title: string) =>
+/** A title's words with seniority left out, as matching compares them. */
+export const titleWords = (title: string) =>
   tokenize(title).filter((t) => !LEVELS.has(t))
 
 /**
@@ -29,9 +30,9 @@ const titleTokens = (title: string) =>
  * in it in any order, so "Software Engineer, Frontend" matches "Frontend Engineer".
  */
 export function matchesTitle(jobTitle: string, titles: string[]) {
-  const have = new Set(titleTokens(jobTitle))
+  const have = new Set(titleWords(jobTitle))
   return titles.some((title) => {
-    const need = titleTokens(title)
+    const need = titleWords(title)
     return need.length > 0 && need.every((t) => have.has(t))
   })
 }
@@ -90,7 +91,7 @@ const basisOf = (kb: KnowledgeBase) =>
 function dedupe(titles: PlanTitle[]) {
   const seen = new Set<string>()
   return titles.filter(({ title }) => {
-    const key = titleTokens(title).sort().join(" ")
+    const key = titleWords(title).sort().join(" ")
     if (!key || seen.has(key)) return false
     seen.add(key)
     return true

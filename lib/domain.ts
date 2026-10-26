@@ -137,6 +137,7 @@ export type SearchPlan = {
 
 export const sourceIds = [
   "web",
+  "companies",
   "remotive",
   "himalayas",
   "jobicy",
@@ -159,6 +160,7 @@ export const sourceInfo: Record<
   remoteok: { label: "Remote OK", homepage: "https://remoteok.com" },
   arbeitnow: { label: "Arbeitnow", homepage: "https://www.arbeitnow.com" },
   web: { label: "Web search", homepage: "" },
+  companies: { label: "Company job boards", homepage: "" },
   pasted: { label: "Added by you", homepage: "" },
 }
 

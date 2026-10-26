@@ -2,16 +2,12 @@ import "server-only"
 
 import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
+import { companyPostings } from "@/lib/jobs/ats"
+import { getJson } from "@/lib/jobs/http"
 import { matchesTitle } from "@/lib/jobs/search-plan"
 import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
 import { tokenize } from "@/lib/rag/lexical"
 import { htmlToText } from "@/lib/text"
-
-const HEADERS = {
-  "User-Agent": "Provenfit/1.0 (personal job matcher)",
-  Accept: "application/json",
-}
-const TIMEOUT_MS = 20_000
 
 /** One search, as every source receives it. `home` lets a board that can filter by where it hires do so at the source. */
 export type Search = {
@@ -46,15 +42,6 @@ async function perTitle(
 }
 
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
-
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: HEADERS,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return (await response.json()) as T
-}
 
 /** RemoteOK serves some UTF-8 text decoded as Latin-1 ("QuÃ©"); undo it when that pattern shows. */
 const fixMojibake = (s: string) =>
@@ -237,6 +224,7 @@ export const jobSources: Record<SourceId, JobSource> = {
     },
   },
   web: { fetch: searchWebForJobs },
+  companies: { fetch: companyPostings },
 }
 
 export function describeSourceError(source: SourceId, error: unknown): string {

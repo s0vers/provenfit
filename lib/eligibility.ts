@@ -252,7 +252,10 @@ export function matchesLocation(
 }
 
 /** Where a posting hires, judged against the candidate's home. */
-export function eligibility(job: JobPosting, home: Home): Eligibility {
+export function eligibility(
+  job: Pick<JobPosting, "location" | "remote">,
+  home: Home
+): Eligibility {
   const text = words(job.location)
   const named = (list: string[]) => list.filter((t) => mentions(text, t))
 

@@ -31,6 +31,6 @@ Archivo and JetBrains Mono are under the [SIL Open Font License 1.1](https://ope
 
 ## Job boards and AI providers
 
-Postings come from the public APIs of [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), and [Arbeitnow](https://www.arbeitnow.com), and from companies' own job boards through the public job board APIs of [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co), and [Ashby](https://www.ashbyhq.com). The boards above each ask that a posting link back to it, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
+Postings come from the public APIs of [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), and [Arbeitnow](https://www.arbeitnow.com), and from companies' own job boards through the public job board APIs of [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co), and [Ashby](https://www.ashbyhq.com). Remotive, Himalayas, Jobicy, Remote OK, and Arbeitnow each ask that a posting link back to them, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
 
 Calls to Anthropic, OpenAI, Google, or any other AI provider you configure are covered by your own agreement with that provider.
