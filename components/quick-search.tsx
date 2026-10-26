@@ -11,18 +11,17 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 
-/** The returning user's next step, on the first screen they see: type a role, land in a running search. */
-export function QuickSearch({ defaultQuery }: { defaultQuery: string }) {
+/** The returning user's next step, on the first screen they see: land in a running search, focused or not. */
+export function QuickSearch({ titles }: { titles: string[] }) {
   const router = useRouter()
-  const [query, setQuery] = useState(defaultQuery)
-  const valid = query.trim().length >= 2
+  const [query, setQuery] = useState("")
 
   return (
     <form
       className="flex w-full flex-col gap-2 sm:flex-row"
       onSubmit={(e) => {
         e.preventDefault()
-        if (valid) router.push(`/search?q=${encodeURIComponent(query.trim())}`)
+        router.push(`/search?q=${encodeURIComponent(query.trim())}`)
       }}
     >
       <InputGroup className="h-11 sm:flex-1">
@@ -33,14 +32,14 @@ export function QuickSearch({ defaultQuery }: { defaultQuery: string }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="What role are you after?"
+          placeholder={titles.join(", ")}
           aria-label="Role to search for"
           spellCheck={false}
           autoComplete="off"
-          className="text-base"
+          className="text-base text-ellipsis"
         />
       </InputGroup>
-      <Button type="submit" variant="signal" size="xl" disabled={!valid}>
+      <Button type="submit" variant="signal" size="xl">
         Find jobs
         <ArrowRightIcon data-icon="inline-end" />
       </Button>

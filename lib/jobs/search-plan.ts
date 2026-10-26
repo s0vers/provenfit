@@ -120,6 +120,15 @@ export async function storedPlan(kb: KnowledgeBase) {
   return plan?.basis === basisOf(kb) ? plan : null
 }
 
+/** The titles to show before a search runs, without a model call; `stale` says the plan needs remaking. */
+export async function planPreview(kb: KnowledgeBase) {
+  const stored = await storedPlan(kb)
+  return {
+    titles: (stored ?? basePlan(kb)).titles.map((t) => t.title),
+    stale: !stored,
+  }
+}
+
 let pending: { basis: string; plan: Promise<SearchPlan> } | undefined
 
 /**

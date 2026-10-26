@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { connection } from "next/server"
+import { after, connection } from "next/server"
 import { ArrowRightIcon } from "lucide-react"
 
 import { FitGauge } from "@/components/fit-gauge"
@@ -27,6 +27,7 @@ import { aiSetup, providerLabels } from "@/lib/ai"
 import { query } from "@/lib/db"
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@/lib/embedding-config"
 import { formatDate } from "@/lib/format"
+import { planFor, planPreview } from "@/lib/jobs/search-plan"
 import { store } from "@/lib/store"
 
 const steps = [
@@ -221,6 +222,9 @@ export default async function OverviewPage() {
     : []
   const [best, ...rest] = matches
   const threshold = latest?.criteria.minScore ?? 70
+  const plan = await planPreview(kb)
+  if (plan.stale) after(() => planFor(kb))
+
   const skillCount = kb.profile.skills.reduce((n, g) => n + g.items.length, 0)
   const facts = [
     `${kb.chunks.length} facts`,
@@ -249,13 +253,7 @@ export default async function OverviewPage() {
             ))}
           </p>
         </div>
-        <QuickSearch
-          defaultQuery={
-            latest?.criteria.query ??
-            kb.preferences.desiredRoles[0] ??
-            kb.profile.headline.split(/[,|(]/)[0].trim()
-          }
-        />
+        <QuickSearch titles={plan.titles} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">

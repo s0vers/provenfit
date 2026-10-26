@@ -33,6 +33,7 @@ export function SearchWorkspace({
   recentRuns,
   remembered: initialRemembered,
   autoQuery,
+  planTitles,
   daily,
   webSearch,
 }: {
@@ -41,8 +42,10 @@ export function SearchWorkspace({
   initialRun: Run | null
   recentRuns: RecentRun[]
   remembered: number
-  /** A role typed on the Overview: the search starts as soon as the page opens. */
+  /** A search started on the Overview, possibly with no focus: it runs as soon as the page opens. */
   autoQuery?: string
+  /** What an empty search looks for. */
+  planTitles: string[]
   /** Whether the configured model provider can search the web. */
   webSearch: boolean
 }) {
@@ -88,7 +91,7 @@ export function SearchWorkspace({
     if (enabled !== previous)
       toast.add({
         title: enabled ? "Daily search on" : "Daily search off",
-        description: enabled ? criteria.query : undefined,
+        description: enabled ? criteria.query || undefined : undefined,
         type: "success",
       })
     // A refresh remounts the workspace and freezes a live run; the next idle refresh picks the change up.
@@ -102,15 +105,12 @@ export function SearchWorkspace({
         includeSeen: false,
         onlyEligible: initialRun.criteria.onlyEligible ?? true,
       }
-    : daily?.criteria && !autoQuery
+    : daily?.criteria && autoQuery === undefined
       ? daily.criteria
       : {
           includeSeen: false,
           onlyEligible: true,
-          query:
-            autoQuery ??
-            kb.preferences.desiredRoles[0] ??
-            kb.profile.headline.split(/[,|(]/)[0].trim(),
+          query: autoQuery ?? "",
           location: "",
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
@@ -165,7 +165,7 @@ export function SearchWorkspace({
 
   // The ref keeps React's development double-mount from starting two paid runs.
   useEffect(() => {
-    if (!autoQuery || initialRun || started.current) return
+    if (autoQuery === undefined || initialRun || started.current) return
     started.current = true
     void start(defaults)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,6 +189,7 @@ export function SearchWorkspace({
         daily={dailyOn}
         onDailyChange={saveDaily}
         webSearch={webSearch}
+        planTitles={planTitles}
       />
       {daily && state.status !== "running" && (
         <DailySearchCard daily={daily} activeRunId={state.runId} />

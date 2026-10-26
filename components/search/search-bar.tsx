@@ -79,6 +79,7 @@ export function SearchBar({
   daily,
   onDailyChange,
   webSearch,
+  planTitles,
 }: {
   defaults: SearchCriteria
   running: boolean
@@ -92,6 +93,8 @@ export function SearchBar({
   onDailyChange: (enabled: boolean, criteria: SearchCriteria) => void
   /** Whether the configured model provider can search the web. */
   webSearch: boolean
+  /** What an empty search looks for. */
+  planTitles: string[]
 }) {
   const [criteria, setCriteria] = useState(() =>
     webSearch
@@ -102,7 +105,7 @@ export function SearchBar({
     key: K,
     value: SearchCriteria[K]
   ) => setCriteria((c) => ({ ...c, [key]: value }))
-  const valid = criteria.query.trim().length >= 2 && criteria.sources.length > 0
+  const valid = criteria.sources.length > 0
   const cleaned = {
     ...criteria,
     query: criteria.query.trim(),
@@ -142,11 +145,11 @@ export function SearchBar({
             type="search"
             value={criteria.query}
             onChange={(e) => set("query", e.target.value)}
-            placeholder="Role or keywords, like frontend engineer"
+            placeholder={planTitles.join(", ")}
             aria-label="Role or keywords"
             spellCheck={false}
             autoComplete="off"
-            className="text-base"
+            className="text-base text-ellipsis"
           />
         </InputGroup>
         <InputGroup className="h-11 @3xl:w-60">

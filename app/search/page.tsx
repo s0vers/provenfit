@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { connection } from "next/server"
+import { after, connection } from "next/server"
 import { UserRoundIcon } from "lucide-react"
 
 import { PageHeader } from "@/components/page-header"
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/empty"
 import { aiSetup } from "@/lib/ai"
 import { dailySearchView } from "@/lib/daily-search"
+import { planFor, planPreview } from "@/lib/jobs/search-plan"
 import { store } from "@/lib/store"
 import { toView } from "@/lib/views"
 
@@ -36,6 +37,8 @@ export default async function SearchPage({
   ])
   const run = runId ? await store.run(runId) : null
   const ai = aiSetup()
+  const plan = kb ? await planPreview(kb) : null
+  if (kb && plan?.stale) after(() => planFor(kb))
 
   return (
     <>
@@ -46,10 +49,9 @@ export default async function SearchPage({
           kb={toView(kb)}
           initialRun={run}
           autoQuery={
-            !run && q && q.trim().length >= 2
-              ? q.trim().slice(0, 80)
-              : undefined
+            !run && q !== undefined ? q.trim().slice(0, 80) : undefined
           }
+          planTitles={plan?.titles ?? []}
           remembered={remembered}
           webSearch={ai.ok && ai.webSearch}
           daily={dailySearchView(daily, lastScheduled)}
