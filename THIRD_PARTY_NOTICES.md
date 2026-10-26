@@ -19,12 +19,18 @@ Provenfit's own code is under the [MIT license](LICENSE). It builds on the work 
 | --- | --- | --- |
 | [nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) | Apache-2.0 | Downloaded from Hugging Face on first start, not stored in this repository. Runs locally for embeddings. |
 
+## Data
+
+| Component | License | Notes |
+| --- | --- | --- |
+| Company job board lists in `data/ats-boards/`, from [kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers) | MIT, Copyright (c) 2026 Kalil Bouzigues | The Greenhouse, Lever, and Ashby board slugs and company names, filtered by `scripts/import-ats-boards.mjs`. |
+
 ## Fonts
 
 Archivo and JetBrains Mono are under the [SIL Open Font License 1.1](https://openfontlicense.org/). They load through `next/font` at build time.
 
 ## Job boards and AI providers
 
-Postings come from the public APIs of [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), and [Arbeitnow](https://www.arbeitnow.com). Each asks that a posting link back to it, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
+Postings come from the public APIs of [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), and [Arbeitnow](https://www.arbeitnow.com), and from companies' own job boards through the public job board APIs of [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co), and [Ashby](https://www.ashbyhq.com). The boards above each ask that a posting link back to it, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
 
 Calls to Anthropic, OpenAI, Google, or any other AI provider you configure are covered by your own agreement with that provider.

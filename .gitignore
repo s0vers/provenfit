@@ -40,7 +40,8 @@ pnpm-debug.log*
 next-env.d.ts
 
 # local knowledge base and generated documents
-/data/
+/data/*
+!/data/ats-boards/
 /data-json-legacy/
 /userInfo/
 

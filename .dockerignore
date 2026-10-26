@@ -6,7 +6,8 @@ node_modules
 !.env.example
 .audit
 .claude
-data
+data/*
+!data/ats-boards
 data-json-legacy
 userInfo
 site

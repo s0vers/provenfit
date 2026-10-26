@@ -16,6 +16,7 @@ RUN mkdir -p .cache && chown node:node .cache
 COPY --from=build /app/package.json /app/next.config.ts ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/public ./public
+COPY --from=build /app/data/ats-boards ./data/ats-boards
 COPY --from=build --chown=node:node /app/.next ./.next
 USER node
 EXPOSE 7586
