@@ -37,6 +37,7 @@ const purposeLabels: Record<Purpose, string> = {
   "extract-posting": "Pasted posting",
   chat: "Chat",
   "web-search-jobs": "Web search",
+  "search-plan": "Search plan",
   rerank: "Rerank",
   "extract-requirements": "Requirements",
   "extract-ats-keywords": "ATS keywords",

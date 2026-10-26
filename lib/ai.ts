@@ -44,6 +44,7 @@ export const routes: Record<Purpose, Route> = {
   "edit-resume": { tier: "fast", effort: "high" },
   "check-claims": { tier: "fast", effort: "high" },
   "web-search-jobs": { tier: "fast", effort: "high" },
+  "search-plan": { tier: "fast", effort: "low" },
   chat: { tier: "smart", effort: "low" },
 }
 

@@ -126,6 +126,11 @@ create table if not exists daily_search (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists search_plan (
+  id int primary key default 1 check (id = 1),
+  plan jsonb not null
+);
+
 create table if not exists applications (
   id text primary key,
   run_id text not null,

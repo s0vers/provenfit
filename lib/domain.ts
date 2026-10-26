@@ -119,6 +119,22 @@ export type KnowledgeBase = {
   builtAt: string
 }
 
+/**
+ * One title the search looks for. `chosen` is a desired role from preferences, kept verbatim; the rest are proposed
+ * from the profile: the current title, the same work under other labels, one step up, and an adjacent move.
+ */
+export type PlanTitle = {
+  title: string
+  kind: "chosen" | "current" | "lateral" | "stretch" | "pivot"
+}
+
+/** The titles a search covers when nothing is typed. `basis` hashes what it was made from; a change remakes it. */
+export type SearchPlan = {
+  titles: PlanTitle[]
+  basis: string
+  createdAt: string
+}
+
 export const sourceIds = [
   "web",
   "remotive",

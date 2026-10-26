@@ -13,6 +13,7 @@ export type Purpose =
   | "edit-resume"
   | "check-claims"
   | "web-search-jobs"
+  | "search-plan"
   | "chat"
 
 export type Provider = "anthropic" | "openai" | "google" | "openai-compatible"

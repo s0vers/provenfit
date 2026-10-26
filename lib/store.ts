@@ -15,6 +15,7 @@ import type {
   RetrievalHit,
   Run,
   SearchCriteria,
+  SearchPlan,
 } from "@/lib/domain"
 import { fromVector, query, toVector } from "@/lib/db"
 import { EMBEDDING_MODEL } from "@/lib/embedding-config"
@@ -450,6 +451,15 @@ export const store = {
       `insert into daily_search (id, enabled, criteria) values (1, $1, $2)
        on conflict (id) do update set enabled = $1, criteria = $2, updated_at = now()`,
       [enabled, criteria]
+    ),
+
+  searchPlan: async () =>
+    (await query<{ plan: SearchPlan }>("select plan from search_plan"))[0]
+      ?.plan ?? null,
+  saveSearchPlan: (plan: SearchPlan) =>
+    query(
+      "insert into search_plan (id, plan) values (1, $1) on conflict (id) do update set plan = $1",
+      [plan]
     ),
 
   application: async (id: string) =>
