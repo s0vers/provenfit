@@ -1,4 +1,9 @@
-import type { JobPosting, KnowledgeBase, RankedJob } from "@/lib/domain"
+import type {
+  JobPosting,
+  KnowledgeBase,
+  RankedJob,
+  VerdictFeedback,
+} from "@/lib/domain"
 import { bm25, tokenize } from "@/lib/rag/lexical"
 
 /** Reciprocal rank fusion constant from Cormack et al.; damps the dominance of any single top rank. */
@@ -31,6 +36,37 @@ const rrf = (...rankList: (number | null)[]) =>
     0
   )
 
+/**
+ * Similarity where a marked posting starts to say something about another. Measured on the jobs table: 99% of
+ * pairs from different companies sit below 0.80, and the pairs above it are the same kind of role. From 0.95 a
+ * posting counts as a repost and is hidden anyway, so the effect grows from nothing at the floor to full there.
+ */
+const FEEDBACK_FLOOR = 0.8
+const FEEDBACK_FULL = 0.95
+/** At full strength a mark moves a posting's fused score by half: top of both rankings drops to about 60th in both. */
+const FEEDBACK_STRENGTH = 0.5
+
+const pull = (similarity: number) =>
+  Math.min(
+    Math.max(
+      (similarity - FEEDBACK_FLOOR) / (FEEDBACK_FULL - FEEDBACK_FLOOR),
+      0
+    ),
+    1
+  )
+
+/**
+ * How far to move a posting's fused score, as a fraction, from its closest posting you marked not a fit and its
+ * closest one you applied to. Ignored postings only hide.
+ */
+export const feedbackAdjust = (
+  unfitSimilarity: number,
+  appliedSimilarity: number
+) => FEEDBACK_STRENGTH * (pull(appliedSimilarity) - pull(unfitSimilarity))
+
+const companyKey = (company: string) =>
+  company.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
+
 export const jobText = (job: JobPosting, maxChars = 2000) =>
   `${job.title} at ${job.company}. ${job.tags.join(", ")}.\n${job.description}`.slice(
     0,
@@ -51,7 +87,8 @@ export function profileTerms(kb: KnowledgeBase): string[] {
 export function rankJobs(
   kb: KnowledgeBase,
   jobs: JobPosting[],
-  jobVectors: number[][]
+  jobVectors: number[][],
+  feedback: VerdictFeedback[] = []
 ): RankedJob[] {
   const similarity = jobVectors.map((v) => {
     const top = kb.chunks
@@ -61,15 +98,33 @@ export function rankJobs(
     return top.reduce((s, x) => s + x, 0) / Math.max(top.length, 1)
   })
   const lexical = bm25(jobs.map((j) => jobText(j)))(profileTerms(kb))
+  // One company's postings share its boilerplate and embed at 0.85 to 0.95 whatever the role, so only marks on
+  // other companies count; otherwise one verdict would move every job the company lists.
+  const closest = (i: number, verdict: VerdictFeedback["verdict"]) =>
+    Math.max(
+      0,
+      ...feedback
+        .filter(
+          (f) =>
+            f.verdict === verdict &&
+            f.vector &&
+            companyKey(f.company) !== companyKey(jobs[i].company)
+        )
+        .map((f) => dot(f.vector!, jobVectors[i]))
+    )
   const denseRanks = ranks(similarity, "dense")
   const lexicalRanks = ranks(lexical, "lexical")
   return jobs
-    .map((job, i) => ({
-      jobId: job.id,
-      denseRank: denseRanks[i] ?? jobs.length,
-      lexicalRank: lexicalRanks[i] ?? jobs.length,
-      similarity: similarity[i],
-      fused: rrf(denseRanks[i], lexicalRanks[i]),
-    }))
+    .map((job, i) => {
+      const adjust = feedbackAdjust(closest(i, "unfit"), closest(i, "applied"))
+      return {
+        jobId: job.id,
+        denseRank: denseRanks[i] ?? jobs.length,
+        lexicalRank: lexicalRanks[i] ?? jobs.length,
+        similarity: similarity[i],
+        fused: rrf(denseRanks[i], lexicalRanks[i]) * (1 + adjust),
+        ...(adjust !== 0 && { feedback: adjust }),
+      }
+    })
     .sort((a, b) => b.fused - a.fused)
 }

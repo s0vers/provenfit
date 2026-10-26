@@ -277,12 +277,14 @@ export async function* runSearch(
     }
 
     const byId = new Map(candidates.map((c) => [c.job.id, c]))
+    const feedback = await store.verdictFeedback()
     // Boards keep listing some closed jobs, and web search reads a lagging index, so every link is checked
     // before a model reads the posting. The spares replace the ones that turn out closed.
     const top = rankJobs(
       kb,
       candidates.map((c) => c.job),
-      candidates.map((c) => c.vector)
+      candidates.map((c) => c.vector),
+      feedback
     ).slice(0, KEEP_RANKED + CLOSED_SPARES)
     yield {
       type: "stage",
@@ -338,6 +340,7 @@ export async function* runSearch(
           ranked,
           homeName,
           knownEligible,
+          feedback,
           run.id
         )
         run.ranked = reranked.ranked

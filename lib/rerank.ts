@@ -2,7 +2,12 @@ import "server-only"
 
 import { z } from "zod"
 
-import type { JobPosting, KnowledgeBase, RankedJob } from "@/lib/domain"
+import type {
+  JobPosting,
+  KnowledgeBase,
+  RankedJob,
+  VerdictFeedback,
+} from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
 import { neutralizeTags } from "@/lib/text"
 
@@ -26,9 +31,13 @@ const RerankSchema = z.object({
   ),
 })
 
+/** The most recent marks the model reads, per verdict. */
+const MARKS_SHOWN = 10
+
 const SYSTEM = `You are a recruiter doing a fast first pass. Given one candidate and a list of postings, score each posting 0 to 10 for how well the candidate fits it.
 Weigh role type and seniority first, then core skills, then location and work authorization. A posting outside the candidate's field scores 0 to 2 however many keywords overlap.
-Also read each posting for where it hires. Set hiresCandidate to false when the text limits candidates to countries, regions, or time zones that exclude where the candidate lives, such as "US only", "must be based in the EU", or "within 2 hours of EST". Otherwise set it to true.`
+Also read each posting for where it hires. Set hiresCandidate to false when the text limits candidates to countries, regions, or time zones that exclude where the candidate lives, such as "US only", "must be based in the EU", or "within 2 hours of EST". Otherwise set it to true.
+The candidate lists postings they marked. Score postings like a "Not a fit" one lower, for the reason it did not fit, but never lower a posting only because it is at the same company. Postings like an "Applied to" one are what the candidate wants more of.`
 
 /**
  * Listwise rerank of the retrieval shortlist. Retrieval is good at recall but cannot read a posting the way
@@ -44,6 +53,7 @@ export async function rerank(
   ranked: RankedJob[],
   home: string,
   knownEligible: Set<string>,
+  feedback: VerdictFeedback[],
   runId?: string
 ): Promise<{ ranked: RankedJob[]; ineligible: number }> {
   const { profile, preferences } = kb
@@ -63,6 +73,8 @@ export async function rerank(
       ? `Locations: ${preferences.locations.join(", ")}${preferences.remoteOnly ? ", remote only" : ""}`
       : "",
     home ? `Lives in ${home}` : "",
+    ...marks(feedback, "unfit", "Not a fit"),
+    ...marks(feedback, "applied", "Applied to"),
   ]
     .filter(Boolean)
     .join("\n")
@@ -100,3 +112,17 @@ export async function rerank(
     .sort((a, b) => (b.rerank ?? -1) - (a.rerank ?? -1) || b.fused - a.fused)
   return { ranked: kept, ineligible: ranked.length - kept.length }
 }
+
+const marks = (
+  feedback: VerdictFeedback[],
+  verdict: VerdictFeedback["verdict"],
+  label: string
+) =>
+  feedback
+    .filter((f) => f.verdict === verdict)
+    .slice(0, MARKS_SHOWN)
+    .map((f) =>
+      neutralizeTags(
+        `${label}: ${f.title} at ${f.company}${f.note ? ` (${f.note})` : ""}`
+      )
+    )
