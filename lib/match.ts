@@ -252,61 +252,88 @@ export async function writeApplication(
     return { docs: groundDocs(kb, value, job, new Set(ids)), model }
   }
 
-  /** Rewrites only the passages the fact-check flagged, so a fix cannot disturb the rest of the draft. */
-  const revise = async (
-    docs: GeneratedDocs,
-    corrections: ClaimCheck["unsupported"]
-  ) => {
-    const flagged = new Set(corrections.map((c) => c.location))
-    const passages = claimPassages(docs, kb).filter((p) =>
-      flagged.has(p.location)
-    )
-    const { value, model } = await generateJson(FixesSchema, {
-      purpose: "revise",
-      runId,
-      system: REVISER_SYSTEM,
-      parts: [
-        {
-          type: "text",
-          text: `${candidate}\n\nPASSAGES\n${passages.map((p) => `[${p.location}] ${p.text}`).join("\n\n")}\n\nCORRECTIONS\n${corrections.map((c) => `- [${c.location}] "${c.claim}": ${c.reason}`).join("\n")}`,
-        },
-      ],
-    })
-    return {
-      docs: groundDocs(
+  const first = await draft()
+  const check = await checkClaims(kb, first.docs, runId).catch(() => undefined)
+  if (!check) return { ...first, evidence: ids, claimCheck: check }
+  const fixed = await fixClaims(kb, first.docs, check, {
+    job,
+    candidate,
+    known: new Set(ids),
+    runId,
+  })
+  return { ...first, ...fixed, evidence: ids }
+}
+
+/**
+ * Rewrites only the passages the fact-check flagged, so a fix cannot disturb the rest of the documents, then
+ * checks again. A revision can fix one claim and add others, so it only wins with fewer unsupported claims.
+ */
+export async function fixClaims(
+  kb: KnowledgeBase,
+  docs: GeneratedDocs,
+  check: ClaimCheck,
+  {
+    job,
+    candidate,
+    known,
+    runId,
+    scope = () => true,
+  }: {
+    job: JobPosting
+    /** What the reviser may ground a correction in. */
+    candidate: string
+    /** Chunk ids a citation may name. */
+    known: Set<string>
+    runId?: string
+    /** The passage labels to fix and count; others stay as written. */
+    scope?: (location: string) => boolean
+  }
+): Promise<{ docs: GeneratedDocs; claimCheck: ClaimCheck }> {
+  const unchanged = { docs, claimCheck: check }
+  const inScope = (c: ClaimCheck) =>
+    c.unsupported.filter((u) => scope(u.location))
+  const corrections = inScope(check)
+  if (!corrections.length) return unchanged
+  const flagged = new Set(corrections.map((c) => c.location))
+  const passages = claimPassages(docs, kb).filter((p) =>
+    flagged.has(p.location)
+  )
+  const revised = await generateJson(FixesSchema, {
+    purpose: "revise",
+    runId,
+    system: REVISER_SYSTEM,
+    parts: [
+      {
+        type: "text",
+        text: `${candidate}\n\nPASSAGES\n${passages.map((p) => `[${p.location}] ${p.text}`).join("\n\n")}\n\nCORRECTIONS\n${corrections.map((c) => `- [${c.location}] "${c.claim}": ${c.reason}`).join("\n")}`,
+      },
+    ],
+  }).then(
+    ({ value }) =>
+      groundDocs(
         kb,
         applyFixes(
           docs,
           value.fixes.filter((f) => flagged.has(f.location))
         ),
         job,
-        new Set(ids)
+        known
       ),
-      model,
-    }
-  }
-
-  const first = await draft()
-  const check = await checkClaims(kb, first.docs, runId).catch(() => undefined)
-  if (!check?.unsupported.length)
-    return { ...first, evidence: ids, claimCheck: check }
-
-  const revised = await revise(first.docs, check.unsupported).catch(
     () => undefined
   )
-  if (!revised) return { ...first, evidence: ids, claimCheck: check }
-  const recheck = await checkClaims(kb, revised.docs, runId).catch(
-    () => undefined
-  )
-  // A revision can fix one claim and add others, so it only wins with fewer unsupported claims.
-  if (!recheck || recheck.unsupported.length >= check.unsupported.length)
-    return { ...first, evidence: ids, claimCheck: check }
+  if (!revised) return unchanged
+  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
+  if (!recheck || inScope(recheck).length >= corrections.length)
+    return unchanged
   return {
-    ...revised,
-    evidence: ids,
+    docs: revised,
     claimCheck: { ...recheck, revisedFrom: check.unsupported.length },
   }
 }
+
+/** The whole knowledge base, which a resume edit may draw on anywhere. */
+export const resumeCandidate = (kb: KnowledgeBase) =>
+  `${candidateBlock(kb)}\n\n${knowledgeBlock(kb)}`
 
 const ResumeEditOutputSchema = GeneratedDocsSchema.shape.resume.extend({
   note: z

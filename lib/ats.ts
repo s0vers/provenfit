@@ -1,6 +1,7 @@
 import "server-only"
 
 import { extractText } from "unpdf"
+import { z } from "zod"
 
 import {
   AtsKeywordsSchema,
@@ -23,8 +24,9 @@ import {
   quotedFrom,
   tightened,
 } from "@/lib/ats-keywords"
+import { chunkTag } from "@/lib/knowledge"
 import { generateJson } from "@/lib/llm"
-import { editResume } from "@/lib/match"
+import { editResume, fixClaims, resumeCandidate } from "@/lib/match"
 import { requirementsFor, type JobRequirements } from "@/lib/requirements"
 import { renderResume } from "@/lib/pdf/documents"
 import { store } from "@/lib/store"
@@ -76,6 +78,68 @@ export async function atsKeywordsFor(
   // An empty list is cached too, so a posting with nothing to screen for is not re-read on every page open.
   await store.saveAtsKeywords(job.id, keywords)
   return keywords
+}
+
+const SupportSchema = z.object({
+  keywords: z.array(
+    z.object({
+      term: z.string().describe("The keyword exactly as listed"),
+      evidence: z
+        .string()
+        .describe(
+          "Id of the chunk that shows the candidate has it, or an empty string if none does"
+        ),
+    })
+  ),
+})
+
+const SUPPORT_SYSTEM = `You decide which posting keywords a candidate's career facts show, when the facts name the work in other words.
+A keyword is shown only when one chunk states it or plainly shows the work it names: Jest or Vitest is unit testing, a GitHub Actions pipeline is CI/CD. Name that chunk.
+A related tool is not the keyword: React is not Angular, and PostgreSQL is not Oracle. A job title, seniority, or years of experience shows no particular skill. When in doubt, give an empty string.`
+
+const supportCache = new Map<string, Promise<Map<string, string>>>()
+
+/**
+ * The fact that shows each keyword the profile names in other words, such as Redux Toolkit for state management.
+ * A word match cannot see these, so a model reads the facts once per keyword list and profile version. A check
+ * that fails, or a cited id that is not an evidence fact, supports nothing.
+ */
+function supportFor(
+  kb: KnowledgeBase,
+  keywords: AtsKeyword[],
+  runId?: string
+): Promise<Map<string, string>> {
+  if (!keywords.length) return Promise.resolve(new Map())
+  const evidence = kb.chunks.filter((c) => !NOT_EVIDENCE.includes(c.kind))
+  const key = `${kb.builtAt}|${keywords.map((k) => k.term).join("|")}`
+  const cached = supportCache.get(key)
+  if (cached) return cached
+  const known = new Set(evidence.map((c) => c.id))
+  const support = generateJson(SupportSchema, {
+    purpose: "support-ats-keywords",
+    runId,
+    system: SUPPORT_SYSTEM,
+    parts: [
+      {
+        type: "text",
+        text: `FACTS\n${evidence.map(chunkTag).join("\n")}\n\nKEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
+      },
+    ],
+  }).then(
+    ({ value }) =>
+      new Map(
+        value.keywords
+          .filter((k) => known.has(k.evidence))
+          .map((k) => [k.term, k.evidence])
+      ),
+    (error: Error) => {
+      console.warn(`Keyword support check skipped: ${error.message}`)
+      supportCache.delete(key)
+      return new Map<string, string>()
+    }
+  )
+  supportCache.set(key, support)
+  return support
 }
 
 const KEYWORD_POINTS = 85
@@ -256,10 +320,16 @@ export async function scoreResume(
   const points = (ks: AtsKeyword[]) =>
     (KEYWORD_POINTS * weight(ks)) / total +
     (CHECK_POINTS * passed) / checks.length
+  const support = await supportFor(
+    kb,
+    absent.filter((k) => !mentions(profileText, k)),
+    application.runId
+  )
   const missing = absent.map((k) => ({
     term: k.term,
     importance: k.importance,
-    inProfile: mentions(profileText, k),
+    inProfile: mentions(profileText, k) || support.has(k.term),
+    ...(support.has(k.term) && { support: support.get(k.term) }),
     points: (KEYWORD_POINTS * WEIGHT[k.importance]) / total,
     quote: k.quote,
   }))
@@ -328,35 +398,47 @@ export async function improveForAts(
     note: "",
   }
   for (let round = 0; round < IMPROVE_ROUNDS; round++) {
-    const workable = best.ats.missing
-      .filter((m) => m.inProfile)
-      .map((m) => m.term)
+    const workable = best.ats.missing.filter((m) => m.inProfile)
     if (!workable.length) break
     const constraints = [
       `KEEP ON THE PAGE, every one of these already matches the posting: ${best.ats.matched.map((m) => m.term).join(", ")}`,
-      `ADD where the profile supports them: ${workable.join(", ")}`,
+      // A keyword the profile names in other words is written next to the tool that shows it, so the page says it word for word.
+      `ADD where the profile supports them: ${workable.map((m) => (m.support ? `${m.term} (shown by chunk ${m.support}; name it alongside what that chunk says)` : m.term)).join(", ")}`,
       "Only about the first ten skills print, so list posting keywords first and drop skills the posting never mentions before dropping a keyword. A keyword may also go in the summary or headline, which always print.",
     ].join("\n")
     const edited = await editResume(
       kb,
       { ...application, docs: best.docs },
-      `Work in these posting keywords: ${workable.join(", ")}`,
+      `Work in these posting keywords: ${workable.map((m) => m.term).join(", ")}`,
       constraints
     )
-    const docs = keywordSkillsFirst(edited.docs, keywords)
-    const ats = await scoreResume(kb, { ...application, docs })
     // Only the resume's passages count: the check also reads the letter, which Improve never touches, and a
     // model check flags a few different letter phrases from run to run.
+    const onResume = (location: string) => !location.startsWith("P")
     const unsupported = (c?: ClaimCheck) =>
-      c?.unsupported.filter((u) => !u.location.startsWith("P")).length ?? 0
+      c?.unsupported.filter((u) => onResume(u.location)).length ?? 0
     // A round whose claim check failed is unchecked, not clean, so it can never win.
-    if (
-      !edited.claimCheck ||
-      ats.score <= best.ats.score ||
+    if (!edited.claimCheck) break
+    // An edit that works a keyword in by overstating it, such as "owns frontend architecture", gets those
+    // phrases corrected instead of losing the whole round.
+    const fixed =
       unsupported(edited.claimCheck) > unsupported(best.claimCheck)
+        ? await fixClaims(kb, edited.docs, edited.claimCheck, {
+            job: application.job,
+            candidate: resumeCandidate(kb),
+            known: new Set(kb.chunks.map((c) => c.id)),
+            runId: application.runId,
+            scope: onResume,
+          })
+        : { docs: edited.docs, claimCheck: edited.claimCheck }
+    const docs = keywordSkillsFirst(fixed.docs, keywords)
+    const ats = await scoreResume(kb, { ...application, docs })
+    if (
+      ats.score <= best.ats.score ||
+      unsupported(fixed.claimCheck) > unsupported(best.claimCheck)
     )
       break
-    best = { docs, ats, claimCheck: edited.claimCheck, note: edited.note }
+    best = { docs, ats, claimCheck: fixed.claimCheck, note: edited.note }
   }
   const note =
     best.ats.score > start.score

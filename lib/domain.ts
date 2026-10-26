@@ -437,11 +437,16 @@ export type AtsReport = {
   ceiling?: number
   /** `quote` is the posting's words the keyword came from, so you can see why it counts. */
   matched: { term: string; importance: "must" | "nice"; quote?: string }[]
-  /** `inProfile` means the knowledge base has it, so a revision could add it truthfully. `points` is what it costs. */
+  /**
+   * `inProfile` means the knowledge base has it, so a revision could add it truthfully. `support` is the fact that
+   * shows it when the profile names the work in other words, such as Redux Toolkit for state management. `points`
+   * is what it costs.
+   */
   missing: {
     term: string
     importance: "must" | "nice"
     inProfile: boolean
+    support?: string
     points?: number
     quote?: string
   }[]

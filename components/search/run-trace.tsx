@@ -41,6 +41,7 @@ const purposeLabels: Record<Purpose, string> = {
   rerank: "Rerank",
   "extract-requirements": "Requirements",
   "extract-ats-keywords": "ATS keywords",
+  "support-ats-keywords": "ATS keyword support",
   judge: "Review",
   write: "Write",
   "check-claims": "Claim check",

@@ -6,6 +6,7 @@ export type Purpose =
   | "extract-requirements"
   | "extract-posting"
   | "extract-ats-keywords"
+  | "support-ats-keywords"
   | "rerank"
   | "judge"
   | "write"

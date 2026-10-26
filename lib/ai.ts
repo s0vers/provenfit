@@ -37,6 +37,8 @@ export const routes: Record<Purpose, Route> = {
   "extract-requirements": { tier: "fast", effort: "low" },
   "extract-posting": { tier: "fast", effort: "low" },
   "extract-ats-keywords": { tier: "fast", effort: "low" },
+  // The fast tier missed a keyword the profile shows in 2 of 6 runs; mid found all of them and invented none.
+  "support-ats-keywords": { tier: "mid", effort: "low" },
   rerank: { tier: "fast", effort: "low" },
   judge: { tier: "smart", effort: "low" },
   write: { tier: "fast", effort: "high" },
