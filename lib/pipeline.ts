@@ -259,14 +259,20 @@ export async function* runSearch(
       status: "running",
       detail: "Checking memory, then fusing dense and BM25 rankings",
     }
+    // A posting you marked stays hidden even when seen jobs are shown; that switch is for what you only saw.
+    const decided = await store.decidedBefore(postings)
     const seen = criteria.includeSeen
       ? new Set<number>()
-      : await store.seenBefore(postings)
-    const candidates = postings.filter((_, i) => !seen.has(i))
+      : (await store.seenBefore(postings)).difference(decided)
+    const candidates = postings.filter(
+      (_, i) => !seen.has(i) && !decided.has(i)
+    )
     run.hiddenSeen = seen.size
+    run.hiddenDecided = decided.size
     yield {
       type: "memory",
       hidden: seen.size,
+      decided: decided.size,
       remembered: await store.rememberedCount(),
     }
 
@@ -310,7 +316,7 @@ export async function* runSearch(
       type: "stage",
       stage: "rank",
       status: "done",
-      detail: `Top ${ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
+      detail: `Top ${ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${decided.size ? `, ${decided.size} you marked hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
     }
 
     if (ranked.length > criteria.maxJudged) {

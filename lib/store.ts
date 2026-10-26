@@ -8,6 +8,7 @@ import type {
   FactEvent,
   IndexedChunk,
   JobPosting,
+  JobVerdict,
   KnowledgeBase,
   PostingCheck,
   Preferences,
@@ -16,6 +17,7 @@ import type {
   Run,
   SearchCriteria,
   SearchPlan,
+  VerdictFeedback,
 } from "@/lib/domain"
 import { fromVector, query, toVector } from "@/lib/db"
 import { EMBEDDING_MODEL } from "@/lib/embedding-config"
@@ -309,6 +311,83 @@ export const store = {
     return new Set(rows.map((r) => Number(r.ord) - 1))
   },
 
+  /**
+   * Indices of candidates you marked before, or that repost a marked posting by seenBefore's rule. Only that
+   * posting: another job at the same company is not a repost. The scan is exact, not the HNSW index, since a
+   * filtered index search can return nothing when few rows match the filter.
+   */
+  async decidedBefore(
+    candidates: { job: JobPosting; vector: number[] }[]
+  ): Promise<Set<number>> {
+    if (!candidates.length) return new Set()
+    const rows = await query<{ ord: string }>(
+      `select c.ord from unnest($1::text[], $2::text[]) with ordinality as c(key, v, ord)
+       where exists (select 1 from jobs j where j.verdict is not null and j.memory_key = c.key)
+          or exists (
+            select 1 from jobs j where j.verdict is not null and j.embedding_model = $4
+              and 1 - (j.embedding <=> c.v::vector) >= $3)`,
+      [
+        candidates.map((c) => memoryKey(c.job)),
+        candidates.map((c) => toVector(c.vector)),
+        REPOST_SIMILARITY,
+        EMBEDDING_MODEL,
+      ]
+    )
+    return new Set(rows.map((r) => Number(r.ord) - 1))
+  },
+
+  /** Saves one posting's verdict, or clears it with null. Null when no such posting is stored. */
+  async setVerdict(jobId: string, verdict: JobVerdict | null, note: string) {
+    const [row] = await query<{
+      verdict: JobVerdict | null
+      verdict_note: string | null
+      application_id: string | null
+    }>(
+      `update jobs set verdict = $2, verdict_note = case when $2::text is null then null else nullif($3, '') end,
+         verdict_at = case when $2::text is null then null else now() end
+       where id = $1 returning verdict, verdict_note, application_id`,
+      [jobId, verdict, note]
+    )
+    return row
+      ? {
+          verdict: row.verdict,
+          note: row.verdict_note ?? "",
+          applicationId: row.application_id,
+        }
+      : null
+  },
+
+  async verdicts(jobIds: string[]): Promise<Record<string, JobVerdict>> {
+    const rows = await query<{ id: string; verdict: JobVerdict }>(
+      "select id, verdict from jobs where id = any($1) and verdict is not null",
+      [jobIds]
+    )
+    return Object.fromEntries(rows.map((r) => [r.id, r.verdict]))
+  },
+
+  /** Postings marked applied or not a fit, newest first, for ranking the next search. */
+  async verdictFeedback(): Promise<VerdictFeedback[]> {
+    const rows = await query<{
+      verdict: VerdictFeedback["verdict"]
+      title: string
+      company: string
+      note: string | null
+      embedding: string | null
+    }>(
+      `select verdict, posting->>'title' as title, posting->>'company' as company, verdict_note as note,
+         case when embedding_model = $1 then embedding::text end as embedding
+       from jobs where verdict in ('applied', 'unfit') order by verdict_at desc`,
+      [EMBEDDING_MODEL]
+    )
+    return rows.map((r) => ({
+      verdict: r.verdict,
+      title: r.title,
+      company: r.company,
+      note: r.note ?? "",
+      vector: r.embedding ? fromVector(r.embedding) : null,
+    }))
+  },
+
   /** The last check of whether each posting is still open. A posting closes once for every run that shows it. */
   savePostingChecks: (checks: { jobId: string; check: PostingCheck }[]) =>
     query(
@@ -392,6 +471,7 @@ export const store = {
     return Number(row.n)
   },
 
+  /** Verdicts stay: forgetting what you saw does not take back what you said about it. */
   forgetJobs: () =>
     query(
       "update jobs set shown = false, times_seen = 0, first_seen_at = null, last_seen_at = null, last_run_id = null"

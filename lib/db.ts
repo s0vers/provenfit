@@ -111,6 +111,9 @@ create index if not exists jobs_memory_key on jobs (memory_key) where shown;
 create index if not exists jobs_content_hash on jobs (content_hash);
 alter table jobs add column if not exists posting_check jsonb;
 alter table jobs add column if not exists ats_keywords jsonb;
+alter table jobs add column if not exists verdict text check (verdict in ('applied', 'ignored', 'unfit'));
+alter table jobs add column if not exists verdict_at timestamptz;
+alter table jobs add column if not exists verdict_note text;
 
 create table if not exists runs (
   id text primary key,

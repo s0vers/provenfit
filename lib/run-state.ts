@@ -1,5 +1,6 @@
 import type {
   JobPosting,
+  JobVerdict,
   Judgement,
   PipelineEvent,
   RankedJob,
@@ -22,6 +23,7 @@ export type RunState = {
   stages: Record<StageId, StageState>
   sources: SourceResult[]
   hiddenSeen: number
+  hiddenDecided: number
   hiddenIneligible: number
   hiddenClosed: number
   home: string
@@ -31,6 +33,7 @@ export type RunState = {
   judged: Record<string, Judgement>
   failures: Record<string, string>
   applications: Record<string, string>
+  verdicts: Record<string, JobVerdict>
 }
 
 const pending: StageState = { status: "pending", detail: "" }
@@ -50,6 +53,7 @@ export const idleState: RunState = {
   },
   sources: [],
   hiddenSeen: 0,
+  hiddenDecided: 0,
   hiddenIneligible: 0,
   hiddenClosed: 0,
   home: "",
@@ -59,12 +63,14 @@ export const idleState: RunState = {
   judged: {},
   failures: {},
   applications: {},
+  verdicts: {},
 }
 
 export type RunAction =
   | PipelineEvent
   | { type: "start"; criteria: SearchCriteria }
   | { type: "application-added"; jobId: string; applicationId: string }
+  | { type: "verdict"; jobId: string; verdict: JobVerdict | null }
   | WriteFailed
 
 /** Writing an application failed after its posting was judged; the UI reads failures[jobId]. */
@@ -91,7 +97,11 @@ export function runReducer(state: RunState, action: RunAction): RunState {
     case "sources":
       return { ...state, sources: action.results }
     case "memory":
-      return { ...state, hiddenSeen: action.hidden }
+      return {
+        ...state,
+        hiddenSeen: action.hidden,
+        hiddenDecided: action.decided,
+      }
     case "closed":
       return { ...state, hiddenClosed: action.hidden }
     case "eligibility":
@@ -128,6 +138,12 @@ export function runReducer(state: RunState, action: RunAction): RunState {
           [action.jobId]: action.applicationId,
         },
       }
+    case "verdict": {
+      const verdicts = { ...state.verdicts }
+      if (action.verdict) verdicts[action.jobId] = action.verdict
+      else delete verdicts[action.jobId]
+      return { ...state, verdicts }
+    }
     case "done":
       return { ...state, status: "done", judging: [] }
     case "error":
@@ -136,7 +152,10 @@ export function runReducer(state: RunState, action: RunAction): RunState {
 }
 
 /** Rebuilds the view state of a stored run. A run still marked running shows as running, not finished. */
-export function stateFromRun(run: Run): RunState {
+export function stateFromRun(
+  run: Run,
+  verdicts: Record<string, JobVerdict> = {}
+): RunState {
   const judgedCount = Object.keys(run.judged).length
   const written = Object.keys(run.applications).length
   const done = (detail: string): StageState => ({ status: "done", detail })
@@ -175,6 +194,7 @@ export function stateFromRun(run: Run): RunState {
     },
     sources: run.sources,
     hiddenSeen: run.hiddenSeen ?? 0,
+    hiddenDecided: run.hiddenDecided ?? 0,
     hiddenIneligible: run.hiddenIneligible ?? 0,
     hiddenClosed: run.hiddenClosed ?? 0,
     home: "",
@@ -182,6 +202,7 @@ export function stateFromRun(run: Run): RunState {
     ranked: run.ranked,
     judged: run.judged,
     applications: run.applications,
+    verdicts,
   }
 }
 

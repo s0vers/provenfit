@@ -226,6 +226,39 @@ export type RankedJob = {
   rerankReason?: string
   /** Where the posting hires, as checked against the candidate's home, such as "Open worldwide". */
   eligibility?: string
+  /** How far your marks on similar postings moved `fused`, as a fraction: -0.2 is 20% lower. */
+  feedback?: number
+}
+
+/** What you said about one posting. Any verdict hides it and its reposts from later searches. */
+export const jobVerdicts = ["applied", "ignored", "unfit"] as const
+export type JobVerdict = (typeof jobVerdicts)[number]
+
+export const jobVerdictLabels: Record<JobVerdict, string> = {
+  applied: "Applied",
+  ignored: "Ignore",
+  unfit: "Not a fit",
+}
+
+/** `null` takes the verdict back. */
+export const JobVerdictSchema = z.object({
+  verdict: z.enum(jobVerdicts).nullable(),
+  note: z.string().trim().max(200).default(""),
+})
+
+/** Choosing the verdict a posting already has takes it back. */
+export const nextVerdict = (
+  current: JobVerdict | undefined,
+  chosen: JobVerdict
+): JobVerdict | null => (current === chosen ? null : chosen)
+
+/** A marked posting as later searches learn from it. `vector` is null when it was embedded by another model. */
+export type VerdictFeedback = {
+  verdict: Exclude<JobVerdict, "ignored">
+  title: string
+  company: string
+  note: string
+  vector: number[] | null
 }
 
 export type RequirementEvidence = {
@@ -497,6 +530,8 @@ export type Run = {
   openedAt?: string
   sources: SourceResult[]
   hiddenSeen?: number
+  /** Postings left out because you marked them, or a posting they repost, before. */
+  hiddenDecided?: number
   /** Postings left out because they cannot hire where the candidate lives. */
   hiddenIneligible?: number
   /** Postings left out because their link shows the job has closed. */
@@ -526,7 +561,7 @@ export type PipelineEvent =
       detail: string
     }
   | { type: "sources"; results: SourceResult[] }
-  | { type: "memory"; hidden: number; remembered: number }
+  | { type: "memory"; hidden: number; decided: number; remembered: number }
   | { type: "eligibility"; hidden: number; home: string }
   | { type: "closed"; hidden: number }
   | { type: "ranked"; jobs: JobPosting[]; ranked: RankedJob[] }
