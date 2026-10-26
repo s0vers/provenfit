@@ -13,6 +13,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -25,10 +26,15 @@ import {
 } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
+  jobVerdictLabels,
+  jobVerdicts,
   sourceInfo,
   type Chunk,
+  type JobMark,
   type JobPosting,
+  type JobVerdict,
   type Judgement,
   type PostingCheck,
 } from "@/lib/domain"
@@ -50,12 +56,14 @@ export function MatchSheet({
   state,
   chunks,
   onClose,
+  onMark,
   onWritten,
 }: {
   job: JobPosting | null
   state: RunState
   chunks: Map<string, Chunk>
   onClose: () => void
+  onMark: (jobId: string, verdict: JobVerdict | null, note?: string) => void
   onWritten: (jobId: string, applicationId: string) => void
 }) {
   const [writing, setWriting] = useState(false)
@@ -149,6 +157,11 @@ export function MatchSheet({
                 />
               )}
             </SheetHeader>
+            <VerdictControls
+              key={job.id}
+              mark={state.verdicts[job.id]}
+              onMark={(verdict, note) => onMark(job.id, verdict, note)}
+            />
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-6 px-6 pb-6">
                 {judgement ? (
@@ -329,5 +342,53 @@ export function MatchSheet({
         )}
       </SheetContent>
     </Sheet>
+  )
+}
+
+function VerdictControls({
+  mark,
+  onMark,
+}: {
+  mark: JobMark | undefined
+  onMark: (verdict: JobVerdict | null, note?: string) => void
+}) {
+  const [note, setNote] = useState(mark?.note ?? "")
+  const saveNote = () => {
+    if (mark?.verdict === "unfit" && note.trim() !== mark.note)
+      onMark("unfit", note.trim())
+  }
+  return (
+    <div className="flex flex-col gap-2 px-6 pb-4">
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        aria-label="Mark this job"
+        value={mark ? [mark.verdict] : []}
+        onValueChange={([verdict]) =>
+          onMark(
+            (verdict as JobVerdict | undefined) ?? null,
+            verdict === "unfit" ? note.trim() : ""
+          )
+        }
+      >
+        {jobVerdicts.map((v) => (
+          <ToggleGroupItem key={v} value={v} className="pointer-coarse:h-11">
+            {jobVerdictLabels[v]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {mark?.verdict === "unfit" && (
+        <Input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={saveNote}
+          onKeyDown={(e) => e.key === "Enter" && saveNote()}
+          placeholder="Why not?"
+          aria-label="Why it is not a fit"
+          maxLength={200}
+          autoComplete="off"
+        />
+      )}
+    </div>
   )
 }

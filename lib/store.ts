@@ -8,6 +8,7 @@ import type {
   FactEvent,
   IndexedChunk,
   JobPosting,
+  JobMark,
   JobVerdict,
   KnowledgeBase,
   PostingCheck,
@@ -357,12 +358,21 @@ export const store = {
       : null
   },
 
-  async verdicts(jobIds: string[]): Promise<Record<string, JobVerdict>> {
-    const rows = await query<{ id: string; verdict: JobVerdict }>(
-      "select id, verdict from jobs where id = any($1) and verdict is not null",
+  async verdicts(jobIds: string[]): Promise<Record<string, JobMark>> {
+    const rows = await query<{
+      id: string
+      verdict: JobVerdict
+      verdict_note: string | null
+    }>(
+      "select id, verdict, verdict_note from jobs where id = any($1) and verdict is not null",
       [jobIds]
     )
-    return Object.fromEntries(rows.map((r) => [r.id, r.verdict]))
+    return Object.fromEntries(
+      rows.map((r) => [
+        r.id,
+        { verdict: r.verdict, note: r.verdict_note ?? "" },
+      ])
+    )
   },
 
   /** Postings marked applied or not a fit, newest first, for ranking the next search. */

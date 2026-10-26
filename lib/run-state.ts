@@ -1,6 +1,6 @@
 import type {
+  JobMark,
   JobPosting,
-  JobVerdict,
   Judgement,
   PipelineEvent,
   RankedJob,
@@ -33,7 +33,7 @@ export type RunState = {
   judged: Record<string, Judgement>
   failures: Record<string, string>
   applications: Record<string, string>
-  verdicts: Record<string, JobVerdict>
+  verdicts: Record<string, JobMark>
 }
 
 const pending: StageState = { status: "pending", detail: "" }
@@ -70,7 +70,7 @@ export type RunAction =
   | PipelineEvent
   | { type: "start"; criteria: SearchCriteria }
   | { type: "application-added"; jobId: string; applicationId: string }
-  | { type: "verdict"; jobId: string; verdict: JobVerdict | null }
+  | { type: "verdict"; jobId: string; mark: JobMark | null }
   | WriteFailed
 
 /** Writing an application failed after its posting was judged; the UI reads failures[jobId]. */
@@ -140,7 +140,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       }
     case "verdict": {
       const verdicts = { ...state.verdicts }
-      if (action.verdict) verdicts[action.jobId] = action.verdict
+      if (action.mark) verdicts[action.jobId] = action.mark
       else delete verdicts[action.jobId]
       return { ...state, verdicts }
     }
@@ -154,7 +154,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
 /** Rebuilds the view state of a stored run. A run still marked running shows as running, not finished. */
 export function stateFromRun(
   run: Run,
-  verdicts: Record<string, JobVerdict> = {}
+  verdicts: Record<string, JobMark> = {}
 ): RunState {
   const judgedCount = Object.keys(run.judged).length
   const written = Object.keys(run.applications).length

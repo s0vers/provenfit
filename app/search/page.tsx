@@ -36,6 +36,7 @@ export default async function SearchPage({
     store.lastScheduledRun(),
   ])
   const run = runId ? await store.run(runId) : null
+  const verdicts = run ? await store.verdicts(run.jobs.map((j) => j.id)) : {}
   const ai = aiSetup()
   const plan = kb ? await planPreview(kb) : null
   if (kb && plan?.stale) after(() => planFor(kb))
@@ -48,6 +49,7 @@ export default async function SearchPage({
           key={run?.id ?? `new-${q ?? ""}`}
           kb={toView(kb)}
           initialRun={run}
+          initialVerdicts={verdicts}
           autoQuery={
             !run && q !== undefined ? q.trim().slice(0, 80) : undefined
           }

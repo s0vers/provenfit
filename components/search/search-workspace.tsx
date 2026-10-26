@@ -14,6 +14,8 @@ import { toast } from "@/components/ui/toast"
 import type { DailySearchView } from "@/lib/daily-search"
 import {
   sourceIds,
+  type JobMark,
+  type JobVerdict,
   type PipelineEvent,
   type Run,
   type SearchCriteria,
@@ -30,6 +32,7 @@ import type { KnowledgeBaseView } from "@/lib/views"
 export function SearchWorkspace({
   kb,
   initialRun,
+  initialVerdicts,
   recentRuns,
   remembered: initialRemembered,
   autoQuery,
@@ -40,6 +43,7 @@ export function SearchWorkspace({
   kb: KnowledgeBaseView
   daily: DailySearchView | null
   initialRun: Run | null
+  initialVerdicts: Record<string, JobMark>
   recentRuns: RecentRun[]
   remembered: number
   /** A search started on the Overview, possibly with no focus: it runs as soon as the page opens. */
@@ -50,7 +54,7 @@ export function SearchWorkspace({
   webSearch: boolean
 }) {
   const [state, dispatch] = useReducer(runReducer, initialRun, (run) =>
-    run ? stateFromRun(run) : idleState
+    run ? stateFromRun(run, initialVerdicts) : idleState
   )
   const [remembered, setRemembered] = useState(initialRemembered)
   const [openJobId, setOpenJobId] = useState<string | null>(null)
@@ -130,6 +134,25 @@ export function SearchWorkspace({
     toast.add({ title: "Seen jobs forgotten", type: "success" })
   }
 
+  async function mark(jobId: string, verdict: JobVerdict | null, note = "") {
+    const previous = state.verdicts[jobId] ?? null
+    dispatch({ type: "verdict", jobId, mark: verdict && { verdict, note } })
+    try {
+      const response = await fetch(
+        `/api/jobs/${encodeURIComponent(jobId)}/verdict`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ verdict, note }),
+        }
+      )
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    } catch {
+      dispatch({ type: "verdict", jobId, mark: previous })
+      toast.add({ title: "Could not save that", type: "error" })
+    }
+  }
+
   async function start(criteria: SearchCriteria) {
     dispatch({ type: "start", criteria })
     try {
@@ -201,7 +224,12 @@ export function SearchWorkspace({
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       )}
-      <MatchList state={state} jobs={jobs} onOpen={setOpenJobId} />
+      <MatchList
+        state={state}
+        jobs={jobs}
+        onOpen={setOpenJobId}
+        onMark={mark}
+      />
       {state.runId && state.status !== "running" && (
         <RunTrace runId={state.runId} refreshKey={state.status} />
       )}
@@ -210,6 +238,7 @@ export function SearchWorkspace({
         state={state}
         chunks={chunks}
         onClose={() => setOpenJobId(null)}
+        onMark={mark}
         onWritten={(jobId, applicationId) =>
           dispatch({ type: "application-added", jobId, applicationId })
         }

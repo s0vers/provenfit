@@ -30,8 +30,9 @@ test("a write failure lands in failures", () => {
 })
 
 test("a verdict is set, replaced, and cleared per posting", () => {
-  let state = stateFromRun(run("done"), { j1: "ignored" })
-  state = runReducer(state, { type: "verdict", jobId: "j2", verdict: "unfit" })
-  state = runReducer(state, { type: "verdict", jobId: "j1", verdict: null })
-  assert.deepEqual(state.verdicts, { j2: "unfit" })
+  const unfit = { verdict: "unfit", note: "too senior" }
+  let state = stateFromRun(run("done"), { j1: { verdict: "ignored", note: "" } })
+  state = runReducer(state, { type: "verdict", jobId: "j2", mark: unfit })
+  state = runReducer(state, { type: "verdict", jobId: "j1", mark: null })
+  assert.deepEqual(state.verdicts, { j2: unfit })
 })

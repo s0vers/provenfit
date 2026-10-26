@@ -240,6 +240,15 @@ export const jobVerdictLabels: Record<JobVerdict, string> = {
   unfit: "Not a fit",
 }
 
+/** How a marked posting is labelled once marked. */
+export const jobVerdictStates: Record<JobVerdict, string> = {
+  applied: "Applied",
+  ignored: "Ignored",
+  unfit: "Not a fit",
+}
+
+export type JobMark = { verdict: JobVerdict; note: string }
+
 /** `null` takes the verdict back. */
 export const JobVerdictSchema = z.object({
   verdict: z.enum(jobVerdicts).nullable(),
