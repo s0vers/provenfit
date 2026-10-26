@@ -1,5 +1,5 @@
 import { ApplicationPatchSchema, type Application } from "@/lib/domain"
-import { recordApplication } from "@/lib/knowledge"
+import { moveApplication } from "@/lib/knowledge"
 import { errorResponse } from "@/lib/pipeline"
 import { store } from "@/lib/store"
 
@@ -21,12 +21,16 @@ export async function PATCH(
   if (!application)
     return Response.json({ error: "Application not found." }, { status: 404 })
 
-  const now = new Date().toISOString()
   const data = patch.data
+  if ("status" in data)
+    return moveApplication(id, data.status).then(
+      (saved) => Response.json(saved),
+      errorResponse
+    )
+
+  const now = new Date().toISOString()
   // Applied to the latest saved copy, so a resume edit that finishes meanwhile and this change both survive.
   const change = (latest: Application): Application => {
-    if ("status" in data)
-      return { ...latest, status: data.status, statusChangedAt: now }
     if ("archived" in data)
       return { ...latest, archivedAt: data.archived ? now : undefined }
     const { greeting, paragraphs, closing } = data.coverLetter
@@ -49,15 +53,7 @@ export async function PATCH(
     }
   }
   try {
-    const saved = await store.updateApplication(id, change)
-    // Only a saved status becomes an application-history fact, so a refused save leaves no stray fact.
-    if ("status" in patch.data)
-      await recordApplication(saved).catch((error) =>
-        console.error(
-          `Saved the status of application ${id}, but not its history fact: ${(error as Error).message}`
-        )
-      )
-    return Response.json(saved)
+    return Response.json(await store.updateApplication(id, change))
   } catch (error) {
     return errorResponse(error)
   }

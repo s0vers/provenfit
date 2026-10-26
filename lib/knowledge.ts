@@ -8,6 +8,7 @@ import {
   chunkKinds,
   emptyPreferences,
   type Application,
+  type ApplicationStatus,
   type ChangeSummary,
   type Chunk,
   type ChunkKind,
@@ -850,7 +851,7 @@ const statusWords: Record<string, string> = {
  * The system grows the knowledge base too: once an application leaves draft, it becomes a history fact,
  * so later searches know where the candidate already applied and how it went.
  */
-export async function recordApplication(app: Application) {
+async function recordApplication(app: Application) {
   if (!app.status || app.status === "draft") return
   const kb = await currentKnowledgeBase()
   if (!kb) return
@@ -879,4 +880,20 @@ export async function recordApplication(app: Application) {
     "system",
     `Application marked ${app.status}`
   )
+}
+
+/** Moves an application to `status`. Only a saved status becomes a history fact, so a refused save leaves none. */
+export async function moveApplication(id: string, status: ApplicationStatus) {
+  const statusChangedAt = new Date().toISOString()
+  const saved = await store.updateApplication(id, (latest) => ({
+    ...latest,
+    status,
+    statusChangedAt,
+  }))
+  await recordApplication(saved).catch((error) =>
+    console.error(
+      `Saved the status of application ${id}, but not its history fact: ${(error as Error).message}`
+    )
+  )
+  return saved
 }
