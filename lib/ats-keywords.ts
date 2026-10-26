@@ -68,9 +68,37 @@ const forms = (term: string) => [
 export const mentions = (text: Haystack, k: AtsKeyword) =>
   [k.term, ...k.aliases].flatMap(forms).some((term) => has(text, term))
 
-/** No resume holds "production code experience" word for word; the fit review judges experience. */
+/**
+ * No resume holds "production code experience" or "problem-solving" as a screened term; the fit review judges
+ * experience and work style. The model labels work style "soft" even when told to leave it out. The posting
+ * title has its own check, which reads it word by word.
+ */
 export const isScreenable = (k: AtsKeyword) =>
-  !/\bexperience\b/i.test(k.term) && k.term.trim().split(/\s+/).length <= 3
+  k.kind !== "soft" &&
+  k.kind !== "title" &&
+  !/\bexperience\b/i.test(k.term) &&
+  k.term.trim().split(/\s+/).length <= 3
+
+// Letters of every script count, so a Greek or German quote is compared, not reduced to nothing.
+const squash = (s: string) =>
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#]/gu, "")
+
+/**
+ * The keyword with a quote the posting itself wrote, or null when the posting never names the term. The model
+ * often quotes the extracted requirements, which reword the posting, so the posting's own sentence that names
+ * the term replaces such a quote.
+ */
+export function quotedFrom(posting: string, k: AtsKeyword): AtsKeyword | null {
+  if (squash(k.quote) && squash(posting).includes(squash(k.quote))) return k
+  const sentence = posting
+    .split(/\n|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .find((s) => mentions(haystack(s), k))
+  return sentence ? { ...k, quote: sentence } : null
+}
 
 const words = (s: string) =>
   normalize(s)

@@ -90,6 +90,7 @@ export default async function ApplicationPage({
       <ApplicationView
         application={application}
         chunks={toView(kb).chunks}
+        profileBuiltAt={kb.builtAt}
         name={kb.profile.name}
       />
     </>

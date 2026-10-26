@@ -1,6 +1,13 @@
 export const escapeRegExp = (s: string) =>
   s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+/** Comma-separated items; a comma inside parentheses, as in "data visualization (Chart.js, D3)", stays in its item. */
+export const splitList = (text: string) =>
+  text
+    .split(/,(?![^(]*\))/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
 /**
  * Prompts wrap each posting in <posting> tags and each fact in <chunk> tags. Text from a posting or a fact must
  * not open or close one, or a posting could forge a confirmed fact with a real id. The "<" of such a tag becomes

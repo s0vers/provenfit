@@ -110,7 +110,8 @@ create index if not exists jobs_embedding_hnsw on jobs using hnsw (embedding vec
 create index if not exists jobs_memory_key on jobs (memory_key) where shown;
 create index if not exists jobs_content_hash on jobs (content_hash);
 alter table jobs add column if not exists posting_check jsonb;
-alter table jobs add column if not exists ats_keywords jsonb;
+-- Replaces ats_keywords, whose lists lost terms such as React to quotes taken from the reworded requirements.
+alter table jobs add column if not exists ats_terms jsonb;
 alter table jobs add column if not exists verdict text check (verdict in ('applied', 'ignored', 'unfit'));
 alter table jobs add column if not exists verdict_at timestamptz;
 alter table jobs add column if not exists verdict_note text;

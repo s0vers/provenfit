@@ -156,11 +156,13 @@ const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
 
 function AtsCard({
   application,
+  profileBuiltAt,
   onScored,
   revise,
   busy,
 }: {
   application: Application
+  profileBuiltAt: string
   onScored: (a: Application) => void
   revise: Revise
   busy: boolean
@@ -190,8 +192,9 @@ function AtsCard({
   }
 
   useEffect(() => {
-    // The ref keeps a dev-mode double mount from scoring twice.
-    if (ats || autoScored.current) return
+    // A report from before the profile last changed says what the profile lacks, so it scores again. The ref
+    // keeps a dev-mode double mount from scoring twice.
+    if ((ats && ats.scoredAt >= profileBuiltAt) || autoScored.current) return
     autoScored.current = true
     void score()
   })
@@ -553,10 +556,12 @@ async function copyLetter(
 export function ApplicationView({
   application: initial,
   chunks,
+  profileBuiltAt,
   name,
 }: {
   application: Application
   chunks: Chunk[]
+  profileBuiltAt: string
   /** The writer leaves the name out of the sign-off, because the PDF prints it on its own line. */
   name: string
 }) {
@@ -854,6 +859,7 @@ export function ApplicationView({
           <div className="flex min-w-0 flex-col gap-6">
             <AtsCard
               application={application}
+              profileBuiltAt={profileBuiltAt}
               onScored={setApplication}
               revise={revise}
               busy={revising}

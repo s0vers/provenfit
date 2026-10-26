@@ -46,8 +46,9 @@ test("a denial is not support", () => {
   assert.equal(DENIAL.test("Built real-time messaging with Socket.IO and Redis."), false)
 })
 
-test("work style and personality are never screened", () => {
+test("work style and the posting title are never screened as keywords", () => {
   assert.equal(isScreenable({ ...keyword("Problem-solving"), kind: "soft" }), false)
+  assert.equal(isScreenable({ ...keyword("Frontend Engineer"), kind: "title" }), false, "the title check owns the title")
   assert.equal(isScreenable({ ...keyword("Tailwind CSS"), kind: "tool" }), true)
 })
 

@@ -275,7 +275,7 @@ export const store = {
          values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (id) do update set content_hash = $3, posting = $5, embedding = $6, embedding_model = $7,
            fetched_at = now(), requirements = case when jobs.content_hash = $3 then jobs.requirements else null end,
-           ats_keywords = case when jobs.content_hash = $3 then jobs.ats_keywords else null end`,
+           ats_terms = case when jobs.content_hash = $3 then jobs.ats_terms else null end`,
         [
           job.id,
           memoryKey(job),
@@ -463,13 +463,13 @@ export const store = {
 
   atsKeywords: async (jobId: string) =>
     (
-      await query<{ ats_keywords: AtsKeyword[] }>(
-        "select ats_keywords from jobs where id = $1 and ats_keywords is not null",
+      await query<{ ats_terms: AtsKeyword[] }>(
+        "select ats_terms from jobs where id = $1 and ats_terms is not null",
         [jobId]
       )
-    )[0]?.ats_keywords ?? null,
+    )[0]?.ats_terms ?? null,
   saveAtsKeywords: (jobId: string, keywords: AtsKeyword[]) =>
-    query("update jobs set ats_keywords = $2 where id = $1", [
+    query("update jobs set ats_terms = $2 where id = $1", [
       jobId,
       JSON.stringify(keywords),
     ]),

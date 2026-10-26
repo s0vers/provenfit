@@ -20,6 +20,7 @@ import {
   isScreenable,
   mentions,
   normalize,
+  quotedFrom,
   tightened,
 } from "@/lib/ats-keywords"
 import { generateJson } from "@/lib/llm"
@@ -33,29 +34,20 @@ Take only terms the posting states, in its own spelling. Skip benefits, perks, a
 Never take the company's own industry, product, customers, or features as a keyword: "a platform for property management companies" asks nothing of the candidate. A domain counts only when the posting asks for experience in it.
 Each keyword is a short literal term of one to three words, as it would appear on a resume: a skill, tool, platform, certification, domain, or title. Never a descriptive phrase such as "production code experience" or "autonomous work"; a resume would not contain it word for word.
 Work style, personality, years of experience, seniority, and employment type are not keywords ("generalist", "autonomous", "ownership", "mid-level", "full-time"), even when a must requirement states them; the fit review judges those.
-The posting's job title is one keyword, of kind "title".
 Importance follows REQUIREMENTS, the posting's stated requirements: "must" only for a term a must requirement names. A tool from the company's stack, a description of the work, or one of several areas the role may cover is "nice", unless a must requirement names it.
 For each keyword, quote the posting's own words it comes from, copied exactly in the posting's language. Never translate the quote, even when the keyword itself is English.`
 
-// Letters of every script count, so a Greek or German quote is compared, not reduced to nothing.
-const squash = (s: string) =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}+#]/gu, "")
-
 /**
  * Keywords per posting, extracted once and cached on the posting row. A job with no row is scored uncached.
- * A keyword whose quote is not in the posting is dropped: the model cannot score a resume against a term the
- * employer never wrote.
+ * A keyword the posting never names is dropped: the model cannot score a resume against a term the employer
+ * never wrote.
  */
 export async function atsKeywordsFor(
   job: JobPosting,
   traceId?: string
 ): Promise<AtsKeyword[]> {
   const cached = await store.atsKeywords(job.id)
-  if (cached?.every((k) => k.quote))
-    return cached.filter(isScreenable).map(tightened)
+  if (cached) return cached.filter(isScreenable)
   const requirements = (
     await requirementsFor([job], traceId).catch(
       () => new Map<string, JobRequirements>()
@@ -76,13 +68,11 @@ export async function atsKeywordsFor(
       },
     ],
   })
-  const posting = squash(`${job.title}\n${job.description}`)
+  const posting = `${job.title}\n${job.description}`
   const keywords = value.keywords
-    .filter(
-      (k) =>
-        isScreenable(k) && squash(k.quote) && posting.includes(squash(k.quote))
-    )
+    .filter(isScreenable)
     .map(tightened)
+    .flatMap((k) => quotedFrom(posting, k) ?? [])
   // An empty list is cached too, so a posting with nothing to screen for is not re-read on every page open.
   await store.saveAtsKeywords(job.id, keywords)
   return keywords

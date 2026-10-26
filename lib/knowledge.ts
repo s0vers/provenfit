@@ -30,7 +30,7 @@ import {
 } from "@/lib/rag/chunk"
 import { extractProfile } from "@/lib/rag/ingest"
 import { store } from "@/lib/store"
-import { neutralizeTags } from "@/lib/text"
+import { neutralizeTags, splitList } from "@/lib/text"
 
 type FactChange =
   | { op: "upsert"; fact: Chunk; vector?: number[] }
@@ -712,11 +712,7 @@ export async function syncProfile(fact: Chunk, { add = false } = {}) {
   if (!kb) return
   const profile = structuredClone(kb.profile)
   const retired = fact.status === "retired"
-  const items = () =>
-    fact.text
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
+  const items = () => splitList(fact.text)
   switch (fact.kind) {
     case "experience": {
       const role =
