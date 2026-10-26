@@ -177,7 +177,8 @@ export type JobPosting = {
 }
 
 export const SearchCriteriaSchema = z.object({
-  query: z.string().trim().min(2).max(80),
+  /** Optional focus. Empty searches the plan's titles. */
+  query: z.string().trim().max(80).default(""),
   location: z.string().trim().max(80),
   remoteOnly: z.boolean(),
   minScore: z.number().int().min(0).max(100),
@@ -488,6 +489,8 @@ export type Run = {
   error?: string
   /** Who started it. Runs from before the daily search have none and were manual. */
   trigger?: "manual" | "scheduled"
+  /** The titles the boards were searched for. Runs from before the search plan have none. */
+  titles?: string[]
   /** When a scheduled run was first opened, so the daily search card can tell new results from read ones. */
   openedAt?: string
   sources: SourceResult[]

@@ -310,7 +310,11 @@ export default async function OverviewPage() {
                   nativeButton={false}
                   render={<Link href={`/search?run=${latest!.id}`} />}
                 >
-                  All matches for &ldquo;{latest!.criteria.query}&rdquo;
+                  {latest!.criteria.query ? (
+                    <>All matches for &ldquo;{latest!.criteria.query}&rdquo;</>
+                  ) : (
+                    "All matches"
+                  )}
                 </Button>
                 {latest!.applications[best.job.id] && (
                   <Button

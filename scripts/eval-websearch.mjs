@@ -29,7 +29,12 @@ const started = performance.now()
 let postings = []
 let error = null
 try {
-  postings = await searchWebForJobs(criteria, homeFrom(kb.profile, kb.preferences), runId)
+  postings = await searchWebForJobs({
+    criteria,
+    titles: [criteria.query],
+    home: homeFrom(kb.profile, kb.preferences),
+    runId,
+  })
 } catch (e) {
   error = e.message
 }

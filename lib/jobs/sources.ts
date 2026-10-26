@@ -2,6 +2,7 @@ import "server-only"
 
 import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
+import { matchesTitle } from "@/lib/jobs/search-plan"
 import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
 import { tokenize } from "@/lib/rag/lexical"
 import { htmlToText } from "@/lib/text"
@@ -12,13 +13,36 @@ const HEADERS = {
 }
 const TIMEOUT_MS = 20_000
 
-type JobSource = {
-  /** `home` lets a board that can filter by where it hires do so at the source. */
-  fetch: (
-    criteria: SearchCriteria,
-    home: Home | null,
-    runId?: string
-  ) => Promise<JobPosting[]>
+/** One search, as every source receives it. `home` lets a board that can filter by where it hires do so at the source. */
+export type Search = {
+  criteria: SearchCriteria
+  /** The titles to look for, best first. */
+  titles: string[]
+  home: Home | null
+  runId?: string
+}
+
+type JobSource = { fetch: (search: Search) => Promise<JobPosting[]> }
+
+/** Keyword boards take one query per request, so they are asked for the leading titles only. */
+const QUERIED_TITLES = 3
+
+/** Runs one board query per leading title and merges the postings. Fails only when every query failed. */
+async function perTitle(
+  titles: string[],
+  fetchOne: (title: string) => Promise<JobPosting[]>
+) {
+  const settled = await Promise.allSettled(
+    titles.slice(0, QUERIED_TITLES).map(fetchOne)
+  )
+  const failed = settled.find((r) => r.status === "rejected")
+  if (failed && settled.every((r) => r.status === "rejected"))
+    throw failed.reason
+  const byId = new Map<string, JobPosting>()
+  for (const r of settled)
+    if (r.status === "fulfilled")
+      for (const job of r.value) byId.set(job.id, job)
+  return [...byId.values()]
 }
 
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
@@ -75,11 +99,13 @@ const money = (min?: number | null, max?: number | null, currency = "USD") =>
 
 export const jobSources: Record<SourceId, JobSource> = {
   remotive: {
-    async fetch({ query }) {
+    // Remotive asks for a handful of calls a day and returns the same list whatever the search, so it is read once.
+    async fetch({ titles }) {
       const data = await getJson<{ jobs: RemotiveJob[] }>(
-        `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(query)}&limit=40`
+        "https://remotive.com/api/remote-jobs"
       )
-      return mapItems("remotive", data.jobs, (j) => ({
+      const wanted = data.jobs.filter((j) => matchesTitle(j.title, titles))
+      return mapItems("remotive", wanted, (j) => ({
         id: `remotive:${j.id}`,
         source: "remotive",
         title: j.title,
@@ -95,102 +121,105 @@ export const jobSources: Record<SourceId, JobSource> = {
     },
   },
   himalayas: {
-    async fetch({ query, onlyEligible }, home) {
+    async fetch({ criteria, titles, home }) {
       const country =
-        home && onlyEligible
+        home && criteria.onlyEligible
           ? `&country=${encodeURIComponent(titleCase(home.country))}`
           : ""
-      const data = await getJson<{ jobs: HimalayasJob[] }>(
-        `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(query)}${country}`
-      )
-      return mapItems("himalayas", data.jobs, (j) => ({
-        id: `himalayas:${j.guid}`,
-        source: "himalayas",
-        title: j.title,
-        company: j.companyName,
-        location: j.locationRestrictions?.length
-          ? j.locationRestrictions.join(", ")
-          : "Worldwide",
-        remote: true,
-        url: j.applicationLink || j.guid,
-        description: htmlToText(j.description || j.excerpt),
-        tags: [
-          ...(j.categories ?? []).map((c) => c.replace(/-/g, " ")),
-          ...(j.seniority ? [String(j.seniority)] : []),
-        ],
-        salary: money(j.minSalary, j.maxSalary, j.currency),
-        postedAt: isoDate(j.pubDate),
-      }))
+      return perTitle(titles, async (title) => {
+        const data = await getJson<{ jobs: HimalayasJob[] }>(
+          `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(title)}${country}`
+        )
+        return mapItems("himalayas", data.jobs, (j) => ({
+          id: `himalayas:${j.guid}`,
+          source: "himalayas",
+          title: j.title,
+          company: j.companyName,
+          location: j.locationRestrictions?.length
+            ? j.locationRestrictions.join(", ")
+            : "Worldwide",
+          remote: true,
+          url: j.applicationLink || j.guid,
+          description: htmlToText(j.description || j.excerpt),
+          tags: [
+            ...(j.categories ?? []).map((c) => c.replace(/-/g, " ")),
+            ...(j.seniority ? [String(j.seniority)] : []),
+          ],
+          salary: money(j.minSalary, j.maxSalary, j.currency),
+          postedAt: isoDate(j.pubDate),
+        }))
+      })
     },
   },
   jobicy: {
-    async fetch({ query, onlyEligible }, home) {
-      const tag = tokenize(query).join(" ")
+    async fetch({ criteria, titles, home }) {
       const geo =
-        home && onlyEligible && home.regions.includes("apac") ? "&geo=apac" : ""
-      const data = await getJson<{ jobs?: JobicyJob[] }>(
-        `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}`
-      )
-      return mapItems("jobicy", data.jobs ?? [], (j) => ({
-        id: `jobicy:${j.id}`,
-        source: "jobicy",
-        title: htmlToText(j.jobTitle),
-        company: j.companyName,
-        location: j.jobGeo || "Remote",
-        remote: true,
-        url: j.url,
-        description: htmlToText(j.jobDescription || j.jobExcerpt),
-        tags: [
-          ...(j.jobIndustry ?? []),
-          ...(j.jobType ?? []),
-          ...(j.jobLevel ? [j.jobLevel] : []),
-        ].map(htmlToText),
-        salary: money(j.annualSalaryMin, j.annualSalaryMax, j.salaryCurrency),
-        postedAt: isoDate(j.pubDate),
-      }))
+        home && criteria.onlyEligible && home.regions.includes("apac")
+          ? "&geo=apac"
+          : ""
+      return perTitle(titles, async (title) => {
+        const tag = tokenize(title).join(" ")
+        const data = await getJson<{ jobs?: JobicyJob[] }>(
+          `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}`
+        )
+        return mapItems("jobicy", data.jobs ?? [], (j) => ({
+          id: `jobicy:${j.id}`,
+          source: "jobicy",
+          title: htmlToText(j.jobTitle),
+          company: j.companyName,
+          location: j.jobGeo || "Remote",
+          remote: true,
+          url: j.url,
+          description: htmlToText(j.jobDescription || j.jobExcerpt),
+          tags: [
+            ...(j.jobIndustry ?? []),
+            ...(j.jobType ?? []),
+            ...(j.jobLevel ? [j.jobLevel] : []),
+          ].map(htmlToText),
+          salary: money(j.annualSalaryMin, j.annualSalaryMax, j.salaryCurrency),
+          postedAt: isoDate(j.pubDate),
+        }))
+      })
     },
   },
   remoteok: {
-    async fetch({ query }) {
-      // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word.
-      let data: (RemoteOkJob | { legal: string })[] = []
-      for (const tag of tokenize(query)) {
-        data = await getJson(
-          `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`
+    fetch: ({ titles }) =>
+      perTitle(titles, async (title) => {
+        // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word.
+        let data: (RemoteOkJob | { legal: string })[] = []
+        for (const tag of tokenize(title)) {
+          data = await getJson(
+            `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`
+          )
+          if (data.some((j) => "position" in j)) break
+        }
+        return mapItems(
+          "remoteok",
+          data.filter((j): j is RemoteOkJob => "position" in j),
+          (j) => ({
+            id: `remoteok:${j.id}`,
+            source: "remoteok",
+            title: fixMojibake(j.position),
+            company: fixMojibake(j.company),
+            location: j.location || "Remote",
+            remote: true,
+            url: j.url,
+            description: htmlToText(fixMojibake(j.description)),
+            tags: j.tags ?? [],
+            salary: money(j.salary_min, j.salary_max),
+            postedAt: isoDate(j.date),
+          })
         )
-        if (data.some((j) => "position" in j)) break
-      }
-      return mapItems(
-        "remoteok",
-        data.filter((j): j is RemoteOkJob => "position" in j),
-        (j) => ({
-          id: `remoteok:${j.id}`,
-          source: "remoteok",
-          title: fixMojibake(j.position),
-          company: fixMojibake(j.company),
-          location: j.location || "Remote",
-          remote: true,
-          url: j.url,
-          description: htmlToText(fixMojibake(j.description)),
-          tags: j.tags ?? [],
-          salary: money(j.salary_min, j.salary_max),
-          postedAt: isoDate(j.date),
-        })
-      )
-    },
+      }),
   },
   arbeitnow: {
-    async fetch({ query }) {
+    async fetch({ titles }) {
       const data = await getJson<{ data: ArbeitnowJob[] }>(
         "https://www.arbeitnow.com/api/job-board-api"
       )
-      const terms = tokenize(query)
       return mapItems(
         "arbeitnow",
-        data.data.filter((j) => {
-          const haystack = new Set(tokenize(`${j.title} ${j.tags.join(" ")}`))
-          return terms.some((t) => haystack.has(t))
-        }),
+        data.data.filter((j) => matchesTitle(j.title, titles)),
         (j) => ({
           id: `arbeitnow:${j.slug}`,
           source: "arbeitnow",
@@ -207,9 +236,7 @@ export const jobSources: Record<SourceId, JobSource> = {
       )
     },
   },
-  web: {
-    fetch: (criteria, home, runId) => searchWebForJobs(criteria, home, runId),
-  },
+  web: { fetch: searchWebForJobs },
 }
 
 export function describeSourceError(source: SourceId, error: unknown): string {

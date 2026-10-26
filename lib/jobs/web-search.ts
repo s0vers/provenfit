@@ -9,8 +9,8 @@ import {
 import { z } from "zod"
 
 import { modelFor, providerLabels, type Steps } from "@/lib/ai"
-import type { JobPosting, SearchCriteria } from "@/lib/domain"
-import type { Home } from "@/lib/eligibility"
+import type { JobPosting } from "@/lib/domain"
+import type { Search } from "@/lib/jobs/sources"
 import { explainFailure, traceAttempt, usageOf } from "@/lib/llm"
 
 const MAX_SEARCHES = 5
@@ -107,11 +107,12 @@ const grounded = (url: string, urls: Set<string>) =>
  * A job source that searches the live web with the provider's own search tool, centered on where the candidate
  * lives, so it finds the local and regional listings the remote-job boards never carry.
  */
-export async function searchWebForJobs(
-  criteria: SearchCriteria,
-  home: Home | null,
-  runId?: string
-): Promise<JobPosting[]> {
+export async function searchWebForJobs({
+  criteria,
+  titles,
+  home,
+  runId,
+}: Search): Promise<JobPosting[]> {
   const call = modelFor("web-search-jobs")
   const search = call.webSearch
   if (!search) {
@@ -123,7 +124,12 @@ export async function searchWebForJobs(
     ? `The candidate lives in ${home.places.join(", ")}. Find roles based there, or remote roles that can hire someone there.`
     : "Find remote roles open to candidates worldwide."
   // Location stays in the prompt: the search tools' user location rejects many countries, Bangladesh among them.
-  const ask = `Find up to 12 currently open postings for "${criteria.query}"${criteria.location ? ` in ${criteria.location}` : ""}${criteria.remoteOnly ? ", remote only" : ""}. ${where}`
+  const quoted = titles.map((t) => `"${t}"`)
+  const what =
+    quoted.length === 1
+      ? quoted[0]
+      : `any of these titles: ${quoted.join(", ")}`
+  const ask = `Find up to 12 currently open postings for ${what}${criteria.location ? ` in ${criteria.location}` : ""}${criteria.remoteOnly ? ", remote only" : ""}. ${where}`
 
   const record = traceAttempt({ purpose: "web-search-jobs", runId })
   const messages: ModelMessage[] = [{ role: "user", content: ask }]

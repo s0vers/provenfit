@@ -17,12 +17,14 @@ import { embed } from "@/lib/embeddings"
 import {
   eligibility,
   homeFrom,
-  placeTerms,
+  locationTerms,
+  matchesLocation,
   type Eligibility,
   type Home,
 } from "@/lib/eligibility"
 import { checkPostings } from "@/lib/jobs/liveness"
 import { readPastedJob, type PastedJob } from "@/lib/jobs/pasted"
+import { planFor, searchTitles } from "@/lib/jobs/search-plan"
 import { describeSourceError, jobSources } from "@/lib/jobs/sources"
 import { judge, writeApplication } from "@/lib/match"
 import { currentKnowledgeBase } from "@/lib/knowledge"
@@ -32,7 +34,7 @@ import { rerank } from "@/lib/rerank"
 import { requirementsFor } from "@/lib/requirements"
 import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
-const MAX_POSTINGS = 60
+const MAX_POSTINGS = 100
 const KEEP_RANKED = 25
 const CLOSED_SPARES = 10
 
@@ -40,30 +42,16 @@ const CLOSED_SPARES = 10
 export type RunEvent = PipelineEvent | WriteFailed
 const JUDGE_CONCURRENCY = 4
 
-const ANYWHERE = /remote|worldwide|anywhere|global/i
-
-function locationTerms(location: string): string[] {
-  const wanted = location.trim().toLowerCase()
-  if (!wanted) return []
-  return [...new Set([wanted, ...placeTerms(wanted)])]
-}
-
-function matchesLocation(job: JobPosting, terms: string[]) {
-  if (!terms.length || ANYWHERE.test(job.location)) return true
-  const words = new Set(job.location.toLowerCase().split(/[^a-z.]+/))
-  const text = job.location.toLowerCase()
-  return terms.some((t) => (t.includes(" ") ? text.includes(t) : words.has(t)))
-}
-
 /**
  * Drops reposts and postings the hard filters rule out, including any that cannot hire where the candidate
- * lives, then keeps the postings that share the most terms with the query, so the embedding budget goes to
+ * lives, then keeps the postings that share the most terms with the titles searched for, so the embedding budget goes to
  * likely matches. Eligibility runs before that cut, so postings the candidate could never take cannot crowd
  * out the ones they can. Dedupe keys on title, company, and location.
  */
 function prepareJobs(
   jobs: JobPosting[],
   criteria: SearchCriteria,
+  titles: string[],
   home: Home | null
 ) {
   const seen = new Set<string>()
@@ -107,7 +95,7 @@ function prepareJobs(
       (j) =>
         `${j.title} ${j.title} ${j.tags.join(" ")} ${j.description.slice(0, 1500)}`
     )
-  )(criteria.query)
+  )(titles)
   // Postings known to hire where the candidate lives go first, so vague "Remote" listings cannot fill the cut.
   const certain = (job: JobPosting) =>
     where.get(job.id)?.verdict === "eligible" ? 0 : 1
@@ -184,11 +172,25 @@ export async function* runSearch(
       type: "stage",
       stage: "fetch",
       status: "running",
-      detail: `Querying ${criteria.sources.length} job sources`,
+      detail: "Planning the titles to search for",
+    }
+    const titles = searchTitles(criteria, await planFor(kb, run.id))
+    if (!titles.length)
+      throw new Error(
+        "Add the roles you want on the User information page, or type one to search for."
+      )
+    run.titles = titles
+    yield {
+      type: "stage",
+      stage: "fetch",
+      status: "running",
+      detail: `Querying ${criteria.sources.length} job sources for ${titles.slice(0, 3).join(", ")}${titles.length > 3 ? ` and ${titles.length - 3} more titles` : ""}`,
     }
     const home = homeFrom(kb.profile, kb.preferences)
     const settled = await Promise.allSettled(
-      criteria.sources.map((s) => jobSources[s].fetch(criteria, home, run.id))
+      criteria.sources.map((s) =>
+        jobSources[s].fetch({ criteria, titles, home, runId: run.id })
+      )
     )
     run.sources = settled.map((r, i) => {
       const source = criteria.sources[i]
@@ -199,6 +201,7 @@ export async function* runSearch(
     const { jobs, ineligible, where } = prepareJobs(
       settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
       criteria,
+      titles,
       home
     )
     run.hiddenIneligible = ineligible

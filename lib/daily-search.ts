@@ -64,7 +64,7 @@ export function dailySearchView(
     : 0
   return {
     enabled: daily?.enabled ?? false,
-    query: daily?.criteria.query ?? last?.criteria.query ?? "",
+    query: (daily?.criteria.query ?? last?.criteria.query) || "your profile",
     criteria: daily?.enabled ? daily.criteria : null,
     nextAt: due && due > now ? timeFormat.format(due) : null,
     last: last && {
@@ -109,7 +109,7 @@ export function dailyNotice(run: Run): DailyNotice | null {
   const written = Object.keys(run.applications).length
   return {
     ...base,
-    title: `${matches} new ${matches === 1 ? "match" : "matches"} for ${run.criteria.query}`,
+    title: `${matches} new ${matches === 1 ? "match" : "matches"} for ${run.criteria.query || "your profile"}`,
     body: written
       ? `${written} ${written === 1 ? "draft is" : "drafts are"} ready to read.`
       : "Open Provenfit to see them.",

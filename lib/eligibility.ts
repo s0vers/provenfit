@@ -231,6 +231,26 @@ export function homeFrom(
   return { country, places: [...new Set([...places, ...aliases])], regions }
 }
 
+const ANYWHERE = /remote|worldwide|anywhere|global/i
+
+/** The typed location and every other way postings write it. */
+export function locationTerms(location: string): string[] {
+  const wanted = location.trim().toLowerCase()
+  if (!wanted) return []
+  return [...new Set([wanted, ...placeTerms(wanted)])]
+}
+
+/** Whether a posting is in the typed location, given its terms; remote and worldwide postings always are. */
+export function matchesLocation(
+  job: Pick<JobPosting, "location">,
+  terms: string[]
+) {
+  if (!terms.length || ANYWHERE.test(job.location)) return true
+  const words = new Set(job.location.toLowerCase().split(/[^a-z.]+/))
+  const text = job.location.toLowerCase()
+  return terms.some((t) => (t.includes(" ") ? text.includes(t) : words.has(t)))
+}
+
 /** Where a posting hires, judged against the candidate's home. */
 export function eligibility(job: JobPosting, home: Home): Eligibility {
   const text = words(job.location)

@@ -55,7 +55,7 @@ export default async function SearchPage({
           daily={dailySearchView(daily, lastScheduled)}
           recentRuns={runs.slice(0, 6).map((r) => ({
             id: r.id,
-            query: r.criteria.query,
+            query: r.criteria.query || r.titles?.join(", ") || "Your profile",
             scheduled: r.trigger === "scheduled",
             createdAt: r.createdAt,
             judged: Object.keys(r.judged).length,
