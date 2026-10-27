@@ -36,6 +36,7 @@ const MARKS_SHOWN = 10
 
 const SYSTEM = `You are a recruiter doing a fast first pass. Given one candidate and a list of postings, score each posting 0 to 10 for how well the candidate fits it.
 Weigh role type and seniority first, then core skills, then location and work authorization. A posting outside the candidate's field scores 0 to 2 however many keywords overlap.
+Read the experience each posting asks for, quoted under "Asks". When it asks for more years than the candidate's seniority covers, score it lower the wider the gap: several years beyond what they have scores 4 or less, however well the rest fits. A title word such as Senior, with no years asked, is not a gap by itself.
 Also read each posting for where it hires. Set hiresCandidate to false when the text limits candidates to countries, regions, or time zones that exclude where the candidate lives, such as "US only", "must be based in the EU", or "within 2 hours of EST". Otherwise set it to true.
 The candidate lists postings they marked. Score postings like a "Not a fit" one lower, for the reason it did not fit, but never lower a posting only because it is at the same company. Postings like an "Applied to" one are what the candidate wants more of.`
 
@@ -83,7 +84,7 @@ export async function rerank(
     .map((r) => byId.get(r.jobId)!)
     .map(
       (j) =>
-        `<posting id="${j.id}">${neutralizeTags(`${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}`)}</posting>`
+        `<posting id="${j.id}">${neutralizeTags(`${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}${asks(j.description)}`)}</posting>`
     )
     .join("\n")
   const { value } = await generateJson(RerankSchema, {
@@ -111,6 +112,18 @@ export async function rerank(
     }))
     .sort((a, b) => (b.rerank ?? -1) - (a.rerank ?? -1) || b.fused - a.fused)
   return { ranked: kept, ineligible: ranked.length - kept.length }
+}
+
+/** Where a posting states the years it asks for, which usually sits past the excerpt the model reads. */
+const asks = (description: string) => {
+  const quotes = [
+    ...description.matchAll(
+      /[^.;\n]{0,60}\b\d{1,2}\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?years?\b[^.;\n]{0,40}/gi
+    ),
+  ]
+    .slice(0, 2)
+    .map((m) => m[0].trim())
+  return quotes.length ? `\nAsks: ${quotes.join(" | ")}` : ""
 }
 
 const marks = (
