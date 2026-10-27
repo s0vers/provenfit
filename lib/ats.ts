@@ -16,6 +16,7 @@ import {
 } from "@/lib/domain"
 import {
   DENIAL,
+  eitherOr,
   has,
   haystack,
   inWork,
@@ -55,7 +56,7 @@ export async function atsKeywordsFor(
   traceId?: string
 ): Promise<AtsKeyword[]> {
   const cached = await store.atsKeywords(job.id)
-  if (cached) return cached.filter(isScreenable)
+  if (cached) return eitherOr(cached.filter(isScreenable))
   const requirements = (
     await requirementsFor([job], traceId).catch(
       () => new Map<string, JobRequirements>()
@@ -83,7 +84,7 @@ export async function atsKeywordsFor(
     .flatMap((k) => quotedFrom(posting, k) ?? [])
   // An empty list is cached too, so a posting with nothing to screen for is not re-read on every page open.
   await store.saveAtsKeywords(job.id, keywords)
-  return keywords
+  return eitherOr(keywords)
 }
 
 const SupportSchema = z.object({

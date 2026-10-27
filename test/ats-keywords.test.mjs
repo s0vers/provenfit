@@ -3,6 +3,7 @@ import { test } from "node:test"
 
 import {
   DENIAL,
+  eitherOr,
   haystack,
   inWork,
   isScreenable,
@@ -121,4 +122,31 @@ test("work evidence is placed under the role or project it happened in", () => {
   assert.equal(workPlace(kb, "note-hobby"), undefined, "evidence with no role or project has nowhere honest to go")
   assert.equal(workPlace(kb, "summary"), undefined, "a summary naming the employer shows no work done there")
   assert.equal(workPlace(kb, "missing"), undefined)
+})
+
+const kw = (term, quote, importance = "must", aliases = []) => ({ term, aliases, importance, quote, kind: "tool" })
+const stack =
+  "Building web apps with React or Vue on the frontend and Node.js or TypeScript on the backend."
+
+test("keywords the posting joins with or are one requirement, met by either", () => {
+  const merged = eitherOr([kw("MySQL", "Working knowledge of MySQL or MongoDB"), kw("MongoDB", "Working knowledge of MySQL or MongoDB", "nice", ["Mongo"])])
+  assert.deepEqual(merged.map((k) => [k.term, k.importance]), [["MySQL or MongoDB", "must"]], "a must on either side makes it a must")
+  assert.equal(mentions(haystack("Built APIs on Express and MongoDB"), merged[0]), true, "MongoDB alone meets it")
+  assert.equal(mentions(haystack("Built APIs on Express and Mongo"), merged[0]), true, "an alias of either meets it")
+  assert.equal(mentions(haystack("Built APIs on Express"), merged[0]), false)
+})
+
+test("each or-list in a sentence is its own requirement, and an and-list is not one", () => {
+  const terms = (ks) => eitherOr(ks).map((k) => k.term)
+  assert.deepEqual(terms([kw("React", stack), kw("Vue", stack), kw("Node.js", stack), kw("TypeScript", stack)]), ["React or Vue", "Node.js or TypeScript"])
+  const three = "Experience with React, Vue, or Angular."
+  assert.deepEqual(terms([kw("React", three), kw("Vue", three), kw("Angular", three)]), ["React, Vue, or Angular"])
+  assert.deepEqual(terms([kw("MySQL", "MySQL/PostgreSQL in production"), kw("PostgreSQL", "MySQL/PostgreSQL in production")]), ["MySQL or PostgreSQL"], "a slash between two keywords is an or")
+  const both = "Experience with React and Vue."
+  assert.deepEqual(terms([kw("React", both), kw("Vue", both)]), ["React", "Vue"])
+})
+
+test("a keyword the posting also asks for on its own stays a requirement of its own", () => {
+  const terms = eitherOr([kw("MySQL", "Working knowledge of MySQL or MongoDB"), kw("MongoDB", "Strong MongoDB skills")]).map((k) => k.term)
+  assert.deepEqual(terms, ["MySQL or MongoDB", "MongoDB"])
 })

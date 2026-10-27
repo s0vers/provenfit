@@ -194,3 +194,77 @@ export function workPlace(
         : `a role at ${atEmployer[0].company}`,
   }
 }
+
+/** Where a keyword first appears in a sentence, by its term or an alias, as the posting spells it. */
+function spanIn(sentence: string, k: AtsKeyword) {
+  for (const name of [k.term, ...k.aliases]) {
+    const m = new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+      "iu"
+    ).exec(sentence)
+    if (m) return { k, start: m.index, end: m.index + m[0].length }
+  }
+  return undefined
+}
+
+// Between two items of one list: a comma, "or", ", or", or a slash.
+const LIST_GAP = /^\s*(?:,|,?\s*or|\/)\s*$/i
+const OR_GAP = /\bor\b|\//i
+
+/** The keywords a posting's sentence offers as alternatives to `k`: "MySQL or MongoDB", "React, Vue, or Angular". */
+function alternativesTo(k: AtsKeyword, keywords: AtsKeyword[]) {
+  const spans = keywords
+    .flatMap((other) => spanIn(k.quote, other) ?? [])
+    .sort((a, b) => a.start - b.start)
+    .filter((s, i, all) => i === 0 || s.start >= all[i - 1].end)
+  let run = [spans[0]]
+  let offersChoice = false
+  for (const span of spans.slice(1)) {
+    const gap = k.quote.slice(run.at(-1)!.end, span.start)
+    if (LIST_GAP.test(gap)) {
+      run.push(span)
+      offersChoice ||= OR_GAP.test(gap)
+      continue
+    }
+    if (run.some((s) => s.k === k)) break
+    run = [span]
+    offersChoice = false
+  }
+  return offersChoice && run.some((s) => s.k === k) ? run.map((s) => s.k) : [k]
+}
+
+/**
+ * Keywords a posting offers as alternatives in one sentence become one requirement that either meets, so a
+ * resume with MongoDB is not short of MySQL when the posting asks for "MySQL or MongoDB". The requirement is a
+ * must when any side is. A keyword the posting also asks for in another sentence keeps that requirement too.
+ */
+export function eitherOr(keywords: AtsKeyword[]): AtsKeyword[] {
+  const merged = new Map<string, AtsKeyword>()
+  for (const k of keywords) {
+    const options = alternativesTo(k, keywords)
+    const terms = options.map((o) => o.term)
+    const term =
+      terms.length < 3
+        ? terms.join(" or ")
+        : `${terms.slice(0, -1).join(", ")}, or ${terms.at(-1)}`
+    const seen = merged.get(term)
+    merged.set(
+      term,
+      options.length === 1
+        ? k
+        : {
+            ...(seen ?? k),
+            term,
+            aliases: [
+              ...new Set(options.flatMap((o) => [o.term, ...o.aliases])),
+            ],
+            importance:
+              seen?.importance === "must" ||
+              options.some((o) => o.importance === "must")
+                ? "must"
+                : "nice",
+          }
+    )
+  }
+  return [...merged.values()]
+}
