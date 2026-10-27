@@ -3,7 +3,7 @@ import "server-only"
 import { z } from "zod"
 
 import { checkClaims } from "@/lib/claims"
-import { claimPassages, confidentialNames } from "@/lib/passages"
+import { claimPassages, isConfidentialProject } from "@/lib/passages"
 import { escapeRegExp, neutralizeTags } from "@/lib/text"
 import {
   GeneratedDocsSchema,
@@ -528,11 +528,9 @@ function groundDocs(
   ].slice(0, MAX_RESUME_SKILLS)
 
   // A confidential project prints by name in the Projects section, which no prose fix can reach.
-  const secret = new Set(confidentialNames(kb).map((n) => n.toLowerCase()))
+  const confidential = isConfidentialProject(kb)
   const projectNames = new Set(
-    kb.profile.projects
-      .map((p) => p.name)
-      .filter((n) => !secret.has(n.toLowerCase()))
+    kb.profile.projects.map((p) => p.name).filter((n) => !confidential(n))
   )
   const signOff = docs.coverLetter.closing.replace(
     new RegExp(`\\s*${escapeRegExp(kb.profile.name)}\\s*$`),

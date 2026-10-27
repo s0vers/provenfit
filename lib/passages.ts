@@ -265,6 +265,12 @@ export function confidentialNames(kb: KnowledgeBase) {
   return [...new Set(names)].filter((n) => !employers.has(n.toLowerCase()))
 }
 
+/** Whether a profile project is confidential work, which no document may print by name. */
+export function isConfidentialProject(kb: KnowledgeBase) {
+  const secret = new Set(confidentialNames(kb).map((n) => n.toLowerCase()))
+  return (name: string) => secret.has(name.toLowerCase())
+}
+
 /** Passages that name confidential work, which the guidance asks to describe in general terms instead. */
 export function confidentialSlips(
   docs: GeneratedDocs,

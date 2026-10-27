@@ -11,7 +11,7 @@ import {
 import type { Application, KnowledgeBase, Profile } from "@/lib/domain"
 import { projectParts } from "@/lib/format"
 import { linkHref } from "@/lib/links"
-import { confidentialNames, resumeRole } from "@/lib/passages"
+import { isConfidentialProject, resumeRole } from "@/lib/passages"
 import {
   clip,
   fullFit,
@@ -171,9 +171,9 @@ export function ResumeDocument({
   const { profile } = kb
   const { resume } = application.docs
   // Also applied here, so a resume written before confidential projects were left out never prints one.
-  const secret = new Set(confidentialNames(kb).map((n) => n.toLowerCase()))
+  const confidential = isConfidentialProject(kb)
   const projects = resume.projectNames
-    .filter((name) => !secret.has(name.toLowerCase()))
+    .filter((name) => !confidential(name))
     .map((name) => profile.projects.find((p) => p.name === name))
     .filter((p) => p !== undefined)
     .slice(0, fit.projects)
@@ -310,15 +310,18 @@ export const generalDocuments = {
 export type GeneralDocumentKind = keyof typeof generalDocuments
 
 export function GeneralDocument({
-  profile,
+  kb,
   kind,
   fit,
 }: {
-  profile: Profile
+  kb: KnowledgeBase
   kind: GeneralDocumentKind
   fit: Fit
 }) {
+  const { profile } = kb
   const variant = generalDocuments[kind]
+  const confidential = isConfidentialProject(kb)
+  const projects = profile.projects.filter((p) => !confidential(p.name))
   const languages = profile.skills.filter(spoken).flatMap((g) => g.items)
   const education = variant.education(profile.education)
   return (
@@ -356,9 +359,9 @@ export function GeneralDocument({
             </View>
           ))}
         </Section>
-        {profile.projects.length > 0 && (
+        {projects.length > 0 && (
           <Section gap={variant.sectionGap} title="Projects">
-            {profile.projects.slice(0, fit.projects).map((p) => (
+            {projects.slice(0, fit.projects).map((p) => (
               <View key={p.name} style={{ marginTop: 5 }} wrap={false}>
                 <Text>
                   <Text style={s.roleTitle}>{p.name}</Text>

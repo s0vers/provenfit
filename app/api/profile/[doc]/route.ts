@@ -24,7 +24,7 @@ export async function GET(
   const { buffer } = await renderFitted(
     variant.ladder,
     variant.maxPages,
-    (fit) => createElement(GeneralDocument, { profile: kb.profile, kind, fit })
+    (fit) => createElement(GeneralDocument, { kb, kind, fit })
   )
   const fileName = `${fileSlug(kb.profile.name)}-${kind === "cv" ? "CV" : "Resume"}.pdf`
   return new Response(new Uint8Array(buffer), {

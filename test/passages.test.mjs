@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { claimPassages, confidentialNames, confidentialSlips, droppedNumbers, resumeRole, voiceSlips } from "@/lib/passages"
+import { claimPassages, confidentialNames, confidentialSlips, droppedNumbers, isConfidentialProject, resumeRole, voiceSlips } from "@/lib/passages"
 
 const docs = (summary) => ({
   coverLetter: { paragraphs: [{ text: "He would be glad to join." }], closing: "" },
@@ -125,4 +125,11 @@ test("a confidential name in the letter, summary, headline, or a rewritten bulle
     confidentialKb
   ).map((s) => `${s.location} ${s.claim}`)
   assert.deepEqual(slips, ["P1 Beacon Desk", "S beacondesk.io", "H Beacon Desk"], "the employer and a generic description are not names")
+})
+
+test("a profile project named as confidential work is hidden, in any case; open projects are not", () => {
+  const confidential = isConfidentialProject(confidentialKb)
+  assert.equal(confidential("Beacon Desk"), true)
+  assert.equal(confidential("beacon desk"), true)
+  assert.equal(confidential("Ledger"), false)
 })
