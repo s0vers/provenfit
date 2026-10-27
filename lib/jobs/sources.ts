@@ -4,7 +4,7 @@ import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
 import { companyPostings } from "@/lib/jobs/ats"
 import { getJson } from "@/lib/jobs/http"
-import { matchesTitle } from "@/lib/jobs/search-plan"
+import { matchesTitle, titleWords } from "@/lib/jobs/search-plan"
 import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
 import { tokenize } from "@/lib/rag/lexical"
 import { htmlToText } from "@/lib/text"
@@ -20,17 +20,27 @@ export type Search = {
 
 type JobSource = { fetch: (search: Search) => Promise<JobPosting[]> }
 
-/** Keyword boards take one query per request, so they are asked for the leading titles only. */
-const QUERIED_TITLES = 3
+/** Keyword boards take one query per request and rate-limit bursts (Jobicy answers 429 at ten), so a few run at once. */
+const QUERIES_AT_ONCE = 3
 
-/** Runs one board query per leading title and merges the postings. Fails only when every query failed. */
+/**
+ * Runs one board query per title, skipping titles that match the same postings, and merges the postings. Fails only
+ * when every query failed.
+ */
 async function perTitle(
   titles: string[],
   fetchOne: (title: string) => Promise<JobPosting[]>
 ) {
-  const settled = await Promise.allSettled(
-    titles.slice(0, QUERIED_TITLES).map(fetchOne)
-  )
+  const distinct = [
+    ...new Map(titles.map((t) => [titleWords(t).sort().join(" "), t])).values(),
+  ]
+  const settled: PromiseSettledResult<JobPosting[]>[] = []
+  for (let i = 0; i < distinct.length; i += QUERIES_AT_ONCE)
+    settled.push(
+      ...(await Promise.allSettled(
+        distinct.slice(i, i + QUERIES_AT_ONCE).map(fetchOne)
+      ))
+    )
   const failed = settled.find((r) => r.status === "rejected")
   if (failed && settled.every((r) => r.status === "rejected"))
     throw failed.reason

@@ -21,9 +21,26 @@ const LEVELS = new Set(
   )
 )
 
-/** A title's words with seniority left out, as matching compares them. */
-export const titleWords = (title: string) =>
-  tokenize(title).filter((t) => !LEVELS.has(t))
+/** Words postings spell several ways: the one form matching compares, and a pattern for every spelling. */
+const SPELLINGS: [word: string, pattern: string][] = [
+  ["fullstack", "full[\\s-]*stack"],
+  ["frontend", "front[\\s-]*end"],
+  ["backend", "back[\\s-]*end"],
+  ["engineer", "engineer|developer"],
+]
+
+/** A title's words with seniority left out and spellings unified, as matching compares them. */
+export function titleWords(title: string) {
+  let text = title.toLowerCase()
+  for (const [word, pattern] of SPELLINGS)
+    text = text.replace(new RegExp(`\\b(${pattern})\\b`, "g"), word)
+  return tokenize(text).filter((t) => !LEVELS.has(t))
+}
+
+/** A regular expression that finds one of `titleWords` in a title, in any of its spellings. */
+export const wordPattern = (word: string) =>
+  SPELLINGS.find(([w]) => w === word)?.[1] ??
+  word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /**
  * Whether a posting's title is one of the titles searched for: every word of some title, seniority aside, appears

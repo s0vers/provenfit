@@ -7,7 +7,7 @@ import type { JobPosting } from "@/lib/domain"
 import { query, transaction } from "@/lib/db"
 import { eligibility, locationTerms, matchesLocation } from "@/lib/eligibility"
 import { getJson } from "@/lib/jobs/http"
-import { matchesTitle, titleWords } from "@/lib/jobs/search-plan"
+import { matchesTitle, titleWords, wordPattern } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
 import { decodeEntities, htmlToText } from "@/lib/text"
 
@@ -412,7 +412,7 @@ type PostingRow = {
   posted_at: string
 }
 
-/** Postings whose title has every word of some title in it. SQL narrows by substring; matchesTitle decides. */
+/** Postings whose title has every word of some title in it. SQL narrows by pattern; matchesTitle decides. */
 async function postingsTitled(titles: string[], remoteOnly: boolean) {
   const params: string[] = []
   const clauses = titles
@@ -422,8 +422,8 @@ async function postingsTitled(titles: string[], remoteOnly: boolean) {
       (words) =>
         `(${words
           .map((w) => {
-            params.push(`%${w}%`)
-            return `title ilike $${params.length}`
+            params.push(wordPattern(w))
+            return `title ~* $${params.length}`
           })
           .join(" and ")})`
     )
