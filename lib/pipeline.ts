@@ -9,6 +9,7 @@ import type {
   KnowledgeBase,
   PasteEvent,
   PipelineEvent,
+  RankedJob,
   Run,
   SearchCriteria,
 } from "@/lib/domain"
@@ -42,6 +43,8 @@ import {
 
 const MAX_POSTINGS = 100
 const KEEP_RANKED = 25
+/** Retrieval finds good postings it ranks below the top 25, so the cheap listwise rerank reads this many. */
+const RERANKED = 60
 const CLOSED_SPARES = 10
 
 /** Everything a run streams: the shared pipeline events plus the write failure only the run page acts on. */
@@ -291,7 +294,7 @@ export async function* runSearch(
       candidates.map((c) => c.job),
       candidates.map((c) => c.vector),
       feedback
-    ).slice(0, KEEP_RANKED + CLOSED_SPARES)
+    ).slice(0, RERANKED + CLOSED_SPARES)
     yield {
       type: "stage",
       stage: "rank",
@@ -311,45 +314,47 @@ export async function* runSearch(
     const closed = liveness.filter((l) => l.status === "closed").length
     run.hiddenClosed = closed
     if (closed) yield { type: "closed", hidden: closed }
-    const ranked = top
+    const open = top
       .filter((_, i) => liveness[i].status !== "closed")
-      .slice(0, KEEP_RANKED)
+      .slice(0, RERANKED)
       .map((r) => ({ ...r, eligibility: where.get(r.jobId)?.reason }))
-    run.ranked = ranked
-    run.jobs = ranked.map((r) => byId.get(r.jobId)!.job)
+    const show = (ranked: RankedJob[]) => {
+      run.ranked = ranked.slice(0, KEEP_RANKED)
+      run.jobs = run.ranked.map((r) => byId.get(r.jobId)!.job)
+    }
+    show(open)
     await store.saveRun(run)
-    await store.markShown(run)
-    yield { type: "ranked", jobs: run.jobs, ranked }
+    yield { type: "ranked", jobs: run.jobs, ranked: run.ranked }
     yield {
       type: "stage",
       stage: "rank",
       status: "done",
-      detail: `Top ${ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${decided.size ? `, ${decided.size} you marked hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
+      detail: `Top ${run.ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${decided.size ? `, ${decided.size} you marked hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
     }
 
-    if (ranked.length > criteria.maxJudged) {
+    if (open.length > criteria.maxJudged) {
       yield {
         type: "stage",
         stage: "rerank",
         status: "running",
-        detail: `Recruiter-style pass over ${ranked.length} postings`,
+        detail: `Recruiter-style pass over ${open.length} postings`,
       }
       try {
         const knownEligible = new Set(
-          ranked
+          open
             .filter((r) => where.get(r.jobId)?.verdict === "eligible")
             .map((r) => r.jobId)
         )
         const reranked = await rerank(
           kb,
-          run.jobs,
-          ranked,
+          open.map((r) => byId.get(r.jobId)!.job),
+          open,
           homeName,
           knownEligible,
           feedback,
           run.id
         )
-        run.ranked = reranked.ranked
+        show(reranked.ranked)
         run.hiddenIneligible = (run.hiddenIneligible ?? 0) + reranked.ineligible
         await store.saveRun(run)
         if (reranked.ineligible)
@@ -358,12 +363,12 @@ export async function* runSearch(
             hidden: reranked.ineligible,
             home: homeName,
           }
-        yield { type: "reranked", ranked: run.ranked }
+        yield { type: "reranked", jobs: run.jobs, ranked: run.ranked }
         yield {
           type: "stage",
           stage: "rerank",
           status: "done",
-          detail: `Reordered ${run.ranked.length} by fit${reranked.ineligible ? `, ${reranked.ineligible} more that only hire elsewhere left out` : ""}`,
+          detail: `Kept the best ${run.ranked.length} of ${open.length} by fit${reranked.ineligible ? `, ${reranked.ineligible} more that only hire elsewhere left out` : ""}`,
         }
       } catch (error) {
         yield {
@@ -382,6 +387,8 @@ export async function* runSearch(
       }
     }
 
+    // Marked only now: postings the rerank leaves out were never really shown, so later searches may bring them back.
+    await store.markShown(run)
     yield* reviewShortlist(kb, run, byId)
     yield* writeApplications(kb, run, byId)
 

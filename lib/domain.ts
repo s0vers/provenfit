@@ -609,7 +609,7 @@ export type PipelineEvent =
   | { type: "eligibility"; hidden: number; home: string }
   | { type: "closed"; hidden: number }
   | { type: "ranked"; jobs: JobPosting[]; ranked: RankedJob[] }
-  | { type: "reranked"; ranked: RankedJob[] }
+  | { type: "reranked"; jobs: JobPosting[]; ranked: RankedJob[] }
   | { type: "judging"; jobId: string }
   | { type: "judged"; jobId: string; judgement: Judgement }
   | { type: "judge-failed"; jobId: string; message: string }

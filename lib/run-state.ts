@@ -113,7 +113,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
     case "ranked":
       return { ...state, jobs: action.jobs, ranked: action.ranked }
     case "reranked":
-      return { ...state, ranked: action.ranked }
+      return { ...state, jobs: action.jobs, ranked: action.ranked }
     case "judging":
       return { ...state, judging: [...state.judging, action.jobId] }
     case "judged":
