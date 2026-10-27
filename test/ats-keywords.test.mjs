@@ -4,10 +4,14 @@ import { test } from "node:test"
 import {
   DENIAL,
   haystack,
+  inWork,
   isScreenable,
   mentions,
   quotedFrom,
+  resumeSections,
+  sectionsWith,
   tightened,
+  workPlace,
 } from "@/lib/ats-keywords"
 
 const keyword = (term, aliases = []) => ({ term, aliases, importance: "must", quote: "" })
@@ -64,4 +68,57 @@ test("a quote the posting never wrote is replaced by the posting sentence that n
   assert.equal(quoted("Frontend Engineer", "Frontend Engineer at Velocity"), "Frontend Engineer")
   assert.equal(quoted("Next.js", "Experience with Next.js"), "Experience with Next.js", "a verbatim quote stays")
   assert.equal(quoted("Kubernetes", "Experience with Kubernetes"), undefined, "a term the posting never names is dropped")
+})
+
+const pdf = [
+  "Jordan Rivera",
+  "Frontend engineer building React dashboards in Tailwind CSS",
+  "jordan@example.com +1 555 0100",
+  "SUMMARY",
+  "Engineer with state management experience.",
+  "SKILLS",
+  "React · Tailwind CSS · GraphQL",
+  "EXPERIENCE",
+  "Engineer, Acme Remote · 2022 to Present",
+  "• Built React dashboards with Redux Toolkit.",
+  "PROJECTS",
+  "Ledger Next.js, Prisma",
+  "A budgeting app with GraphQL subscriptions.",
+  "EDUCATION AND CERTIFICATIONS",
+  "BSc Computer Science",
+].join("\n")
+const where = (term) => sectionsWith(resumeSections(pdf), keyword(term))
+
+test("a keyword hit knows which resume section it is in", () => {
+  assert.deepEqual(where("Tailwind CSS"), ["header", "skills"], "the headline is the header, not the summary")
+  assert.deepEqual(where("React"), ["header", "skills", "experience"])
+  assert.deepEqual(where("GraphQL"), ["skills", "projects"])
+  assert.deepEqual(where("Computer Science"), ["education"], "a longer heading still starts its section")
+  assert.deepEqual(where("Kubernetes"), [])
+})
+
+test("a must-have counts as shown in work only in experience or projects", () => {
+  assert.equal(inWork(where("Tailwind CSS")), false)
+  assert.equal(inWork(where("GraphQL")), true)
+})
+
+const kbFor = (chunks) => ({
+  profile: { experience: [{ title: "Engineer", company: "Acme" }, { title: "Intern", company: "Globex" }], projects: [{ name: "Ledger" }] },
+  chunks,
+})
+
+test("work evidence is placed under the role or project it happened in", () => {
+  const kb = kbFor([
+    { id: "exp-acme", kind: "experience", experienceIndex: 0, title: "Engineer at Acme", text: "Built dashboards" },
+    { id: "fact-acme-ui", kind: "project", title: "Acme admin panel", text: "Admin panel for Acme in Tailwind CSS." },
+    { id: "project-ledger", kind: "project", title: "Ledger", text: "A budgeting app." },
+    { id: "note-hobby", kind: "note", title: "Hobby", text: "Plays chess." },
+    { id: "summary", kind: "summary", title: "Summary", text: "Engineer at Acme who builds dashboards." },
+  ])
+  assert.deepEqual(workPlace(kb, "exp-acme"), { role: "Engineer at Acme" })
+  assert.deepEqual(workPlace(kb, "fact-acme-ui"), { role: "Engineer at Acme" }, "a fact naming the employer belongs to that role")
+  assert.deepEqual(workPlace(kb, "project-ledger"), { project: "Ledger" })
+  assert.equal(workPlace(kb, "note-hobby"), undefined, "evidence with no role or project has nowhere honest to go")
+  assert.equal(workPlace(kb, "summary"), undefined, "a summary naming the employer shows no work done there")
+  assert.equal(workPlace(kb, "missing"), undefined)
 })

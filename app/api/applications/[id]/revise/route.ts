@@ -70,7 +70,7 @@ export async function POST(request: Request, { params }: Params) {
     }
     if ("improve" in body.data) {
       const improved = await improveForAts(kb, application)
-      if (improved.ats.score <= improved.from)
+      if (!improved.changed)
         return Response.json({ error: improved.note }, { status: 422 })
       instruction = "Improve the ATS match"
       edit = improved

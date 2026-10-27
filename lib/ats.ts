@@ -18,17 +18,23 @@ import {
   DENIAL,
   has,
   haystack,
+  inWork,
   isScreenable,
   mentions,
   normalize,
   quotedFrom,
+  resumeSections,
+  sectionsWith,
   tightened,
+  workPlace,
 } from "@/lib/ats-keywords"
 import { chunkTag } from "@/lib/knowledge"
 import { generateJson } from "@/lib/llm"
 import { editResume, fixClaims, resumeCandidate } from "@/lib/match"
 import { requirementsFor, type JobRequirements } from "@/lib/requirements"
+import { claimPassages } from "@/lib/passages"
 import { renderResume } from "@/lib/pdf/documents"
+import { onePageLadder } from "@/lib/pdf/fit"
 import { store } from "@/lib/store"
 
 const SYSTEM = `You list the keywords a keyword-matching ATS would screen a job posting for, in terms of the candidate.
@@ -94,7 +100,7 @@ const SupportSchema = z.object({
 })
 
 const SUPPORT_SYSTEM = `You decide which posting keywords a candidate's career facts show, when the facts name the work in other words.
-A keyword is shown only when one chunk states it or plainly shows the work it names: Jest or Vitest is unit testing, a GitHub Actions pipeline is CI/CD. Name that chunk.
+A keyword is shown only when one chunk states it or plainly shows the work it names: Jest or Vitest is unit testing, a GitHub Actions pipeline is CI/CD. Name that chunk; when several show it, name a role or project chunk over a skills list.
 A related tool is not the keyword: React is not Angular, and PostgreSQL is not Oracle. A job title, seniority, or years of experience shows no particular skill. When in doubt, give an empty string.`
 
 const supportCache = new Map<string, Promise<Map<string, string>>>()
@@ -276,11 +282,15 @@ const CHECKS: Check[] = [
 ]
 
 /** Scores the resume PDF as it downloads: posting keywords found in its text, plus the parse checks. */
-export async function scoreResume(
+export const scoreResume = (kb: KnowledgeBase, application: Application) =>
+  score(kb, application).then((s) => s.report)
+
+/** The report, and how many bullets of each role fit on the page, which only an edit needs. */
+async function score(
   kb: KnowledgeBase,
   application: Application
-): Promise<AtsReport> {
-  const [keywords, { buffer, pages }] = await Promise.all([
+): Promise<{ report: AtsReport; printedBullets: number }> {
+  const [keywords, { buffer, pages, level }] = await Promise.all([
     atsKeywordsFor(application.job, application.runId),
     renderResume(kb, application),
   ])
@@ -296,18 +306,40 @@ export async function scoreResume(
   const text = pdf.norm
   // Only career facts can back a keyword, as in the claim check: search rules and past applications are not
   // skills. A sentence that names a skill to deny it ("has never used Python") is a gap, not support.
+  const facts = kb.chunks
+    .filter((c) => !NOT_EVIDENCE.includes(c.kind))
+    .map((c) => ({
+      id: c.id,
+      text: haystack(
+        `${c.title}\n${c.text}`
+          .split(/(?<=[.!?;])\s+|\n/)
+          .filter((sentence) => !DENIAL.test(sentence))
+          .join("\n")
+      ),
+    }))
   const profileText = haystack(
     [
-      ...kb.chunks
-        .filter((c) => !NOT_EVIDENCE.includes(c.kind))
-        .flatMap((c) => `${c.title}\n${c.text}`.split(/(?<=[.!?;])\s+|\n/))
-        .filter((sentence) => !DENIAL.test(sentence)),
+      ...facts.map((f) => f.text.raw),
       ...kb.profile.skills.flatMap((g) => g.items),
     ].join("\n")
   )
 
   const found = keywords.filter((k) => mentions(pdf, k))
   const absent = keywords.filter((k) => !found.includes(k))
+  const sections = resumeSections(raw)
+  const where = new Map(found.map((k) => [k, sectionsWith(sections, k)]))
+  // A must-have that only the headline, summary, or skills name is claimed, not shown. The fact that shows it in
+  // work is what an edit can write into a bullet.
+  const listed = found.filter(
+    (k) => k.importance === "must" && !inWork(where.get(k)!)
+  )
+  const placeable = (id: string) => workPlace(kb, id) !== undefined
+  const namedInWork = new Map(
+    listed.flatMap((k) => {
+      const fact = facts.find((f) => placeable(f.id) && mentions(f.text, k))
+      return fact ? [[k, fact.id] as const] : []
+    })
+  )
   const weight = (ks: AtsKeyword[]) =>
     ks.reduce((sum, k) => sum + WEIGHT[k.importance], 0)
   const checks = CHECKS.map(({ id, label, test }) => ({
@@ -322,9 +354,16 @@ export async function scoreResume(
     (CHECK_POINTS * passed) / checks.length
   const support = await supportFor(
     kb,
-    absent.filter((k) => !mentions(profileText, k)),
+    [
+      ...absent.filter((k) => !mentions(profileText, k)),
+      ...listed.filter((k) => !namedInWork.has(k)),
+    ],
     application.runId
   )
+  const workFact = (k: AtsKeyword) => {
+    const shown = namedInWork.get(k) ?? support.get(k.term)
+    return shown && placeable(shown) ? shown : undefined
+  }
   const missing = absent.map((k) => ({
     term: k.term,
     importance: k.importance,
@@ -334,21 +373,27 @@ export async function scoreResume(
     quote: k.quote,
   }))
 
-  return {
+  const report: AtsReport = {
     score: Math.round(points(found)),
     // What an honest resume could reach: every keyword the profile supports on the page, and no gap invented.
     ceiling: Math.round(
       points([...found, ...absent.filter((_, i) => missing[i].inProfile)])
     ),
-    matched: found.map(({ term, importance, quote }) => ({
-      term,
-      importance,
-      quote,
-    })),
+    matched: found.map((k) => {
+      const work = listed.includes(k) ? workFact(k) : undefined
+      return {
+        term: k.term,
+        importance: k.importance,
+        quote: k.quote,
+        sections: where.get(k),
+        ...(work && { work }),
+      }
+    }),
     missing,
     checks,
     scoredAt: new Date().toISOString(),
   }
+  return { report, printedBullets: onePageLadder[level].bullets }
 }
 
 const IMPROVE_ROUNDS = 3
@@ -374,10 +419,11 @@ function keywordSkillsFirst(
 }
 
 /**
- * Works every keyword the profile supports into the resume at once. Each round tells the editor what must stay
- * as well as what to add, because an edit that only adds pushes other keywords off a one-page resume. Rounds
- * stop when nothing workable is left or the score stops rising, and the best round is kept; a round that adds
- * unsupported claims never wins.
+ * Works every keyword the profile supports into the resume at once, and writes must-haves that are only listed
+ * into bullets under the role where the work happened. Each round tells the editor what must stay as well as
+ * what to add, because an edit that only adds pushes other keywords off a one-page resume. Rounds stop when
+ * nothing is left to do or a round gains neither score nor must-haves in work, and the best round is kept; a
+ * round that adds unsupported claims never wins.
  */
 export async function improveForAts(
   kb: KnowledgeBase,
@@ -385,64 +431,147 @@ export async function improveForAts(
 ) {
   const keywords = await atsKeywordsFor(application.job, application.runId)
   // Scored fresh: a stored report may come from older keywords or an older profile, so it is not a fair baseline.
-  const start = await scoreResume(kb, application)
+  const first = await score(kb, application)
+  const start = first.report
   let best: {
     docs: GeneratedDocs
     ats: AtsReport
+    printedBullets: number
     claimCheck?: ClaimCheck
     note: string
   } = {
     docs: application.docs,
     ats: start,
+    printedBullets: first.printedBullets,
     claimCheck: application.claimCheck,
     note: "",
   }
+  let rejected = ""
   for (let round = 0; round < IMPROVE_ROUNDS; round++) {
     const workable = best.ats.missing.filter((m) => m.inProfile)
-    if (!workable.length) break
+    const toShow = best.ats.matched.filter((m) => m.work)
+    // Moving one must-have into a bullet must not reword another out of one.
+    const inBullets = best.ats.matched
+      .filter(
+        (m) => m.importance === "must" && m.sections && inWork(m.sections)
+      )
+      .map((m) => m.term)
+    if (!workable.length && !toShow.length) break
     const constraints = [
       `KEEP ON THE PAGE, every one of these already matches the posting: ${best.ats.matched.map((m) => m.term).join(", ")}`,
+      inBullets.length &&
+        `KEEP IN THE BULLETS OR PROJECTS that name them now, word for word: ${inBullets.join(", ")}`,
       // A keyword the profile names in other words is written next to the tool that shows it, so the page says it word for word.
-      `ADD where the profile supports them: ${workable.map((m) => (m.support ? `${m.term} (shown by chunk ${m.support}; name it alongside what that chunk says)` : m.term)).join(", ")}`,
+      workable.length &&
+        `ADD where the profile supports them: ${workable.map((m) => (m.support ? `${m.term} (shown by chunk ${m.support}; name it alongside what that chunk says)` : m.term)).join(", ")}`,
+      toShow.length &&
+        `SHOW IN WORK, must-haves only the headline, summary, or skills name now: ${toShow.map((m) => `${m.term} (shown by chunk ${m.work}; ${placement(workPlace(kb, m.work!))})`).join(", ")}. Use the keyword's own words, not a paraphrase, as ordinary lowercase words in a plain sentence: "Set up unit testing with Jest for the billing service", never "Built Unit Testing". Describe the work as that chunk does and follow the guidance chunks: never name a client, product, or project they say to keep confidential. Keep each in the skills too.${Number.isFinite(best.printedBullets) ? ` Only the first ${best.printedBullets} bullets of each role print, so put each one in a printed bullet: reword the most fitting of those to name it, or move the bullet that names it up.` : ""}`,
       "Only about the first ten skills print, so list posting keywords first and drop skills the posting never mentions before dropping a keyword. A keyword may also go in the summary or headline, which always print.",
-    ].join("\n")
+    ]
+      .filter(Boolean)
+      .join("\n")
     const edited = await editResume(
       kb,
       { ...application, docs: best.docs },
-      `Work in these posting keywords: ${workable.map((m) => m.term).join(", ")}`,
+      [
+        workable.length &&
+          `Work in these posting keywords: ${workable.map((m) => m.term).join(", ")}.`,
+        toShow.length &&
+          `Show these must-haves in experience bullets: ${toShow.map((m) => m.term).join(", ")}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
       constraints
     )
-    // Only the resume's passages count: the check also reads the letter, which Improve never touches, and a
-    // model check flags a few different letter phrases from run to run.
-    const onResume = (location: string) => !location.startsWith("P")
-    const unsupported = (c?: ClaimCheck) =>
-      c?.unsupported.filter((u) => onResume(u.location)).length ?? 0
+    // Only resume passages this round wrote count. The check also reads the letter, which Improve never touches,
+    // and as a model it flags a few different phrases from run to run, so a sentence the round left alone was
+    // already accepted and is not this round's fault.
+    const before = new Set(claimPassages(best.docs, kb).map((p) => p.text))
+    const rewritten = (docs: GeneratedDocs) => {
+      const written = new Set(
+        claimPassages(docs, kb)
+          .filter((p) => !p.location.startsWith("P") && !before.has(p.text))
+          .map((p) => p.location)
+      )
+      return (location: string) => written.has(location)
+    }
+    const flagged = (check: ClaimCheck, docs: GeneratedDocs) =>
+      check.unsupported.filter((u) => rewritten(docs)(u.location)).length
     // A round whose claim check failed is unchecked, not clean, so it can never win.
-    if (!edited.claimCheck) break
+    if (!edited.claimCheck) {
+      rejected = "the claim check could not run"
+      continue
+    }
     // An edit that works a keyword in by overstating it, such as "owns frontend architecture", gets those
     // phrases corrected instead of losing the whole round.
-    const fixed =
-      unsupported(edited.claimCheck) > unsupported(best.claimCheck)
-        ? await fixClaims(kb, edited.docs, edited.claimCheck, {
-            job: application.job,
-            candidate: resumeCandidate(kb),
-            known: new Set(kb.chunks.map((c) => c.id)),
-            runId: application.runId,
-            scope: onResume,
-          })
-        : { docs: edited.docs, claimCheck: edited.claimCheck }
+    const fixed = flagged(edited.claimCheck, edited.docs)
+      ? await fixClaims(kb, edited.docs, edited.claimCheck, {
+          job: application.job,
+          candidate: resumeCandidate(kb),
+          known: new Set(kb.chunks.map((c) => c.id)),
+          runId: application.runId,
+          scope: rewritten(edited.docs),
+        })
+      : { docs: edited.docs, claimCheck: edited.claimCheck }
     const docs = keywordSkillsFirst(fixed.docs, keywords)
-    const ats = await scoreResume(kb, { ...application, docs })
-    if (
-      ats.score <= best.ats.score ||
-      unsupported(fixed.claimCheck) > unsupported(best.claimCheck)
-    )
-      break
-    best = { docs, ats, claimCheck: fixed.claimCheck, note: edited.note }
+    const { report: ats, printedBullets } = await score(kb, {
+      ...application,
+      docs,
+    })
+    // A round must gain keywords or must-haves shown in work, lose neither, and write no unsupported claim. An
+    // edit varies from run to run, so a rejected round is tried again from the best resume so far.
+    const reworded = best.ats.matched
+      .filter((m) => inBullets.includes(m.term))
+      .filter(
+        (m) =>
+          !ats.matched.some(
+            (n) => n.term === m.term && n.sections && inWork(n.sections)
+          )
+      )
+      .map((m) => m.term)
+    const unsupportedLeft = flagged(fixed.claimCheck, fixed.docs)
+    rejected =
+      ats.score < best.ats.score
+        ? `the edit lost keywords (score ${ats.score})`
+        : reworded.length
+          ? `the edit took ${reworded.join(", ")} out of your bullets`
+          : unsupportedLeft
+            ? `the edit wrote ${unsupportedLeft} ${unsupportedLeft === 1 ? "claim" : "claims"} your profile does not support`
+            : ats.score === best.ats.score &&
+                mustsInWork(ats) <= mustsInWork(best.ats)
+              ? "the edit put no keyword where it counts"
+              : ""
+    if (rejected) continue
+    best = {
+      docs,
+      ats,
+      printedBullets,
+      claimCheck: fixed.claimCheck,
+      note: edited.note,
+    }
   }
-  const note =
-    best.ats.score > start.score
-      ? `ATS score ${start.score} to ${best.ats.score}. ${best.note}`.trim()
-      : "No change: no edit raised the score without unsupported claims."
-  return { ...best, note, from: start.score }
+  const changes = [
+    best.ats.score > start.score &&
+      `ATS score ${start.score} to ${best.ats.score}.`,
+    mustsInWork(best.ats) > mustsInWork(start) &&
+      `Must-haves in your experience ${mustsInWork(start)} to ${mustsInWork(best.ats)}.`,
+  ].filter(Boolean)
+  const note = changes.length
+    ? `${changes.join(" ")} ${best.note}`.trim()
+    : `No change: ${rejected || "nothing on this resume can move"}.`
+  const { printedBullets: _, ...result } = best
+  return { ...result, note, changed: changes.length > 0 }
+}
+
+/** Must-haves an experience bullet or project names, which AI screeners read as used rather than listed. */
+const mustsInWork = (ats: AtsReport) =>
+  ats.matched.filter(
+    (m) => m.importance === "must" && m.sections && inWork(m.sections)
+  ).length
+
+function placement(place: ReturnType<typeof workPlace>) {
+  if (!place) return "leave it where it is"
+  return "role" in place
+    ? `write it into a bullet under ${place.role} that cites that chunk`
+    : `list the project ${place.project}`
 }

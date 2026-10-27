@@ -44,6 +44,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { inWork } from "@/lib/ats-keywords"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 
@@ -202,6 +203,21 @@ function AtsCard({
   const total = ats ? ats.matched.length + ats.missing.length : 0
   const workable = byImportance(ats?.missing.filter((m) => m.inProfile) ?? [])
   const gaps = byImportance(ats?.missing.filter((m) => !m.inProfile) ?? [])
+  // Reports from before sections were recorded say nothing about where a keyword sits.
+  const sectioned = ats?.matched.some((m) => m.sections) ?? false
+  const musts = ats
+    ? [...ats.matched, ...ats.missing].filter((m) => m.importance === "must")
+        .length
+    : 0
+  const mustsInWork =
+    ats?.matched.filter(
+      (m) => m.importance === "must" && m.sections && inWork(m.sections)
+    ) ?? []
+  const listedOnly =
+    ats?.matched.filter(
+      (m) => m.importance === "must" && m.sections && !inWork(m.sections)
+    ) ?? []
+  const toShow = listedOnly.filter((m) => m.work)
   const band = ats && ATS_BANDS.find((b) => ats.score >= b.min)
   const worstGap = [...gaps].sort(
     (a, b) => (b.points ?? 0) - (a.points ?? 0)
@@ -214,7 +230,7 @@ function AtsCard({
         <CardTitle>ATS match</CardTitle>
         <CardDescription>
           {ats
-            ? `${ats.matched.length} of ${total} posting keywords matched`
+            ? `${ats.matched.length} of ${total} posting keywords matched${sectioned && musts ? ` · ${mustsInWork.length} of ${musts} must-haves in your experience` : ""}`
             : scoring
               ? "Scoring…"
               : "Not scored yet."}
@@ -254,11 +270,11 @@ function AtsCard({
               </p>
             )}
           </div>
-          {workable.length > 0 && (
+          {(workable.length > 0 || toShow.length > 0) && (
             <Button
               variant="signal"
               size="sm"
-              className="w-full"
+              className="h-auto min-h-8 w-full py-1.5 whitespace-normal"
               disabled={busy}
               onClick={workIn}
             >
@@ -269,8 +285,29 @@ function AtsCard({
               )}
               {busy
                 ? "Improving…"
-                : `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`}
+                : workable.length
+                  ? `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`
+                  : `Show ${toShow.length} ${toShow.length === 1 ? "must-have" : "must-haves"} in your experience`}
             </Button>
+          )}
+          {listedOnly.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium">
+                Must-haves only in your skills or summary
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {listedOnly.map((m) => (
+                  <Badge
+                    key={m.term}
+                    variant="outline"
+                    className={m.work ? undefined : "text-muted-foreground"}
+                    title={m.quote && `Posting: “${m.quote}”`}
+                  >
+                    {m.term}
+                  </Badge>
+                ))}
+              </div>
+            </div>
           )}
           {workable.length > 0 && (
             <div className="flex flex-col gap-2">

@@ -432,14 +432,27 @@ export const AtsKeywordsSchema = z.object({
 })
 export type AtsKeyword = z.infer<typeof AtsKeywordsSchema>["keywords"][number]
 
+export type ResumeSection =
+  "header" | "summary" | "skills" | "experience" | "projects" | "education"
+
 /** How the printed resume PDF reads to a keyword-matching ATS. Computed from the PDF's own text, not the draft. */
 export type AtsReport = {
   /** 0 to 100. */
   score: number
   /** The score with every keyword the profile supports on the page. Reports from before it was added lack it. */
   ceiling?: number
-  /** `quote` is the posting's words the keyword came from, so you can see why it counts. */
-  matched: { term: string; importance: "must" | "nice"; quote?: string }[]
+  /**
+   * `quote` is the posting's words the keyword came from, so you can see why it counts. `sections` is where the
+   * PDF names it. `work` is set on a must-have no experience bullet or project names yet: the fact that shows it
+   * in work, which an edit can write into the resume. Reports from before sections were added lack both.
+   */
+  matched: {
+    term: string
+    importance: "must" | "nice"
+    quote?: string
+    sections?: ResumeSection[]
+    work?: string
+  }[]
   /**
    * `inProfile` means the knowledge base has it, so a revision could add it truthfully. `support` is the fact that
    * shows it when the profile names the work in other words, such as Redux Toolkit for state management. `points`

@@ -1,4 +1,4 @@
-import type { AtsKeyword } from "@/lib/domain"
+import type { AtsKeyword, KnowledgeBase, ResumeSection } from "@/lib/domain"
 import { escapeRegExp } from "@/lib/text"
 
 /** A sentence that names a skill to deny it ("has never used Python") is a gap, not support. */
@@ -116,4 +116,81 @@ export const tightened = (k: AtsKeyword): AtsKeyword => {
     words(alias).length < term.length &&
     words(alias).every((w) => term.includes(w))
   return { ...k, aliases: k.aliases.filter((a) => !broader(a)) }
+}
+
+const SECTION_HEADINGS: [RegExp, ResumeSection][] = [
+  [/^(summary|profile)$/, "summary"],
+  [/^skills$/, "skills"],
+  [/^(work )?experience$/, "experience"],
+  [/^projects$/, "projects"],
+  [/^education\b/, "education"],
+]
+
+/** Splits a resume's text at its section headings. Text above the first heading is the name, headline, and contact. */
+export function resumeSections(raw: string) {
+  const sections: { section: ResumeSection; lines: string[] }[] = [
+    { section: "header", lines: [] },
+  ]
+  for (const line of raw.split("\n")) {
+    const heading = line.trim().toLowerCase()
+    const section = SECTION_HEADINGS.find(([re]) => re.test(heading))?.[1]
+    if (section) sections.push({ section, lines: [] })
+    else sections.at(-1)!.lines.push(line)
+  }
+  return sections.map(({ section, lines }) => ({
+    section,
+    text: haystack(lines.join("\n")),
+  }))
+}
+
+/** The sections a keyword appears in, in page order. */
+export const sectionsWith = (
+  sections: ReturnType<typeof resumeSections>,
+  k: AtsKeyword
+) => [
+  ...new Set(sections.filter((s) => mentions(s.text, k)).map((s) => s.section)),
+]
+
+/**
+ * A skill named in an experience bullet or a project reads as used; one only in the headline, summary, or skill
+ * list reads as claimed. AI screeners such as Workday's HiredScore grade skills in that context.
+ */
+export const inWork = (sections: ResumeSection[]) =>
+  sections.some((s) => s === "experience" || s === "projects")
+
+/**
+ * Where a fact could show a skill on the resume without moving the work somewhere it did not happen: under its
+ * own role, under the role at the employer it names, or as the profile project it describes. A fact with none
+ * of these has no honest place, and only experience and project facts describe work at all: a summary that
+ * names the employer is not evidence of what was done there.
+ */
+export function workPlace(
+  kb: Pick<KnowledgeBase, "profile" | "chunks">,
+  chunkId: string
+): { role: string } | { project: string } | undefined {
+  const chunk = kb.chunks.find((c) => c.id === chunkId)
+  if (!chunk || (chunk.kind !== "experience" && chunk.kind !== "project"))
+    return undefined
+  const roles = kb.profile.experience
+  const own =
+    chunk.experienceIndex === undefined
+      ? undefined
+      : roles[chunk.experienceIndex]
+  if (own) return { role: `${own.title} at ${own.company}` }
+  const title = normalize(chunk.title)
+  const project = kb.profile.projects.find((p) =>
+    title.includes(normalize(p.name))
+  )
+  if (project) return { project: project.name }
+  const about = normalize(`${chunk.title}\n${chunk.text}`)
+  const atEmployer = roles.filter(
+    (r) => r.company && about.includes(normalize(r.company))
+  )
+  if (!atEmployer.length) return undefined
+  return {
+    role:
+      atEmployer.length === 1
+        ? `${atEmployer[0].title} at ${atEmployer[0].company}`
+        : `a role at ${atEmployer[0].company}`,
+  }
 }
