@@ -4,7 +4,12 @@ import { z } from "zod"
 
 import type { ClaimCheck, GeneratedDocs, KnowledgeBase } from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
-import { claimPassages, droppedNumbers, voiceSlips } from "@/lib/passages"
+import {
+  claimPassages,
+  confidentialSlips,
+  droppedNumbers,
+  voiceSlips,
+} from "@/lib/passages"
 
 const ClaimsSchema = z.object({
   claims: z.array(
@@ -58,7 +63,9 @@ export async function checkClaims(
     )
     .map((c) => `<chunk id="${c.id}">\n${c.header}\n${c.text}\n</chunk>`)
     .join("\n")
+  // The headline is a short pitch, not a factual claim, so only the checks below read it.
   const passages = claimPassages(docs, kb)
+    .filter((p) => p.location !== "H")
     .map((p) => `[${p.location}] ${p.text}`)
     .join("\n\n")
   const { value, model } = await generateJson(ClaimsSchema, {
@@ -87,6 +94,7 @@ export async function checkClaims(
         })),
       ...voiceSlips(docs, kb),
       ...droppedNumbers(docs, kb),
+      ...confidentialSlips(docs, kb),
     ],
   }
 }

@@ -24,6 +24,8 @@ type Route = {
   effort: Effort
   /** Pins the step to one model id instead of its tier, for evals. */
   model?: string
+  /** Output budget, thinking included; 16,000 unless a step needs more. */
+  maxOutputTokens?: number
 }
 
 /**
@@ -44,7 +46,8 @@ export const routes: Record<Purpose, Route> = {
   write: { tier: "fast", effort: "high" },
   revise: { tier: "fast", effort: "high" },
   "edit-resume": { tier: "fast", effort: "high" },
-  "check-claims": { tier: "fast", effort: "high" },
+  // It lists every claim with a verdict and a reason, and ran out at 16,000 tokens on a long letter and resume.
+  "check-claims": { tier: "fast", effort: "high", maxOutputTokens: 32000 },
   "web-search-jobs": { tier: "fast", effort: "high" },
   "search-plan": { tier: "fast", effort: "low" },
   chat: { tier: "smart", effort: "low" },
@@ -348,6 +351,7 @@ export function modelFor(purpose: Purpose) {
     modelId,
     model: spec.model(modelId),
     settings: spec.settings(modelId, route.effort, purpose),
+    maxOutputTokens: route.maxOutputTokens ?? 16000,
     cache: spec.cache,
     pdf: spec.pdf,
     webSearch: spec.webSearch,

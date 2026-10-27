@@ -115,7 +115,7 @@ export async function generateJson<S extends z.ZodType>(
         { role: "user", content: await userContent(request.parts, call.pdf) },
       ],
       output: Output.object({ schema }),
-      maxOutputTokens: 16000,
+      maxOutputTokens: call.maxOutputTokens,
       maxRetries: 3,
       ...call.settings,
     })

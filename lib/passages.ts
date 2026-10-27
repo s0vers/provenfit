@@ -20,13 +20,18 @@ export function resumeRole(
   return index === undefined ? undefined : kb.profile.experience[index]
 }
 
-/** The prose a reader would hold the candidate to: letter paragraphs, the summary, and rewritten bullets. */
+/**
+ * The prose a reader would hold the candidate to: letter paragraphs, the summary, the headline, and rewritten
+ * bullets.
+ */
 export function claimPassages(docs: GeneratedDocs, kb: KnowledgeBase) {
   const passages = docs.coverLetter.paragraphs.map((p, i) => ({
     location: `P${i + 1}`,
     text: p.text,
   }))
   passages.push({ location: "S", text: docs.resume.summary })
+  if (docs.resume.headline)
+    passages.push({ location: "H", text: docs.resume.headline })
   for (const role of docs.resume.experience) {
     const original = new Set(resumeRole(kb, role)?.bullets ?? [])
     role.bullets.forEach((b, i) => {
@@ -222,4 +227,68 @@ export function droppedNumbers(
         }))
     })
   })
+}
+
+// A confidential fact's title names the work when it reads as a proper name ("Beacon Desk"), not a description
+// ("Support messenger for web and mobile (confidential)").
+const isProperName = (title: string) =>
+  !/[:(]/.test(title) &&
+  title.trim().split(/\s+/).length <= 4 &&
+  title
+    .trim()
+    .split(/\s+/)
+    .every((w) => /^[\p{Lu}\p{N}]/u.test(w))
+const REPOSITORY = /github\.com\/([\w.-]+\/[\w.-]+?)(?=[.,;:)]?(?:\s|$))/g
+const DOMAIN =
+  /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|io|app|dev|net|org|ai|co)\b/g
+
+/**
+ * The names of work the profile marks confidential: the title of a fact that says it is confidential, and the
+ * repositories and domains such a fact gives. The employer is never one, since the guidance lets it be named.
+ */
+export function confidentialNames(kb: KnowledgeBase) {
+  const employers = new Set(
+    kb.profile.experience.map((r) => r.company.toLowerCase())
+  )
+  const names = kb.chunks
+    .filter(
+      (c) =>
+        c.kind !== "guidance" &&
+        c.kind !== "history" &&
+        /\bconfidential\b/i.test(`${c.title}\n${c.text}`)
+    )
+    .flatMap((c) => [
+      ...(isProperName(c.title) ? [c.title.trim()] : []),
+      ...[...c.text.matchAll(REPOSITORY)].map((m) => m[1]),
+      ...(c.text.match(DOMAIN) ?? []).filter((d) => d !== "github.com"),
+    ])
+  return [...new Set(names)].filter((n) => !employers.has(n.toLowerCase()))
+}
+
+/** Passages that name confidential work, which the guidance asks to describe in general terms instead. */
+export function confidentialSlips(
+  docs: GeneratedDocs,
+  kb: KnowledgeBase
+): ClaimCheck["unsupported"] {
+  const names = confidentialNames(kb).map((name) => ({
+    name,
+    // Spaces and hyphens are interchangeable, so "Beacon-Desk" and "beacon desk" still match.
+    pattern: new RegExp(
+      `(?<![\\p{L}\\p{N}])${name
+        .split(/[\s-]+/)
+        .map(escapeRegExp)
+        .join("[\\s-]+")}(?![\\p{L}\\p{N}])`,
+      "iu"
+    ),
+  }))
+  return claimPassages(docs, kb).flatMap((p) =>
+    names
+      .filter(({ pattern }) => pattern.test(p.text))
+      .map(({ name }) => ({
+        location: p.location,
+        claim: name,
+        reason:
+          "Names confidential work. Describe it in general terms, as the guidance asks.",
+      }))
+  )
 }

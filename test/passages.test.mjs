@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { claimPassages, droppedNumbers, resumeRole, voiceSlips } from "@/lib/passages"
+import { claimPassages, confidentialNames, confidentialSlips, droppedNumbers, resumeRole, voiceSlips } from "@/lib/passages"
 
 const docs = (summary) => ({
   coverLetter: { paragraphs: [{ text: "He would be glad to join." }], closing: "" },
@@ -93,4 +93,36 @@ test("versions, years, ids, list markers, and unrelated bullets are never droppe
   assert.deepEqual(dropped("Made 2,300+ commits across 12 repositories"), [], "the years and the PR number are not metrics")
   assert.deepEqual(dropped("Built the admin panel front end in four languages"), [], "(1) is a list marker")
   assert.deepEqual(dropped("Wrote the onboarding guide for new hires"), [], "a bullet that rewrites no source line has nothing to drop")
+})
+
+const confidentialKb = {
+  profile: { name: "Jordan Rivera", experience: [{ title: "Engineer", company: "Acme Labs", bullets: [] }], projects: [{ name: "Beacon Desk" }, { name: "Ledger" }] },
+  chunks: [
+    { id: "project-beacon-desk", kind: "project", title: "Beacon Desk", text: "Confidential client product at Acme Labs: a help desk. Repos at github.com/beacon-hq/desk-api, docs at beacondesk.io." },
+    { id: "project-support-app", kind: "project", title: "Support messenger for web and mobile (confidential)", text: "A support messenger." },
+    { id: "exp-acme-scope", kind: "experience", title: "Acme Labs messaging platform: scope", text: "At Acme Labs, on a confidential client product." },
+    { id: "project-ledger", kind: "project", title: "Ledger", text: "A budgeting app at ledger.app." },
+    { id: "guidance-confidential", kind: "guidance", title: "Confidentiality Rules", text: "Never name confidential clients." },
+  ],
+}
+
+test("confidential names come from facts marked confidential, never from descriptions, the employer, or open work", () => {
+  assert.deepEqual(confidentialNames(confidentialKb).sort(), ["Beacon Desk", "beacon-hq/desk-api", "beacondesk.io"])
+})
+
+test("a confidential name in the letter, summary, headline, or a rewritten bullet is flagged", () => {
+  const slips = confidentialSlips(
+    {
+      coverLetter: { paragraphs: [{ text: "At Acme Labs I built Beacon Desk." }, { text: "I like help desks." }], closing: "" },
+      resume: {
+        headline: "Engineer behind beacon desk",
+        summary: "Engineer who ships help desks; see beacondesk.io.",
+        skills: [],
+        projectNames: [],
+        experience: [{ experienceIndex: 0, bullets: [{ text: "Built the support messenger for web and mobile at Acme Labs", citation: "project-support-app" }] }],
+      },
+    },
+    confidentialKb
+  ).map((s) => `${s.location} ${s.claim}`)
+  assert.deepEqual(slips, ["P1 Beacon Desk", "S beacondesk.io", "H Beacon Desk"], "the employer and a generic description are not names")
 })

@@ -11,7 +11,7 @@ import {
 import type { Application, KnowledgeBase, Profile } from "@/lib/domain"
 import { projectParts } from "@/lib/format"
 import { linkHref } from "@/lib/links"
-import { resumeRole } from "@/lib/passages"
+import { confidentialNames, resumeRole } from "@/lib/passages"
 import {
   clip,
   fullFit,
@@ -170,7 +170,10 @@ export function ResumeDocument({
 }) {
   const { profile } = kb
   const { resume } = application.docs
+  // Also applied here, so a resume written before confidential projects were left out never prints one.
+  const secret = new Set(confidentialNames(kb).map((n) => n.toLowerCase()))
   const projects = resume.projectNames
+    .filter((name) => !secret.has(name.toLowerCase()))
     .map((name) => profile.projects.find((p) => p.name === name))
     .filter((p) => p !== undefined)
     .slice(0, fit.projects)

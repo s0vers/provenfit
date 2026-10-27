@@ -3,7 +3,7 @@ import "server-only"
 import { z } from "zod"
 
 import { checkClaims } from "@/lib/claims"
-import { claimPassages } from "@/lib/passages"
+import { claimPassages, confidentialNames } from "@/lib/passages"
 import { escapeRegExp, neutralizeTags } from "@/lib/text"
 import {
   GeneratedDocsSchema,
@@ -416,7 +416,10 @@ Never add a claim that is not already in the passage, except a number a correcti
 ${VOICE}
 ${STATUS_RULES}`
 
-/** Replaces passages by their claim-check labels: P1 is the first letter paragraph, S the summary, B0.1 a bullet. */
+/**
+ * Replaces passages by their claim-check labels: P1 is the first letter paragraph, S the summary, H the headline,
+ * B0.1 a bullet.
+ */
 function applyFixes(
   docs: GeneratedDocs,
   fixes: z.infer<typeof FixesSchema>["fixes"]
@@ -438,6 +441,7 @@ function applyFixes(
     },
     resume: {
       ...docs.resume,
+      headline: text.get("H") || docs.resume.headline,
       summary: text.get("S") || docs.resume.summary,
       experience: docs.resume.experience.map((role) => ({
         ...role,
@@ -471,9 +475,9 @@ function splitCitations(text: string, known: Set<string>) {
 
 /**
  * Enforces grounding after generation: strips citation tags from prose, drops citations to unknown chunks,
- * skills absent from the profile, and roles that do not exist. A role keeps rewritten bullets only when its
- * chunk was in the evidence the model saw; every other role keeps its original bullets, so the tailored resume
- * never hides or invents work history. Profile skills the posting names are added after the model's picks, and
+ * skills absent from the profile, roles that do not exist, and confidential projects. A role keeps rewritten
+ * bullets only when its chunk was in the evidence the model saw; every other role keeps its original bullets, so
+ * the tailored resume never hides or invents work history. Profile skills the posting names are added after the model's picks, and
  * the candidate's name is stripped from the sign-off because the PDF prints it below.
  */
 function groundDocs(
@@ -523,7 +527,13 @@ function groundDocs(
     ...new Set([...picked.filter(inPosting), ...mentioned, ...picked]),
   ].slice(0, MAX_RESUME_SKILLS)
 
-  const projectNames = new Set(kb.profile.projects.map((p) => p.name))
+  // A confidential project prints by name in the Projects section, which no prose fix can reach.
+  const secret = new Set(confidentialNames(kb).map((n) => n.toLowerCase()))
+  const projectNames = new Set(
+    kb.profile.projects
+      .map((p) => p.name)
+      .filter((n) => !secret.has(n.toLowerCase()))
+  )
   const signOff = docs.coverLetter.closing.replace(
     new RegExp(`\\s*${escapeRegExp(kb.profile.name)}\\s*$`),
     ""
