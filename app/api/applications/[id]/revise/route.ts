@@ -1,5 +1,6 @@
 import { improveForAts, scoreResume } from "@/lib/ats"
 import {
+  editRunning,
   ResumeEditSchema,
   type Application,
   type KnowledgeBase,
@@ -7,7 +8,7 @@ import {
 import { currentKnowledgeBase } from "@/lib/knowledge"
 import { editResume } from "@/lib/match"
 import { errorResponse } from "@/lib/pipeline"
-import { StaleApplication, store } from "@/lib/store"
+import { EditRunning, StaleApplication, store } from "@/lib/store"
 
 export const maxDuration = 300
 
@@ -40,7 +41,12 @@ const onResume =
     )
       throw new StaleApplication()
     const { resume, ...rest } = owned
-    return { ...latest, ...rest, docs: { ...latest.docs, resume } }
+    return {
+      ...latest,
+      ...rest,
+      docs: { ...latest.docs, resume },
+      resumeEdit: undefined,
+    }
   }
 
 /** Revises the tailored resume by your instruction, keeping the version it replaces for undo. */
@@ -54,14 +60,25 @@ export async function POST(request: Request, { params }: Params) {
       { error: "Say what to change, in 3 to 1000 characters." },
       { status: 400 }
     )
+  const instruction =
+    "improve" in body.data ? "Improve the ATS match" : body.data.instruction
+  let claimed = false
   try {
-    const [application, kb] = await Promise.all([
+    const [found, kb] = await Promise.all([
       store.application(id),
       currentKnowledgeBase(),
     ])
-    if (!application || !kb)
+    if (!found || !kb)
       return Response.json({ error: "Application not found." }, { status: 404 })
-    let instruction: string
+    // Every open page reads this mark, so a reload or another tab waits for this edit instead of starting a second.
+    const application = await store.updateApplication(id, (latest) => {
+      if (editRunning(latest)) throw new EditRunning()
+      return {
+        ...latest,
+        resumeEdit: { instruction, startedAt: new Date().toISOString() },
+      }
+    })
+    claimed = true
     let edit: {
       docs: Application["docs"]
       note: string
@@ -72,10 +89,8 @@ export async function POST(request: Request, { params }: Params) {
       const improved = await improveForAts(kb, application)
       if (!improved.changed)
         return Response.json({ error: improved.note }, { status: 422 })
-      instruction = "Improve the ATS match"
       edit = improved
     } else {
-      instruction = body.data.instruction
       edit = await editResume(kb, application, instruction)
     }
     const { docs, note, claimCheck } = edit
@@ -94,11 +109,23 @@ export async function POST(request: Request, { params }: Params) {
       ),
       ats: edit.ats ?? (await rescore(kb, { ...application, docs })),
     }
-    return Response.json(
-      await store.updateApplication(id, onResume(application, owned))
+    const saved = await store.updateApplication(
+      id,
+      onResume(application, owned)
     )
+    claimed = false
+    return Response.json(saved)
   } catch (error) {
     return errorResponse(error)
+  } finally {
+    // The saved edit cleared its own mark; an edit that failed or changed nothing clears it here.
+    if (claimed)
+      await store
+        .updateApplication(id, (latest) => ({
+          ...latest,
+          resumeEdit: undefined,
+        }))
+        .catch(() => undefined)
   }
 }
 
@@ -112,6 +139,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     ])
     if (!application || !kb)
       return Response.json({ error: "Application not found." }, { status: 404 })
+    if (editRunning(application)) throw new EditRunning()
     const versions = application.resumeVersions ?? []
     const last = versions.at(-1)
     if (!last)

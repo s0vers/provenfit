@@ -45,7 +45,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { inWork } from "@/lib/ats-keywords"
-import type { Application, Chunk } from "@/lib/domain"
+import { editRunning, type Application, type Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 
 function ClaimCheckCard({
@@ -195,7 +195,9 @@ function AtsCard({
   useEffect(() => {
     // A report from before the profile last changed says what the profile lacks, so it scores again. The ref
     // keeps a dev-mode double mount from scoring twice.
-    if ((ats && ats.scoredAt >= profileBuiltAt) || autoScored.current) return
+    // A running edit brings its own score, and one taken now would read the resume it replaces.
+    if (busy || (ats && ats.scoredAt >= profileBuiltAt) || autoScored.current)
+      return
     autoScored.current = true
     void score()
   })
@@ -612,9 +614,26 @@ export function ApplicationView({
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
   const [revising, setRevising] = useState(false)
+  const editing = revising || editRunning(application)
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
+
+  // An edit started by another tab, or by this page before you left it, shows here once it saves.
+  useEffect(() => {
+    if (revising || !editRunning(application)) return
+    const timer = setInterval(async () => {
+      try {
+        const response = await fetch(`/api/applications/${application.id}`)
+        if (!response.ok) return
+        const latest: Application = await response.json()
+        if (!editRunning(latest)) setApplication(latest)
+      } catch {
+        // The next tick asks again.
+      }
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [application, revising])
 
   function startEditing() {
     setDraft({
@@ -899,12 +918,12 @@ export function ApplicationView({
               profileBuiltAt={profileBuiltAt}
               onScored={setApplication}
               revise={revise}
-              busy={revising}
+              busy={editing}
             />
             <ResumeEditCard
               application={application}
               revise={revise}
-              busy={revising}
+              busy={editing}
             />
             <ClaimCheckCard
               application={application}

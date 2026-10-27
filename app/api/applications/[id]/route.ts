@@ -3,6 +3,17 @@ import { moveApplication } from "@/lib/knowledge"
 import { errorResponse } from "@/lib/pipeline"
 import { store } from "@/lib/store"
 
+/** The application as saved, for a page waiting on a resume edit another request is making. */
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const application = await store.application((await params).id)
+  return application
+    ? Response.json(application)
+    : Response.json({ error: "Application not found." }, { status: 404 })
+}
+
 /** Moves an application through its status, archives or restores it, or saves your edits to the cover letter. */
 export async function PATCH(
   request: Request,

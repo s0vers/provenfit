@@ -654,6 +654,14 @@ export class StaleApplication extends Error {
   }
 }
 
+export class EditRunning extends Error {
+  constructor() {
+    super(
+      "An edit of this resume is already running. Its result shows here when it finishes."
+    )
+  }
+}
+
 export function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }

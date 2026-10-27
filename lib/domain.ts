@@ -536,8 +536,22 @@ export type Application = {
   ats?: AtsReport
   /** Earlier tailored resumes, oldest first, capped at 10; undo restores the last. Read in order, they are the edit conversation. */
   resumeVersions?: ResumeVersion[]
+  /** Set while an AI edit of the resume runs, so every open page shows it running and none starts a second one. */
+  resumeEdit?: { instruction: string; startedAt: string }
   createdAt: string
 }
+
+/** An edit outlives its request by at most the route's 300-second limit, so an older mark is left by a crash. */
+const EDIT_LIMIT_MS = 6 * 60 * 1000
+
+export const editRunning = (
+  application: Pick<Application, "resumeEdit">,
+  now = Date.now()
+) =>
+  Boolean(
+    application.resumeEdit &&
+    now - Date.parse(application.resumeEdit.startedAt) < EDIT_LIMIT_MS
+  )
 
 /** Whether a posting's link still leads to an open job. "unknown" (blocked, timed out) never counts as closed. */
 export type PostingCheck = {
