@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import type { ClaimCheck, GeneratedDocs, KnowledgeBase } from "@/lib/domain"
 import { generateJson } from "@/lib/llm"
-import { claimPassages, voiceSlips } from "@/lib/passages"
+import { claimPassages, droppedNumbers, voiceSlips } from "@/lib/passages"
 
 const ClaimsSchema = z.object({
   claims: z.array(
@@ -86,6 +86,7 @@ export async function checkClaims(
           reason: reason || "No resume chunk supports this.",
         })),
       ...voiceSlips(docs, kb),
+      ...droppedNumbers(docs, kb),
     ],
   }
 }

@@ -75,3 +75,151 @@ export function voiceSlips(
         : []
     })
 }
+
+const SPELLED = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+]
+// A count, percentage, or amount: "3", "2,300+", "40%", "3x", "5k". Glued to letters, as in k3s or UI8, it is a name;
+// after a dash or colon, as in 2026-10-24 or 9:30, it is part of a date or time.
+const NUMBER =
+  /(?<![\p{L}\p{N}#./:-])\d+(?:,\d{3})*(?:\.\d+)?(?:\+|%|x|k|K|M)?(?![\p{L}\p{N}])/gu
+const SPELLED_COUNT = new RegExp(
+  `(?<![\\p{L}-])(${SPELLED.slice(2).join("|")})(?:-\\p{L}+)?(?![\\p{L}])`,
+  "giu"
+)
+const value = (raw: string) => String(Number(raw.replace(/[,+%xkKM]/g, "")))
+const STOPWORDS = new Set([
+  "the",
+  "and",
+  "with",
+  "for",
+  "from",
+  "into",
+  "across",
+  "including",
+  "using",
+  "while",
+  "that",
+  "this",
+])
+// Stemmed, so a rewrite in another tense ("Sets", "mentored") still matches its source ("Set", "mentor").
+const words = (text: string) =>
+  new Set(
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+      .filter((w) => w.length > 2 && !/^\d+$/.test(w) && !STOPWORDS.has(w))
+      .map((w) => (w.length > 4 ? w.replace(/(?:ing|ed|es|s)$/, "") : w))
+  )
+
+/**
+ * The numbers in a source line a reader would miss if a rewrite left them out. A year, an id such as PR #2428,
+ * and a version such as Next.js 16 or React 19 (a number after a dotted, hyphenated, capitalized, or all-caps
+ * name) are not, and neither is a number listed after one ("Next.js 14, 15 and 16"). Counts from two to twelve
+ * may be spelled out. A list marker such as "(1)" is not a number.
+ */
+function metrics(line: string) {
+  const found: { raw: string; value: string }[] = []
+  let skippedEnd = -1
+  for (const m of line.matchAll(NUMBER)) {
+    const before = line.slice(0, m.index)
+    const previous = before.match(/(\S+)\s+$/)?.[1] ?? ""
+    const firstWord = /^[\s-]*$|[.!?;:]\s*$/.test(before.replace(/\S+\s+$/, ""))
+    const listed =
+      skippedEnd >= 0 &&
+      /^\s*(?:,|,?\s*(?:and|or))\s*$/.test(line.slice(skippedEnd, m.index))
+    const version =
+      !/[,;:(]$/.test(previous) &&
+      /\p{L}/u.test(previous) &&
+      (/[.-]/.test(previous) ||
+        /^\p{Lu}{2,}$/u.test(previous) ||
+        (/^\p{Lu}/u.test(previous) && !firstWord))
+    const marker = before.endsWith("(") && line[m.index + m[0].length] === ")"
+    if (listed || version || marker || /^(19|20)\d\d$/.test(m[0])) {
+      skippedEnd = m.index + m[0].length
+      continue
+    }
+    const unit = line.slice(m.index + m[0].length).match(/^-\p{L}+/u)?.[0] ?? ""
+    found.push({ raw: m[0] + unit, value: value(m[0]) })
+  }
+  // Spelled counts start at two: "one" is rarely a count ("one function holding a lock").
+  for (const m of line.matchAll(SPELLED_COUNT)) {
+    found.push({
+      raw: m[0],
+      value: String(SPELLED.indexOf(m[1].toLowerCase())),
+    })
+  }
+  return found
+}
+
+/** Every number written in the text, in digits or spelled out, as comparable values. */
+function written(text: string) {
+  const values = new Set([...text.matchAll(NUMBER)].map((m) => value(m[0])))
+  for (const w of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    const n = SPELLED.indexOf(w)
+    if (n >= 0) values.add(String(n))
+  }
+  return values
+}
+
+/**
+ * The sentence of a chunk a bullet rewrites: the one it shares the most words with, when that is a good part of
+ * the sentence or most of the bullet, since a rewrite can keep half of a long sentence.
+ */
+function sourceLine(bullet: string, chunkText: string) {
+  const mine = words(bullet)
+  let best: { line: string; shared: number } | undefined
+  const sentences = chunkText
+    .split(/\n|(?<=[.!?])\s+(?=\p{Lu})/u)
+    .map((l) => l.replace(/^\s*-\s*/, ""))
+  for (const line of sentences) {
+    const theirs = words(line)
+    const shared = [...theirs].filter((w) => mine.has(w)).length
+    if (
+      shared >= 3 &&
+      (shared >= 0.3 * theirs.size || shared >= 0.5 * mine.size) &&
+      shared > (best?.shared ?? 0)
+    )
+      best = { line, shared }
+  }
+  return best?.line
+}
+
+/**
+ * Rewritten bullets that leave out a number the line they rewrite states, such as a team size or a percentage.
+ * A number counts as kept when any bullet of the same role still has it, in digits or spelled out, so one line
+ * split across two bullets is not flagged.
+ */
+export function droppedNumbers(
+  docs: GeneratedDocs,
+  kb: KnowledgeBase
+): ClaimCheck["unsupported"] {
+  const chunks = new Map(kb.chunks.map((c) => [c.id, c]))
+  return docs.resume.experience.flatMap((role) => {
+    const original = new Set(resumeRole(kb, role)?.bullets ?? [])
+    const kept = written(role.bullets.map((b) => b.text).join("\n"))
+    return role.bullets.flatMap((b, i) => {
+      if (original.has(b.text)) return []
+      const source = chunks.get(b.citation) ?? chunks.get(role.roleId ?? "")
+      const line = source && sourceLine(b.text, source.text)
+      if (!line) return []
+      return metrics(line)
+        .filter((n) => !kept.has(n.value))
+        .map((n) => ({
+          location: `B${role.experienceIndex}.${i}`,
+          claim: n.raw,
+          reason: `Left out of the bullet. Its source says: "${line}"`,
+        }))
+    })
+  })
+}

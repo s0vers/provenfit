@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { claimPassages, resumeRole, voiceSlips } from "@/lib/passages"
+import { claimPassages, droppedNumbers, resumeRole, voiceSlips } from "@/lib/passages"
 
 const docs = (summary) => ({
   coverLetter: { paragraphs: [{ text: "He would be glad to join." }], closing: "" },
@@ -48,4 +48,49 @@ test("the claim check compares a tailored role with the role it was written for"
     ["Cut p95 latency 40%"],
     "the bullet Acme already had is not a claim; only the rewritten one is"
   )
+})
+
+const lead = {
+  id: "exp-acme-lead",
+  experienceIndex: 0,
+  text: [
+    "- Lead delivery of client web apps with Next.js 16 and React 19; coordinate a 3-member development team.",
+    "- Made 2,300+ commits across 12 repositories from April 2024 to October 2026, including PR #2428.",
+    "- Cut checkout latency by 40% after profiling the payment flow.",
+    "- Set UI/UX standards, mentor developers, and helped publish two UI/UX themes on UI8.",
+    "Front-end work: (1) an admin panel in four languages. (2) An agent inbox.",
+  ].join("\n"),
+}
+const numbered = { profile: { name: "Jordan Rivera", experience: [{ title: "Lead", company: "Acme", bullets: [] }] }, chunks: [lead] }
+const dropped = (...bullets) =>
+  droppedNumbers(
+    {
+      coverLetter: { paragraphs: [{ text: "I coordinated a team and cut latency." }], closing: "" },
+      resume: { summary: "", skills: [], experience: [{ roleId: lead.id, experienceIndex: 0, bullets: bullets.map((text) => ({ text, citation: lead.id })) }] },
+    },
+    numbered
+  ).map((d) => `${d.location} ${d.claim}`)
+
+test("a tailored bullet that drops a number its source states is flagged", () => {
+  assert.deepEqual(dropped("Lead delivery of client web apps with Next.js and React and coordinate the development team"), ["B0.0 3-member"])
+  assert.deepEqual(dropped("Cut checkout latency after profiling the payment flow"), ["B0.0 40%"])
+  assert.deepEqual(dropped("Made commits across many repositories, including PR #2428"), ["B0.0 2,300+", "B0.0 12"])
+  assert.deepEqual(dropped("Sets UI/UX standards and mentors developers on the team"), ["B0.0 two"], "a spelled-out count is a number too, and tense does not hide the source")
+})
+
+test("a number kept in any form, or kept by another bullet of the role, is not dropped", () => {
+  assert.deepEqual(dropped("Coordinate a three-member development team delivering client web apps"), [], "a spelled-out number is kept")
+  assert.deepEqual(dropped("Made 2,300 commits across 12 repositories"), [], "2,300+ survives as 2,300")
+  assert.deepEqual(
+    dropped("Lead delivery of client web apps with Next.js and React", "Coordinate a 3-member development team on client web apps"),
+    [],
+    "one source line split into two bullets keeps its number"
+  )
+})
+
+test("versions, years, ids, list markers, and unrelated bullets are never dropped numbers", () => {
+  assert.deepEqual(dropped("Lead delivery of client web apps; coordinate a 3-member development team"), [], "Next.js 16 and React 19 are versions")
+  assert.deepEqual(dropped("Made 2,300+ commits across 12 repositories"), [], "the years and the PR number are not metrics")
+  assert.deepEqual(dropped("Built the admin panel front end in four languages"), [], "(1) is a list marker")
+  assert.deepEqual(dropped("Wrote the onboarding guide for new hires"), [], "a bullet that rewrites no source line has nothing to drop")
 })

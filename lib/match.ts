@@ -109,6 +109,9 @@ Chunks of kind "guidance" are the candidate's own search rules (exclusions, elig
 /** Facts are stored in the third person ("Jordan led..."), and the writer copies that voice unless told otherwise. */
 const VOICE = `The evidence describes the candidate in the third person; the documents never do. The cover letter speaks as the candidate, in the first person ("I built"). The resume uses implied first person: no pronouns and never the candidate's name. The summary reads like "Full-stack engineer who has led...", and each bullet starts with a verb, past tense, or present tense for a current role.`
 
+/** Bullet shape from resume research: action, scope, result. The examples are generic on purpose. */
+const BULLETS = `Each bullet is one achievement: an action verb, what was built or done, its scope (team size, users, apps, languages, volume), then its result when the chunk states one. Keep every number and outcome the chunk gives for that achievement, such as "a 5-person team" or "cut build time 40%"; when a bullet runs long, cut words, never those. Never add a result the chunk does not state.`
+
 /** The chunk id of each role in the structured profile, by its index in the experience list. */
 const roleChunkIds = (kb: KnowledgeBase) =>
   new Map(
@@ -216,6 +219,7 @@ function candidateBlock(kb: KnowledgeBase) {
 const WRITER_SYSTEM = `You write a cover letter and tailor a resume for one candidate and one job.
 Ground every sentence in the evidence chunks, each in a <chunk id="..."> tag. Report the ids you used in the citation fields only; never write ids or brackets inside the prose.
 Rewrite resume bullets to lead with what this posting cares about, keeping every fact, number, and technology true to its source chunk. Do not invent employers, titles, dates, metrics, or skills.
+${BULLETS}
 Cover letter: specific to this company and role, confident and plain, no cliches such as "I am excited to apply" or "passionate", under 330 words. Address the posting's must-have requirements the evidence supports. The closing is only the sign-off phrase, such as "Sincerely,", without the name.
 Resume: include every role. Pick 10 to 16 skills from the SKILLS list, most relevant to the posting first, copying each spelling exactly.
 ${VOICE}
@@ -345,7 +349,7 @@ const ResumeEditOutputSchema = GeneratedDocsSchema.shape.resume.extend({
 
 const EDITOR_SYSTEM = `You revise one candidate's tailored resume for one job by following their INSTRUCTION.
 Ground every change in the knowledge base chunks, each in a <chunk id="..."> tag. Report chunk ids in the citation fields only; never write ids or brackets inside the prose.
-Apply the instruction to CURRENT RESUME and keep everything it does not ask to change. Every bullet stays true to the chunk it cites. Never invent employers, titles, dates, metrics, or skills, even when the instruction asks for them; leave that part out and say so in the note. The instruction overrides any default length or count. Write the note about the resume only; never mention these rules or field descriptions.
+Apply the instruction to CURRENT RESUME and keep everything it does not ask to change. Every bullet stays true to the chunk it cites. ${BULLETS} Never invent employers, titles, dates, metrics, or skills, even when the instruction asks for them; leave that part out and say so in the note. The instruction overrides any default length or count. Write the note about the resume only; never mention these rules or field descriptions.
 Include every role. Roles print in the profile's order, which you cannot change; to bring a role forward, lead the headline and summary with it. Take skills only from the SKILLS list, copying each spelling exactly.
 ${VOICE}
 ${STATUS_RULES}`
@@ -408,7 +412,7 @@ const FixesSchema = z.object({
 })
 
 const REVISER_SYSTEM = `You correct a candidate's application documents after a fact-check. For each listed passage, remove every claim named in CORRECTIONS or reword it to what the evidence chunks actually show, and keep the rest of the passage as written.
-Never add a claim that is not already in the passage. Never write chunk ids or brackets in the text.
+Never add a claim that is not already in the passage, except a number a correction says was left out: put it back as its source states it. Never write chunk ids or brackets in the text.
 ${VOICE}
 ${STATUS_RULES}`
 

@@ -391,9 +391,12 @@ export type GeneratedDocs = Omit<WriterOutput, "resume"> & {
 export type ClaimCheck = {
   checkedAt: string
   model: string
-  /** Claims the resume does not support, after the writer's one revision pass. Empty means all supported. */
+  /**
+   * What to fix after the writer's one revision pass: claims the resume does not support, third-person slips, and
+   * numbers a rewritten bullet left out of its source. Empty means none.
+   */
   unsupported: { location: string; claim: string; reason: string }[]
-  /** How many unsupported claims the first draft had, before revision. */
+  /** How many of those the first draft had, before revision. */
   revisedFrom?: number
 }
 

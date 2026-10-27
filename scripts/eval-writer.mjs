@@ -3,9 +3,10 @@
 // calls from llm_calls, then fact-checks each final draft with a frozen reference checker that never changes
 // with the app, so quality is compared on one scale across experiments. The postings are the four that scored
 // highest in an earlier search run of your own; pass that run's id. The reference checker always runs on Claude
-// Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY.
-// Usage: node --env-file=.env scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
-//        node --env-file=.env scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
+// Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY. It also counts, without a model, the
+// numbers rewritten bullets left out of the lines they rewrite, and how many rewritten bullets carry a number.
+// Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
+//        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
@@ -14,6 +15,7 @@ import { generateText, Output } from "ai"
 import pg from "pg"
 import { z } from "zod"
 
+import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
@@ -81,16 +83,37 @@ async function referenceCheck(docs) {
   return output.claims.filter((c) => c.verdict === "unsupported")
 }
 
+async function knowledgeBase() {
+  const [{ profile }] = (await db.query("select profile from profile where id = 1")).rows
+  const chunks = (await db.query("select id, text, experience_index from chunks where status <> 'retired'")).rows
+  return { profile, chunks: chunks.map((c) => ({ id: c.id, text: c.text, experienceIndex: c.experience_index ?? undefined })) }
+}
+
+/** Rewritten bullets: how many, how many carry a number, their mean length, and the numbers they left out. */
+function bulletShape(docs, kb) {
+  const bullets = claimPassages(docs, kb).filter((p) => p.location.startsWith("B"))
+  const dropped = droppedNumbers(docs, kb)
+  return {
+    rewrittenBullets: bullets.length,
+    bulletsWithNumber: bullets.filter((b) => /\d/.test(b.text)).length,
+    meanBulletWords: bullets.length ? bullets.reduce((s, b) => s + b.text.split(/\s+/).length, 0) / bullets.length : 0,
+    droppedNumbers: dropped.length,
+    droppedClaims: dropped.map((d) => `${d.location} ${d.claim}`),
+  }
+}
+
 if (recheck) {
   const lines = (await readFile(".audit/hillclimb/writer-eval.jsonl", "utf8")).trim().split("\n").map((l) => JSON.parse(l))
   const source = lines.findLast((l) => l.label === recheck)
   if (!source) throw new Error(`No measurement labeled ${recheck}`)
+  const kb = await knowledgeBase()
   let total = 0
   for (const row of source.rows.filter((r) => r.applicationId)) {
     const [{ doc }] = (await db.query("select doc from applications where id = $1", [row.applicationId])).rows
     const unsupported = await referenceCheck(doc.docs)
     total += unsupported.length
-    console.log(`${row.jobId.split("/").at(-3)} ref=${unsupported.length}`)
+    const shape = bulletShape(doc.docs, kb)
+    console.log(`${row.jobId.split("/").at(-3)} ref=${unsupported.length} dropped=${shape.droppedNumbers} numbered=${shape.bulletsWithNumber}/${shape.rewrittenBullets}`)
   }
   console.log(`${label}: rechecked ${recheck}, reference unsupported ${total}`)
   await db.end()
@@ -103,6 +126,7 @@ const POSTINGS = Object.entries(source.doc.judged)
   .sort((a, b) => b[1].score - a[1].score)
   .slice(0, 4)
   .map(([jobId]) => jobId)
+const kb = await knowledgeBase()
 const rows = []
 let errors = 0
 for (const jobId of POSTINGS) {
@@ -150,6 +174,7 @@ for (const jobId of POSTINGS) {
     selfUnsupported: doc.claimCheck?.unsupported.length ?? null,
     referenceUnsupported: unsupported.length,
     referenceClaims: unsupported.map((u) => `${u.location} ${u.claim}`),
+    ...bulletShape(doc.docs, kb),
   })
 }
 
@@ -163,16 +188,19 @@ const summary = {
   medianCost: costs[Math.floor((costs.length - 1) / 2)] ?? 0,
   totalCost: costs.reduce((s, c) => s + c, 0),
   referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
+  droppedNumbers: rows.reduce((s, r) => s + (r.droppedNumbers ?? 0), 0),
+  bulletsWithNumber: rows.reduce((s, r) => s + (r.bulletsWithNumber ?? 0), 0),
+  rewrittenBullets: rows.reduce((s, r) => s + (r.rewrittenBullets ?? 0), 0),
   rows,
 }
 await mkdir(".audit/hillclimb", { recursive: true })
 await appendFile(".audit/hillclimb/writer-eval.jsonl", `${JSON.stringify(summary)}\n`)
 for (const r of rows) {
   console.log(
-    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `self=${r.selfUnsupported} ref=${r.referenceUnsupported} | ${r.calls}`}`
+    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `self=${r.selfUnsupported} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`}`
   )
 }
 console.log(
-  `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}`
+  `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}, dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
 )
 await db.end()

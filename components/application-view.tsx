@@ -98,8 +98,8 @@ function ClaimCheckCard({
             : stale
               ? "You edited the letter after the last check."
               : check.unsupported.length
-                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "claim goes" : "claims go"} beyond your resume.`
-                : `Every sentence matches your resume${check.revisedFrom ? `, after revising ${check.revisedFrom} unsupported ${check.revisedFrom === 1 ? "claim" : "claims"} out of the first draft` : ""}.`}
+                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "problem" : "problems"} to fix.`
+                : `Every sentence matches your resume${check.revisedFrom ? `, after fixing ${check.revisedFrom} ${check.revisedFrom === 1 ? "problem" : "problems"} in the first draft` : ""}.`}
         </CardDescription>
         <CardAction>
           <Button size="xs" variant="outline" onClick={run} disabled={checking}>
