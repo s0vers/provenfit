@@ -4,6 +4,7 @@ Provenfit has no numbered releases yet. `git pull` and `docker compose up -d --b
 
 ## Unreleased
 
+- Searches ask Himalayas, Jobicy and Remote OK for every title in your search plan, not only the first three. A title also matches in any spelling, so "Fullstack Developer" and "Front-end Developer" count for "Full-Stack Engineer" and "Frontend Engineer".
 - Searches stop bringing back jobs you have already seen. **Show jobs I have seen** used to carry over from your last search; it now applies to one search only.
 - Applications can be archived and restored. Archived ones leave the list and sit behind an **Archived** link.
 - Page headlines, in the app and on the website, are readable in dark mode. The highlighter behind them is now a deep green there instead of the bright one that washed out the light text.
