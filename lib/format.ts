@@ -14,6 +14,22 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 export const formatDate = (iso: string | Date) =>
   dateFormat.format(new Date(iso))
 
+/** "0:42", "12:05", "1:02:05": a running clock, so the width only grows at a new unit. */
+export function formatElapsed(ms: number) {
+  const seconds = Math.floor(ms / 1000)
+  const [h, m, s] = [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
+/** Dollars with enough digits that a cheap model call still shows: "$0.0042", "$0.31". */
+export const formatUsd = (n: number) =>
+  `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`
+
 const count = (n: number, word: string) => `${n} ${word}`
 
 /** "2 added, 1 updated, 40 unchanged. 3 embedded." The proof that an update touched only what changed. */
