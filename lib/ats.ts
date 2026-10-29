@@ -1,5 +1,7 @@
 import "server-only"
 
+import { createHash } from "node:crypto"
+
 import { extractText } from "unpdf"
 import { z } from "zod"
 
@@ -29,6 +31,7 @@ import {
   tightened,
   workPlace,
 } from "@/lib/ats-keywords"
+import { query } from "@/lib/db"
 import { chunkTag } from "@/lib/knowledge"
 import { generateJson } from "@/lib/llm"
 import { editResume, fixClaims, resumeCandidate } from "@/lib/match"
@@ -37,7 +40,7 @@ import { claimPassages } from "@/lib/passages"
 import { renderResume } from "@/lib/pdf/documents"
 import { onePageLadder } from "@/lib/pdf/fit"
 import { store } from "@/lib/store"
-import { currentTask, shared } from "@/lib/tasks/context"
+import { currentTask } from "@/lib/tasks/context"
 
 const SYSTEM = `You list the keywords a keyword-matching ATS would screen a job posting for, in terms of the candidate.
 Take only terms the posting states, in its own spelling. Skip benefits, perks, and company boilerplate.
@@ -105,54 +108,88 @@ const SUPPORT_SYSTEM = `You decide which posting keywords a candidate's career f
 A keyword is shown only when one chunk states it or plainly shows the work it names: Jest or Vitest is unit testing, a GitHub Actions pipeline is CI/CD. Name that chunk; when several show it, name a role or project chunk over a skills list.
 A related tool is not the keyword: React is not Angular, and PostgreSQL is not Oracle. A job title, seniority, or years of experience shows no particular skill. When in doubt, give an empty string.`
 
-const supportCache = new Map<string, Promise<Map<string, string>>>()
-
 /**
  * The fact that shows each keyword the profile names in other words, such as Redux Toolkit for state management.
- * A word match cannot see these, so a model reads the facts once per keyword list and profile version. A check
- * that fails, or a cited id that is not an evidence fact, supports nothing.
+ * A word match cannot see these, so a model reads the facts. Whether they show a term does not depend on the
+ * posting, so each answer is stored by normalized term and a hash of the facts and instructions the model read,
+ * and a posting asks only about terms with no answer yet. The quote goes along as context but is not part of the
+ * key: a term is a literal resume word, and the score matches it the same way whatever the quote says. A check
+ * that fails stores nothing and supports nothing, as does a cited id that is not an evidence fact.
  */
-export function supportFor(
+export async function supportFor(
   kb: KnowledgeBase,
   keywords: AtsKeyword[],
   runId?: string
 ): Promise<Map<string, string>> {
-  if (!keywords.length) return Promise.resolve(new Map())
+  if (!keywords.length) return new Map()
   const evidence = kb.chunks.filter((c) => !NOT_EVIDENCE.includes(c.kind))
-  const key = `${kb.builtAt}|${keywords.map((k) => k.term).join("|")}`
-  const cached = supportCache.get(key)
-  if (cached) return cached
+  // The facts come first and in the store's fixed order, so they are the same for every posting and stay cached.
+  const context = `FACTS\n${evidence.map(chunkTag).join("\n")}`
+  const facts = createHash("sha256")
+    .update(`${SUPPORT_SYSTEM}\n${context}`)
+    .digest("hex")
+    .slice(0, 32)
   const known = new Set(evidence.map((c) => c.id))
-  // Cached for every task, so a cancel of the one that asked first must not reject it for the rest.
-  const support = shared(() =>
-    generateJson(SupportSchema, {
+  const key = (term: string) => normalize(term).trim()
+  const answers = new Map(
+    (
+      await query<{ term: string; evidence: string }>(
+        "select term, evidence from ats_support where facts_hash = $1 and term = any($2)",
+        [facts, keywords.map((k) => key(k.term))]
+      ).catch((error: Error) => {
+        console.warn(`Stored keyword support unread: ${error.message}`)
+        return []
+      })
+    ).map((r) => [r.term, r.evidence])
+  )
+  const unasked = [
+    ...new Map(
+      keywords
+        .filter((k) => !answers.has(key(k.term)))
+        .map((k) => [key(k.term), k])
+    ).values(),
+  ]
+  if (unasked.length) {
+    const asked = new Set(unasked.map((k) => key(k.term)))
+    const fresh = await generateJson(SupportSchema, {
       purpose: "support-ats-keywords",
       runId,
-      // The facts come first and in the store's fixed order, so they are the same for every posting and stay cached.
-      context: `FACTS\n${evidence.map(chunkTag).join("\n")}`,
+      context,
       system: SUPPORT_SYSTEM,
       parts: [
         {
           type: "text",
-          text: `KEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
+          text: `KEYWORDS\n${unasked.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
         },
       ],
+    }).then(
+      ({ value }) =>
+        new Map(
+          value.keywords
+            .filter((k) => asked.has(key(k.term)))
+            .map((k) => [key(k.term), k.evidence])
+        ),
+      (error: Error) => {
+        console.warn(`Keyword support check skipped: ${error.message}`)
+        return new Map<string, string>()
+      }
+    )
+    // A term the answer left out is not stored, so the next posting asks again.
+    if (fresh.size)
+      await query(
+        "insert into ats_support (facts_hash, term, evidence) select $1, * from unnest($2::text[], $3::text[]) on conflict do nothing",
+        [facts, [...fresh.keys()], [...fresh.values()]]
+      ).catch((error: Error) =>
+        console.warn(`Keyword support not stored: ${error.message}`)
+      )
+    for (const [term, id] of fresh) answers.set(term, id)
+  }
+  return new Map(
+    keywords.flatMap((k) => {
+      const id = answers.get(key(k.term))
+      return id && known.has(id) ? [[k.term, id] as const] : []
     })
-  ).then(
-    ({ value }) =>
-      new Map(
-        value.keywords
-          .filter((k) => known.has(k.evidence))
-          .map((k) => [k.term, k.evidence])
-      ),
-    (error: Error) => {
-      console.warn(`Keyword support check skipped: ${error.message}`)
-      supportCache.delete(key)
-      return new Map<string, string>()
-    }
   )
-  supportCache.set(key, support)
-  return support
 }
 
 const KEYWORD_POINTS = 85
