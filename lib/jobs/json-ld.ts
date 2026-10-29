@@ -58,12 +58,14 @@ function parseBlock(block: string): unknown {
   }
 }
 
+const JOB_POSTING = /^(?:schema:|https?:\/\/schema\.org\/)?JobPosting$/
+
 /** Every JobPosting in the data: top level, in an array, in @graph, or nested as a page's mainEntity. */
 function* jobPostings(value: unknown, depth = 0): Generator<Node> {
   if (depth > 6) return
   for (const item of list(value)) {
     if (!isNode(item)) continue
-    if (list(item["@type"]).some((t) => t === "JobPosting")) yield item
+    if (list(item["@type"]).some((t) => JOB_POSTING.test(str(t)))) yield item
     else
       for (const child of Object.values(item))
         if (typeof child === "object") yield* jobPostings(child, depth + 1)
@@ -133,12 +135,37 @@ function fields(job: Node): PostingFields {
   }
 }
 
-/** The page's schema.org JobPosting, read from its JSON-LD. With several, the one with the longest description wins. */
-export function jobPostingFromJsonLd(html: string): PostingFields | null {
-  const found = jsonLdBlocks(html)
-    .flatMap((block) => [...jobPostings(parseBlock(block))])
-    .map(fields)
-  return (
-    found.sort((a, b) => b.description.length - a.description.length)[0] ?? null
-  )
+const path = (url: URL) => `${url.host}${url.pathname.replace(/\/+$/, "")}`
+
+/** Whether a JobPosting's url is the page it sits on, so a page that also lists related jobs gives its own. */
+function isPage(value: unknown, page: URL | undefined) {
+  if (!page || !str(value)) return false
+  try {
+    return path(new URL(str(value), page)) === path(page)
+  } catch {
+    return false
+  }
+}
+
+export type JsonLdPosting = { posting: PostingFields; closed: boolean }
+
+/**
+ * The page's schema.org JobPosting, read from its JSON-LD: the one whose url is the page, else the one with the
+ * longest description. closed is true when its validThrough has passed.
+ */
+export function jobPostingFromJsonLd(
+  html: string,
+  page?: URL
+): JsonLdPosting | null {
+  const jobs = jsonLdBlocks(html).flatMap((block) => [
+    ...jobPostings(parseBlock(block)),
+  ])
+  const job =
+    jobs.find((j) => isPage(j.url, page)) ??
+    jobs
+      .map((j) => ({ j, length: fields(j).description.length }))
+      .sort((a, b) => b.length - a.length)[0]?.j
+  if (!job) return null
+  const until = new Date(str(job.validThrough) || NaN)
+  return { posting: fields(job), closed: until.getTime() < Date.now() }
 }

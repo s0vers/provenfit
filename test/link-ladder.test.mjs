@@ -4,13 +4,39 @@ import { test } from "node:test"
 
 import { boardFor } from "@/lib/jobs/boards"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
-import { unreadableMessage } from "@/lib/jobs/link-ladder"
+import { readLink, unreadableMessage } from "@/lib/jobs/link-ladder"
+import { readPastedJob } from "@/lib/jobs/pasted"
 import { isComplete } from "@/lib/jobs/posting-fields"
+import { PrivateAddressError } from "@/lib/jobs/public-fetch"
 
 // Saved from the live boards in October 2026, with long descriptions cut short.
 const fixture = (name) =>
   readFileSync(new URL(`./fixtures/links/${name}`, import.meta.url), "utf8")
 const json = (name) => JSON.parse(fixture(name))
+const jsonLd = (html, page) => jobPostingFromJsonLd(html, page)?.posting ?? null
+
+/** The ladder's network, faked: API answers by URL, one page result, and a count of page fetches. */
+function fakeIo(answers, page) {
+  const io = {
+    asked: [],
+    pageFetches: 0,
+    render: null,
+    json: async (url) => {
+      io.asked.push(url)
+      if (!(url in answers)) throw new Error(`HTTP 404 for ${url}`)
+      return answers[url]
+    },
+    fetchPage: async (url) => {
+      io.pageFetches++
+      if (page instanceof Error) throw page
+      return typeof page === "string" ? { url, html: page } : page
+    },
+  }
+  return io
+}
+
+const DISCORD = "https://job-boards.greenhouse.io/discord/jobs/8806482002"
+const DISCORD_API = "https://boards-api.greenhouse.io/v1/boards/discord/jobs/8806482002"
 
 /** Reads a link with its board's adapter, answering each API URL from a fixture, and records the URLs asked for. */
 async function readBoard(url, answers, page = null) {
@@ -180,7 +206,7 @@ test("links no board serves match none", () => {
 })
 
 test("JSON-LD on a career page states the whole posting, salary included", () => {
-  const posting = jobPostingFromJsonLd(fixture("channable-page.html"))
+  const posting = jsonLd(fixture("channable-page.html"))
   assert.equal(posting.title, "Senior Engineering Manager - Core")
   assert.equal(posting.company, "Channable")
   assert.equal(posting.location, "Utrecht, UT, NL")
@@ -188,11 +214,11 @@ test("JSON-LD on a career page states the whole posting, salary included", () =>
   assert.equal(posting.postedAt, "2026-10-22T00:00:00.000Z")
   assert.doesNotMatch(posting.description, /<span/)
   assert.ok(isComplete(posting))
-  assert.ok(isComplete(jobPostingFromJsonLd(fixture("jobvite-page.html"))))
+  assert.ok(isComplete(jsonLd(fixture("jobvite-page.html"))))
 })
 
 test("JSON-LD in @graph, with raw line breaks and a comment wrapper, still reads", () => {
-  const posting = jobPostingFromJsonLd(fixture("graph-page.html"))
+  const posting = jsonLd(fixture("graph-page.html"))
   assert.equal(posting.title, "Platform Engineer")
   assert.equal(posting.company, "Example Co")
   assert.equal(posting.location, "Remote (Canada, United States)")
@@ -204,16 +230,16 @@ test("JSON-LD in @graph, with raw line breaks and a comment wrapper, still reads
 })
 
 test("a page whose JSON-LD has no JobPosting gives none, and Workday's is read but stays incomplete", () => {
-  assert.equal(jobPostingFromJsonLd(fixture("airbnb-gh-jid.html")), null)
-  assert.equal(jobPostingFromJsonLd("<script type='application/ld+json'>{bad"), null)
-  const workday = jobPostingFromJsonLd(fixture("workday-page.html"))
+  assert.equal(jsonLd(fixture("airbnb-gh-jid.html")), null)
+  assert.equal(jsonLd("<script type='application/ld+json'>{bad"), null)
+  const workday = jsonLd(fixture("workday-page.html"))
   assert.equal(workday.title, "Senior Linux Systems Engineer - EDA Infrastructure")
   assert.equal(workday.remote, true)
 })
 
 test("an unclosed script tag does not hide the JSON-LD before it", () => {
   const html = `${fixture("channable-page.html")}<script>${"<".repeat(50_000)}`
-  assert.equal(jobPostingFromJsonLd(html).company, "Channable")
+  assert.equal(jsonLd(html).company, "Channable")
 })
 
 test("the failure message names each rung and why it failed", () => {
@@ -229,4 +255,126 @@ test("the failure message names each rung and why it failed", () => {
       "Paste the posting's text instead.",
     ].join("\n")
   )
+})
+
+test("readLink returns a complete board answer and never fetches the page", async () => {
+  const io = fakeIo({ [DISCORD_API]: json("greenhouse-job.json") }, "<html></html>")
+  const read = await readLink(DISCORD, io)
+  assert.equal(read.rung, "Greenhouse API")
+  assert.equal(read.posting.company, "Discord")
+  assert.equal(io.pageFetches, 0)
+})
+
+test("a failed board read falls back to the page's JSON-LD, which skips the model", async () => {
+  const io = fakeIo({}, fixture("channable-page.html"))
+  const read = await readLink("https://jobs.ashbyhq.com/acme/d3bc1ced-3ce4-4086-a050-555055dbb1ff", io)
+  assert.equal(read.rung, "JSON-LD")
+  assert.ok(isComplete(read.posting))
+})
+
+test("when every rung fails, the message names each and a non-JSON answer reads as no posting data", async () => {
+  const io = fakeIo({}, { reason: "HTTP 403, the site turns scripts away" })
+  io.json = async () => {
+    throw new SyntaxError("Unexpected token '<'")
+  }
+  await assert.rejects(
+    readLink("https://jobs.ashbyhq.com/acme/d3bc1ced-3ce4-4086-a050-555055dbb1ff", io),
+    {
+      name: "Error",
+      message: [
+        "Provenfit could not read that posting.",
+        "Ashby API: it did not answer with posting data.",
+        "Page: HTTP 403, the site turns scripts away.",
+        "Paste the posting's text instead.",
+      ].join("\n"),
+    }
+  )
+})
+
+test("a ?gh_jid= link fetches its page once for the board lookup and the page rung", async () => {
+  const io = fakeIo({}, fixture("airbnb-gh-jid.html"))
+  await assert.rejects(readLink("https://careers.airbnb.com/positions/1?gh_jid=1", io), /Page: it loaded/)
+  assert.equal(io.pageFetches, 1)
+  assert.deepEqual(io.asked, [
+    "https://boards-api.greenhouse.io/v1/boards/airbnb/jobs/1",
+  ])
+})
+
+test("a page that names many Greenhouse boards is held to its first three, then the domain", async () => {
+  const embeds = Array.from(
+    { length: 10 },
+    (_, i) => `<script src="https://boards.greenhouse.io/embed/job_board/js?for=board${i}"></script>`
+  ).join("")
+  const io = fakeIo({}, `<html>${embeds}</html>`)
+  await assert.rejects(readLink("https://careers.acme.com/jobs?gh_jid=1", io))
+  assert.deepEqual(
+    io.asked.map((u) => u.split("/")[5]),
+    ["board0", "board1", "board2", "acme"]
+  )
+})
+
+test("a private address found while reading the page is rethrown, not reported as a rung", async () => {
+  for (const url of ["https://careers.acme.com/jobs?gh_jid=1", "https://acme.example/jobs/1"])
+    await assert.rejects(readLink(url, fakeIo({}, new PrivateAddressError())), PrivateAddressError)
+})
+
+test("a Workable short link gets the board API of the page it redirects to", async () => {
+  assert.equal(boardFor("https://apply.workable.com/j/DB4D7C0EC8"), null)
+  const io = fakeIo(
+    {
+      "https://apply.workable.com/api/v2/accounts/huggingface/jobs/DB4D7C0EC8": json("workable-job.json"),
+      "https://apply.workable.com/api/v1/accounts/huggingface": json("workable-account.json"),
+    },
+    { url: new URL("https://apply.workable.com/huggingface/j/DB4D7C0EC8"), html: "<html></html>" }
+  )
+  const read = await readLink("https://apply.workable.com/j/DB4D7C0EC8", io)
+  assert.equal(read.rung, "Workable API")
+  assert.equal(read.posting.company, "Hugging Face")
+})
+
+test("a stated description is held to the page text limit", async () => {
+  const job = { ...json("greenhouse-job.json"), content: "x ".repeat(40_000) }
+  const read = await readLink(DISCORD, fakeIo({ [DISCORD_API]: job }, null))
+  assert.equal(read.posting.description.length, 30_000)
+  assert.ok(read.text.length < 30_200)
+})
+
+test("JSON-LD whose validThrough has passed goes to the model as page text", async () => {
+  const closed = fixture("graph-page.html").replace(
+    '"title":"Platform Engineer",',
+    '"title":"Platform Engineer","validThrough":"2020-01-01",'
+  )
+  assert.equal(jobPostingFromJsonLd(closed).closed, true)
+  assert.equal(jobPostingFromJsonLd(fixture("graph-page.html")).closed, false)
+  const read = await readLink("https://example.com/jobs/1", fakeIo({}, closed))
+  assert.equal(read.rung, "Page text")
+  assert.equal(read.posting, null)
+})
+
+test("with several JobPostings, the one whose url is the page wins, in any spelling of the type", () => {
+  const job = (type, title, url, words) =>
+    `<script type="application/ld+json">${JSON.stringify({
+      "@type": type,
+      title,
+      url,
+      description: "word ".repeat(words),
+    })}</script>`
+  const html =
+    job("https://schema.org/JobPosting", "Related role", "https://acme.example/jobs/2", 500) +
+    job("schema:JobPosting", "This role", "/jobs/1/", 100)
+  assert.equal(jsonLd(html, new URL("https://acme.example/jobs/1")).title, "This role")
+  assert.equal(jsonLd(html).title, "Related role", "without the page, the longest wins")
+})
+
+test("readPastedJob returns a stated posting without calling the model", async () => {
+  const job = await readPastedJob(
+    { kind: "link", url: DISCORD },
+    "trace",
+    fakeIo({ [DISCORD_API]: json("greenhouse-job.json") }, null)
+  )
+  assert.equal(job.company, "Discord")
+  assert.equal(job.source, "pasted")
+  assert.equal(job.url, DISCORD)
+  assert.match(job.id, /^pasted-[0-9a-f]{24}$/)
+  assert.deepEqual(job.tags, [])
 })

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { boardFor } from "@/lib/jobs/boards"
+import { BoardMiss, boardFor } from "@/lib/jobs/boards"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { HEADERS, TIMEOUT_MS } from "@/lib/jobs/liveness"
 import {
@@ -14,7 +14,7 @@ import {
   publicFetch,
   type PublicResponse,
 } from "@/lib/jobs/public-fetch"
-import { pageRenderer } from "@/lib/jobs/render"
+import { pageRenderer, type RenderPage } from "@/lib/jobs/render"
 import { pageText } from "@/lib/text"
 
 const PAGE_LIMIT = 30_000
@@ -73,19 +73,20 @@ class HttpStatus extends Error {
 
 /** A short reason for a failed request, in words a candidate can act on. */
 function reason(error: unknown) {
-  if (error instanceof HttpStatus) return error.message
+  if (error instanceof HttpStatus || error instanceof BoardMiss)
+    return error.message
   const e = error as {
     name?: string
     code?: string
     cause?: { code?: string }
-    message?: string
   }
   if (e?.name === "TimeoutError" || e?.name === "AbortError")
     return `no answer within ${TIMEOUT_MS / 1000} seconds`
   const code = e?.cause?.code ?? e?.code
   if (code === "ENOTFOUND") return "no site at that address"
   if (code) return `could not connect (${code})`
-  return e?.message || "could not connect"
+  // Anything else, such as a board answering 200 with an HTML page, is not a posting.
+  return "it did not answer with posting data"
 }
 
 /** Reads at most BODY_LIMIT bytes, decoded with the charset the page declares, so a windows-1252 page is not garbled. */
@@ -131,7 +132,7 @@ async function json<T>(url: string): Promise<T> {
   return (await response.json()) as T
 }
 
-type Page = { url: URL; html: string } | { reason: string }
+export type Page = { url: URL; html: string } | { reason: string }
 
 /** Redirects are followed by hand so every hop is checked, not only the link you pasted. */
 async function fetchPage(url: URL): Promise<Page> {
@@ -150,6 +151,8 @@ async function fetchPage(url: URL): Promise<Page> {
         : null
     if (location) {
       await response.body?.cancel().catch(() => undefined)
+      if (!URL.canParse(location, current))
+        return { reason: "it redirected to a link that is not valid" }
       current = new URL(location, current)
       continue
     }
@@ -162,14 +165,27 @@ async function fetchPage(url: URL): Promise<Page> {
   return { reason: `it redirected more than ${MAX_HOPS} times` }
 }
 
-/** JSON-LD that states the whole posting, else the page's text when there is enough of it to be a posting. */
+/** A stated posting, its description held to the limit the page text has, so one huge posting cannot fill a prompt. */
+function stated(rung: string, posting: PostingFields): LinkRead {
+  const capped = {
+    ...posting,
+    description: posting.description.slice(0, PAGE_LIMIT),
+  }
+  return { rung, posting: capped, text: postingText(capped) }
+}
+
+/**
+ * JSON-LD that states the whole posting, else the page's text when there is enough of it to be a posting. A
+ * posting whose validThrough has passed goes to the model as text, which can tell whether it is still a posting.
+ */
 function readHtml(
   html: string,
+  url: URL,
   rungs: { jsonLd: string; text: string }
 ): LinkRead | null {
-  const posting = jobPostingFromJsonLd(html)
-  if (posting && isComplete(posting))
-    return { rung: rungs.jsonLd, posting, text: postingText(posting) }
+  const found = jobPostingFromJsonLd(html, url)
+  if (found && !found.closed && isComplete(found.posting))
+    return stated(rungs.jsonLd, found.posting)
   const text = pageText(html, PAGE_LIMIT)
   return text.length >= MIN_DESCRIPTION
     ? { rung: rungs.text, posting: null, text }
@@ -179,30 +195,48 @@ function readHtml(
 const thin = (html: string) =>
   `it loaded, but showed ${pageText(html, PAGE_LIMIT).length} characters of text and no posting data`
 
+/** The network side of the ladder, swapped for fakes in tests. */
+export type LadderIo = {
+  json: <T>(url: string) => Promise<T>
+  fetchPage: (url: URL) => Promise<Page>
+  render: RenderPage | null
+}
+
+const liveIo = (): LadderIo => ({
+  json,
+  fetchPage,
+  render: pageRenderer(),
+})
+
 /**
  * Reads a posting link, cheapest rung first: the board's public API, then the page's JSON-LD or text, then a
- * rendered page when a renderer is set up. Throws UnreadableLink, naming each rung's failure, when none reads it.
+ * rendered page when a renderer is set up. A link that redirects to a board, such as a Workable short link, gets
+ * that board's API too. Throws UnreadableLink, naming each rung's failure, when none reads it.
  */
-export async function readLink(url: string): Promise<LinkRead> {
+export async function readLink(
+  url: string,
+  io: LadderIo = liveIo()
+): Promise<LinkRead> {
   if (!/^https?:\/\//i.test(url))
     throw new Error("Paste a link that starts with http:// or https://.")
   const attempts: Attempt[] = []
   let loading: Promise<Page> | undefined
-  const page = () => (loading ??= fetchPage(new URL(url)))
+  const page = () => (loading ??= io.fetchPage(new URL(url)))
 
-  const found = boardFor(url)
-  if (found) {
+  async function fromBoard(link: string) {
+    const found = boardFor(link)
+    if (!found) return null
     const rung = `${found.board.name} API`
     try {
       const posting = await found.board.read(found.match, {
-        json,
+        json: io.json,
         page: async () => {
           const loaded = await page()
           return "html" in loaded ? loaded.html : null
         },
       })
       if (posting.description.length >= MIN_DESCRIPTION)
-        return { rung, posting, text: postingText(posting) }
+        return stated(rung, posting)
       attempts.push({
         rung,
         reason: `it returned only ${posting.description.length} characters of description`,
@@ -211,14 +245,22 @@ export async function readLink(url: string): Promise<LinkRead> {
       if (error instanceof PrivateAddressError) throw error
       attempts.push({ rung, reason: reason(error) })
     }
+    return null
   }
+
+  const board = await fromBoard(url)
+  if (board) return board
 
   const loaded = await page()
   if ("reason" in loaded) {
     attempts.push({ rung: "Page", reason: loaded.reason })
     throw new UnreadableLink(attempts)
   }
-  const fromPage = readHtml(loaded.html, {
+  if (loaded.url.href !== new URL(url).href && !boardFor(url)) {
+    const redirected = await fromBoard(loaded.url.href)
+    if (redirected) return redirected
+  }
+  const fromPage = readHtml(loaded.html, loaded.url, {
     jsonLd: "JSON-LD",
     text: "Page text",
   })
@@ -226,11 +268,10 @@ export async function readLink(url: string): Promise<LinkRead> {
   attempts.push({ rung: "Page", reason: thin(loaded.html) })
 
   // Only a page that loaded is rendered: a site that refused the fetch refuses a browser too.
-  const render = pageRenderer()
-  if (render) {
+  if (io.render) {
     try {
-      const html = await render(loaded.url)
-      const rendered = readHtml(html, {
+      const html = await io.render(loaded.url)
+      const rendered = readHtml(html, loaded.url, {
         jsonLd: "Rendered JSON-LD",
         text: "Rendered page text",
       })

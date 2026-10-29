@@ -14,6 +14,9 @@ export type BoardFetch = {
   page: () => Promise<string | null>
 }
 
+/** A board answered, but not with this posting. Its message is shown to the candidate as the reason. */
+export class BoardMiss extends Error {}
+
 type Board = {
   name: string
   pattern: RegExp
@@ -57,15 +60,24 @@ const greenhouseJob = async (get: BoardFetch, token: string, id: string) => {
 /**
  * A career page that embeds a Greenhouse board names the board in its embed script, and a link to it carries only
  * the job id. The board is read from the link, then the page, then guessed from the domain (careers.airbnb.com).
+ * Each guess costs a request, so a page that names many boards is held to its first few.
  */
+const PAGE_TOKENS = 3
+
 async function greenhouseTokens(url: URL, get: BoardFetch) {
   const html = url.searchParams.has("for") ? "" : ((await get.page()) ?? "")
   const fromPage = [
-    ...html.matchAll(
-      /greenhouse\.io\/embed\/job_(?:board(?:\/js)?|app)\?(?:[^"'\s]*&(?:amp;)?)?for=([\w-]+)/g
+    ...new Set(
+      [
+        ...html.matchAll(
+          /greenhouse\.io\/embed\/job_(?:board(?:\/js)?|app)\?(?:[^"'\s]*&(?:amp;)?)?for=([\w-]+)/g
+        ),
+        ...html.matchAll(
+          /(?:job-)?boards\.greenhouse\.io\/(?!embed\b)([\w-]+)/g
+        ),
+      ].map((m) => m[1])
     ),
-    ...html.matchAll(/(?:job-)?boards\.greenhouse\.io\/(?!embed\b)([\w-]+)/g),
-  ].map((m) => m[1])
+  ].slice(0, PAGE_TOKENS)
   const labels = url.hostname.split(".")
   return [
     ...new Set(
@@ -125,7 +137,8 @@ export const BOARDS: Board[] = [
         }[]
       }>(`https://api.ashbyhq.com/posting-api/job-board/${org}`)
       const job = board.jobs?.find((j) => j.id === id)
-      if (!job) throw new Error("the board has no open posting with that id")
+      if (!job)
+        throw new BoardMiss("the board has no open posting with that id")
       return fields({
         title: job.title,
         location: job.location,
@@ -178,7 +191,7 @@ export const BOARDS: Board[] = [
       /^https?:\/\/(?:[^?#]+\?(?:[^#]*&)?gh_jid=(\d+)|(?:job-)?boards\.greenhouse\.io\/embed\/job_app\?(?:[^#]*&)?token=(\d+))/i,
     read: async (m, get) => {
       const url = new URL(m.input ?? m[0])
-      let last: unknown = new Error("the page names no Greenhouse board")
+      let last: unknown = new BoardMiss("the page names no Greenhouse board")
       for (const token of await greenhouseTokens(url, get)) {
         try {
           return await greenhouseJob(get, token, m[1] ?? m[2])
@@ -226,7 +239,7 @@ export const BOARDS: Board[] = [
       /^https?:\/\/((?:([\w-]+)\.)?wd\d+\.myworkday(?:jobs|site)\.com)\/(?:[a-z]{2}-[a-z]{2}\/)?(?:recruiting\/([\w-]+)\/)?([\w-]+)\/((?:job|details)\/[^?#]+)/i,
     read: async ([, host, subdomain, recruiting, site, path], get) => {
       const tenant = recruiting ?? subdomain
-      if (!tenant) throw new Error("the link names no Workday tenant")
+      if (!tenant) throw new BoardMiss("the link names no Workday tenant")
       const { jobPostingInfo: job } = await get.json<WorkdayJob>(
         `https://${host}/wday/cxs/${tenant}/${site}/${path.replace(/^details\//, "job/")}`
       )
@@ -243,7 +256,7 @@ export const BOARDS: Board[] = [
   {
     name: "Workable",
     pattern:
-      /^https?:\/\/(?:apply\.workable\.com\/([\w-]+)|([\w-]+)\.workable\.com)\/j(?:obs)?\/([0-9a-f]{6,})/i,
+      /^https?:\/\/(?:apply\.workable\.com\/([\w-]+)|(?!apply\.)([\w-]+)\.workable\.com)\/j(?:obs)?\/([0-9a-f]{6,})/i,
     read: async ([, account = "", subdomain = "", code], get) => {
       const name = account || subdomain
       const [job, company] = await Promise.all([

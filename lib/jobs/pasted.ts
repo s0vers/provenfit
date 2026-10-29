@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 
 import type { JobPosting } from "@/lib/domain"
-import { readLink } from "@/lib/jobs/link-ladder"
+import { readLink, type LadderIo } from "@/lib/jobs/link-ladder"
 import { isComplete } from "@/lib/jobs/posting-fields"
 import { generateJson } from "@/lib/llm"
 import type { LlmPart } from "@/lib/llm-types"
@@ -55,14 +55,14 @@ const postingId = (input: PastedJob) => {
 /** Reads a link, pasted text, or a posting file into a posting. The id follows the content, so pasting a job twice reuses its cached work. */
 export async function readPastedJob(
   input: PastedJob,
-  traceId: string
+  traceId: string,
+  io?: LadderIo
 ): Promise<JobPosting> {
   const id = postingId(input)
   const url = input.kind === "link" ? input.url : ""
   let posting: LlmPart
   if (input.kind === "link") {
-    const read = await readLink(input.url)
-    // A board API or JSON-LD that states the whole posting needs no model to read it.
+    const read = await readLink(input.url, io)
     if (read.posting && isComplete(read.posting))
       return { id, source: "pasted", url, tags: [], ...read.posting }
     posting = { type: "text", text: read.text }
