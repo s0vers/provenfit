@@ -29,7 +29,8 @@ const nav = [
   { href: "/applications", label: "Applications", icon: FileTextIcon },
 ]
 
-export function AppSidebar() {
+/** tasks is the running-task list, which the layout renders on the server. */
+export function AppSidebar({ tasks }: { tasks: React.ReactNode }) {
   const pathname = usePathname()
   return (
     <Sidebar collapsible="icon">
@@ -70,6 +71,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {tasks}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>
