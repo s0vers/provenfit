@@ -30,6 +30,7 @@ import {
 } from "@/lib/rag/chunk"
 import { extractProfile } from "@/lib/rag/ingest"
 import { store } from "@/lib/store"
+import { currentTask, startTask } from "@/lib/tasks"
 import { neutralizeTags, splitList } from "@/lib/text"
 
 type FactChange =
@@ -373,23 +374,58 @@ async function readOnce<T>(
   return { value: extracted, cached: false }
 }
 
+type Upload = { bytes: Uint8Array; mimeType: string }
+
+/**
+ * Starts a resume or document upload as a task. Uploads share the knowledge subject, so one write to the
+ * facts runs at a time. The bytes stay in the closure; only the file name is stored with the task.
+ */
+export function startUpload(
+  kind: "resume" | "document",
+  file: Upload,
+  fileName: string
+) {
+  return startTask(
+    kind,
+    { subject: "knowledge", input: { fileName } },
+    async () => ({
+      summary: await (kind === "resume" ? ingestResume : ingestDocument)(
+        file,
+        fileName
+      ),
+    })
+  )
+}
+
+/** Marks the step an upload task is on. Outside a task, as in the eval scripts, it does nothing. */
+const step = (stage: string, detail: string) =>
+  void currentTask()?.stage(stage, "running", detail)
+
+/** A cancel during extraction stops the upload before it writes any fact. */
+const unlessCancelled = () => currentTask()?.signal.throwIfAborted()
+
 /**
  * Reads a resume and folds it into what is already known. Facts whose text is unchanged keep their vector,
  * status, and source; changed ones are updated with history; facts the resume does not mention are left alone.
  */
 export async function ingestResume(
-  file: { bytes: Uint8Array; mimeType: string },
+  file: Upload,
   fileName: string
-): Promise<{ kb: KnowledgeBase; summary: ChangeSummary }> {
+): Promise<ChangeSummary> {
+  step("read", `Reading ${fileName}`)
   const { value: incoming, cached } = await readOnce(
     "resume",
     file,
     fileName,
-    () => extractProfile(file)
+    () => {
+      step("extract", "Pulling out roles, projects and skills")
+      return extractProfile(file)
+    }
   )
   const before = await currentKnowledgeBase()
   // The same bytes again carry nothing newer; merging them would undo edits made since.
-  if (cached && before) return { kb: before, summary: emptySummary() }
+  if (cached && before) return emptySummary()
+  step("facts", "Merging with what is known")
   const profile = before ? mergeProfiles(before.profile, incoming) : incoming
   const source = `resume:${fileName}`
   const drafts = profileChunks(profile, source)
@@ -405,12 +441,15 @@ export async function ingestResume(
         : d,
     }
   })
+  unlessCancelled()
+  step("embed", `Embedding and saving ${drafts.length} facts`)
   const summary = await applyChanges(changes, source, `Read ${fileName}`)
   await store.saveProfile({
     profile,
     preferences: before?.preferences ?? emptyPreferences,
     resumeFileName: fileName,
   })
+  step("conflicts", "Checking new facts against older ones")
   summary.conflicts = await flagConflicts(
     [...summary.added, ...summary.updated],
     source
@@ -418,7 +457,7 @@ export async function ingestResume(
     console.warn(`Conflict check skipped: ${error.message}`)
     return []
   })
-  return { kb: (await currentKnowledgeBase())!, summary }
+  return summary
 }
 
 /** Saving the preferences form rewrites only the facts the form owns. */
@@ -618,13 +657,15 @@ export async function extractDocumentFacts(
  * same notes twice changes nothing.
  */
 export async function ingestDocument(
-  file: { bytes: Uint8Array; mimeType: string },
+  file: Upload,
   fileName: string
 ): Promise<ChangeSummary> {
+  step("read", `Reading ${fileName}`)
   const kb = await currentKnowledgeBase()
-  const { value } = await readOnce("document", file, fileName, () =>
-    extractDocumentFacts(file, fileName)
-  )
+  const { value } = await readOnce("document", file, fileName, () => {
+    step("extract", "Splitting it into facts")
+    return extractDocumentFacts(file, fileName)
+  })
   const source = `document:${fileName}`
   const drafts: Chunk[] = value.facts.map((f) => ({
     id: factId(f.kind, f.title),
@@ -649,6 +690,7 @@ export async function addFacts(
 ): Promise<ChangeSummary> {
   const unique = [...new Map(drafts.map((d) => [d.id, d])).values()]
   if (!unique.length) return emptySummary()
+  step("embed", `Embedding ${unique.length} facts`)
   const vectors = await embed(unique.map(embeddingText), "RETRIEVAL_DOCUMENT")
   const known = await store.facts(unique.map((d) => d.id))
   const changes: FactChange[] = []
@@ -689,8 +731,11 @@ export async function addFacts(
       })
     } else duplicates++
   }
+  unlessCancelled()
+  step("facts", `Saving ${changes.length} new or changed facts`)
   const summary = await applyChanges(changes, source, reason)
   summary.unchanged += duplicates
+  step("conflicts", "Checking new facts against older ones")
   summary.conflicts = await flagConflicts(summary.added, source).catch(
     (error: Error) => {
       console.warn(`Conflict check skipped: ${error.message}`)

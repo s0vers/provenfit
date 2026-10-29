@@ -1,14 +1,12 @@
-import { ingestDocument } from "@/lib/knowledge"
+import { startUpload } from "@/lib/knowledge"
 import { acceptedDocumentTypes, fileType } from "@/lib/rag/ingest"
-import { errorMessage } from "@/lib/pipeline"
-import { store } from "@/lib/store"
-import { toView } from "@/lib/views"
-
-export const maxDuration = 300
 
 const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 
-/** Multipart with a `document`: notes, an exported knowledge base, or a past search log, split into facts. */
+/**
+ * Multipart with a `document`: notes, an exported knowledge base, or a past search log. Starts a task that splits
+ * it into facts, and answers with its id. A second upload while one runs gets the live task's id.
+ */
 export async function POST(request: Request) {
   const file = (await request.formData().catch(() => null))?.get("document")
   if (!(file instanceof File))
@@ -29,14 +27,12 @@ export async function POST(request: Request) {
       { error: "Keep documents under 4 MB." },
       { status: 400 }
     )
-  try {
-    const summary = await ingestDocument(
-      { bytes: new Uint8Array(await file.arrayBuffer()), mimeType },
-      file.name
-    )
-    const kb = await store.knowledgeBase()
-    return Response.json({ kb: kb && toView(kb), summary })
-  } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 502 })
-  }
+  const started = await startUpload(
+    "document",
+    { bytes: new Uint8Array(await file.arrayBuffer()), mimeType },
+    file.name
+  )
+  return "conflict" in started
+    ? Response.json({ taskId: started.conflict }, { status: 409 })
+    : Response.json({ taskId: started.taskId }, { status: 202 })
 }
