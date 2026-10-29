@@ -6,8 +6,10 @@
 // Without .audit/search-eval/gold.json, or with --fixture, it runs on the fictional fixture profile instead
 // (fixture.mjs): no snapshot, every board answered from scripts/fixtures/search-eval, the web source left out, and
 // precision read from hand labels. --back-to-back runs two searches per trial with seen-memory on, as the app does,
-// and counts the gold the first search fetched without reviewing that the second one still ranks.
-// Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/search-eval/run.mjs <label> [trials] [--fixture] [--back-to-back]
+// and counts the gold the first search fetched without reviewing that the second one still ranks. --repeat runs the
+// same search twice per trial with seen jobs shown, so the second one is served the reviews the first one stored.
+// --funnel '{"review":{"min":16,"max":16}}' overrides the funnel settings in lib/funnel.ts for this measurement.
+// Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/search-eval/run.mjs <label> [trials] [--fixture] [--back-to-back] [--repeat] [--funnel <json>]
 // then node scripts/search-eval/report.mjs <label> [label...]
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -15,11 +17,16 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
 const {
-  values: { fixture: forceFixture, "back-to-back": backToBack },
+  values: { fixture: forceFixture, "back-to-back": backToBack, repeat, funnel: funnelArg },
   positionals: [label, trialArg],
 } = parseArgs({
   allowPositionals: true,
-  options: { fixture: { type: "boolean", default: false }, "back-to-back": { type: "boolean", default: false } },
+  options: {
+    fixture: { type: "boolean", default: false },
+    "back-to-back": { type: "boolean", default: false },
+    repeat: { type: "boolean", default: false },
+    funnel: { type: "string" },
+  },
 })
 if (!label) throw new Error("Pass a label for this measurement")
 const trials = Number(trialArg ?? 3)
@@ -76,6 +83,9 @@ const { query } = await import("../../lib/db.ts")
 const { EMBEDDING_DIMENSIONS } = await import("../../lib/embedding-config.ts")
 const { jobSources } = await import("../../lib/jobs/sources.ts")
 const { runSearch } = await import("../../lib/pipeline.ts")
+const { FUNNEL } = await import("../../lib/funnel.ts")
+for (const [key, value] of Object.entries(funnelArg ? JSON.parse(funnelArg) : {}))
+  FUNNEL[key] = typeof value === "object" ? { ...FUNNEL[key], ...value } : value
 const { costUsd } = await import("../../lib/pricing.ts")
 const { currentKnowledgeBase } = await import("../../lib/knowledge.ts")
 const { sameJob, jobKey, urlKey } = await import("./identity.mjs")
@@ -90,7 +100,6 @@ const criteria = {
   location: "",
   remoteOnly: false,
   minScore: 70,
-  maxJudged: 6,
   maxGenerated: 0,
   sources: SOURCES,
   includeSeen: !backToBack,
@@ -158,6 +167,7 @@ async function search(kb, trial, pass) {
   const byId = new Map(run.jobs.map((j) => [j.id, j]))
   const ranked = run.ranked.map((r) => byId.get(r.jobId))
   const embedded = (await query("select posting from jobs where fetched_at >= $1", [dbStart])).map((r) => r.posting)
+  const top25 = ranked.slice(0, 25)
   const top10 = ranked.slice(0, 10)
   const topLabels = await labelTop(kb, top10)
   const calls = await query("select purpose, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches, latency_ms from llm_calls where run_id = $1", [runId])
@@ -176,7 +186,7 @@ async function search(kb, trial, pass) {
   const result = {
     label,
     trial,
-    ...(backToBack && { pass }),
+    ...((backToBack || repeat) && { pass }),
     ...(FIXTURE && { fixture: true }),
     at: new Date().toISOString(),
     gold: gold.length,
@@ -193,10 +203,12 @@ async function search(kb, trial, pass) {
         },
       ])
     ),
+    funnel: { ...FUNNEL },
     recall: {
       fetched: found(allRaw).length / gold.length,
       embedded: found(embedded).length / gold.length,
-      top25: found(ranked).length / gold.length,
+      listed: found(ranked).length / gold.length,
+      top25: found(top25).length / gold.length,
       top10: found(top10).length / gold.length,
     },
     precision10: {
@@ -208,7 +220,12 @@ async function search(kb, trial, pass) {
     seconds: { toRanked: rankedAt, total: seconds, stages },
     http: { ...http },
     top10: top10.map((j, i) => `${topLabels[i] ?? "?"} ${j.source} | ${j.title} @ ${j.company} | ${j.location}`),
-    lostGold: gold.filter((g) => !ranked.some((j) => isGold(g, j))).map((g) => g.key),
+    lostGold: gold.filter((g) => !top25.some((j) => isGold(g, j))).map((g) => g.key),
+    listed: ranked.length,
+    judgeCalls: calls.filter((c) => c.purpose === "judge").length,
+    reviewed: Object.keys(run.judged).length,
+    // How far down the list the review reached: the list position of the last posting reviewed, from 1.
+    deepestReviewed: Math.max(0, ...ranked.map((j, i) => (run.judged[j.id] ? i + 1 : 0))),
     hiddenSeen: run.hiddenSeen ?? 0,
   }
   const reviewed = ranked.filter((j) => run.judged[j.id])
@@ -223,7 +240,7 @@ async function record(result) {
   if (!FIXTURE) await writeFile(HTTP_CACHE, JSON.stringify(cache))
   const b = result.backToBack
   console.log(
-    `${label}${result.fixture ? " (fixture)" : ""} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
+    `${label}${result.fixture ? " (fixture)" : ""} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total | ${result.judgeCalls} judge calls, ${result.reviewed} reviewed to #${result.deepestReviewed} of ${result.listed} listed${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
   )
 }
 
@@ -232,6 +249,13 @@ for (let t = 0; t < trials; t++) {
   await restoreSnapshot()
   const kb = await currentKnowledgeBase()
   const first = await search(kb, t, 1)
+  if (repeat) {
+    await record(first.result)
+    const { result } = await search(kb, t, 2)
+    results.push(result)
+    await record(result)
+    continue
+  }
   if (!backToBack) {
     results.push(first.result)
     await record(first.result)
