@@ -18,6 +18,13 @@ test("the rerank window and review count grow with the pool, between their floor
   }
 })
 
+test("with room between floor and ceiling, the review count grows with the pool", () => {
+  const funnel = { ...FUNNEL, review: { share: 0.04, min: 12, max: 20 } }
+  assert.equal(funnelCaps(200, funnel).review, 12)
+  assert.equal(funnelCaps(400, funnel).review, 16)
+  assert.equal(funnelCaps(1000, funnel).review, 20)
+})
+
 test("a pool smaller than the floors is read whole, and never reviewed past its size", () => {
   assert.deepEqual(funnelCaps(5), { rerank: 5, review: 5 })
   assert.deepEqual(funnelCaps(0), { rerank: 0, review: 0 })
