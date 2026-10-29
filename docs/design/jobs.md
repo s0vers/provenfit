@@ -310,19 +310,23 @@ Chat (`/api/chat`) stays a stream bound to its request. It is a conversation: cl
 
 ## Warnings replace silent catches (#24)
 
-A helper `fallible(step, code, work)` in `lib/tasks` runs `work`. On a throw it emits `warning { code, message, step }` through `currentTask()`, logs the failure when there is no task, and returns `undefined`. Seven sites change:
+A helper `fallible(step, code, work, into?)` in `lib/tasks` runs `work`. On a throw it emits `warning { code, message, step }` through `currentTask()`, logs the failure when there is no task, and returns `undefined`. A cancel still throws. With `into`, a warnings record, it also keeps the message there under `code`, and deletes the code when `work` succeeds. The sites:
 
 | Site | Code | Stored as | UI |
 | --- | --- | --- | --- |
-| `lib/match.ts:260`, `:329` | `claims-unchecked` | `application.warnings['claims-unchecked']` | "Not claim-checked", with Retry (a `check` task) |
-| `lib/pipeline.ts:595`, `revise/route.ts:21` | `ats-missing` | `application.warnings['ats-missing']` | "No ATS score", with Retry (an `ats` task) |
-| `lib/pipeline.ts:433`, `:470` | `requirements-missing` | The task event. The posting's `requirements` stays null. | "Reviewed without the requirement list" on the posting |
-| `lib/pipeline.ts:439-443` (a paste score becomes 0) | `score-missing` | `application.warnings['score-missing']` | "Not scored", with Retry |
-| `revise/route.ts:128` (edit cleanup) | none | none | The site goes away with `resumeEdit`. |
+| `checkedClaims` in `lib/match.ts` (writing and an instruction edit) | `claims-unchecked` | `application.warnings['claims-unchecked']` | "Not claim-checked", with Retry (a `check` task) |
+| The recheck in `fixClaims` | `claims-unchecked` | The task event only: the check before the fix stands. | The fix stage says "The recheck could not run". |
+| `createApplication` in `lib/pipeline.ts`, `rescore` in `lib/application-tasks.ts` (revise and undo) | `ats-missing` | `application.warnings['ats-missing']` | "No ATS score", with Retry (an `ats` task) |
+| The requirement prefetch in `reviewShortlist` and `tailorPastedJob` | `requirements-missing` | The task event | The task's warnings |
+| `gatherEvidence` in `lib/match.ts`, where a review or a draft goes on without the list | `requirements-missing` | `judgement.warnings` and `application.warnings`. The posting's `requirements` stays null. | "Reviewed without the requirement list" in the match sheet and on the application, with no Retry |
+| A paste's review in `tailorPastedJob` (the score becomes 0) | `score-missing` | `application.warnings['score-missing']` | "Not scored", with Retry (a `score` task) |
+| `revise/route.ts:128` (edit cleanup) | none | none | The site went away with `resumeEdit`. |
 
-`Application` gains `warnings?: Partial<Record<WarningCode, string>>`, where each value is the error message. When the same step later succeeds, it deletes its key. For example, `ats` clears `ats-missing`, and `check` clears `claims-unchecked`. This is one additive field in the document.
+`Application` and `Judgement` gain `warnings?: Partial<Record<WarningCode, string>>`, where each value is the error message. When the same step later succeeds, it deletes its key: `ats` clears `ats-missing`, `check` clears `claims-unchecked`, and `score` clears `score-missing`. Revise and Undo clear `claims-unchecked` when they keep a check, and `ats-missing` when they keep a score. A retry that fails leaves the warning. The `score` task kind is new: it runs `judge` again on the application's posting and saves its score.
 
-The other `.catch(() => undefined)` sites stay: `lib/jobs/liveness.ts:57` and `:96`, and `lib/jobs/pasted.ts:42`, `:172` and `:177`. Each cancels a response body after its data was read, so nothing degrades when it fails.
+`<TaskProgress>` shows a running task's warnings as chips, each code once. The application page shows its stored warnings as chips with Retry above the tabs. The ATS card still scores an unscored resume when the Tailored resume tab opens, which also clears `ats-missing`.
+
+The other `.catch(() => undefined)` sites stay: the body cancels in `lib/jobs/liveness.ts` and `lib/jobs/link-ladder.ts` run after the data was read, and the browser cleanup in `lib/jobs/render.ts` runs after the page was, so nothing degrades when they fail. Two degrade quietly and stay for now. `atsKeywordsFor` in `lib/ats.ts` extracts keywords without the requirement list when it cannot get one. `fixClaims` keeps the unfixed documents when the correction call fails, and its stage already says so.
 
 ## Orphaned tasks (#25)
 
@@ -382,7 +386,7 @@ These go in order, one change each. Each PR builds the new path, moves one featu
    *Check:* each shows its current stage within 5 s of starting. Writing during a running search still answers 409 with the search task's id.
 8. **Resume and document upload run as tasks (#22).**
    *Check:* upload a resume, leave the page, and the facts appear when the upload ends. Every operation in #22 now shows a stage.
-9. **Warnings (#24).** `fallible()` at the 6 remaining sites, `Application.warnings`, and warning chips with Retry.
+9. **Warnings (#24).** `fallible()` at the sites above, `Application.warnings` and `Judgement.warnings`, the `score` task, and warning chips with Retry.
    *Check:* force each failure in turn (claim check, ATS, requirements, paste score). Each leaves its visible warning, and Retry clears it.
 10. **One progress component everywhere (#27).** Elapsed time and running cost in `<TaskProgress>`, the sidebar list of live tasks, and `/api/tasks/[id]/trace`.
    *Check:* the #27 done-when. The same component renders for search, paste, write, Improve, ATS and upload, and the sidebar lists a running search after you navigate away.
