@@ -5,6 +5,7 @@ import { createApplication, errorMessage } from "@/lib/pipeline"
 import { currentKnowledgeBase } from "@/lib/knowledge"
 import { jobText } from "@/lib/rag/retrieve"
 import { store } from "@/lib/store"
+import { liveTask } from "@/lib/tasks"
 
 export const maxDuration = 120
 
@@ -26,9 +27,13 @@ export async function POST(request: Request) {
         { error: "That posting is no longer available." },
         { status: 404 }
       )
+    // The search saves its whole run as it goes, which would erase an application written in the meantime.
     if (run.status === "running")
       return Response.json(
-        { error: "That search is still running. Try again when it finishes." },
+        {
+          error: "That search is still running. Try again when it finishes.",
+          taskId: (await liveTask("search"))?.id ?? null,
+        },
         { status: 409 }
       )
     const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")

@@ -564,7 +564,7 @@ export type Run = {
   id: string
   criteria: SearchCriteria
   createdAt: string
-  status: "running" | "done" | "failed"
+  status: "running" | "done" | "failed" | "cancelled"
   error?: string
   /** Who started it. Runs from before the daily search have none and were manual. */
   trigger?: "manual" | "scheduled"
@@ -597,7 +597,7 @@ export const stageIds = [
 export type StageId = (typeof stageIds)[number]
 
 export type PipelineEvent =
-  | { type: "run"; runId: string }
+  | { type: "run"; runId: string; criteria: SearchCriteria }
   | {
       type: "stage"
       stage: StageId
