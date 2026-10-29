@@ -28,6 +28,11 @@ const ClaimsSchema = z.object({
     .array(
       z.object({
         location: z.string(),
+        kind: z
+          .enum(["adds", "lacks"])
+          .describe(
+            '"lacks" when the claim says the candidate has not done or does not have something; otherwise "adds"'
+          ),
         claim: z
           .string()
           .describe("The unsupported claim, quoted exactly from the passage"),
@@ -92,6 +97,7 @@ export async function checkClaims(
     ],
   })
   const known = new Set(facts(kb).map((_, i) => ref(i)))
+  // A passage with a quote of either kind is accounted for, so a dropped "lacks" claim does not flag its passage.
   const quoted = new Set(value.unsupported.map((c) => c.location))
   // A claim that names no real chunk is not supported, and it has no quote of its own unless the model listed it
   // as unsupported, so the whole passage stands in. The model believed the id was real, so asking it to quote
@@ -108,11 +114,14 @@ export async function checkClaims(
     checkedAt: new Date().toISOString(),
     model,
     unsupported: [
-      ...value.unsupported.map(({ location, claim, reason }) => ({
-        location,
-        claim,
-        reason: reason || "No resume chunk supports this.",
-      })),
+      // A statement of absence cannot overclaim, and flagging it would send an honest disclaimer to the reviser.
+      ...value.unsupported
+        .filter((c) => c.kind === "adds")
+        .map(({ location, claim, reason }) => ({
+          location,
+          claim,
+          reason: reason || "No resume chunk supports this.",
+        })),
       ...passages
         .filter((p) => unquoted.has(p.location))
         .map((p) => ({

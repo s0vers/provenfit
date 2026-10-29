@@ -66,7 +66,7 @@ test("supported claims stay out of the result and unsupported ones keep their qu
       { location: "P1", evidence: ["c1", ""] },
       { location: "S", evidence: ["c1"] },
     ],
-    unsupported: [{ location: "P1", claim: "led a team of eight", reason: "The resume names no team." }],
+    unsupported: [{ location: "P1", kind: "adds", claim: "led a team of eight", reason: "The resume names no team." }],
   }
   const check = await checkClaims(
     kb,
@@ -82,7 +82,7 @@ test("a claim naming no real chunk flags its whole passage once, unless it is al
       { location: "P2", evidence: ["made-up-chunk", ""] },
       { location: "S", evidence: ["made-up-chunk"] },
     ],
-    unsupported: [{ location: "S", claim: "ten years of Go", reason: "" }],
+    unsupported: [{ location: "S", kind: "adds", claim: "ten years of Go", reason: "" }],
   }
   const check = await checkClaims(
     kb,
@@ -92,4 +92,19 @@ test("a claim naming no real chunk flags its whole passage once, unless it is al
     { location: "S", claim: "ten years of Go", reason: "No resume chunk supports this." },
     { location: "P2", claim: "I scaled it to a million users.", reason: "No resume chunk supports this." },
   ])
+})
+
+test("a claim that the candidate lacks something is dropped, and does not flag its passage", async () => {
+  answer = {
+    passages: [
+      { location: "P1", evidence: ["c1", ""] },
+      { location: "S", evidence: ["c1"] },
+    ],
+    unsupported: [{ location: "P1", kind: "lacks", claim: "I have not used Django", reason: "The resume is silent on Django." }],
+  }
+  const check = await checkClaims(
+    kb,
+    docs(["I built the billing queue in Go. I have not used Django."], "Engineer who builds queues")
+  )
+  assert.deepEqual(check.unsupported, [])
 })
