@@ -43,6 +43,7 @@ import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
 import { TaskProgress } from "@/components/task-progress"
+import { WarningChips, warningList } from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
@@ -531,6 +532,7 @@ const failures: Partial<Record<TaskKind, string>> = {
   undo: "Could not undo the edit",
   ats: "Could not score the resume",
   check: "Could not check the claims",
+  score: "Could not review the fit",
 }
 
 const escapeHtml = (text: string) =>
@@ -667,6 +669,7 @@ export function ApplicationView({
 
   const score = () => void start("ats", "ats", { method: "POST" })
   const check = () => void start("check", "check", { method: "POST" })
+  const review = () => void start("score", "score", { method: "POST" })
   const revise: Revise = async (edit) => {
     const started =
       edit === null
@@ -715,6 +718,15 @@ export function ApplicationView({
   return (
     <Tabs defaultValue="letter" className="gap-6">
       {live && <TaskProgress task={task} />}
+      <WarningChips
+        warnings={warningList(application.warnings)}
+        retry={{
+          "claims-unchecked": check,
+          "ats-missing": score,
+          "score-missing": review,
+        }}
+        busy={busy}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList>
           <TabsTrigger value="letter">Cover letter</TabsTrigger>

@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { TaskProgress } from "@/components/task-progress"
+import { WarningChips, warningList } from "@/components/warning-chips"
 import { useTask } from "@/hooks/use-task"
 import {
   jobVerdictLabels,
@@ -185,6 +186,7 @@ export function MatchSheet({
                 {judgement ? (
                   <section className="flex flex-col gap-3">
                     <p className="text-sm text-pretty">{judgement.summary}</p>
+                    <WarningChips warnings={warningList(judgement.warnings)} />
                     <ul className="flex flex-col gap-3">
                       {judgement.requirements.map((r, i) => (
                         <li
