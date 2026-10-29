@@ -7,6 +7,7 @@ import {
   runReducer,
   searchReducer,
   stateFromRun,
+  writtenSince,
 } from "@/lib/run-state"
 import { foldTask, initialTask } from "@/lib/task-state"
 
@@ -38,7 +39,9 @@ test("a write failure lands in failures", () => {
 
 test("a verdict is set, replaced, and cleared per posting", () => {
   const unfit = { verdict: "unfit", note: "too senior" }
-  let state = stateFromRun(run("done"), { j1: { verdict: "ignored", note: "" } })
+  let state = stateFromRun(run("done"), {
+    j1: { verdict: "ignored", note: "" },
+  })
   state = runReducer(state, { type: "verdict", jobId: "j2", mark: unfit })
   state = runReducer(state, { type: "verdict", jobId: "j1", mark: null })
   assert.deepEqual(state.verdicts, { j2: unfit })
@@ -84,4 +87,27 @@ test("a cancelled run shows as stopped", () => {
   const state = stateFromRun(run("cancelled"))
   assert.equal(state.status, "error")
   assert.equal(state.error, "Cancelled.")
+})
+
+test("only applications stored after the page began following count as new", () => {
+  const since = Date.parse("2026-10-30T10:00:00.000Z")
+  const state = [
+    {
+      seq: 1,
+      type: "application",
+      jobId: "old",
+      applicationId: "a1",
+      at: "2026-10-30T09:59:00.000Z",
+    },
+    {
+      seq: 2,
+      type: "application",
+      jobId: "new",
+      applicationId: "a2",
+      at: "2026-10-30T10:00:05.000Z",
+    },
+  ].reduce(searchReducer, idleState)
+  assert.deepEqual(state.applications, { old: "a1", new: "a2" })
+  assert.deepEqual(writtenSince(state, since), ["new"])
+  assert.deepEqual(writtenSince(stateFromRun(run("done")), since), [])
 })

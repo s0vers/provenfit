@@ -34,6 +34,8 @@ export type RunState = {
   judged: Record<string, Judgement>
   failures: Record<string, string>
   applications: Record<string, string>
+  /** When each application event of a followed task was stored, so a replay can tell old ones from new. */
+  writtenAt: Record<string, string>
   verdicts: Record<string, JobMark>
 }
 
@@ -64,6 +66,7 @@ export const idleState: RunState = {
   judged: {},
   failures: {},
   applications: {},
+  writtenAt: {},
   verdicts: {},
 }
 
@@ -152,8 +155,24 @@ export function runReducer(state: RunState, action: RunAction): RunState {
 }
 
 /** Builds a search's view from its task's events, which a page replays from the first one. */
-export const searchReducer = (state: RunState, event: TaskEvent) =>
-  runReducer(state, event as unknown as RunAction)
+export function searchReducer(state: RunState, event: TaskEvent) {
+  const next = runReducer(state, event as unknown as RunAction)
+  return event.type === "application" && event.at
+    ? {
+        ...next,
+        writtenAt: {
+          ...next.writtenAt,
+          [String(event.jobId)]: String(event.at),
+        },
+      }
+    : next
+}
+
+/** Applications written since the page began following, leaving out those a replay brings back. */
+export const writtenSince = (state: RunState, since: number) =>
+  Object.entries(state.writtenAt)
+    .filter(([, at]) => Date.parse(at) >= since)
+    .map(([jobId]) => jobId)
 
 /** A search followed as a task: its own events built `state`, and the task says where it stands. */
 export function runFromTask(task: TaskState<RunState>): RunState {
