@@ -182,17 +182,22 @@ export const jobSources: Record<SourceId, JobSource> = {
   remoteok: {
     fetch: ({ titles }) =>
       perTitle(titles, async (title) => {
-        // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word.
-        let data: (RemoteOkJob | { legal: string })[] = []
+        // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word. One
+        // word ("full", "react") returns a hundred unrelated postings, so keep only those whose title matches.
+        let jobs: RemoteOkJob[] = []
         for (const tag of tokenize(title)) {
-          data = await getJson(
+          const data = await getJson<(RemoteOkJob | { legal: string })[]>(
             `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`
           )
-          if (data.some((j) => "position" in j)) break
+          jobs = data.filter(
+            (j): j is RemoteOkJob =>
+              "position" in j && matchesTitle(fixMojibake(j.position), [title])
+          )
+          if (jobs.length) break
         }
         return mapItems(
           "remoteok",
-          data.filter((j): j is RemoteOkJob => "position" in j),
+          jobs,
           (j) => ({
             id: `remoteok:${j.id}`,
             source: "remoteok",
