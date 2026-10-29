@@ -479,3 +479,24 @@ test("a missing task answers 404, and a bad request 400", options, async () => {
   }
   assert.equal((await tasksRoute.GET(new Request(url("")))).status, 400)
 })
+
+test(
+  "a reader that already has the terminal event gets nothing more, and a pruned task still ends",
+  options,
+  async () => {
+    const { taskId } = await start("test:reconnect", async () => ({ ok: 1 }))
+    await untilSettled(taskId)
+    const all = await follow(taskId, 0)
+    assert.equal(all.at(-1).type, "done")
+
+    assert.deepEqual(await follow(taskId, all.at(-1).seq), [])
+    assert.deepEqual(await follow(taskId, all.at(-1).seq + 5), [])
+
+    await query("delete from task_events where task_id = $1", [taskId])
+    const pruned = await follow(taskId, 0)
+    assert.deepEqual(
+      pruned.map(({ seq, type, result }) => ({ seq, type, result })),
+      [{ seq: 1, type: "done", result: { ok: 1 } }]
+    )
+  }
+)

@@ -7,6 +7,7 @@ import { isTerminal, pause, type TaskEvent } from "@/lib/task-state"
 const POLL_MS = 750
 /** Proxies close a connection that stays silent too long; a ping line keeps it open. */
 const PING_MS = 15_000
+const TERMINAL_TYPES = ["done", "failed", "cancelled"]
 
 /**
  * Streams a task's events after the given seq as NDJSON, polling every 750 ms, and closes after the terminal
@@ -42,9 +43,14 @@ export function taskEvents(id: string, after: number, signal: AbortSignal) {
             if (isTerminal(type)) return controller.close()
           }
           if (!task) return controller.close()
-          // The events of a task that ended over 30 days ago are pruned; the row still says how it ended.
           if (task.status !== "running") {
-            send(endingFromRow(task, last))
+            // The reader already has the terminal event. Only a task whose events were pruned, 30 days after it
+            // ended, has none stored; then the row still says how it ended.
+            const [stored] = await query(
+              "select 1 from task_events where task_id = $1 and type = any($2) limit 1",
+              [id, TERMINAL_TYPES]
+            )
+            if (!stored) send(endingFromRow(task, last))
             return controller.close()
           }
           if (rows.length) quietSince = Date.now()
