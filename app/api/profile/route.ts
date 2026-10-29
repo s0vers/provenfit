@@ -1,11 +1,9 @@
 import { PreferencesSchema } from "@/lib/domain"
-import { ingestResume, savePreferences, UserFacing } from "@/lib/knowledge"
+import { savePreferences, startUpload, UserFacing } from "@/lib/knowledge"
 import { acceptedResumeTypes, fileType } from "@/lib/rag/ingest"
 import { errorMessage } from "@/lib/pipeline"
 import { store } from "@/lib/store"
 import { toView } from "@/lib/views"
-
-export const maxDuration = 180
 
 const MAX_RESUME_BYTES = 8 * 1024 * 1024
 
@@ -14,7 +12,10 @@ export async function GET() {
   return Response.json(kb ? toView(kb) : null)
 }
 
-/** Multipart with a `resume` file. The resume is merged into what is known; nothing it omits is removed. */
+/**
+ * Multipart with a `resume` file. Starts a task that merges it into what is known, and answers with its id;
+ * nothing the resume omits is removed. A second upload while one runs gets the live task's id.
+ */
 export async function POST(request: Request) {
   const file = (await request.formData().catch(() => null))?.get("resume")
   if (!(file instanceof File))
@@ -35,15 +36,14 @@ export async function POST(request: Request) {
       { error: "Keep the resume under 8 MB." },
       { status: 400 }
     )
-  try {
-    const { kb, summary } = await ingestResume(
-      { bytes: new Uint8Array(await file.arrayBuffer()), mimeType },
-      file.name
-    )
-    return Response.json({ kb: toView(kb), summary })
-  } catch (error) {
-    return Response.json({ error: errorMessage(error) }, { status: 502 })
-  }
+  const started = await startUpload(
+    "resume",
+    { bytes: new Uint8Array(await file.arrayBuffer()), mimeType },
+    file.name
+  )
+  return "conflict" in started
+    ? Response.json({ taskId: started.conflict }, { status: 409 })
+    : Response.json({ taskId: started.taskId }, { status: 202 })
 }
 
 /** JSON preferences. Rewrites only the preference and about-me facts. */

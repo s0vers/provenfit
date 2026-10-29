@@ -101,6 +101,7 @@ class ModelRefusal extends Error {}
 const steps: Record<Purpose, string> = {
   "extract-profile": "Reading the resume",
   "extract-facts": "Extracting facts",
+  "screen-posting": "Screening postings",
   "find-conflicts": "Checking for conflicts",
   "extract-requirements": "Listing the requirements",
   "extract-posting": "Reading the posting",

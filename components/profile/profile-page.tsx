@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { ChevronDownIcon, MessageSquareTextIcon } from "lucide-react"
 
 import { BrandMark } from "@/components/brand"
@@ -10,7 +10,11 @@ import { IdentityHeader } from "@/components/profile/identity-header"
 import { KnowledgeChat } from "@/components/profile/knowledge-chat"
 import { PreferencesForm } from "@/components/profile/preferences-form"
 import { ProfileDocument } from "@/components/profile/profile-document"
-import { SourcesPanel } from "@/components/profile/sources-panel"
+import {
+  SourcesPanel,
+  type UploadTask,
+} from "@/components/profile/sources-panel"
+import { TaskProgress } from "@/components/task-progress"
 import { Button } from "@/components/ui/button"
 import {
   Collapsible,
@@ -23,8 +27,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import { toast } from "@/components/ui/toast"
+import { useTask } from "@/hooks/use-task"
 import type { ChatConversation, ChatMessage } from "@/lib/chat-types"
-import type { Chunk } from "@/lib/domain"
+import type { ChangeSummary, Chunk } from "@/lib/domain"
+import { describeChanges } from "@/lib/format"
 import type { KnowledgeBaseView } from "@/lib/views"
 
 /**
@@ -33,10 +40,15 @@ import type { KnowledgeBaseView } from "@/lib/views"
  */
 export function ProfilePage({
   initial,
+  upload: live,
 }: {
   initial: KnowledgeBaseView | null
+  /** The resume or document upload running now, which this page follows to its end. */
+  upload?: UploadTask
 }) {
   const [kb, setKb] = useState(initial)
+  const [upload, setUpload] = useState(live)
+  const uploadTask = useTask(upload?.id)
   const [version, setVersion] = useState(0)
   // Every visit starts a fresh conversation; earlier ones stay one click away in the chat's history menu.
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -49,7 +61,7 @@ export function ProfilePage({
   const [focusSignal, setFocusSignal] = useState(0)
   const [drawer, setDrawer] = useState(false)
   const [sheet, setSheet] = useState<"sources" | "preferences" | null>(
-    initial ? null : "sources"
+    initial || live ? null : "sources"
   )
 
   function changed(next: KnowledgeBaseView | null) {
@@ -61,6 +73,23 @@ export function ProfilePage({
     const response = await fetch("/api/profile")
     if (response.ok) changed(await response.json())
   }
+
+  // The new facts show when the upload ends, wherever it was started from.
+  const uploaded = useEffectEvent((next: KnowledgeBaseView) => {
+    const { summary } = uploadTask.result as { summary: ChangeSummary }
+    changed(next)
+    toast.add({
+      title: upload?.fileName ? `${upload.fileName} is in` : "Upload done",
+      description: describeChanges(summary),
+      type: "success",
+    })
+  })
+  useEffect(() => {
+    if (uploadTask.status !== "done") return
+    void fetch("/api/profile")
+      .then((response) => response.json())
+      .then(uploaded)
+  }, [uploadTask.status])
 
   function discuss(fact: Chunk) {
     setDraft(`About “${fact.title}”: `)
@@ -91,6 +120,7 @@ export function ProfilePage({
   return (
     <div className="grid min-w-0 gap-10 xl:grid-cols-[minmax(0,1fr)_25rem]">
       <div className="flex min-w-0 flex-col gap-12">
+        <TaskProgress task={uploadTask} />
         {kb ? (
           <>
             <IdentityHeader
@@ -164,8 +194,9 @@ export function ProfilePage({
             {sheet === "sources" && (
               <SourcesPanel
                 kb={kb}
-                onChanged={(next) => {
-                  changed(next)
+                running={uploadTask.status === "running"}
+                onStarted={(next) => {
+                  setUpload(next)
                   setSheet(null)
                 }}
               />

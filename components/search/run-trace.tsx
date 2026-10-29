@@ -33,6 +33,7 @@ type TraceRow = {
 const purposeLabels: Record<Purpose, string> = {
   "extract-profile": "Resume to profile",
   "extract-facts": "Document to facts",
+  "screen-posting": "Posting pre-screen",
   "find-conflicts": "Conflict check",
   "extract-posting": "Pasted posting",
   chat: "Chat",

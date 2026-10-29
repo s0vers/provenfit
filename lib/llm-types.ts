@@ -2,6 +2,7 @@
 export type Purpose =
   | "extract-profile"
   | "extract-facts"
+  | "screen-posting"
   | "find-conflicts"
   | "extract-requirements"
   | "extract-posting"

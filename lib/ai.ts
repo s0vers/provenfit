@@ -40,8 +40,10 @@ type Route = {
 export const routes: Record<Purpose, Route> = {
   // 14.4 s, 32 calls
   "extract-profile": { tier: "fast", effort: "low", timeoutMs: 30_000 },
-  // 19.7 s, 339 calls. The rule gives 30 s, but one long resume took 34.6 s on mid, so 45 s.
+  // 33 calls, most from the extract eval on other models; the 6 real uploads on mid took up to 34.6 s, so 45 s.
   "extract-facts": { tier: "mid", effort: "low", timeoutMs: 45_000 },
+  // 11.0 s, 306 calls, so the floor. The search eval's pre-screen, logged as extract-facts until #59.
+  "screen-posting": { tier: "mid", effort: "low", timeoutMs: 30_000 },
   // 9.9 s, 27 calls
   "find-conflicts": { tier: "fast", effort: "low", timeoutMs: 30_000 },
   // 10.7 s, 44 calls
