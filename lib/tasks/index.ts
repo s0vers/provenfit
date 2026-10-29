@@ -8,9 +8,10 @@ import {
   storage,
   type StageStatus,
   type TaskContext,
+  withTask,
 } from "@/lib/tasks/context"
 
-export { currentTask, shared, type StageStatus, type TaskContext }
+export { currentTask, shared, withTask, type StageStatus, type TaskContext }
 
 export type TaskKind =
   | "search"

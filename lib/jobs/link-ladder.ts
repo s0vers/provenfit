@@ -15,6 +15,7 @@ import {
   type PublicResponse,
 } from "@/lib/jobs/public-fetch"
 import { pageRenderer, RenderError, type RenderPage } from "@/lib/jobs/render"
+import { withTask } from "@/lib/tasks"
 import { pageText } from "@/lib/text"
 
 const PAGE_LIMIT = 30_000
@@ -120,7 +121,7 @@ const request = (url: URL, accept: string) =>
   publicFetch(url, {
     headers: { ...HEADERS, Accept: accept },
     redirect: "manual",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: withTask(AbortSignal.timeout(TIMEOUT_MS)),
   })
 
 async function json<T>(url: string): Promise<T> {
