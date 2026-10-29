@@ -592,6 +592,7 @@ export async function* chat(
       let streamed = false
       try {
         for await (const part of result.stream) {
+          current.touch()
           if (part.type === "text-delta") {
             streamed = true
             yield { type: "text", text: part.text }
@@ -609,7 +610,12 @@ export async function* chat(
           latencyMs: performance.now() - started,
           error,
         })
-        retryOrThrow("chat", streamed ? MODEL_TRIES : attempt, error, current)
+        await retryOrThrow(
+          "chat",
+          streamed ? MODEL_TRIES : attempt,
+          error,
+          current
+        )
       }
     }
     record({

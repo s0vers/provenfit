@@ -1,5 +1,7 @@
 import "server-only"
 
+import { setTimeout as sleep } from "node:timers/promises"
+
 import {
   APICallError,
   generateText,
@@ -103,33 +105,65 @@ const steps: Record<Purpose, string> = {
   chat: "Answering",
 }
 
-/** One try of a model call: the task's signal, an optional caller's, and the step's timeout. */
+/**
+ * One try of a model call: the task's signal, an optional caller's, and the step's timeout. touch() restarts the
+ * timeout, so a streamed call that keeps sending parts times out only once the provider goes silent.
+ */
 export function modelTry(purpose: Purpose, caller?: AbortSignal) {
-  const timeout = AbortSignal.timeout(routes[purpose].timeoutMs)
+  const { timeoutMs } = routes[purpose]
+  const timeout = new AbortController()
+  let timer: NodeJS.Timeout | undefined
+  const touch = () => {
+    clearTimeout(timer)
+    timer = setTimeout(
+      () =>
+        timeout.abort(
+          new DOMException("The model call timed out.", "TimeoutError")
+        ),
+      timeoutMs
+    )
+    timer.unref()
+  }
+  touch()
   const stops = [currentTask()?.signal, caller].filter(
     (signal) => signal !== undefined
   )
   return {
-    signal: AbortSignal.any([...stops, timeout]),
-    stopped: () => stops.some((signal) => signal.aborted),
-    timedOut: () => timeout.aborted,
+    signal: AbortSignal.any([...stops, timeout.signal]),
+    stop: stops.length ? AbortSignal.any(stops) : undefined,
+    touch,
+    timedOut: () => timeout.signal.aborted,
   }
 }
 export type ModelTry = ReturnType<typeof modelTry>
 
 export const MODEL_TRIES = 2
+const MAX_WAIT_MS = 10_000
+
+/** How long a 429 or 5xx asks to wait, in seconds or as an HTTP date, capped at 10 s. About 2 s when it does not say. */
+function waitAfter(error: APICallError) {
+  const header = error.responseHeaders?.["retry-after"]
+  const seconds = Number(header)
+  const ms = !header
+    ? NaN
+    : Number.isFinite(seconds)
+      ? seconds * 1000
+      : Date.parse(header) - Date.now()
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_WAIT_MS) : 2000
+}
 
 /**
- * After a failed try: returns when the call should go once more, and throws otherwise. Only a timeout, a 429 or a
- * 5xx is tried again, never a stop by the task or the caller. The second failure throws a message naming the step.
+ * After a failed try: resolves when the call should go once more, and throws otherwise. Only a timeout, a 429 or
+ * a 5xx is tried again, never a stop by the task or the caller. A 429 or 5xx waits first, as the provider asks;
+ * a stop during the wait throws at once. The second failure throws a message naming the step.
  */
-export function retryOrThrow(
+export async function retryOrThrow(
   purpose: Purpose,
   attempt: number,
   error: unknown,
   current: ModelTry
 ) {
-  if (current.stopped()) throw error
+  if (current.stop?.aborted) throw error
   const timedOut = current.timedOut()
   const status = APICallError.isInstance(error) ? error.statusCode : undefined
   if (!timedOut && status !== 429 && !(status && status >= 500)) throw error
@@ -139,6 +173,12 @@ export function retryOrThrow(
   if (attempt >= MODEL_TRIES) throw new Error(message, { cause: error })
   // attempt is the try about to start.
   void currentTask()?.emit("retry", { purpose, attempt: attempt + 1, message })
+  if (APICallError.isInstance(error))
+    await sleep(waitAfter(error), undefined, { signal: current.stop }).catch(
+      () => {
+        throw error
+      }
+    )
 }
 
 /** Runs a model call under modelTry, trying once more after a timeout, a 429 or a 5xx. The SDK itself never retries. */
@@ -151,7 +191,7 @@ export async function withRetry<T>(
     try {
       return await call(current.signal)
     } catch (error) {
-      retryOrThrow(purpose, attempt, error, current)
+      await retryOrThrow(purpose, attempt, error, current)
     }
   }
 }

@@ -75,7 +75,8 @@ export const routes: Record<Purpose, Route> = {
   "web-search-jobs": { tier: "fast", effort: "high", timeoutMs: 90_000 },
   // 4.8 s, only 2 calls, so the floor.
   "search-plan": { tier: "fast", effort: "low", timeoutMs: 30_000 },
-  // 14.2 s, 54 calls, per streamed round.
+  // 14.2 s, 54 calls, per streamed round. For chat it is an idle timeout: each streamed part restarts it, so a
+  // long answer runs on, and only 30 s of silence stops it.
   chat: { tier: "smart", effort: "low", timeoutMs: 30_000 },
 }
 
