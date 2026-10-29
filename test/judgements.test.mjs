@@ -87,10 +87,28 @@ test("a posting whose text changed is reviewed again", options, async () => {
 
 test("new or edited facts send every posting back for review, and drop the old reviews", options, async () => {
   await storeJudgement(kb, posting("a"), judgement(81))
-  const more = { ...kb, chunks: [...kb.chunks, chunk("hist", "history", "Applied to Company a.")] }
+  const more = { ...kb, chunks: [...kb.chunks, chunk("exp-globex", "experience", "Led the React rewrite at Globex.")] }
   assert.equal((await storedJudgements(more, [posting("a")])).size, 0)
   await storeJudgement(more, posting("b"), judgement(70))
   assert.equal((await storedJudgements(kb, [posting("a")])).size, 0)
+})
+
+test("an application at one company sends back only that company's postings", options, async () => {
+  await storeJudgement(kb, posting("a"), judgement(81))
+  await storeJudgement(kb, posting("b"), judgement(70))
+  const applied = {
+    ...kb,
+    chunks: [
+      ...kb.chunks,
+      { ...chunk("history-company-a-frontend-engineer", "history", "Frontend Engineer at Company a. The candidate applied."), title: "Applied to Company a, Frontend Engineer" },
+    ],
+  }
+  const stored = await storedJudgements(applied, [posting("a"), posting("b")])
+  assert.deepEqual([...stored.keys()], ["b"])
+  // A company whose name only starts the same way is a different company.
+  const other = { ...posting("c"), company: "Company ab" }
+  await storeJudgement(kb, other, judgement(65))
+  assert.equal((await storedJudgements(applied, [other])).size, 1)
 })
 
 test("a change of location or remote in the preferences is a miss; the search's own criteria are not read", options, async () => {
