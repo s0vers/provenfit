@@ -112,7 +112,7 @@ const supportCache = new Map<string, Promise<Map<string, string>>>()
  * A word match cannot see these, so a model reads the facts once per keyword list and profile version. A check
  * that fails, or a cited id that is not an evidence fact, supports nothing.
  */
-function supportFor(
+export function supportFor(
   kb: KnowledgeBase,
   keywords: AtsKeyword[],
   runId?: string
@@ -128,11 +128,13 @@ function supportFor(
     generateJson(SupportSchema, {
       purpose: "support-ats-keywords",
       runId,
+      // The facts come first and in the store's fixed order, so they are the same for every posting and stay cached.
+      context: `FACTS\n${evidence.map(chunkTag).join("\n")}`,
       system: SUPPORT_SYSTEM,
       parts: [
         {
           type: "text",
-          text: `FACTS\n${evidence.map(chunkTag).join("\n")}\n\nKEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
+          text: `KEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
         },
       ],
     })

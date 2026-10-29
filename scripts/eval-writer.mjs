@@ -7,7 +7,8 @@
 // numbers rewritten bullets left out of the lines they rewrite, and how many rewritten bullets carry a number.
 // Per application it records wall time, the summed latency_ms of each model call purpose, the ATS score and the
 // ceiling an honest resume could reach (lib/ats.ts), the share of checked passages the app's own claim check
-// flagged, whether the application page offers Improve, and whether the score sits at least IMPROVE_GAP points
+// flagged, whether the application page offers Improve, the input tokens of each purpose read from the prompt
+// cache, written to it, and uncached, and whether the score sits at least IMPROVE_GAP points
 // below the ceiling. Latency counts only calls traced under the search run's id after the request starts, so
 // calls another request makes on that run at the same time would be counted too; run nothing else meanwhile.
 // --model and --effort override the routes of the purposes in --purpose (by default write, revise, edit-resume and
@@ -216,6 +217,14 @@ for (const jobId of POSTINGS) {
   // Calls run in parallel at times, so these sums can add up to more than the wall time.
   const latencyMs = {}
   for (const c of calls) latencyMs[c.purpose] = (latencyMs[c.purpose] ?? 0) + c.latency_ms
+  // Input tokens per purpose: read from the prompt cache, written to it, and uncached.
+  const cache = {}
+  for (const c of calls) {
+    const sum = (cache[c.purpose] ??= { read: 0, write: 0, uncached: 0 })
+    sum.read += c.cache_read_tokens
+    sum.write += c.cache_write_tokens
+    sum.uncached += c.input_tokens
+  }
   const writerCalls = calls.filter((c) => WRITER_PURPOSES.includes(c.purpose))
   const cost = writerCalls.reduce(
     (sum, c) =>
@@ -231,7 +240,7 @@ for (const jobId of POSTINGS) {
   )
   if (!response.ok || !body.applicationId) {
     errors++
-    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, seconds, latencyMs })
+    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, seconds, latencyMs, cache })
     continue
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
@@ -245,6 +254,7 @@ for (const jobId of POSTINGS) {
     cost,
     seconds,
     latencyMs,
+    cache,
     calls: writerCalls.map((c) => `${c.purpose}:${c.model}${c.ok ? "" : "!"}`).join(" "),
     selfUnsupported,
     checkedPassages: checked,
@@ -301,6 +311,10 @@ for (const r of rows) {
 console.log(
   `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported ?? "-"} ($${referenceCost.toFixed(4)}), dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
 )
+for (const [i, r] of rows.entries()) {
+  const parts = Object.entries(r.cache).map(([p, c]) => `${p} ${c.read}/${c.write}/${c.uncached}`)
+  console.log(`application ${i + 1} cache read/write/uncached: ${parts.join(", ")}`)
+}
 console.log(
   `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
 )

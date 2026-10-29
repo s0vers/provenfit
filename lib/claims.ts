@@ -45,6 +45,21 @@ A claim is supported only when a resume chunk states it or plainly implies it; n
 Skip statements about the employer, the role, or the candidate's interest in it. Refer to the person only as "the resume" or "the candidate", never with a pronoun.`
 
 /**
+ * The resume the check reads, in the store's fixed chunk order, so it is the same for every posting and stays
+ * cached. Only confirmed career facts count as support; search rules, past applications, and guesses do not.
+ */
+const resumeBlock = (kb: KnowledgeBase) =>
+  `RESUME\n${kb.chunks
+    .filter(
+      (c) =>
+        c.status === "confirmed" &&
+        c.kind !== "guidance" &&
+        c.kind !== "history"
+    )
+    .map((c) => `<chunk id="${c.id}">\n${c.header}\n${c.text}\n</chunk>`)
+    .join("\n")}`
+
+/**
  * Faithfulness check: every passage is compared with the whole resume, not only the chunks the writer was
  * shown, so a claim the resume supports elsewhere is not flagged.
  */
@@ -53,16 +68,6 @@ export async function checkClaims(
   docs: GeneratedDocs,
   runId?: string
 ): Promise<ClaimCheck> {
-  // Only confirmed career facts count as support; search rules, past applications, and guesses do not.
-  const resume = kb.chunks
-    .filter(
-      (c) =>
-        c.status === "confirmed" &&
-        c.kind !== "guidance" &&
-        c.kind !== "history"
-    )
-    .map((c) => `<chunk id="${c.id}">\n${c.header}\n${c.text}\n</chunk>`)
-    .join("\n")
   // The headline is a short pitch, not a factual claim, so only the checks below read it.
   const passages = claimPassages(docs, kb)
     .filter((p) => p.location !== "H")
@@ -71,13 +76,9 @@ export async function checkClaims(
   const { value, model } = await generateJson(ClaimsSchema, {
     purpose: "check-claims",
     runId,
+    context: resumeBlock(kb),
     system: SYSTEM,
-    parts: [
-      {
-        type: "text",
-        text: `RESUME\n${resume}\n\nPASSAGES TO CHECK\n${passages}`,
-      },
-    ],
+    parts: [{ type: "text", text: `PASSAGES TO CHECK\n${passages}` }],
   })
   const known = new Set(kb.chunks.map((c) => c.id))
   return {
