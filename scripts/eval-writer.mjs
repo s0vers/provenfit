@@ -24,11 +24,15 @@
 // would answer. Then it replays the final drafts of the last n applications through the claim check twice, oldest
 // first: with the store emptied before each draft, as before verdicts were stored, and with it emptied once at the
 // start. Each pass reports check-claims calls, their tokens, and the passages answered from the store.
+// --ats rescores the drafts an earlier label wrote, three times: with the keyword support cache emptied before each
+// application, emptied once before all four, and full. It reports support-ats-keywords calls and tokens, the keywords
+// asked against those the empty-cache pass asked, and each ATS score and ceiling.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
 //        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference] [--postings 4]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --claims <earlier label> [--trials 2]   (claim check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --cache 4   (stored claim verdicts)
+//        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --ats <earlier label>   (keyword support cache only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
@@ -42,7 +46,7 @@ import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
-  values: { run: RUN_ID, base, recheck, claims, cache: replay, trials, model, effort, purpose, "no-reference": noReference, postings },
+  values: { run: RUN_ID, base, recheck, claims, cache: replay, ats, trials, model, effort, purpose, "no-reference": noReference, postings },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
@@ -52,6 +56,7 @@ const {
     recheck: { type: "string" },
     claims: { type: "string" },
     cache: { type: "string" },
+    ats: { type: "string" },
     trials: { type: "string", default: "1" },
     model: { type: "string" },
     effort: { type: "string" },
@@ -61,7 +66,7 @@ const {
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
-if (!RUN_ID && !recheck && !claims && !replay) throw new Error("Pass --run <id of an earlier search run>")
+if (!RUN_ID && !recheck && !claims && !replay && !ats) throw new Error("Pass --run <id of an earlier search run>")
 const inProcess = Boolean(model || effort)
 for (const p of purpose.split(",")) {
   if (!routes[p]) throw new Error(`No route for ${p}`)
@@ -324,6 +329,62 @@ if (claims) {
   }
   await mkdir(".audit/hillclimb", { recursive: true })
   await appendFile(".audit/hillclimb/claims-eval.jsonl", `${JSON.stringify(out)}\n`)
+  await db.end()
+  process.exit(0)
+}
+
+if (ats) {
+  const lines = (await readFile(".audit/hillclimb/writer-eval.jsonl", "utf8")).trim().split("\n").map((l) => JSON.parse(l))
+  const source = lines.findLast((l) => l.label === ats)
+  if (!source) throw new Error(`No measurement labeled ${ats}`)
+  const [{ scoreResume }, { currentKnowledgeBase }] = await Promise.all([import("../lib/ats.ts"), import("../lib/knowledge.ts")])
+  const appKb = await currentKnowledgeBase()
+  const applications = []
+  for (const row of source.rows.filter((r) => r.applicationId))
+    applications.push((await db.query("select doc from applications where id = $1", [row.applicationId])).rows[0].doc)
+  const stored = async () => Number((await db.query("select count(*) as n from ats_support")).rows[0].n)
+  // The table is only a cache. Emptied before each application, every posting asks about all its keywords, as when the
+  // old in-memory cache missed; emptied once, later postings reuse earlier answers; scored again, nothing is asked.
+  const passes = { without: [], with: [], warm: [] }
+  for (const [pass, rows] of Object.entries(passes)) {
+    if (pass === "with") await db.query("delete from ats_support")
+    for (const [i, application] of applications.entries()) {
+      if (pass === "without") await db.query("delete from ats_support")
+      const before = await stored()
+      const report = await scoreResume(appKb, { ...application, runId: `eval-ats-${label}-${pass}-${i}` })
+      rows.push({ id: application.id, score: report.score, ceiling: report.ceiling, answered: (await stored()) - before })
+    }
+  }
+  // The trace is written without being awaited, so give the last one time to land.
+  await new Promise((resolve) => setTimeout(resolve, 2000))
+  const out = { label, at: new Date().toISOString(), ats, route: routes["support-ats-keywords"], passes: {} }
+  for (const [pass, rows] of Object.entries(passes)) {
+    const calls = (
+      await db.query(
+        "select input_tokens, output_tokens, cache_read_tokens, cache_write_tokens from llm_calls where run_id like $1 and purpose = 'support-ats-keywords'",
+        [`eval-ats-${label}-${pass}-%`]
+      )
+    ).rows
+    const sum = (k) => calls.reduce((s, c) => s + c[k], 0)
+    out.passes[pass] = {
+      calls: calls.length,
+      uncached: sum("input_tokens"),
+      cacheRead: sum("cache_read_tokens"),
+      cacheWrite: sum("cache_write_tokens"),
+      output: sum("output_tokens"),
+      answered: rows.reduce((s, r) => s + r.answered, 0),
+      rows,
+    }
+  }
+  // Without the cache every keyword checked is asked, so its answers count the keywords each pass needed.
+  const needed = out.passes.without.answered
+  for (const [pass, p] of Object.entries(out.passes)) {
+    console.log(
+      `${pass}: ${p.calls} calls, input ${p.cacheRead}/${p.cacheWrite}/${p.uncached} read/write/uncached, output ${p.output}, keywords asked ${p.answered}/${needed} (${needed ? (100 * (1 - p.answered / needed)).toFixed(0) : 0}% from cache) | ${p.rows.map((r) => `${r.id} ats=${r.score}/${r.ceiling}`).join(" ")}`
+    )
+  }
+  await mkdir(".audit/hillclimb", { recursive: true })
+  await appendFile(".audit/hillclimb/ats-eval.jsonl", `${JSON.stringify(out)}\n`)
   await db.end()
   process.exit(0)
 }

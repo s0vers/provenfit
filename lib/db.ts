@@ -116,6 +116,17 @@ alter table jobs add column if not exists verdict text check (verdict in ('appli
 alter table jobs add column if not exists verdict_at timestamptz;
 alter table jobs add column if not exists verdict_note text;
 
+-- Whether the career facts show an ATS keyword, by normalized term and a hash of the facts the check read. The
+-- answer does not depend on the posting, so each term is asked once per version of the facts. An empty evidence
+-- id records that no fact shows it.
+create table if not exists ats_support (
+  facts_hash text not null,
+  term text not null,
+  evidence text not null,
+  created_at timestamptz not null default now(),
+  primary key (facts_hash, term)
+);
+
 create table if not exists runs (
   id text primary key,
   created_at timestamptz not null,
