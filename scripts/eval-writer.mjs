@@ -10,7 +10,12 @@
 // flagged, whether the application page offers Improve, and whether the score sits at least IMPROVE_GAP points
 // below the ceiling. Latency counts only calls traced under the search run's id after the request starts, so
 // calls another request makes on that run at the same time would be counted too; run nothing else meanwhile.
+// --model and --effort override the routes of the purposes in --purpose (by default write, revise, edit-resume and
+// check-claims) for this process only, as a row edit would. A running server cannot see that, so with either flag
+// the applications are written in this process instead of through the server. --no-reference skips the reference
+// check, to recheck later with --recheck.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
+//        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
@@ -20,24 +25,40 @@ import { generateText, Output } from "ai"
 import pg from "pg"
 import { z } from "zod"
 
+import { routes } from "../lib/ai.ts"
 import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
-  values: { run: RUN_ID, base, recheck },
+  values: { run: RUN_ID, base, recheck, model, effort, purpose, "no-reference": noReference },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
-  options: { run: { type: "string" }, base: { type: "string", default: "http://localhost:7586" }, recheck: { type: "string" } },
+  options: {
+    run: { type: "string" },
+    base: { type: "string", default: "http://localhost:7586" },
+    recheck: { type: "string" },
+    model: { type: "string" },
+    effort: { type: "string" },
+    purpose: { type: "string", default: "write,revise,edit-resume,check-claims" },
+    "no-reference": { type: "boolean", default: false },
+  },
 })
 if (!label) throw new Error("Pass a label for this measurement")
 if (!RUN_ID && !recheck) throw new Error("Pass --run <id of an earlier search run>")
+const inProcess = Boolean(model || effort)
+for (const p of purpose.split(",")) {
+  if (!routes[p]) throw new Error(`No route for ${p}`)
+  if (model) routes[p] = { ...routes[p], model }
+  if (effort) routes[p] = { ...routes[p], effort }
+}
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
 const IMPROVE_GAP = 10
 
 /** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
 const offersImprove = (ats) => ats.missing.some((m) => m.inProfile) || ats.matched.some((m) => m.work)
 
+let referenceCost = 0
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
 
 const ReferenceSchema = z.object({
@@ -81,13 +102,20 @@ async function referenceCheck(docs) {
   const text = passages(docs, profile)
     .map((p) => `[${p.location}] ${p.text}`)
     .join("\n\n")
-  const { output } = await generateText({
+  const { output, usage } = await generateText({
     model: anthropic("claude-opus-5-5"),
     maxOutputTokens: 16000,
     instructions: REFERENCE_SYSTEM,
     prompt: `RESUME\n${resume}\n\nPASSAGES TO CHECK\n${text}`,
     output: Output.object({ schema: ReferenceSchema }),
     providerOptions: { anthropic: { effort: "medium" } },
+  })
+  referenceCost += costUsd("claude-opus-5-5", {
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    webSearches: 0,
   })
   return output.claims.filter((c) => c.verdict === "unsupported")
 }
@@ -136,17 +164,47 @@ const POSTINGS = Object.entries(source.doc.judged)
   .slice(0, 4)
   .map(([jobId]) => jobId)
 const kb = await knowledgeBase()
+
+/** Writes one application as POST /api/applications does, in this process so the route overrides apply. */
+async function writeHere() {
+  const [{ embed }, { createApplication, errorMessage }, { currentKnowledgeBase }, { jobText }, { store }] = await Promise.all([
+    import("../lib/embeddings.ts"),
+    import("../lib/pipeline.ts"),
+    import("../lib/knowledge.ts"),
+    import("../lib/rag/retrieve.ts"),
+    import("../lib/store.ts"),
+  ])
+  const run = await store.run(RUN_ID)
+  // Loads the embedding model before the clock starts, as a warm server would have it.
+  await embed(["warm up"], "RETRIEVAL_QUERY")
+  return async (jobId) => {
+    try {
+      const job = run.jobs.find((j) => j.id === jobId)
+      const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")
+      const kb = await currentKnowledgeBase()
+      return { ok: true, body: { applicationId: await createApplication(run.id, job, vector, run.judged[job.id]?.score ?? 0, kb) } }
+    } catch (error) {
+      return { ok: false, body: { error: errorMessage(error) } }
+    }
+  }
+}
+const write = inProcess
+  ? await writeHere()
+  : async (jobId) => {
+      const response = await fetch(`${base}/api/applications`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: RUN_ID, jobId }),
+      })
+      return { ok: response.ok, status: response.status, body: await response.json() }
+    }
 const rows = []
 let errors = 0
 for (const jobId of POSTINGS) {
   const mark = Number((await db.query("select coalesce(max(id), 0) as id from llm_calls")).rows[0].id)
   const started = performance.now()
-  const response = await fetch(`${base}/api/applications`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ runId: RUN_ID, jobId }),
-  })
-  const body = await response.json()
+  const response = await write(jobId)
+  const body = response.body
   const seconds = (performance.now() - started) / 1000
   const calls = (
     await db.query(
@@ -173,11 +231,11 @@ for (const jobId of POSTINGS) {
   )
   if (!response.ok || !body.applicationId) {
     errors++
-    rows.push({ jobId, error: body.error ?? response.status, cost, seconds, latencyMs })
+    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, seconds, latencyMs })
     continue
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
-  const unsupported = await referenceCheck(doc.docs)
+  const unsupported = noReference ? null : await referenceCheck(doc.docs)
   // The app's check skips the headline, a pitch rather than a claim.
   const checked = claimPassages(doc.docs, kb).filter((p) => p.location !== "H").length
   const selfUnsupported = doc.claimCheck?.unsupported.length ?? null
@@ -195,8 +253,8 @@ for (const jobId of POSTINGS) {
     atsCeiling: doc.ats?.ceiling ?? null,
     offersImprove: doc.ats ? offersImprove(doc.ats) : null,
     belowCeiling: doc.ats?.ceiling == null ? null : doc.ats.ceiling - doc.ats.score >= IMPROVE_GAP,
-    referenceUnsupported: unsupported.length,
-    referenceClaims: unsupported.map((u) => `${u.location} ${u.claim}`),
+    referenceUnsupported: unsupported?.length ?? null,
+    referenceClaims: unsupported?.map((u) => `${u.location} ${u.claim}`) ?? null,
     ...bulletShape(doc.docs, kb),
   })
 }
@@ -212,6 +270,7 @@ const checkedTotal = written.reduce((s, r) => s + (r.selfUnsupported === null ? 
 const summary = {
   label,
   at: new Date().toISOString(),
+  route: Object.fromEntries(purpose.split(",").map((p) => [p, routes[p]])),
   postings: rows.length,
   written: rows.length - errors,
   errors,
@@ -224,7 +283,8 @@ const summary = {
   offersImprove: written.filter((r) => r.offersImprove).length,
   belowCeiling: written.filter((r) => r.belowCeiling).length,
   flagRate: checkedTotal ? written.reduce((s, r) => s + (r.selfUnsupported ?? 0), 0) / checkedTotal : null,
-  referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
+  referenceUnsupported: noReference ? null : rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
+  referenceCost,
   droppedNumbers: rows.reduce((s, r) => s + (r.droppedNumbers ?? 0), 0),
   bulletsWithNumber: rows.reduce((s, r) => s + (r.bulletsWithNumber ?? 0), 0),
   rewrittenBullets: rows.reduce((s, r) => s + (r.rewrittenBullets ?? 0), 0),
@@ -239,9 +299,11 @@ for (const r of rows) {
   )
 }
 console.log(
-  `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}, dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
+  `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported ?? "-"} ($${referenceCost.toFixed(4)}), dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
 )
 console.log(
   `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
 )
 await db.end()
+// The app's own database pool, opened when writing in this process, would keep it alive.
+process.exit(0)
