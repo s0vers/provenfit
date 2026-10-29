@@ -4,6 +4,7 @@ Provenfit has no numbered releases yet. `git pull` and `docker compose up -d --b
 
 ## Unreleased
 
+- The ranking step now reads the best 60 open postings instead of 25 and keeps its top 25, so good jobs that retrieval placed lower can still make the list. It also ranks a posting lower the more years it asks for beyond yours.
 - Searches ask Himalayas, Jobicy and Remote OK for every title in your search plan, not only the first three. A title also matches in any spelling, so "Fullstack Developer" and "Front-end Developer" count for "Full-Stack Engineer" and "Frontend Engineer".
 - Searches stop bringing back jobs you have already seen. **Show jobs I have seen** used to carry over from your last search; it now applies to one search only.
 - Applications can be archived and restored. Archived ones leave the list and sit behind an **Archived** link.
