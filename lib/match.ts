@@ -241,8 +241,11 @@ export async function writeApplication(
   model: string
   claimCheck?: ClaimCheck
 }> {
+  const task = currentTask()
+  void task?.stage("evidence", "running", "Finding your evidence")
   const evidence = await gatherEvidence(job, jobVector, runId)
   const ids = evidence.pooled.map((h) => h.chunkId)
+  void task?.stage("evidence", "done", `${ids.length} facts`)
   const requirements = requirementsBlock(evidence)
   // The candidate is the same for every posting, so it goes in the cached context; the evidence is retrieved per posting.
   const candidate = candidateBlock(kb)
@@ -260,8 +263,10 @@ export async function writeApplication(
     return { docs: groundDocs(kb, value, job, new Set(ids)), model }
   }
 
+  void task?.stage("draft", "running", "Writing the letter and resume")
   const first = await draft()
-  const check = await checkClaims(kb, first.docs, runId).catch(() => undefined)
+  void task?.stage("draft", "done", "Written")
+  const check = await checkedClaims(kb, first.docs, runId)
   if (!check) return { ...first, evidence: ids, claimCheck: check }
   const fixed = await fixClaims(kb, first.docs, check, {
     job,
@@ -361,6 +366,23 @@ const checked = ({ unsupported: { length } }: ClaimCheck) =>
     ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
     : "Every claim is supported"
 
+/** The claim check as its own stage. A check that fails leaves the documents unchecked rather than failing them. */
+async function checkedClaims(
+  kb: KnowledgeBase,
+  docs: GeneratedDocs,
+  runId?: string
+) {
+  const task = currentTask()
+  void task?.stage("check", "running", "Checking every claim")
+  const check = await checkClaims(kb, docs, runId).catch(() => undefined)
+  void task?.stage(
+    "check",
+    check ? "done" : "failed",
+    check ? checked(check) : "The claim check could not run"
+  )
+  return check
+}
+
 /** The whole knowledge base, which a resume edit may draw on anywhere. */
 export const resumeCandidate = (kb: KnowledgeBase) =>
   `${candidateBlock(kb)}\n\n${knowledgeBlock(kb)}`
@@ -416,16 +438,7 @@ export async function editResume(
     application.job,
     new Set(kb.chunks.map((c) => c.id))
   )
-  const task = currentTask()
-  void task?.stage("check", "running", "Checking the claims")
-  const claimCheck = await checkClaims(kb, docs, application.runId).catch(
-    () => undefined
-  )
-  void task?.stage(
-    "check",
-    claimCheck ? "done" : "failed",
-    claimCheck ? checked(claimCheck) : "The claim check could not run"
-  )
+  const claimCheck = await checkedClaims(kb, docs, application.runId)
   return { docs, note, claimCheck, model }
 }
 

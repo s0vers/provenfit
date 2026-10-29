@@ -54,37 +54,19 @@ import type { TaskKind } from "@/lib/tasks"
 
 function ClaimCheckCard({
   application,
-  onChecked,
+  run,
+  busy,
+  checking,
 }: {
   application: Application
-  onChecked: (a: Application) => void
+  run: () => void
+  busy: boolean
+  checking: boolean
 }) {
-  const [checking, setChecking] = useState(false)
   const check = application.claimCheck
   const stale = Boolean(
     check && application.editedAt && application.editedAt > check.checkedAt
   )
-
-  async function run() {
-    setChecking(true)
-    try {
-      const response = await fetch(
-        `/api/applications/${application.id}/check`,
-        { method: "POST" }
-      )
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error)
-      onChecked(data)
-    } catch (error) {
-      toast.add({
-        title: "Could not check the claims",
-        description: (error as Error).message,
-        type: "error",
-      })
-    } finally {
-      setChecking(false)
-    }
-  }
 
   return (
     <Card size="sm">
@@ -107,7 +89,7 @@ function ClaimCheckCard({
                 : `Every sentence matches your resume${check.revisedFrom ? `, after fixing ${check.revisedFrom} ${check.revisedFrom === 1 ? "problem" : "problems"} in the first draft` : ""}.`}
         </CardDescription>
         <CardAction>
-          <Button size="xs" variant="outline" onClick={run} disabled={checking}>
+          <Button size="xs" variant="outline" onClick={run} disabled={busy}>
             {checking && <Spinner data-icon="inline-start" />}
             {check ? "Recheck" : "Check"}
           </Button>
@@ -162,46 +144,27 @@ const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
 function AtsCard({
   application,
   profileBuiltAt,
-  onScored,
+  score,
   revise,
   busy,
+  scoring,
   improving,
 }: {
   application: Application
   profileBuiltAt: string
-  onScored: (a: Application) => void
+  score: () => void
   revise: Revise
   busy: boolean
+  scoring: boolean
   improving: boolean
 }) {
-  const [scoring, setScoring] = useState(false)
   const autoScored = useRef(false)
   const ats = application.ats
-
-  async function score() {
-    setScoring(true)
-    try {
-      const response = await fetch(`/api/applications/${application.id}/ats`, {
-        method: "POST",
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error)
-      onScored(data)
-    } catch (error) {
-      toast.add({
-        title: "Could not score the resume",
-        description: (error as Error).message,
-        type: "error",
-      })
-    } finally {
-      setScoring(false)
-    }
-  }
 
   useEffect(() => {
     // A report from before the profile last changed says what the profile lacks, so it scores again. The ref
     // keeps a dev-mode double mount from scoring twice.
-    // A running edit brings its own score, and one taken now would read the resume it replaces.
+    // A running task may change the resume, and a score taken now would read the one it replaces.
     if (busy || (ats && ats.scoredAt >= profileBuiltAt) || autoScored.current)
       return
     autoScored.current = true
@@ -244,12 +207,7 @@ function AtsCard({
               : "Not scored yet."}
         </CardDescription>
         <CardAction>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={score}
-            disabled={scoring || busy}
-          >
+          <Button size="xs" variant="outline" onClick={score} disabled={busy}>
             {scoring && <Spinner data-icon="inline-start" />}
             {ats ? "Rescore" : "Score"}
           </Button>
@@ -571,6 +529,8 @@ function ResumeEditCard({
 const failures: Partial<Record<TaskKind, string>> = {
   revise: "Could not revise the resume",
   undo: "Could not undo the edit",
+  ats: "Could not score the resume",
+  check: "Could not check the claims",
 }
 
 const escapeHtml = (text: string) =>
@@ -705,6 +665,8 @@ export function ApplicationView({
     })
   }
 
+  const score = () => void start("ats", "ats", { method: "POST" })
+  const check = () => void start("check", "check", { method: "POST" })
   const revise: Revise = async (edit) => {
     const started =
       edit === null
@@ -928,7 +890,9 @@ export function ApplicationView({
           <div className="flex min-w-0 flex-col gap-6">
             <ClaimCheckCard
               application={application}
-              onChecked={setApplication}
+              run={check}
+              busy={busy}
+              checking={doing === "check"}
             />
             <Card size="sm">
               <CardHeader>
@@ -958,9 +922,10 @@ export function ApplicationView({
             <AtsCard
               application={application}
               profileBuiltAt={profileBuiltAt}
-              onScored={setApplication}
+              score={score}
               revise={revise}
               busy={busy}
+              scoring={doing === "ats"}
               improving={doing === "revise"}
             />
             <ResumeEditCard
@@ -971,7 +936,9 @@ export function ApplicationView({
             />
             <ClaimCheckCard
               application={application}
-              onChecked={setApplication}
+              run={check}
+              busy={busy}
+              checking={doing === "check"}
             />
           </div>
         </div>

@@ -120,3 +120,109 @@ test("bad input and a missing application are refused", options, async () => {
   assert.equal((await revise({ improve: true }, "no-such-app")).status, 404)
   assert.equal((await undo("no-such-app")).status, 404)
 })
+
+const atsRoute = await import("@/app/api/applications/[id]/ats/route")
+const checkRoute = await import("@/app/api/applications/[id]/check/route")
+const writeRoute = await import("@/app/api/applications/route")
+
+const postTo = (route, path, id) =>
+  route.POST(new Request(url(path), { method: "POST" }), context(id))
+const write = (body) =>
+  writeRoute.POST(new Request("http://localhost/api/applications", json(body)))
+const RUN = "application-tasks-test-run"
+const JOB = { id: "application-tasks-test-job", title: "Engineer" }
+const saveRun = (status) =>
+  store.saveRun({
+    id: RUN,
+    criteria: { query: "test", minScore: 70 },
+    createdAt: new Date().toISOString(),
+    status,
+    sources: [],
+    jobs: [JOB],
+    ranked: [],
+    judged: {},
+    applications: {},
+  })
+
+for (const [kind, route] of [
+  ["ats", atsRoute],
+  ["check", checkRoute],
+]) {
+  test(
+    `${kind} answers 202 with its task, and 409 with a live edit's`,
+    options,
+    async () => {
+      const started = await postTo(route, kind)
+      assert.equal(started.status, 202)
+      const { taskId } = await started.json()
+      await untilSettled(taskId)
+      const task = await taskRow(taskId)
+      assert.equal(task.kind, kind)
+      assert.equal(task.subject, subject)
+      assert.equal(task.status, "failed")
+
+      const edit = await hold()
+      try {
+        const conflict = await postTo(route, kind)
+        assert.equal(conflict.status, 409)
+        assert.deepEqual(await conflict.json(), { taskId: edit.taskId })
+      } finally {
+        await edit.release()
+      }
+      assert.equal((await postTo(route, kind, "no-such-app")).status, 404)
+    }
+  )
+}
+
+test(
+  "writing answers 202 with a task on the posting, and 409 with the live one",
+  options,
+  async () => {
+    await query("delete from tasks where subject = $1", [`posting:${JOB.id}`])
+    await saveRun("done")
+    const started = await write({ runId: RUN, jobId: JOB.id })
+    assert.equal(started.status, 202)
+    const { taskId } = await started.json()
+    await untilSettled(taskId)
+    const task = await taskRow(taskId)
+    assert.equal(task.kind, "write")
+    assert.equal(task.subject, `posting:${JOB.id}`)
+    assert.deepEqual(task.input, { runId: RUN, jobId: JOB.id })
+    assert.equal(task.status, "failed")
+    assert.match(task.error, /resume/)
+
+    let release
+    const holder = await startTask(
+      "write",
+      { subject: `posting:${JOB.id}` },
+      () => new Promise((resolve) => (release = resolve))
+    )
+    const conflict = await write({ runId: RUN, jobId: JOB.id })
+    assert.equal(conflict.status, 409)
+    assert.deepEqual(await conflict.json(), { taskId: holder.taskId })
+    release({})
+    await untilSettled(holder.taskId)
+
+    assert.equal((await write({ runId: RUN, jobId: "nope" })).status, 404)
+    assert.equal((await write({ runId: RUN })).status, 400)
+  }
+)
+
+test(
+  "writing during a running search answers 409 with the search task's id",
+  options,
+  async () => {
+    // The search subject is left alone: search-task.test.mjs holds it from another process.
+    await saveRun("running")
+    try {
+      const refused = await write({ runId: RUN, jobId: JOB.id })
+      assert.equal(refused.status, 409)
+      const body = await refused.json()
+      assert.match(body.error, /still running/)
+      // The live search's id, or null when the run outlived its task.
+      assert.ok(body.taskId === null || typeof body.taskId === "string")
+    } finally {
+      await saveRun("done")
+    }
+  }
+)

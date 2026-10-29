@@ -1,6 +1,7 @@
 import "server-only"
 
 import { improveForAts, scoreResume } from "@/lib/ats"
+import { checkClaims } from "@/lib/claims"
 import type { Application, KnowledgeBase, ResumeEdit } from "@/lib/domain"
 import { currentKnowledgeBase } from "@/lib/knowledge"
 import { editResume } from "@/lib/match"
@@ -125,6 +126,48 @@ export function startUndo(id: string) {
       })
     )
     void task.stage("undo", "done", "Restored")
+    return {}
+  })
+}
+
+/** Scores the resume PDF against the posting's keywords: for an application without a score, or to rescore. */
+export function startAts(id: string) {
+  return startTask("ats", { subject: subjectOf(id) }, async () => {
+    const { application, kb } = await load(id)
+    const ats = await scoreResume(kb, application)
+    // A score belongs to the resume it read; one edited meanwhile gets its own score from that edit.
+    await store.updateApplication(id, (latest) => {
+      if (!same(latest.docs.resume, application.docs.resume))
+        throw new StaleApplication()
+      return { ...latest, ats }
+    })
+    return {}
+  })
+}
+
+/** Runs the claim check again, typically after you edit the letter. */
+export function startCheck(id: string) {
+  return startTask("check", { subject: subjectOf(id) }, async (task) => {
+    const { application, kb } = await load(id)
+    void task.stage("check", "running", "Checking every claim")
+    const claimCheck = await checkClaims(
+      kb,
+      application.docs,
+      application.runId
+    )
+    // A check belongs to the documents it read; an edit made meanwhile runs its own.
+    await store.updateApplication(id, (latest) => {
+      if (!same(latest.docs, application.docs)) throw new StaleApplication()
+      return { ...latest, claimCheck }
+    })
+    const { length } = claimCheck.unsupported
+    void task.stage(
+      "check",
+      "done",
+      length
+        ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
+        : "Every claim is supported"
+    )
     return {}
   })
 }
