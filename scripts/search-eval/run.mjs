@@ -34,9 +34,11 @@ const fixture = FIXTURE ? await import("./fixture.mjs") : null
 const psql = (args) => execFileSync("docker", ["exec", CONTAINER, ...args], { stdio: "pipe" }).toString()
 if (!FIXTURE) execFileSync("docker", ["cp", `${DIR}/snapshot.dump`, `${CONTAINER}:/tmp/search-eval.dump`])
 async function restoreSnapshot() {
-  // Dropping the database kills the pool's connections, so the app's pool is closed and reopens on next use.
+  // Dropping the database kills the pool's connections, so the app's pool is closed and reopens on next use, and
+  // the schema is applied again.
   await globalThis.provenfitPool?.end()
   globalThis.provenfitPool = undefined
+  globalThis.provenfitSchema = undefined
   psql(["dropdb", "-U", "provenfit", "--if-exists", "--force", EVAL_DB])
   psql(["createdb", "-U", "provenfit", EVAL_DB])
   if (FIXTURE) return fixture.loadFixture(query, EMBEDDING_DIMENSIONS)
