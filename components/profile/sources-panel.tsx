@@ -19,9 +19,10 @@ import {
 } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import type { ChangeSummary } from "@/lib/domain"
-import { describeChanges } from "@/lib/format"
 import type { KnowledgeBaseView } from "@/lib/views"
+
+/** An upload task the page follows. */
+export type UploadTask = { id: string; fileName: string }
 
 type Upload = {
   id: string
@@ -61,10 +62,13 @@ const uploads: Upload[] = [
 
 export function SourcesPanel({
   kb,
-  onChanged,
+  running,
+  onStarted,
 }: {
   kb: KnowledgeBaseView | null
-  onChanged: (kb: KnowledgeBaseView | null) => void
+  /** An upload is running; the next one waits for it. */
+  running: boolean
+  onStarted: (upload: UploadTask) => void
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -75,7 +79,8 @@ export function SourcesPanel({
             key={upload.id}
             upload={upload}
             kb={kb}
-            onChanged={onChanged}
+            running={running}
+            onStarted={onStarted}
           />
         ))}
     </div>
@@ -85,36 +90,36 @@ export function SourcesPanel({
 function UploadCard({
   upload,
   kb,
-  onChanged,
+  running,
+  onStarted,
 }: {
   upload: Upload
   kb: KnowledgeBaseView | null
-  onChanged: (kb: KnowledgeBaseView | null) => void
+  running: boolean
+  onStarted: (upload: UploadTask) => void
 }) {
   const [file, setFile] = useState<File | null>(null)
-  const [pending, setPending] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const pending = starting || running
   const current = kb && upload.current?.(kb)
 
+  /** Starts the upload, or follows the one already running: the server answers 409 with its id. */
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!file || pending) return
     const body = new FormData()
     body.append(upload.field, file)
-    setPending(true)
+    setStarting(true)
     try {
       const response = await fetch(upload.endpoint, { method: "POST", body })
-      const data = (await response.json()) as {
-        kb: KnowledgeBaseView | null
-        summary: ChangeSummary
-        error?: string
-      }
-      if (!response.ok) throw new Error(data.error ?? "That upload failed.")
-      onChanged(data.kb)
+      const data = await response.json().catch(() => ({}))
+      if (typeof data.taskId !== "string")
+        throw new Error(data.error ?? "That upload failed.")
       setFile(null)
-      toast.add({
-        title: `${file.name} is in`,
-        description: describeChanges(data.summary),
-        type: "success",
+      onStarted({
+        id: data.taskId,
+        // A 409 is someone else's upload, whose name this card does not know.
+        fileName: response.status === 409 ? "" : file.name,
       })
     } catch (error) {
       toast.add({
@@ -123,7 +128,7 @@ function UploadCard({
         type: "error",
       })
     } finally {
-      setPending(false)
+      setStarting(false)
     }
   }
 
