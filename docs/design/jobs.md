@@ -126,7 +126,7 @@ Every event is `{ seq, type, at, ...payload }`. The generic types are the same f
 
 | `type` | Payload | Meaning |
 | --- | --- | --- |
-| `started` | `{}` | The runner began the task. |
+| `started` | `{ kind }` | The runner began the task. `kind` picks the stage strip in `<TaskProgress>`. |
 | `stage` | `{ stage, status: 'running' \| 'done' \| 'skipped' \| 'failed', detail }` | A named step moved. `stage` depends on the kind: search uses `StageId`, paste uses `read`, `review` and `write`. |
 | `progress` | `{ done, total, unit }` | An optional count inside a stage, such as "3 of 6 reviewed". |
 | `usage` | `{ purpose, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, webSearches, costUsd, latencyMs, ok }` | One model call finished. `traceAttempt` emits it, so the running cost needs no polling (#27). |
@@ -271,7 +271,7 @@ Other endpoints:
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/tasks/:id` | The task row: status, result, error and timestamps. It runs the same stale-heartbeat check. |
-| `GET /api/tasks?live=1` | Live tasks with id, kind, subject, the latest stage and its detail, and start time, for the sidebar indicator. It fails orphans first, so a dead process's task is not listed. Without `live=1` it answers 400. |
+| `GET /api/tasks?live=1` | Live tasks with id, kind, subject, the latest stage and its detail, start time, and `runId` and `applicationId` for the entry's link, for the sidebar indicator. It fails orphans first, so a dead process's task is not listed. Without `live=1` it answers 400. |
 | `POST /api/tasks/:id/cancel` | `202 { status }`. The `cancelled` event follows on the stream. |
 
 A missing task answers 404 on all three task routes and on the stream.
@@ -341,10 +341,10 @@ A running task updates `heartbeat_at` every 15 s. A task whose heartbeat is more
 
 ```ts
 const task = useTask(taskId, { reduce?: (state, event) => state, initial? })
-// task: { status, stage, stages, startedAt, elapsedMs, tokens, costUsd, warnings, error, result, seq, state, cancel() }
+// task: { status, kind, stage, stages, startedAt, endedAt, elapsedMs, tokens, costUsd, warnings, error, result, seq, state, cancel() }
 ```
 
-`state` is what `reduce` built from `initial`. `taskId` may be null, for a page with nothing running yet, and then `status` is `idle`. A 404 sets `status` to `missing` with the error "This task no longer exists." The fold (`foldTask`) and the reconnect loop (`followTask`) are plain functions in `lib/task-state.ts`, so node tests cover them without a DOM; the hook in `hooks/use-task.ts` only wires them to React. The fold skips any event at or before `seq`, so a repeat changes nothing. `elapsedMs` arrives in PR 10.
+`state` is what `reduce` built from `initial`. `taskId` may be null, for a page with nothing running yet, and then `status` is `idle`. A 404 sets `status` to `missing` with the error "This task no longer exists." The fold (`foldTask`) and the reconnect loop (`followTask`) are plain functions in `lib/task-state.ts`, so node tests cover them without a DOM; the hook in `hooks/use-task.ts` only wires them to React. The fold skips any event at or before `seq`, so a repeat changes nothing. `elapsedMs` runs from `startedAt` to `endedAt`, the terminal event's time; while the task runs, the hook ticks it once a second against the clock (`elapsed()` in `lib/task-state.ts`).
 
 - **`useTask`** runs the reconnect loop above. It folds the generic events into `status`, the current `stage` and its detail, `stages` in order, summed `usage` as `tokens` and `costUsd`, `warnings`, `error` and `result`. It hands the kind's own events to `reduce`. Search passes `runReducer`.
 - **`<TaskProgress task={task} />`** renders the same pieces for every kind:
@@ -355,9 +355,11 @@ const task = useTask(taskId, { reduce?: (state, event) => state, initial? })
   - the error, if the task failed
   - Cancel, while the task runs
 
-  The search page keeps its result list beside it. Until PR 10 it also keeps `PipelineProgress` for the stage strip and the source counts, and the current stage line moves from there to `<TaskProgress>`. Paste and the application page use it as is.
-- **The sidebar indicator.** The app shell renders `GET /api/tasks?live=1` on the server. The client polls it every 3 s while the list is non-empty, and on each navigation. Each entry links back to its subject: `/search?run=<runId>`, `/applications/<id>` or `/profile`.
-- **Cost after the fact.** `/api/runs/[id]/trace` gains a sibling, `/api/tasks/[id]/trace`, which groups `llm_calls` by `task_id`.
+  One line while the task runs: the stage's detail, then elapsed time as `m:ss` and the cost in dollars, then Cancel. The full token count is on hover. A failed task's error wraps instead of truncating. The strip shows the stages in `stagePlans` (`lib/task-view.ts`) for the task's `kind`, which the `started` event carries, so no page passes it: search, paste, write and both uploads have one; Improve, Undo, ATS, the claim check and the score show the line alone, since their steps are one or depend on the input. A planned stage still marked running once a later one moved is shown done, as uploads mark only the step they start, and one never reached is shown skipped. Stages outside the plan, such as the writer's inside a paste, show on the line only. A finished task's component disappears; the page shows the result.
+
+  The search page uses it as every other page does. `PipelineProgress` lost its stage strip and keeps only the source counts, below `<TaskProgress>` while the search runs and alone, with "Finished.", once it is done. One stage display, not two.
+- **The sidebar indicator.** The root layout renders `liveTasks()` on the server, inside its own `<Suspense>` after `connection()`, so no page waits on it and a missing database leaves the list empty instead of breaking the shell. The client (`components/live-task-list.tsx`) reads `GET /api/tasks?live=1` again on each navigation, and every 3 s while the list is non-empty. The entries sit at the foot of the sidebar, a spinner and the kind's name each, with the current stage as the tooltip. `taskHref` (`lib/task-view.ts`) picks each link: `search` goes to `/search?run=<runId>`, `application:<id>` to `/applications/<id>`, `knowledge` to `/profile`, and `paste:<hash>` to `/applications`, which follows the newest live paste. A write on `posting:<jobId>` goes to its application once one exists, and to the search run in its input until then.
+- **Cost after the fact.** `/api/runs/[id]/trace` gains a sibling, `/api/tasks/[id]/trace`, which groups `llm_calls` by `task_id` in the same shape (`trace()` in `lib/trace.ts`). It answers 404 for a missing task. The search page keeps the run trace: a run's calls include the applications written from it later, and runs from before tasks have no `task_id`. No page shows a task trace yet; the running cost in `<TaskProgress>` covers a task while it runs.
 
 ## Implementation PRs
 
