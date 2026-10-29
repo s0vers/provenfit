@@ -26,8 +26,8 @@ search: boards + model web search ─► filter ─► embed (cached) ─► dro
 | Pasted posting to fields       | fast, low       |
 | ATS keywords from a posting    | fast, low       |
 | Fit review                     | smart, low      |
-| Writing, revision, claim check | fast, high      |
-| Resume edits you ask for       | fast, high      |
+| Writing, revision, claim check | mid, low        |
+| Resume edits you ask for       | mid, low        |
 | Web search                     | fast, high      |
 | Chat                           | smart, low      |
 

@@ -196,7 +196,7 @@ const write = inProcess
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ runId: RUN_ID, jobId }),
       })
-      return { ok: response.ok, body: await response.json() }
+      return { ok: response.ok, status: response.status, body: await response.json() }
     }
 const rows = []
 let errors = 0
@@ -231,7 +231,7 @@ for (const jobId of POSTINGS) {
   )
   if (!response.ok || !body.applicationId) {
     errors++
-    rows.push({ jobId, error: body.error ?? "failed", cost, seconds, latencyMs })
+    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, seconds, latencyMs })
     continue
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows

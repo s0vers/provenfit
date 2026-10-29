@@ -43,7 +43,7 @@ export const routes: Record<Purpose, Route> = {
   "support-ats-keywords": { tier: "mid", effort: "low" },
   rerank: { tier: "fast", effort: "low" },
   judge: { tier: "smart", effort: "low" },
-  // Writer eval, 2 trials of 4 applications: p90 48 s on mid at low effort against 139 s on fast at high, same flag rate.
+  // Writer eval, 2 trials of 4 applications: p90 48 s on mid at low against 139 s on fast at high, flag rate within noise (2/61 vs 3/98).
   write: { tier: "mid", effort: "low" },
   revise: { tier: "mid", effort: "low" },
   "edit-resume": { tier: "mid", effort: "low" },
