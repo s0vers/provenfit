@@ -1,0 +1,244 @@
+import "server-only"
+
+import { boardFor } from "@/lib/jobs/boards"
+import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
+import { HEADERS, TIMEOUT_MS } from "@/lib/jobs/liveness"
+import {
+  isComplete,
+  MIN_DESCRIPTION,
+  postingText,
+  type PostingFields,
+} from "@/lib/jobs/posting-fields"
+import {
+  PrivateAddressError,
+  publicFetch,
+  type PublicResponse,
+} from "@/lib/jobs/public-fetch"
+import { pageRenderer } from "@/lib/jobs/render"
+import { pageText } from "@/lib/text"
+
+const PAGE_LIMIT = 30_000
+const BODY_LIMIT = 2_000_000
+const MAX_HOPS = 4
+
+/**
+ * What a rung read. posting is set when a board API or the page's JSON-LD stated the fields; text is what the
+ * extraction model reads when they are not all there.
+ */
+export type LinkRead = {
+  rung: string
+  posting: PostingFields | null
+  text: string
+}
+
+export type Attempt = { rung: string; reason: string }
+
+export const unreadableMessage = (attempts: Attempt[]) =>
+  [
+    "Provenfit could not read that posting.",
+    ...attempts.map((a) => `${a.rung}: ${a.reason}.`),
+    "Paste the posting's text instead.",
+  ].join("\n")
+
+/** Every rung failed. The message names each rung that was tried and why it failed. */
+export class UnreadableLink extends Error {
+  attempts: Attempt[]
+  constructor(attempts: Attempt[]) {
+    super(unreadableMessage(attempts))
+    this.attempts = attempts
+  }
+}
+
+/** AWS WAF and Cloudflare name the challenge they served, which a script cannot pass, in these headers. */
+const challenged = (response: PublicResponse) =>
+  Boolean(
+    response.headers.get("x-amzn-waf-action") ??
+    response.headers.get("cf-mitigated")
+  )
+
+class HttpStatus extends Error {
+  constructor(response: PublicResponse) {
+    const { status } = response
+    super(
+      challenged(response)
+        ? `HTTP ${status}, the site asks scripts to solve a captcha`
+        : status === 404 || status === 410
+          ? `HTTP ${status}, nothing at that link`
+          : [401, 403, 429, 999].includes(status)
+            ? `HTTP ${status}, the site turns scripts away`
+            : `HTTP ${status}`
+    )
+  }
+}
+
+/** A short reason for a failed request, in words a candidate can act on. */
+function reason(error: unknown) {
+  if (error instanceof HttpStatus) return error.message
+  const e = error as {
+    name?: string
+    code?: string
+    cause?: { code?: string }
+    message?: string
+  }
+  if (e?.name === "TimeoutError" || e?.name === "AbortError")
+    return `no answer within ${TIMEOUT_MS / 1000} seconds`
+  const code = e?.cause?.code ?? e?.code
+  if (code === "ENOTFOUND") return "no site at that address"
+  if (code) return `could not connect (${code})`
+  return e?.message || "could not connect"
+}
+
+/** Reads at most BODY_LIMIT bytes, decoded with the charset the page declares, so a windows-1252 page is not garbled. */
+async function readBody(response: PublicResponse) {
+  const reader = response.body?.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  while (reader && size < BODY_LIMIT) {
+    const { value, done } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    size += value.length
+  }
+  await reader?.cancel().catch(() => undefined)
+  const bytes = Buffer.concat(chunks).subarray(0, BODY_LIMIT)
+  const head = bytes.subarray(0, 2048).toString("latin1")
+  const charset =
+    response.headers
+      .get("content-type")
+      ?.match(/charset=["']?([\w-]+)/i)?.[1] ??
+    head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ??
+    "utf-8"
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
+  }
+}
+
+const request = (url: URL, accept: string) =>
+  publicFetch(url, {
+    headers: { ...HEADERS, Accept: accept },
+    redirect: "manual",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+
+async function json<T>(url: string): Promise<T> {
+  const response = await request(new URL(url), "application/json")
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new HttpStatus(response)
+  }
+  return (await response.json()) as T
+}
+
+type Page = { url: URL; html: string } | { reason: string }
+
+/** Redirects are followed by hand so every hop is checked, not only the link you pasted. */
+async function fetchPage(url: URL): Promise<Page> {
+  let current = url
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    let response: PublicResponse
+    try {
+      response = await request(current, HEADERS.Accept)
+    } catch (error) {
+      if (error instanceof PrivateAddressError) throw error
+      return { reason: reason(error) }
+    }
+    const location =
+      response.status >= 300 && response.status < 400
+        ? response.headers.get("location")
+        : null
+    if (location) {
+      await response.body?.cancel().catch(() => undefined)
+      current = new URL(location, current)
+      continue
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      return { reason: reason(new HttpStatus(response)) }
+    }
+    return { url: current, html: await readBody(response) }
+  }
+  return { reason: `it redirected more than ${MAX_HOPS} times` }
+}
+
+/** JSON-LD that states the whole posting, else the page's text when there is enough of it to be a posting. */
+function readHtml(
+  html: string,
+  rungs: { jsonLd: string; text: string }
+): LinkRead | null {
+  const posting = jobPostingFromJsonLd(html)
+  if (posting && isComplete(posting))
+    return { rung: rungs.jsonLd, posting, text: postingText(posting) }
+  const text = pageText(html, PAGE_LIMIT)
+  return text.length >= MIN_DESCRIPTION
+    ? { rung: rungs.text, posting: null, text }
+    : null
+}
+
+const thin = (html: string) =>
+  `it loaded, but showed ${pageText(html, PAGE_LIMIT).length} characters of text and no posting data`
+
+/**
+ * Reads a posting link, cheapest rung first: the board's public API, then the page's JSON-LD or text, then a
+ * rendered page when a renderer is set up. Throws UnreadableLink, naming each rung's failure, when none reads it.
+ */
+export async function readLink(url: string): Promise<LinkRead> {
+  if (!/^https?:\/\//i.test(url))
+    throw new Error("Paste a link that starts with http:// or https://.")
+  const attempts: Attempt[] = []
+  let loading: Promise<Page> | undefined
+  const page = () => (loading ??= fetchPage(new URL(url)))
+
+  const found = boardFor(url)
+  if (found) {
+    const rung = `${found.board.name} API`
+    try {
+      const posting = await found.board.read(found.match, {
+        json,
+        page: async () => {
+          const loaded = await page()
+          return "html" in loaded ? loaded.html : null
+        },
+      })
+      if (posting.description.length >= MIN_DESCRIPTION)
+        return { rung, posting, text: postingText(posting) }
+      attempts.push({
+        rung,
+        reason: `it returned only ${posting.description.length} characters of description`,
+      })
+    } catch (error) {
+      if (error instanceof PrivateAddressError) throw error
+      attempts.push({ rung, reason: reason(error) })
+    }
+  }
+
+  const loaded = await page()
+  if ("reason" in loaded) {
+    attempts.push({ rung: "Page", reason: loaded.reason })
+    throw new UnreadableLink(attempts)
+  }
+  const fromPage = readHtml(loaded.html, {
+    jsonLd: "JSON-LD",
+    text: "Page text",
+  })
+  if (fromPage) return fromPage
+  attempts.push({ rung: "Page", reason: thin(loaded.html) })
+
+  // Only a page that loaded is rendered: a site that refused the fetch refuses a browser too.
+  const render = pageRenderer()
+  if (render) {
+    try {
+      const html = await render(loaded.url)
+      const rendered = readHtml(html, {
+        jsonLd: "Rendered JSON-LD",
+        text: "Rendered page text",
+      })
+      if (rendered) return rendered
+      attempts.push({ rung: "Rendered page", reason: thin(html) })
+    } catch (error) {
+      attempts.push({ rung: "Rendered page", reason: reason(error) })
+    }
+  }
+  throw new UnreadableLink(attempts)
+}

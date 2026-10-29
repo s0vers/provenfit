@@ -1,0 +1,19 @@
+{
+  "jobPostingInfo": {
+    "title": "Senior Linux Systems Engineer - EDA Infrastructure",
+    "jobDescription": "<p>We are seeking a Linux Systems Engineer to join our Infrastructure Engineering team, dedicated to supporting high-performance EDA compute farms. You will be responsible for designing, deploying, and maintaining enterprise-grade Linux environments across RPM-based distributions, optimized for the high-throughput requirements of EDA workloads. You will drive automation initiatives, and build robust tooling to support a highly available and scalable infrastructure.</p><br /><p><b>What you&#39;ll be doing:</b></p><ul><li>Linux Infrastructure Engineering: Maintain, tune, and secure mission-critical Linux operating systems across production and non-production environments.</li><li>End-to-End Automation: Lead infrastructure configuration management and continuous deployment workflows using Infrastructure as Code, e.g. Ansible and Terraform.</li><li>Tooling Development: Write high-quality, ma",
+    "location": "US, CA, Remote",
+    "additionalLocations": [
+      "US, MA, Westford",
+      "US, TX, Austin",
+      "US, WA, Remote",
+      "US, Remote",
+      "US, NC, Durham"
+    ],
+    "startDate": "2026-10-29"
+  },
+  "hiringOrganization": {
+    "name": "2100 NVIDIA USA",
+    "url": ""
+  }
+}
