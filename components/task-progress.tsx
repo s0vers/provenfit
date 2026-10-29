@@ -11,11 +11,12 @@ import { cn } from "@/lib/utils"
 export function TaskProgress({ task }: { task: Task<unknown> }) {
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
-  if (task.status === "idle") return null
+  // A finished task's result is the owning page's to show.
+  if (task.status === "idle" || task.status === "done") return null
   const running = task.status === "running"
   const line = running
     ? task.stage?.detail || task.stage?.stage || "Starting"
-    : (task.error ?? (task.status === "done" ? "Finished." : "Cancelled."))
+    : (task.error ?? "Cancelled.")
 
   async function cancel() {
     setCancelling(true)
