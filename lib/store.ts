@@ -24,6 +24,7 @@ import { fromVector, query, toVector } from "@/lib/db"
 import { EMBEDDING_MODEL } from "@/lib/embedding-config"
 import type { JobRequirements } from "@/lib/requirements"
 import { tokenize } from "@/lib/rag/lexical"
+import { currentTask } from "@/lib/tasks/context"
 
 /** Reciprocal rank fusion constant from Cormack et al.; damps the dominance of any single top rank. */
 const RRF_K = 60
@@ -490,12 +491,25 @@ export const store = {
   run: async (id: string) =>
     (await query<{ doc: Run }>("select doc from runs where id = $1", [id]))[0]
       ?.doc ?? null,
+  /**
+   * A run saved inside a task belongs to it. Once that task has ended, its late saves are refused, so work that
+   * ignored a cancel cannot undo the status the task's end gave the run.
+   */
   saveRun: (run: Run) =>
     query(
-      `insert into runs (id, created_at, status, doc) values ($1, $2, $3, $4)
-       on conflict (id) do update set status = $3, doc = $4`,
-      [run.id, run.createdAt, run.status, run]
+      `insert into runs (id, created_at, status, doc, task_id) values ($1, $2, $3, $4, $5)
+       on conflict (id) do update set status = $3, doc = $4
+       where $5::text is null or runs.task_id is distinct from $5
+         or exists (select 1 from tasks where id = $5 and status = 'running')`,
+      [run.id, run.createdAt, run.status, run, currentTask()?.id ?? null]
     ),
+  /** The run a search task saved, once it has saved one. */
+  runOfTask: async (taskId: string) =>
+    (
+      await query<{ doc: Run }>("select doc from runs where task_id = $1", [
+        taskId,
+      ])
+    )[0]?.doc ?? null,
   runs: async () =>
     (
       await query<{ doc: Run }>(

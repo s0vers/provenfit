@@ -120,6 +120,14 @@ function end(id: string, ending: Ending, onlyIfStale = false) {
        select $1, coalesce(max(seq), 0) + 1, $2, $3 from task_events where task_id = $1`,
       [id, ending.status, JSON.stringify(ending.payload)]
     )
+    // Linked records follow: a search's run is still marked running when its task fails, is cancelled, or loses
+    // its process. A run the work already finished keeps its own status.
+    if (ending.status !== "done")
+      await client.query(
+        `update runs set status = $2, doc = doc || jsonb_strip_nulls(jsonb_build_object('status', $2::text, 'error', $3::text))
+         where task_id = $1 and status = 'running'`,
+        [id, ending.status, ending.error ?? null]
+      )
     return true
   })
 }
@@ -370,6 +378,30 @@ export async function readTask(id: string): Promise<TaskRow | undefined> {
   if (!row) return undefined
   const { stale, ...task } = row
   return task
+}
+
+/** The running task on a subject, after applying the orphan rule to it. Undefined when the subject is free. */
+export async function liveTask(subject: string) {
+  const [live] = await query<{ id: string; input: unknown }>(
+    "select id, input from tasks where subject = $1 and status = 'running'",
+    [subject]
+  )
+  const task = live && (await readTask(live.id))
+  return task?.status === "running" ? { ...task, input: live.input } : undefined
+}
+
+/**
+ * Runs from before tasks have no task_id, so no orphan check reaches them. One still marked running was cut off
+ * by a restart. Searches outside the app, such as the search eval, save their run again when they go on.
+ */
+export async function repairLegacyRuns() {
+  const repaired = await query<{ id: string }>(
+    `update runs set status = 'failed', doc = doc || jsonb_build_object('status', 'failed', 'error', $1::text)
+     where task_id is null and status = 'running'
+     returning id`,
+    [RESTARTED]
+  )
+  return repaired.length
 }
 
 /** Task rows stay; the events of tasks that finished over 30 days ago go. */
