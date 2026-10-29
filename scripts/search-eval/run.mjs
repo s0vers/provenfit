@@ -101,7 +101,6 @@ const criteria = {
   location: "",
   remoteOnly: false,
   minScore: 70,
-  maxGenerated: 0,
   sources: SOURCES,
   includeSeen: !backToBack,
   onlyEligible: true,

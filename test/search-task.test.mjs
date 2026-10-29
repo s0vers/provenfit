@@ -53,7 +53,6 @@ const criteria = {
   includeSeen: false,
   onlyEligible: true,
   minScore: 70,
-  maxGenerated: 0,
   sources: ["remoteok"],
 }
 

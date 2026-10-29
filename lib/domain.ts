@@ -184,7 +184,6 @@ export const SearchCriteriaSchema = z.object({
   location: z.string().trim().max(80),
   remoteOnly: z.boolean(),
   minScore: z.number().int().min(0).max(100),
-  maxGenerated: z.number().int().min(0).max(5),
   sources: z.array(z.enum(sourceIds)).min(1),
   includeSeen: z.boolean().default(false),
   /** Hide postings that cannot hire where the candidate lives. */
@@ -586,14 +585,7 @@ export type Run = {
   applications: Record<string, string>
 }
 
-export const stageIds = [
-  "fetch",
-  "embed",
-  "rank",
-  "rerank",
-  "judge",
-  "generate",
-] as const
+export const stageIds = ["fetch", "embed", "rank", "rerank", "judge"] as const
 export type StageId = (typeof stageIds)[number]
 
 export type PipelineEvent =
@@ -613,7 +605,6 @@ export type PipelineEvent =
   | { type: "judging"; jobId: string }
   | { type: "judged"; jobId: string; judgement: Judgement }
   | { type: "judge-failed"; jobId: string; message: string }
-  | { type: "application"; jobId: string; applicationId: string }
   | { type: "done"; runId: string }
   | { type: "error"; message: string }
 

@@ -140,7 +140,6 @@ try {
     location: "United States",
     remoteOnly: true,
     minScore: 60,
-    maxGenerated: 1,
     sources: ["remotive", "himalayas", "jobicy", "remoteok", "arbeitnow"],
     includeSeen: false,
   }
@@ -194,7 +193,7 @@ try {
   // The top of the list counts as shown (FUNNEL.shown in lib/funnel.ts); the rest may come back.
   const shownFirst = (reranked ?? ranked).jobs.slice(0, 25)
   for (const job of shownFirst) assert.ok(rememberedKeys.has(memoryKey(job)), `"${job.title}" is remembered after being shown`)
-  const second = await search({ ...criteria, maxGenerated: 0 })
+  const second = await search(criteria)
   const again = second.of("ranked")[0]?.jobs ?? []
   const shownBefore = new Set(shownFirst.map(memoryKey))
   for (const job of again) assert.ok(!shownBefore.has(memoryKey(job)), `"${job.title}" was shown in the first search and must not come back`)
@@ -206,8 +205,10 @@ try {
   assert.ok(fromCache > 0, `second search reused cached embeddings: ${cacheLine}`)
   pass("embedding cache", cacheLine)
 
-  let applicationId = first.of("application")[0]?.applicationId
-  if (!applicationId) {
+  // A search writes no application; the user asks for one, as here.
+  assert.equal(first.of("application").length, 0, "the search wrote no application on its own")
+  let applicationId
+  {
     const best = judged.sort((a, b) => b.judgement.score - a.judgement.score)[0]
     const made = await (
       await fetch(`${base}/api/applications`, {

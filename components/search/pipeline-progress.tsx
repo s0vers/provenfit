@@ -16,7 +16,6 @@ const stageLabels: Record<StageId, string> = {
   rank: "Rank",
   rerank: "Rerank",
   judge: "Review",
-  generate: "Write",
 }
 
 /** Run status in one strip: it is status, not content, so it should cost one line, not a card. */

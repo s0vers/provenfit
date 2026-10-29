@@ -15,7 +15,6 @@ import {
   type SearchCriteria,
   type Warnings,
 } from "@/lib/domain"
-import type { WriteFailed } from "@/lib/run-state"
 import { embed } from "@/lib/embeddings"
 import {
   eligibility,
@@ -40,8 +39,8 @@ import { requirementsFor } from "@/lib/requirements"
 import { currentTask, fallible, startTask } from "@/lib/tasks"
 import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
-/** Everything a run streams: the shared pipeline events plus the write failure only the run page acts on. */
-export type RunEvent = PipelineEvent | WriteFailed
+/** Everything a run streams. A search never writes applications; the user asks for each one. */
+export type RunEvent = PipelineEvent
 const JUDGE_CONCURRENCY = 4
 
 /**
@@ -221,13 +220,7 @@ export async function* runSearch(
     }
 
     if (!jobs.length) {
-      for (const stage of [
-        "embed",
-        "rank",
-        "rerank",
-        "judge",
-        "generate",
-      ] as const) {
+      for (const stage of ["embed", "rank", "rerank", "judge"] as const) {
         yield {
           type: "stage",
           stage,
@@ -385,7 +378,6 @@ export async function* runSearch(
     // Marked only now, once the rerank has set which postings sit at the top of the list.
     await store.markShown(run, shownJobs(run))
     yield* reviewShortlist(kb, run, byId, caps.review)
-    yield* writeApplications(kb, run, byId)
 
     run.status = "done"
     await store.saveRun(run)
@@ -600,63 +592,6 @@ async function* reviewShortlist(
     stage: "judge",
     status: "done",
     detail: `${shortlist.length - failures} reviewed${stored.size ? `, ${stored.size} reviewed before` : ""}${failures ? `, ${failures} failed` : ""}`,
-  }
-}
-
-async function* writeApplications(
-  kb: KnowledgeBase,
-  run: Run,
-  byId: Candidates
-): AsyncGenerator<RunEvent> {
-  const { minScore, maxGenerated } = run.criteria
-  const matches = Object.entries(run.judged)
-    .filter(([, j]) => j.score >= minScore)
-    .sort((a, b) => b[1].score - a[1].score)
-    .slice(0, maxGenerated)
-  if (!matches.length) {
-    yield {
-      type: "stage",
-      stage: "generate",
-      status: "skipped",
-      detail: maxGenerated
-        ? `No posting reached ${minScore}`
-        : "Automatic writing is off",
-    }
-    return
-  }
-  yield {
-    type: "stage",
-    stage: "generate",
-    status: "running",
-    detail: `Writing ${matches.length} tailored ${matches.length === 1 ? "application" : "applications"}`,
-  }
-  for (const [jobId, judgement] of matches) {
-    const { job, vector } = byId.get(jobId)!
-    try {
-      const applicationId = await createApplication(
-        run.id,
-        job,
-        vector,
-        judgement.score,
-        kb
-      )
-      run.applications[jobId] = applicationId
-      await store.saveRun(run)
-      yield { type: "application", jobId, applicationId }
-    } catch (error) {
-      yield {
-        type: "write-failed",
-        jobId,
-        message: `Writing failed: ${errorMessage(error)}`,
-      }
-    }
-  }
-  const written = Object.keys(run.applications).length
-  yield {
-    type: "stage",
-    stage: "generate",
-    status: "done",
-    detail: `${written} ${written === 1 ? "application" : "applications"} ready`,
   }
 }
 
