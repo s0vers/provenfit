@@ -21,9 +21,6 @@ const stageLabels: Record<StageId, string> = {
 
 /** Run status in one strip: it is status, not content, so it should cost one line, not a card. */
 export function PipelineProgress({ state }: { state: RunState }) {
-  const current = stageIds
-    .map((id) => state.stages[id])
-    .findLast((s) => s.status !== "pending")
   const okSources = state.sources.filter((s) => !s.error)
   const failedSources = state.sources.filter((s) => s.error)
 
@@ -85,11 +82,9 @@ export function PipelineProgress({ state }: { state: RunState }) {
         })}
       </ol>
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        <span className="text-foreground">
-          {state.status === "running"
-            ? (current?.detail ?? "Starting")
-            : "Finished."}
-        </span>
+        {state.status !== "running" && (
+          <span className="text-foreground">Finished.</span>
+        )}
         {okSources.length > 0 && (
           <span>
             {okSources

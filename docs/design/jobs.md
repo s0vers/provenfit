@@ -136,7 +136,7 @@ Every event is `{ seq, type, at, ...payload }`. The generic types are the same f
 | `failed` | `{ message, step }` | Terminal. `step` names the stage or model purpose that failed. |
 | `cancelled` | `{ by: 'user' \| 'deadline' }` | Terminal. |
 
-The search's own events keep their current shape and are stored under their own `type`. These are the existing `PipelineEvent` members: `sources`, `memory`, `eligibility`, `closed`, `ranked`, `reranked`, `judging`, `judged`, `judge-failed`, `application` and `write-failed`. The existing `runReducer` consumes them unchanged. `run`, which carries the `runId`, becomes the search task's first event of its own. The old `done` and `error` become the generic terminal events.
+The search's own events keep their current shape and are stored under their own `type`. These are the existing `PipelineEvent` members: `sources`, `memory`, `eligibility`, `closed`, `ranked`, `reranked`, `judging`, `judged`, `judge-failed`, `application` and `write-failed`. The existing `runReducer` consumes them unchanged. `run`, which carries the `runId` and the `criteria`, becomes the search task's first event of its own, so a page that replays the task knows the threshold without the run document. The search's `stage` events go through `task.stage`, so the fold keeps them in `stages`, and `runFromTask` (`lib/run-state.ts`) lays those over what `runReducer` built. The old `done` and `error` become the generic terminal events.
 
 Exactly one terminal event ends every task.
 
@@ -276,14 +276,14 @@ Other endpoints:
 
 A missing task answers 404 on all three task routes and on the stream.
 
-**Pages.** A server-rendered page reads the live task for its subject, so the first paint already shows it running: `/search` reads `search`, and `/applications/[id]` reads `application:<id>`. The page passes the task id to the client, which follows from `after=0`. Replaying a whole search is about 60 small rows, and `runReducer` rebuilds the exact live state from them instead of guessing it from the run document. `stateFromRun` then serves only finished runs. The `router.refresh()` freeze noted at `search-workspace.tsx:101` goes away, because a refresh no longer owns the stream.
+**Pages.** A server-rendered page reads the live task for its subject, so the first paint already shows it running: `/search` reads `search`, and `/applications/[id]` reads `application:<id>`. `liveTask(subject)` in `lib/tasks` applies the orphan rule first, so a dead process's task is failed, with its run, before the page reads anything else. The page passes the task id to the client, which follows from `after=0`. `/search` follows the live search unless `?run=` names a different run. Replaying a whole search is about 30 to 60 small rows, and `runReducer` rebuilds the exact live state from them instead of guessing it from the run document. `stateFromRun` then serves only finished runs. The `router.refresh()` freeze noted at `search-workspace.tsx:101` is gone, because a refresh no longer owns the stream. A refresh during a search can remount the workspace, and the new one follows the task again from the start. Verdicts and written applications the page adds itself are kept as actions folded over the run's state. The "Application written" toast is gone: a replay would raise it again for every application already written.
 
 ## Each operation as a task
 
 | Operation | `kind` | `subject` | What the task does | `result` |
 | --- | --- | --- | --- | --- |
 | Search run | `search` | `search` | Iterates `runSearch(criteria, trigger)`, appends each yielded event, and saves the run with `task_id`. | `{ runId }` |
-| Daily search | `search` | `search` | The same, started by the scheduler through `startTask`. The scheduler waits for the terminal status, then notifies as it does now. | `{ runId }` |
+| Daily search | `search` | `search` | The same, started by the scheduler through `startTask`. The scheduler waits for the terminal status, then notifies as it does now. When a search is already live, it skips its turn. | `{ runId }` |
 | Paste a job | `paste` | `paste:<hash>` | Runs `tailorPastedJob(input)`. The request reads the file bytes and passes them in the closure; they are not stored. | `{ applicationId }` |
 | Write application | `write` | `posting:<jobId>` | Runs `createApplication`, with a stage each for evidence, write, claim check and ATS score. | `{ applicationId }` |
 | Improve / revise | `revise` | `application:<id>` | Runs `improveForAts` or `editResume`, with a stage per round and per PDF fit rung (`lib/pdf/fit.ts:113`). "Nothing to change" ends `done` with `{ changed: false, note }`. | `{ changed, note }` |
@@ -327,7 +327,7 @@ A running task updates `heartbeat_at` every 15 s. A task whose heartbeat is more
 - **At startup**, `register()` in `instrumentation.ts` fails every `running` task with a stale heartbeat, using the reason "Provenfit restarted during this run". It runs again once, 60 s later. A task the dying process last heartbeated less than 45 s before the restart becomes stale by then. Both checks run before the daily scheduler's first check, which comes at 60 s.
 - **On read**, `GET /api/tasks/:id` and the events stream apply the same rule to the task they serve. An open page sees the failure within 45 s even without a restart, for example after a wedged event loop. No background interval sweeps the table. A periodic sweep waits for #49, when tasks move to a separate worker.
 - **Each failure** writes the `failed` event and the row update in one transaction, so an open page sees it through the normal stream.
-- **Linked records follow.** A failed `search` task sets its run to `failed` with the same error. A one-time step in the same PR repairs the legacy `runs` rows still marked `running` that have no task: they are marked failed with "Provenfit restarted during this run".
+- **Linked records follow.** A failed `search` task sets its run to `failed` with the same error, and a cancelled one sets it to `cancelled`. The task's end does it in the same transaction, for any run whose `task_id` is the task and whose status is still `running`. A run saved inside a task records that task's id. Once the task has ended, `saveRun` refuses that task's late saves, so work that ignored a cancel cannot set the run back to `running`; a save from outside the task, such as writing an application later, still lands. The repair of legacy `runs` rows still marked `running` with no task runs at startup next to the orphan check: they are marked failed with "Provenfit restarted during this run". It is idempotent. The search eval runs `runSearch` outside a task, and its next save puts its own status back.
 
 ## `<TaskProgress>` and `useTask` (#27)
 
@@ -347,7 +347,7 @@ const task = useTask(taskId, { reduce?: (state, event) => state, initial? })
   - the error, if the task failed
   - Cancel, while the task runs
 
-  The search page keeps its result list beside it. Paste and the application page use it as is.
+  The search page keeps its result list beside it. Until PR 10 it also keeps `PipelineProgress` for the stage strip and the source counts, and the current stage line moves from there to `<TaskProgress>`. Paste and the application page use it as is.
 - **The sidebar indicator.** The app shell renders `GET /api/tasks?live=1` on the server. The client polls it every 3 s while the list is non-empty, and on each navigation. Each entry links back to its subject: `/search?run=<runId>`, `/applications/<id>` or `/profile`.
 - **Cost after the fact.** `/api/runs/[id]/trace` gains a sibling, `/api/tasks/[id]/trace`, which groups `llm_calls` by `task_id`.
 

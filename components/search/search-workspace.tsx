@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { DailySearchCard } from "@/components/search/daily-search-card"
@@ -9,23 +9,27 @@ import { MatchSheet } from "@/components/search/match-sheet"
 import { PipelineProgress } from "@/components/search/pipeline-progress"
 import { RunTrace } from "@/components/search/run-trace"
 import { SearchBar, type RecentRun } from "@/components/search/search-bar"
+import { TaskProgress } from "@/components/task-progress"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { toast } from "@/components/ui/toast"
+import { useTask } from "@/hooks/use-task"
 import type { DailySearchView } from "@/lib/daily-search"
 import {
   sourceIds,
   type JobMark,
   type JobVerdict,
-  type PipelineEvent,
   type Run,
   type SearchCriteria,
 } from "@/lib/domain"
-import { readNdjson } from "@/lib/ndjson"
 import {
   idleState,
   orderedJobs,
+  runFromTask,
   runReducer,
+  searchReducer,
   stateFromRun,
+  writtenSince,
+  type RunAction,
 } from "@/lib/run-state"
 import type { KnowledgeBaseView } from "@/lib/views"
 
@@ -33,6 +37,7 @@ export function SearchWorkspace({
   kb,
   initialRun,
   initialVerdicts,
+  live,
   recentRuns,
   remembered: initialRemembered,
   autoQuery,
@@ -44,6 +49,8 @@ export function SearchWorkspace({
   daily: DailySearchView | null
   initialRun: Run | null
   initialVerdicts: Record<string, JobMark>
+  /** The search running now, which this page follows from its first event. */
+  live: { id: string; criteria: SearchCriteria } | null
   recentRuns: RecentRun[]
   remembered: number
   /** A search started on the Overview, possibly with no focus: it runs as soon as the page opens. */
@@ -53,8 +60,26 @@ export function SearchWorkspace({
   /** Whether the configured model provider can search the web. */
   webSearch: boolean
 }) {
-  const [state, dispatch] = useReducer(runReducer, initialRun, (run) =>
-    run ? stateFromRun(run, initialVerdicts) : idleState
+  const [taskId, setTaskId] = useState(live?.id ?? null)
+  const task = useTask(taskId, { reduce: searchReducer, initial: idleState })
+  const [startError, setStartError] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  // Events stored before this moment are a replay, already seen or written while the page was away.
+  const [followedSince, setFollowedSince] = useState(() => Date.now())
+  // What this page changed itself, such as a verdict or a written application, on top of the run.
+  const [local, setLocal] = useState<RunAction[]>([])
+  const dispatch = (action: RunAction) => setLocal((all) => [...all, action])
+  const finished = useMemo(
+    () => (initialRun ? stateFromRun(initialRun, initialVerdicts) : idleState),
+    [initialRun, initialVerdicts]
+  )
+  const state = local.reduce(
+    runReducer,
+    taskId
+      ? runFromTask(task)
+      : startError
+        ? { ...idleState, status: "error", error: startError }
+        : finished
   )
   const [remembered, setRemembered] = useState(initialRemembered)
   const [openJobId, setOpenJobId] = useState<string | null>(null)
@@ -65,15 +90,23 @@ export function SearchWorkspace({
   const jobs = orderedJobs(state)
   const openJob = jobs.find((j) => j.id === openJobId) ?? null
   const started = useRef(false)
+  const toasted = useRef(new Set<string>())
+  const written = writtenSince(state, followedSince).join()
+  useEffect(() => {
+    for (const jobId of written ? written.split(",") : []) {
+      if (toasted.current.has(jobId)) continue
+      toasted.current.add(jobId)
+      toast.add({ title: "Application written", type: "success" })
+    }
+  }, [written])
   const router = useRouter()
   const [dailyOn, setDailyOn] = useState(daily?.enabled ?? false)
 
-  const unmount = useRef<AbortController | null>(null)
+  const liveRunId = taskId ? task.state.runId : null
   useEffect(() => {
-    const controller = new AbortController()
-    unmount.current = controller
-    return () => controller.abort()
-  }, [])
+    if (liveRunId)
+      window.history.replaceState(null, "", `/search?run=${liveRunId}`)
+  }, [liveRunId])
 
   async function saveDaily(enabled: boolean, criteria: SearchCriteria) {
     const previous = dailyOn
@@ -98,16 +131,16 @@ export function SearchWorkspace({
         description: enabled ? criteria.query || undefined : undefined,
         type: "success",
       })
-    // A refresh remounts the workspace and freezes a live run; the next idle refresh picks the change up.
-    if (state.status !== "running") router.refresh()
+    router.refresh()
   }
 
-  const defaults: SearchCriteria = initialRun
+  const shown = live?.criteria ?? initialRun?.criteria
+  const defaults: SearchCriteria = shown
     ? {
-        ...initialRun.criteria,
+        ...shown,
         // Showing seen jobs is for one search; carried over, every later search brings the same jobs back.
         includeSeen: false,
-        onlyEligible: initialRun.criteria.onlyEligible ?? true,
+        onlyEligible: shown.onlyEligible ?? true,
       }
     : daily?.criteria && autoQuery === undefined
       ? daily.criteria
@@ -153,42 +186,35 @@ export function SearchWorkspace({
     }
   }
 
+  /** Starts a search, or follows the one already running: the server answers 409 with its id. */
   async function start(criteria: SearchCriteria) {
-    dispatch({ type: "start", criteria })
+    setStarting(true)
     try {
       const response = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(criteria),
-        signal: unmount.current?.signal,
       })
-      if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}))
+      const data = await response.json().catch(() => ({}))
+      if (typeof data.taskId !== "string")
         throw new Error(
           data.error ?? `Search failed with HTTP ${response.status}`
         )
-      }
-      await readNdjson(
-        response,
-        (raw) => {
-          const event = raw as PipelineEvent
-          dispatch(event)
-          if (event.type === "run")
-            window.history.replaceState(null, "", `/search?run=${event.runId}`)
-          if (event.type === "application")
-            toast.add({ title: "Application written", type: "success" })
-        },
-        unmount.current?.signal
-      )
+      setLocal([])
+      setStartError(null)
+      setFollowedSince(Date.now())
+      setTaskId(data.taskId)
     } catch (error) {
-      if (unmount.current?.signal.aborted) return
-      dispatch({ type: "error", message: (error as Error).message })
+      setTaskId(null)
+      setStartError((error as Error).message)
+    } finally {
+      setStarting(false)
     }
   }
 
   // The ref keeps React's development double-mount from starting two paid runs.
   useEffect(() => {
-    if (autoQuery === undefined || initialRun || started.current) return
+    if (autoQuery === undefined || initialRun || live || started.current) return
     started.current = true
     void start(defaults)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,7 +229,7 @@ export function SearchWorkspace({
     <div className="flex min-w-0 flex-col gap-4">
       <SearchBar
         defaults={defaults}
-        running={state.status === "running"}
+        running={starting || state.status === "running"}
         onSubmit={start}
         recentRuns={recentRuns}
         activeRunId={state.runId}
@@ -218,7 +244,8 @@ export function SearchWorkspace({
         <DailySearchCard daily={daily} activeRunId={state.runId} />
       )}
       {state.status !== "idle" && <PipelineProgress state={state} />}
-      {state.error && (
+      {taskId && <TaskProgress task={task} />}
+      {!taskId && state.error && (
         <Alert variant="destructive">
           <AlertTitle>The search stopped</AlertTitle>
           <AlertDescription>{state.error}</AlertDescription>

@@ -1,8 +1,9 @@
 import "server-only"
 
 import type { DailySearch, Run, SearchCriteria } from "@/lib/domain"
-import { runSearch } from "@/lib/pipeline"
+import { startSearch } from "@/lib/pipeline"
 import { store } from "@/lib/store"
+import { readTask, untilSettled } from "@/lib/tasks"
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
@@ -169,21 +170,23 @@ async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
   if (due > now)
     return { ran: false, reason: `Not due until ${due.toISOString()}` }
 
-  let runId = ""
-  let error: string | undefined
-  for await (const event of runSearch(
+  const started = await startSearch(
     { ...daily.criteria, includeSeen: false },
     "scheduled"
-  )) {
-    if (event.type === "run") runId = event.runId
-    if (event.type === "error") error = event.message
-  }
-  const run = runId ? await store.run(runId) : null
+  )
+  if ("conflict" in started)
+    return { ran: false, reason: "Another search is running" }
+  await untilSettled(started.taskId)
+  const [run, task] = await Promise.all([
+    store.runOfTask(started.taskId),
+    readTask(started.taskId),
+  ])
+  const error = task?.error ?? undefined
   if (!run) return { ran: false, reason: error ?? "The search did not start" }
   const scores = Object.values(run.judged).map((j) => j.score)
   return {
     ran: true,
-    runId,
+    runId: run.id,
     query: run.criteria.query,
     status: run.status,
     previousStatus: last?.status,

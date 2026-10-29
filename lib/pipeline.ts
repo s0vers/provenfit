@@ -33,6 +33,7 @@ import { bm25 } from "@/lib/rag/lexical"
 import { jobText, rankJobs } from "@/lib/rag/retrieve"
 import { rerank } from "@/lib/rerank"
 import { requirementsFor } from "@/lib/requirements"
+import { currentTask, startTask } from "@/lib/tasks"
 import {
   EditRunning,
   memoryKey,
@@ -174,7 +175,7 @@ export async function* runSearch(
     applications: {},
   }
   await store.saveRun(run)
-  yield { type: "run", runId: run.id }
+  yield { type: "run", runId: run.id, criteria }
 
   try {
     yield {
@@ -397,20 +398,40 @@ export async function* runSearch(
     await store.markShown(run)
     yield { type: "done", runId: run.id }
   } catch (error) {
+    // A cancelled task gives its run its own ending.
+    if (currentTask()?.signal.aborted) throw error
     run.status = "failed"
     run.error = errorMessage(error)
     await store.saveRun(run)
     yield { type: "error", message: run.error }
-  } finally {
-    if (run.status === "running") {
-      run.status = "failed"
-      run.error =
-        trigger === "manual"
-          ? "The browser left before the run finished."
-          : "The daily search stopped before it finished."
-      await store.saveRun(run)
-    }
   }
+}
+
+/**
+ * Starts a search as a task on the subject "search", so it outlives the page that started it. A second start
+ * while one runs gets the live task's id. Each event the search yields is stored for the page to follow.
+ */
+export function startSearch(
+  criteria: SearchCriteria,
+  trigger: NonNullable<Run["trigger"]> = "manual"
+) {
+  return startTask(
+    "search",
+    { subject: "search", input: { criteria, trigger } },
+    async (task) => {
+      for await (const event of runSearch(criteria, trigger)) {
+        if (event.type === "done") return { runId: event.runId }
+        if (event.type === "error") throw new Error(event.message)
+        if (event.type === "stage")
+          void task.stage(event.stage, event.status, event.detail)
+        else {
+          const { type, ...payload } = event
+          void task.emit(type, payload)
+        }
+      }
+      throw new Error("The search ended without a result.")
+    }
+  )
 }
 
 /** A job the candidate found elsewhere gets the same review and grounded documents a search match gets. */

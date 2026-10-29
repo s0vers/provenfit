@@ -9,6 +9,7 @@ import type {
   SourceResult,
   StageId,
 } from "@/lib/domain"
+import type { TaskEvent, TaskState } from "@/lib/task-state"
 
 export type StageState = {
   status: "pending" | "running" | "done" | "skipped"
@@ -33,6 +34,8 @@ export type RunState = {
   judged: Record<string, Judgement>
   failures: Record<string, string>
   applications: Record<string, string>
+  /** When each application event of a followed task was stored, so a replay can tell old ones from new. */
+  writtenAt: Record<string, string>
   verdicts: Record<string, JobMark>
 }
 
@@ -63,12 +66,12 @@ export const idleState: RunState = {
   judged: {},
   failures: {},
   applications: {},
+  writtenAt: {},
   verdicts: {},
 }
 
 export type RunAction =
   | PipelineEvent
-  | { type: "start"; criteria: SearchCriteria }
   | { type: "application-added"; jobId: string; applicationId: string }
   | { type: "verdict"; jobId: string; mark: JobMark | null }
   | WriteFailed
@@ -82,10 +85,8 @@ export type WriteFailed = {
 
 export function runReducer(state: RunState, action: RunAction): RunState {
   switch (action.type) {
-    case "start":
-      return { ...idleState, status: "running", criteria: action.criteria }
     case "run":
-      return { ...state, runId: action.runId }
+      return { ...state, runId: action.runId, criteria: action.criteria }
     case "stage":
       return {
         ...state,
@@ -148,6 +149,51 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       return { ...state, status: "done", judging: [] }
     case "error":
       return { ...state, status: "error", error: action.message, judging: [] }
+    default:
+      return state
+  }
+}
+
+/** Builds a search's view from its task's events, which a page replays from the first one. */
+export function searchReducer(state: RunState, event: TaskEvent) {
+  const next = runReducer(state, event as unknown as RunAction)
+  return event.type === "application" && event.at
+    ? {
+        ...next,
+        writtenAt: {
+          ...next.writtenAt,
+          [String(event.jobId)]: String(event.at),
+        },
+      }
+    : next
+}
+
+/** Applications written since the page began following, leaving out those a replay brings back. */
+export const writtenSince = (state: RunState, since: number) =>
+  Object.entries(state.writtenAt)
+    .filter(([, at]) => Date.parse(at) >= since)
+    .map(([jobId]) => jobId)
+
+/** A search followed as a task: its own events built `state`, and the task says where it stands. */
+export function runFromTask(task: TaskState<RunState>): RunState {
+  const running = task.status === "running"
+  const stages = { ...task.state.stages }
+  // A stage still moving when the task ended never finished, as a stored run shows it.
+  for (const s of task.stages)
+    if (s.stage in stages)
+      stages[s.stage as StageId] = {
+        status:
+          s.status === "failed" || (s.status === "running" && !running)
+            ? "skipped"
+            : s.status,
+        detail: s.detail,
+      }
+  return {
+    ...task.state,
+    status: running ? "running" : task.status === "done" ? "done" : "error",
+    error: task.error,
+    stages,
+    judging: running ? task.state.judging : [],
   }
 }
 
@@ -162,14 +208,14 @@ export function stateFromRun(
   return {
     ...idleState,
     status:
-      run.status === "failed"
-        ? "error"
-        : run.status === "running"
-          ? "running"
-          : "done",
+      run.status === "running"
+        ? "running"
+        : run.status === "done"
+          ? "done"
+          : "error",
     runId: run.id,
     criteria: run.criteria,
-    error: run.error ?? null,
+    error: run.error ?? (run.status === "cancelled" ? "Cancelled." : null),
     stages: {
       fetch: done(
         `${run.sources.reduce((n, s) => n + s.count, 0)} postings from ${run.sources.filter((s) => s.count).length} boards`

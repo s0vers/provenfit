@@ -4,7 +4,7 @@ export async function register() {
     { scheduleDailySearch },
     { embed },
     { scheduleBoardRefresh },
-    { failOrphans, pruneTaskEvents },
+    { failOrphans, pruneTaskEvents, repairLegacyRuns },
   ] = await Promise.all([
     import("@/lib/daily-search"),
     import("@/lib/embeddings"),
@@ -21,6 +21,11 @@ export async function register() {
     )
   void recover()
   setTimeout(recover, 60_000).unref()
+  repairLegacyRuns().catch((error) =>
+    console.warn(
+      `Could not repair runs left running: ${(error as Error).message}`
+    )
+  )
   pruneTaskEvents().catch((error) =>
     console.warn(`Could not prune old task events: ${(error as Error).message}`)
   )
