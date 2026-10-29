@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
+import { TimeoutError } from "puppeteer-core"
+
 import { readLink } from "@/lib/jobs/link-ladder"
 import { PrivateAddressError } from "@/lib/jobs/public-fetch"
 import { pageRenderer, RenderError } from "@/lib/jobs/render"
@@ -100,4 +102,103 @@ test("a render that fails or stays thin is named in the failure message", async 
     readLink(CAREERS, thin),
     /Rendered page: it loaded, but showed 0 characters of text and no posting data\./
   )
+})
+
+/** A fake CDP connection: one page that loads with goto and holds html, and a log of goto, close and disconnect. */
+function fakeBrowser({ goto = async () => ({ ok: () => true, status: () => 200 }), html = THIN } = {}) {
+  const log = []
+  const page = {
+    goto: async (url, options) => {
+      log.push("goto")
+      return goto(url, options)
+    },
+    evaluate: async (_, limit) => html.slice(0, limit),
+  }
+  const context = { newPage: async () => page, close: async () => log.push("close") }
+  const browser = {
+    createBrowserContext: async () => context,
+    disconnect: async () => log.push("disconnect"),
+  }
+  return { log, connect: async () => browser }
+}
+
+const renderWith = (fake, timeoutMs) =>
+  pageRenderer("ws://lightpanda:9222", { connect: fake.connect, timeoutMs })(new URL(CAREERS))
+
+/** Cleanup runs after the render settles, so the log is read a moment later. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+test("a render returns the page's HTML, then closes its context and disconnects", async () => {
+  const fake = fakeBrowser()
+  assert.equal(await renderWith(fake), THIN)
+  await settled()
+  assert.deepEqual(fake.log, ["goto", "close", "disconnect"])
+})
+
+test("a non-2xx answer in the renderer is a RenderError, and the session still closes", async () => {
+  const fake = fakeBrowser({ goto: async () => ({ ok: () => false, status: () => 404 }) })
+  await assert.rejects(renderWith(fake), (error) => {
+    assert.ok(error instanceof RenderError)
+    assert.equal(error.message, "HTTP 404 in the renderer")
+    return true
+  })
+  await settled()
+  assert.deepEqual(fake.log, ["goto", "close", "disconnect"])
+})
+
+test("a page still loading after the idle wait is read as it stands", async () => {
+  const fake = fakeBrowser({
+    goto: async () => {
+      throw new TimeoutError("Navigation timeout of 8000 ms exceeded")
+    },
+  })
+  assert.equal(await renderWith(fake), THIN)
+})
+
+test("a page that fails to load names the renderer's reason", async () => {
+  const fake = fakeBrowser({
+    goto: async () => {
+      throw new Error("CouldntConnect at http://172.28.0.2:5432/")
+    },
+  })
+  await assert.rejects(renderWith(fake), (error) => {
+    assert.ok(error instanceof RenderError)
+    assert.equal(
+      error.message,
+      "the renderer could not load it (CouldntConnect at http://172.28.0.2:5432/)"
+    )
+    return true
+  })
+  await settled()
+  assert.deepEqual(fake.log, ["goto", "close", "disconnect"])
+})
+
+test("a render past the overall timeout fails with the time, and the session still closes", async () => {
+  const fake = fakeBrowser({
+    goto: (_, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+  })
+  await assert.rejects(renderWith(fake, 50), /the renderer built no page within 0\.05 seconds/)
+  await settled()
+  assert.deepEqual(fake.log, ["goto", "close", "disconnect"])
+})
+
+test("rendered HTML is held to 2 MB of UTF-8, without half a character at the cut", async () => {
+  const ascii = await renderWith(fakeBrowser({ html: "a".repeat(3_000_000) }))
+  assert.equal(ascii.length, 2_000_000)
+  // The euro sign is 3 bytes, so 2,000,000 bytes end two bytes into one.
+  const euros = await renderWith(fakeBrowser({ html: "€".repeat(1_000_000) }))
+  assert.equal(Buffer.byteLength(euros), 1_999_998)
+  assert.match(euros, /^€+$/)
+})
+
+test("a renderer that does not answer is named, with nothing to close", async () => {
+  const connect = async () => {
+    throw new Error("connect ECONNREFUSED 127.0.0.1:9222")
+  }
+  await assert.rejects(pageRenderer("ws://127.0.0.1:9222", { connect })(new URL(CAREERS)), (error) => {
+    assert.ok(error instanceof RenderError)
+    assert.equal(error.message, "the renderer at LIGHTPANDA_WS did not answer")
+    return true
+  })
 })

@@ -111,7 +111,11 @@ When you paste a job link, Provenfit reads the job board's API or the page itsel
    docker compose --profile render up -d
    ```
 
-Inside Docker, Provenfit reaches Lightpanda at `ws://lightpanda:9222` on its own. The `127.0.0.1` address in `.env` is for `npm run dev`, which reaches Lightpanda on the port Docker publishes. Lightpanda has no Windows build, so on Windows it runs in Docker either way.
+Inside Docker, Provenfit reaches Lightpanda at `ws://lightpanda:9222` on its own, and Lightpanda is not published on your computer, since anyone who reaches it can drive it. The `127.0.0.1` address in `.env` is for `npm run dev`. Lightpanda has no Windows build, so it runs in Docker either way. For `npm run dev`, start it with `docker-compose.dev.yml`, which publishes it on `127.0.0.1:9222`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile render up -d lightpanda
+```
 
 Provenfit renders a page only when it loaded but showed no posting. A site that turned the plain request away, with HTTP 403 or 999, turns a browser away too, so it is not rendered. Each render waits up to 8 seconds for the page to stop loading, and keeps the first 2 MB of the HTML it built.
 

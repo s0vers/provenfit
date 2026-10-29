@@ -53,9 +53,7 @@ services:
       --block-cidrs 100.64.0.0/10
     environment:
       LIGHTPANDA_DISABLE_TELEMETRY: "true"
-    # Published on 127.0.0.1 only, for npm run dev outside Docker.
-    ports:
-      - "127.0.0.1:9222:9222"
+    # Not published: its CDP endpoint has no login. docker-compose.dev.yml publishes it for npm run dev.
     # Its only network, without db, so a page cannot find db by name. Docker still forwards to db's published port
     # from any network, so the CIDR blocks above are what keep a page from the database.
     networks: [render]
