@@ -2,8 +2,8 @@
 // Writes one application for each fixed posting through POST /api/applications, prices the writer's own model
 // calls from llm_calls, then fact-checks each final draft with a frozen reference checker that never changes
 // with the app, so quality is compared on one scale across experiments. The postings are the four that scored
-// highest in an earlier search run of your own; pass that run's id. The reference checker always runs on Claude
-// Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY. It also counts, without a model, the
+// highest in an earlier search run of your own; pass that run's id. --postings writes fewer. The reference checker
+// always runs on Claude Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY. It also counts, without a model, the
 // numbers rewritten bullets left out of the lines they rewrite, and how many rewritten bullets carry a number.
 // Per application it records wall time, the summed latency_ms of each model call purpose, the ATS score and the
 // ceiling an honest resume could reach (lib/ats.ts), the share of checked passages the app's own claim check
@@ -19,10 +19,16 @@
 // the fixed drafts in scripts/fixtures/planted-claims.json, whose planted unsupported claims it should catch. It reports
 // check-claims output tokens per call, the flag rate on the earlier drafts, and the planted claims caught, so two
 // versions of the check compare on the same drafts. --trials repeats it.
+// --cache n measures the stored claim verdicts (lib/claims.ts). Without a model it reports the repeat rate over the
+// last 20 stored applications: the share of checked passages an earlier one of them already had, which the store
+// would answer. Then it replays the final drafts of the last n applications through the claim check twice, oldest
+// first: with the store emptied before each draft, as before verdicts were stored, and with it emptied once at the
+// start. Each pass reports check-claims calls, their tokens, and the passages answered from the store.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
-//        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference]
+//        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference] [--postings 4]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --claims <earlier label> [--trials 2]   (claim check only)
+//        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --cache 4   (stored claim verdicts)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
@@ -36,7 +42,7 @@ import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
-  values: { run: RUN_ID, base, recheck, claims, trials, model, effort, purpose, "no-reference": noReference },
+  values: { run: RUN_ID, base, recheck, claims, cache: replay, trials, model, effort, purpose, "no-reference": noReference, postings },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
@@ -45,15 +51,17 @@ const {
     base: { type: "string", default: "http://localhost:7586" },
     recheck: { type: "string" },
     claims: { type: "string" },
+    cache: { type: "string" },
     trials: { type: "string", default: "1" },
     model: { type: "string" },
     effort: { type: "string" },
     purpose: { type: "string", default: "write,revise,edit-resume,check-claims" },
     "no-reference": { type: "boolean", default: false },
+    postings: { type: "string", default: "4" },
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
-if (!RUN_ID && !recheck && !claims) throw new Error("Pass --run <id of an earlier search run>")
+if (!RUN_ID && !recheck && !claims && !replay) throw new Error("Pass --run <id of an earlier search run>")
 const inProcess = Boolean(model || effort)
 for (const p of purpose.split(",")) {
   if (!routes[p]) throw new Error(`No route for ${p}`)
@@ -165,6 +173,64 @@ if (recheck) {
   process.exit(0)
 }
 
+if (replay) {
+  const [{ checkClaims, passageHash }, { currentKnowledgeBase }, { query }] = await Promise.all([
+    import("../lib/claims.ts"),
+    import("../lib/knowledge.ts"),
+    import("../lib/db.ts"),
+  ])
+  const appKb = await currentKnowledgeBase()
+  const recent = (await db.query("select id, doc from applications order by created_at desc limit 20")).rows.reverse()
+  const checkedIn = (docs) => claimPassages(docs, appKb).filter((p) => p.location !== "H")
+  const seen = new Set()
+  let repeated = 0
+  let total = 0
+  for (const { doc } of recent) {
+    const hashes = checkedIn(doc.docs).map(passageHash)
+    repeated += hashes.filter((h) => seen.has(h)).length
+    total += hashes.length
+    for (const h of hashes) seen.add(h)
+  }
+  console.log(`repeat rate over the last ${recent.length} applications: ${repeated}/${total} passages (${((100 * repeated) / total).toFixed(0)}%)`)
+  const drafts = recent.slice(-Number(replay)).map((r) => r.doc.docs)
+  const out = { label, at: new Date().toISOString(), route: routes["check-claims"], repeatRate: { applications: recent.length, repeated, total }, passes: {} }
+  for (const pass of ["without", "with"]) {
+    await query("delete from claim_verdicts")
+    const sum = { checks: drafts.length, calls: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, passages: 0, stored: 0 }
+    for (const [i, docs] of drafts.entries()) {
+      if (pass === "without") await query("delete from claim_verdicts")
+      const passages = checkedIn(docs)
+      const known = new Set((await query("select passage_hash from claim_verdicts")).map((r) => r.passage_hash))
+      const stored = passages.filter((p) => known.has(passageHash(p))).length
+      const runId = `eval-cache-${label}-${pass}-${i + 1}`
+      await checkClaims(appKb, docs, runId)
+      // A call's trace is written without being awaited, so wait for it to land.
+      let calls = []
+      for (let t = 0; stored < passages.length && !calls.length && t < 50; t++) {
+        calls = (await db.query("select * from llm_calls where run_id = $1 and purpose = 'check-claims' and ok", [runId])).rows
+        if (!calls.length) await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      sum.calls += calls.length
+      for (const c of calls) {
+        sum.uncached += c.input_tokens
+        sum.cacheRead += c.cache_read_tokens
+        sum.cacheWrite += c.cache_write_tokens
+        sum.output += c.output_tokens
+      }
+      sum.passages += passages.length
+      sum.stored += stored
+      console.log(`${pass} ${i + 1}: ${stored}/${passages.length} passages stored, ${calls.length} call(s)${calls.map((c) => ` in ${c.input_tokens}/${c.cache_read_tokens}/${c.cache_write_tokens} out ${c.output_tokens}`).join("")}`)
+    }
+    out.passes[pass] = sum
+    console.log(`${pass} the store: ${sum.calls} calls for ${sum.checks} checks, input uncached/read/written ${sum.uncached}/${sum.cacheRead}/${sum.cacheWrite}, output ${sum.output}, passages from the store ${sum.stored}/${sum.passages}`)
+  }
+  await mkdir(".audit/hillclimb", { recursive: true })
+  await appendFile(".audit/hillclimb/claim-cache-eval.jsonl", `${JSON.stringify(out)}
+`)
+  await db.end()
+  process.exit(0)
+}
+
 if (claims) {
   const lines = (await readFile(".audit/hillclimb/writer-eval.jsonl", "utf8")).trim().split("\n").map((l) => JSON.parse(l))
   const source = lines.findLast((l) => l.label === claims)
@@ -201,10 +267,13 @@ if (claims) {
       skills: [],
     },
   })
+  const { query } = await import("../lib/db.ts")
   let checks = 0
   /** Runs the check once and reads the output tokens of its model calls from llm_calls, under a run id of its own. */
   async function check(kb, docs) {
     const runId = `eval-claims-${label}-${++checks}`
+    // This measures the model's check, so no passage may be answered from verdicts stored earlier.
+    await query("delete from claim_verdicts")
     const result = await checkClaims(kb, docs, runId)
     // The trace is written without being awaited, so wait for it to land.
     for (let i = 0; i < 50; i++) {
@@ -263,7 +332,7 @@ const [source] = (await db.query("select doc from runs where id = $1", [RUN_ID])
 if (!source) throw new Error(`No search run ${RUN_ID}`)
 const POSTINGS = Object.entries(source.doc.judged)
   .sort((a, b) => b[1].score - a[1].score)
-  .slice(0, 4)
+  .slice(0, Number(postings))
   .map(([jobId]) => jobId)
 const kb = await knowledgeBase()
 
