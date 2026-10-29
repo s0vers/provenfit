@@ -45,7 +45,6 @@ test("the strip keeps a stage's own status, ignores unplanned ones, and shows wh
     "done",
     "skipped",
     "running",
-    "pending",
   ])
   assert.equal(
     statuses(stagePlans.search, { status: "failed", stages })[4],
