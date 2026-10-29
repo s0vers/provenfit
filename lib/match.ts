@@ -243,13 +243,16 @@ export async function writeApplication(
   const evidence = await gatherEvidence(job, jobVector, runId)
   const ids = evidence.pooled.map((h) => h.chunkId)
   const requirements = requirementsBlock(evidence)
-  const candidate = `${candidateBlock(kb)}\n\nEVIDENCE\n${evidenceBlock(kb, evidence.pooled)}`
-  const brief = `${candidate}\n\n${requirements ? `REQUIREMENTS\n${requirements}\n\n` : ""}POSTING\n${postingBlock(job)}`
+  // The candidate is the same for every posting, so it goes in the cached context; the evidence is retrieved per posting.
+  const candidate = candidateBlock(kb)
+  const chosen = `EVIDENCE\n${evidenceBlock(kb, evidence.pooled)}`
+  const brief = `${chosen}\n\n${requirements ? `REQUIREMENTS\n${requirements}\n\n` : ""}POSTING\n${postingBlock(job)}`
 
   const draft = async () => {
     const { value, model } = await generateJson(GeneratedDocsSchema, {
       purpose: "write",
       runId,
+      context: candidate,
       system: WRITER_SYSTEM,
       parts: [{ type: "text", text: brief }],
     })
@@ -262,6 +265,7 @@ export async function writeApplication(
   const fixed = await fixClaims(kb, first.docs, check, {
     job,
     candidate,
+    evidence: chosen,
     known: new Set(ids),
     runId,
   })
@@ -279,13 +283,16 @@ export async function fixClaims(
   {
     job,
     candidate,
+    evidence,
     known,
     runId,
     scope = () => true,
   }: {
     job: JobPosting
-    /** What the reviser may ground a correction in. */
+    /** What the reviser may ground a correction in that is the same for every posting, so it stays cached. */
     candidate: string
+    /** What else it may ground a correction in, chosen for this posting. */
+    evidence?: string
     /** Chunk ids a citation may name. */
     known: Set<string>
     runId?: string
@@ -305,11 +312,12 @@ export async function fixClaims(
   const revised = await generateJson(FixesSchema, {
     purpose: "revise",
     runId,
+    context: candidate,
     system: REVISER_SYSTEM,
     parts: [
       {
         type: "text",
-        text: `${candidate}\n\nPASSAGES\n${passages.map((p) => `[${p.location}] ${p.text}`).join("\n\n")}\n\nCORRECTIONS\n${corrections.map((c) => `- [${c.location}] "${c.claim}": ${c.reason}`).join("\n")}`,
+        text: `${evidence ? `${evidence}\n\n` : ""}PASSAGES\n${passages.map((p) => `[${p.location}] ${p.text}`).join("\n\n")}\n\nCORRECTIONS\n${corrections.map((c) => `- [${c.location}] "${c.claim}": ${c.reason}`).join("\n")}`,
       },
     ],
   }).then(
