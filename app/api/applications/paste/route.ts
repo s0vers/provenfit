@@ -1,14 +1,12 @@
 import type { PastedJob } from "@/lib/jobs/pasted"
-import { tailorPastedJob } from "@/lib/pipeline"
+import { startPaste } from "@/lib/pipeline"
 import { acceptedResumeTypes, fileType } from "@/lib/rag/ingest"
-
-export const maxDuration = 300
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024
 
 const bad = (error: string) => Response.json({ error }, { status: 400 })
 
-/** Multipart with exactly one of `url`, `text`, or a `document` file. Streams paste events as newline-delimited JSON. */
+/** Multipart with exactly one of `url`, `text`, or a `document` file. Starts a paste task and answers with its id. */
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null)
   if (!form) return bad("Send a link, the posting's text, or a file.")
@@ -53,22 +51,8 @@ export async function POST(request: Request) {
     return bad("Send a link, the posting's text, or a file.")
   }
 
-  const events = tailorPastedJob(input)
-  const encoder = new TextEncoder()
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await events.next()
-      if (done) controller.close()
-      else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`))
-    },
-    async cancel() {
-      await events.return(undefined)
-    },
-  })
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-    },
-  })
+  const started = await startPaste(input)
+  return "conflict" in started
+    ? Response.json({ taskId: started.conflict }, { status: 409 })
+    : Response.json({ taskId: started.taskId }, { status: 202 })
 }

@@ -620,7 +620,6 @@ export type PipelineEvent =
 export type PasteEvent =
   | { type: "stage"; stage: "read" | "review" | "write"; detail: string }
   | { type: "done"; applicationId: string }
-  | { type: "error"; message: string }
 
 export type FactSnapshot = Pick<
   Chunk,
