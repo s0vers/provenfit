@@ -2,6 +2,8 @@ import "server-only"
 
 import { z } from "zod"
 
+import { keywordPlan, type KeywordPlan } from "@/lib/ats"
+import { keywordSkillsFirst, rolesOf, workPlace } from "@/lib/ats-keywords"
 import { checkClaims } from "@/lib/claims"
 import { claimPassages, isConfidentialProject } from "@/lib/passages"
 import { escapeRegExp, neutralizeTags } from "@/lib/text"
@@ -99,10 +101,10 @@ async function gatherEvidence(
 }
 
 /** Preferences and search rules always ride along so location, work authorization, and exclusions can veto a posting. */
-function evidenceBlock(kb: KnowledgeBase, hits: RetrievalHit[]) {
+function evidenceBlock(kb: KnowledgeBase, ids: string[]) {
   const byId = new Map(kb.chunks.map((c) => [c.id, c]))
-  const chosen = hits
-    .map((h) => byId.get(h.chunkId))
+  const chosen = ids
+    .map((id) => byId.get(id))
     .filter((c): c is IndexedChunk => !!c)
   for (const c of kb.chunks) {
     if (ALWAYS_SHOWN.includes(c.kind) && !chosen.includes(c)) chosen.push(c)
@@ -134,6 +136,44 @@ function requirementsBlock(evidence: Evidence) {
       (r, i) =>
         `R${i + 1} (${r.importance}) ${r.requirement}\n   closest evidence: ${r.hits.map((h) => h.chunkId).join(", ") || "none found"}`
     )
+    .join("\n")
+}
+
+/**
+ * The work fact that shows each keyword, and the chunk of each role it belongs to, so the writer can put a keyword
+ * in a role retrieval missed and groundDocs keeps that role's rewritten bullets.
+ */
+function keywordEvidence(kb: KnowledgeBase, plan: KeywordPlan) {
+  const roleIds = roleChunkIds(kb)
+  return plan.shown.flatMap(({ work }) =>
+    work
+      ? [work, ...rolesOf(kb, work).flatMap((i) => roleIds.get(i) ?? [])]
+      : []
+  )
+}
+
+/** The posting's keywords as the writer works them in: what shows each, and which ones the facts never show. */
+function keywordBlock(kb: KnowledgeBase, plan: KeywordPlan) {
+  const unshown = plan.shown.filter((s) => !s.inProfile)
+  const where = (work: string) => {
+    const place = workPlace(kb, work)
+    return !place
+      ? ""
+      : "role" in place
+        ? `, under ${place.role}`
+        : `, in the project ${place.project}`
+  }
+  return [
+    ...plan.shown
+      .filter((s) => s.inProfile)
+      .map(
+        ({ keyword: k, work }) =>
+          `- ${k.term} (${k.importance}${work ? `; shown by chunk ${work}${where(work)}` : "; on the SKILLS list"})`
+      ),
+    unshown.length &&
+      `NOT SHOWN by the facts, so never claim: ${unshown.map((s) => s.keyword.term).join(", ")}`,
+  ]
+    .filter(Boolean)
     .join("\n")
 }
 
@@ -231,6 +271,7 @@ Rewrite resume bullets to lead with what this posting cares about, keeping every
 ${BULLETS}
 Cover letter: specific to this company and role, confident and plain, no cliches such as "I am excited to apply" or "passionate", under 330 words. Address the posting's must-have requirements the evidence supports. The closing is only the sign-off phrase, such as "Sincerely,", without the name.
 Resume: include every role. Pick 10 to 16 skills from the SKILLS list, most relevant to the posting first, copying each spelling exactly.
+ATS KEYWORDS are the terms a keyword-matching ATS screens this posting for, each with the chunk that shows it. Work in every one, in the keyword's own words rather than a paraphrase, as ordinary lowercase words in a plain sentence: "Set up unit testing with Jest for the billing service", never "Built Unit Testing". Name it alongside what its chunk says, in a bullet under the role or project that chunk belongs to, and lead each role with the bullets that name keywords, since a crowded page prints only the first few. A must-have goes in a bullet as well as the skills; any keyword may also go in the summary or headline. Never write a keyword the facts do not show, and never stretch a chunk to fit one.
 ${VOICE}
 ${STATUS_RULES}`
 
@@ -250,17 +291,36 @@ export async function writeApplication(
   evidence: string[]
   model: string
   claimCheck?: ClaimCheck
+  /** The keyword support found before drafting, which scoring reuses. */
+  keywordSupport?: Map<string, string>
 }> {
   const task = currentTask()
   void task?.stage("evidence", "running", "Finding your evidence")
-  const evidence = await gatherEvidence(job, jobVector, runId, warnings)
-  const ids = evidence.pooled.map((h) => h.chunkId)
+  // A failed keyword step costs the draft its keywords, not the draft; scoring tries again and clears the warning.
+  const [evidence, plan] = await Promise.all([
+    gatherEvidence(job, jobVector, runId, warnings),
+    fallible(
+      "evidence",
+      "ats-missing",
+      () => keywordPlan(kb, job, runId),
+      warnings
+    ),
+  ])
+  const ids = [
+    ...new Set([
+      ...evidence.pooled.map((h) => h.chunkId),
+      ...(plan ? keywordEvidence(kb, plan) : []),
+    ]),
+  ]
   void task?.stage("evidence", "done", `${ids.length} facts`)
   const requirements = requirementsBlock(evidence)
+  const keywords = plan ? keywordBlock(kb, plan) : ""
   // The candidate is the same for every posting, so it goes in the cached context; the evidence is retrieved per posting.
   const candidate = candidateBlock(kb)
-  const chosen = `EVIDENCE\n${evidenceBlock(kb, evidence.pooled)}`
-  const brief = `${chosen}\n\n${requirements ? `REQUIREMENTS\n${requirements}\n\n` : ""}POSTING\n${postingBlock(job)}`
+  const chosen = `EVIDENCE\n${evidenceBlock(kb, ids)}`
+  const brief = `${chosen}\n\n${requirements ? `REQUIREMENTS\n${requirements}\n\n` : ""}${keywords ? `ATS KEYWORDS\n${keywords}\n\n` : ""}POSTING\n${postingBlock(job)}`
+  const finish = (docs: GeneratedDocs) =>
+    plan ? keywordSkillsFirst(docs, plan.keywords) : docs
 
   const draft = async () => {
     const { value, model } = await generateJson(GeneratedDocsSchema, {
@@ -277,7 +337,15 @@ export async function writeApplication(
   const first = await draft()
   void task?.stage("draft", "done", "Written")
   const check = await checkedClaims(kb, first.docs, runId, warnings)
-  if (!check) return { ...first, evidence: ids, claimCheck: check }
+  const keywordSupport = plan?.support
+  if (!check)
+    return {
+      ...first,
+      docs: finish(first.docs),
+      evidence: ids,
+      claimCheck: check,
+      keywordSupport,
+    }
   const fixed = await fixClaims(kb, first.docs, check, {
     job,
     candidate,
@@ -285,7 +353,13 @@ export async function writeApplication(
     known: new Set(ids),
     runId,
   })
-  return { ...first, ...fixed, evidence: ids }
+  return {
+    ...first,
+    ...fixed,
+    docs: finish(fixed.docs),
+    evidence: ids,
+    keywordSupport,
+  }
 }
 
 /**

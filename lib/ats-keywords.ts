@@ -1,4 +1,9 @@
-import type { AtsKeyword, KnowledgeBase, ResumeSection } from "@/lib/domain"
+import type {
+  AtsKeyword,
+  GeneratedDocs,
+  KnowledgeBase,
+  ResumeSection,
+} from "@/lib/domain"
 import { escapeRegExp } from "@/lib/text"
 
 /** A sentence that names a skill to deny it ("has never used Python") is a gap, not support. */
@@ -168,9 +173,8 @@ export function workPlace(
   kb: Pick<KnowledgeBase, "profile" | "chunks">,
   chunkId: string
 ): { role: string } | { project: string } | undefined {
-  const chunk = kb.chunks.find((c) => c.id === chunkId)
-  if (!chunk || (chunk.kind !== "experience" && chunk.kind !== "project"))
-    return undefined
+  const chunk = workFact(kb, chunkId)
+  if (!chunk) return undefined
   const roles = kb.profile.experience
   const own =
     chunk.experienceIndex === undefined
@@ -182,16 +186,61 @@ export function workPlace(
     title.includes(normalize(p.name))
   )
   if (project) return { project: project.name }
-  const about = normalize(`${chunk.title}\n${chunk.text}`)
-  const atEmployer = roles.filter(
-    (r) => r.company && about.includes(normalize(r.company))
-  )
+  const atEmployer = employerRoles(kb, chunk).map((i) => roles[i])
   if (!atEmployer.length) return undefined
   return {
     role:
       atEmployer.length === 1
         ? `${atEmployer[0].title} at ${atEmployer[0].company}`
         : `a role at ${atEmployer[0].company}`,
+  }
+}
+
+/** The roles a work fact belongs to, by index: its own, or else each role at the employer it names. */
+export function rolesOf(
+  kb: Pick<KnowledgeBase, "profile" | "chunks">,
+  chunkId: string
+): number[] {
+  const chunk = workFact(kb, chunkId)
+  if (!chunk) return []
+  return chunk.experienceIndex !== undefined
+    ? [chunk.experienceIndex]
+    : employerRoles(kb, chunk)
+}
+
+const workFact = (kb: Pick<KnowledgeBase, "chunks">, chunkId: string) =>
+  kb.chunks.find(
+    (c) => c.id === chunkId && (c.kind === "experience" || c.kind === "project")
+  )
+
+/** The roles at the employer a fact names, by index in the experience list. */
+const employerRoles = (
+  kb: Pick<KnowledgeBase, "profile">,
+  chunk: { title: string; text: string }
+) => {
+  const about = normalize(`${chunk.title}\n${chunk.text}`)
+  return kb.profile.experience.flatMap((r, i) =>
+    r.company && about.includes(normalize(r.company)) ? [i] : []
+  )
+}
+
+/** Skills that are posting keywords go first, since a crowded page prints only the first ten or so. */
+export function keywordSkillsFirst(
+  docs: GeneratedDocs,
+  keywords: AtsKeyword[]
+): GeneratedDocs {
+  const isKeyword = (skill: string) =>
+    keywords.some((k) => mentions(haystack(skill), k))
+  const skills = docs.resume.skills
+  return {
+    ...docs,
+    resume: {
+      ...docs.resume,
+      skills: [
+        ...skills.filter(isKeyword),
+        ...skills.filter((s) => !isKeyword(s)),
+      ],
+    },
   }
 }
 

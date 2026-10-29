@@ -22,6 +22,7 @@ import {
   haystack,
   inWork,
   isScreenable,
+  keywordSkillsFirst,
   mentions,
   normalize,
   resumeSections,
@@ -279,33 +280,19 @@ const CHECKS: Check[] = [
   },
 ]
 
-/** Scores the resume PDF as it downloads: posting keywords found in its text, plus the parse checks. */
-export const scoreResume = (kb: KnowledgeBase, application: Application) =>
-  score(kb, application).then((s) => s.report)
-
-/** The report, and how many bullets of each role fit on the page, which only an edit needs. */
-async function score(
+/**
+ * Scores the resume PDF as it downloads: posting keywords found in its text, plus the parse checks. With the
+ * support a keyword plan already found for this posting, scoring makes no model call.
+ */
+export const scoreResume = (
   kb: KnowledgeBase,
-  application: Application
-): Promise<{ report: AtsReport; printedBullets: number }> {
-  const task = currentTask()
-  void task?.stage("score", "running", "Scoring the resume")
-  const [keywords, { buffer, pages, level }] = await Promise.all([
-    atsKeywordsFor(application.job, application.runId),
-    renderResume(kb, application),
-  ])
-  if (!keywords.length)
-    throw new Error("The posting names no keywords to score against.")
-  const raw = await extractText(new Uint8Array(buffer), {
-    mergePages: true,
-  }).then(
-    (r) => r.text,
-    () => ""
-  )
-  const pdf = haystack(raw)
-  const text = pdf.norm
-  // Only career facts can back a keyword, as in the claim check: search rules and past applications are not
-  // skills. A sentence that names a skill to deny it ("has never used Python") is a gap, not support.
+  application: Application,
+  support?: Map<string, string>
+) => score(kb, application, support).then((s) => s.report)
+
+// Only career facts can back a keyword, as in the claim check: search rules and past applications are not
+// skills. A sentence that names a skill to deny it ("has never used Python") is a gap, not support.
+function careerFacts(kb: KnowledgeBase) {
   const facts = kb.chunks
     .filter((c) => !NOT_EVIDENCE.includes(c.kind))
     .map((c) => ({
@@ -323,6 +310,80 @@ async function score(
       ...kb.profile.skills.flatMap((g) => g.items),
     ].join("\n")
   )
+  return { facts, profileText }
+}
+
+export type KeywordPlan = {
+  keywords: AtsKeyword[]
+  /** supportFor's answers for every keyword the score could ask about, so scoring needs no call of its own. */
+  support: Map<string, string>
+  /** Each keyword, the work fact that shows it if one does, and whether the profile shows it anywhere. */
+  shown: { keyword: AtsKeyword; work?: string; inProfile: boolean }[]
+}
+
+/**
+ * The posting's keywords and what in the profile shows each, found before the writer drafts. A role or project
+ * fact that names a keyword shows it; one the profile names only in other words, or a must-have no work fact
+ * names, goes to supportFor, the same terms the score would ask about whatever the draft says.
+ */
+export async function keywordPlan(
+  kb: KnowledgeBase,
+  job: JobPosting,
+  runId?: string
+): Promise<KeywordPlan> {
+  const keywords = await atsKeywordsFor(job, runId)
+  const { facts, profileText } = careerFacts(kb)
+  const placeable = (id?: string) => !!id && workPlace(kb, id) !== undefined
+  const namedInWork = (k: AtsKeyword) =>
+    facts.find((f) => placeable(f.id) && mentions(f.text, k))?.id
+  const support = await supportFor(
+    kb,
+    keywords.filter(
+      (k) =>
+        !mentions(profileText, k) ||
+        (k.importance === "must" && !namedInWork(k))
+    ),
+    runId
+  )
+  return {
+    keywords,
+    support,
+    shown: keywords.map((k) => {
+      const supported = support.get(k.term)
+      const work =
+        namedInWork(k) ?? (placeable(supported) ? supported : undefined)
+      return {
+        keyword: k,
+        ...(work && { work }),
+        inProfile: mentions(profileText, k) || !!supported,
+      }
+    }),
+  }
+}
+
+/** The report, and how many bullets of each role fit on the page, which only an edit needs. */
+async function score(
+  kb: KnowledgeBase,
+  application: Application,
+  known?: Map<string, string>
+): Promise<{ report: AtsReport; printedBullets: number }> {
+  const task = currentTask()
+  void task?.stage("score", "running", "Scoring the resume")
+  const [keywords, { buffer, pages, level }] = await Promise.all([
+    atsKeywordsFor(application.job, application.runId),
+    renderResume(kb, application),
+  ])
+  if (!keywords.length)
+    throw new Error("The posting names no keywords to score against.")
+  const raw = await extractText(new Uint8Array(buffer), {
+    mergePages: true,
+  }).then(
+    (r) => r.text,
+    () => ""
+  )
+  const pdf = haystack(raw)
+  const text = pdf.norm
+  const { facts, profileText } = careerFacts(kb)
 
   const found = keywords.filter((k) => mentions(pdf, k))
   const absent = keywords.filter((k) => !found.includes(k))
@@ -357,14 +418,16 @@ async function score(
     "running",
     "Matching the posting's keywords to your profile"
   )
-  const support = await supportFor(
-    kb,
-    [
-      ...absent.filter((k) => !mentions(profileText, k)),
-      ...listed.filter((k) => !namedInWork.has(k)),
-    ],
-    application.runId
-  )
+  const support =
+    known ??
+    (await supportFor(
+      kb,
+      [
+        ...absent.filter((k) => !mentions(profileText, k)),
+        ...listed.filter((k) => !namedInWork.has(k)),
+      ],
+      application.runId
+    ))
   const workFact = (k: AtsKeyword) => {
     const shown = namedInWork.get(k) ?? support.get(k.term)
     return shown && placeable(shown) ? shown : undefined
@@ -403,26 +466,6 @@ async function score(
 }
 
 const IMPROVE_ROUNDS = 3
-
-/** Skills that are posting keywords go first, since a crowded page prints only the first ten or so. */
-function keywordSkillsFirst(
-  docs: GeneratedDocs,
-  keywords: AtsKeyword[]
-): GeneratedDocs {
-  const isKeyword = (skill: string) =>
-    keywords.some((k) => mentions(haystack(skill), k))
-  const skills = docs.resume.skills
-  return {
-    ...docs,
-    resume: {
-      ...docs.resume,
-      skills: [
-        ...skills.filter(isKeyword),
-        ...skills.filter((s) => !isKeyword(s)),
-      ],
-    },
-  }
-}
 
 /**
  * Works every keyword the profile supports into the resume at once, and writes must-haves that are only listed
