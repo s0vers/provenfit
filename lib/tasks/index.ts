@@ -4,6 +4,7 @@ import { query, transaction } from "@/lib/db"
 import { newId } from "@/lib/store"
 import {
   currentTask,
+  fallible,
   shared,
   storage,
   type StageStatus,
@@ -11,7 +12,14 @@ import {
   withTask,
 } from "@/lib/tasks/context"
 
-export { currentTask, shared, withTask, type StageStatus, type TaskContext }
+export {
+  currentTask,
+  fallible,
+  shared,
+  withTask,
+  type StageStatus,
+  type TaskContext,
+}
 
 export type TaskKind =
   | "search"
