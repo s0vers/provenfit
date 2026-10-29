@@ -15,7 +15,7 @@ const server = createServer((request, response) => {
   request.on("end", () => {
     const parsed = JSON.parse(body)
     requests.push(parsed)
-    const empty = JSON.stringify(parsed.messages.at(-1).content.includes("KEYWORDS") ? { keywords: [] } : { claims: [] })
+    const empty = JSON.stringify(parsed.messages.at(-1).content.includes("KEYWORDS") ? { keywords: [] } : { passages: [], unsupported: [] })
     response.writeHead(200, { "content-type": "application/json" })
     response.end(
       JSON.stringify({
@@ -82,10 +82,10 @@ test("the claim check sends the same resume prefix for every posting", async () 
   const second = await prompts(() => checkClaims(kb, docs("I tested every service I shipped.", "Engineer who tests")))
   const prefix = (messages) => messages.filter((m) => m.role === "system")
   assert.deepEqual(prefix(first), prefix(second), "the context and system prompt match byte for byte")
-  assert.match(first[0].content, /exp-acme-engineer/, "the resume is in the cached context")
+  assert.match(first[0].content, /Built the billing queue in Go/, "the resume is in the cached context")
   assert.doesNotMatch(first[0].content, /rule-remote|inferred-k8s/, "only confirmed career facts are")
   assert.notEqual(first.at(-1).content, second.at(-1).content, "the passages differ")
-  assert.doesNotMatch(first.at(-1).content, /exp-acme-engineer/, "the user message carries no resume")
+  assert.doesNotMatch(first.at(-1).content, /Built the billing queue in Go/, "the user message carries no resume")
 })
 
 test("the keyword support check sends the same facts prefix for every posting", async () => {
