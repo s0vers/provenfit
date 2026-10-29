@@ -1,4 +1,5 @@
 import { readNdjson } from "@/lib/ndjson"
+import type { TaskKind } from "@/lib/tasks"
 
 /** A line of a task's event stream: `{ seq, type, at, ...payload }`. A ping has only `type`. */
 export type TaskEvent = {
@@ -21,11 +22,17 @@ export type TaskWarning = { code: string; message: string; step: string }
 export type TaskState<State = undefined> = {
   /** idle: no task to follow. missing: the server has no such task. */
   status: "idle" | "running" | "done" | "failed" | "cancelled" | "missing"
+  /** From the started event, which picks the stage strip. */
+  kind: TaskKind | null
   /** The stage that moved last. */
   stage: TaskStage | null
   /** Each stage once, in the order it first moved. */
   stages: TaskStage[]
   startedAt: string | null
+  /** When the terminal event was written. */
+  endedAt: string | null
+  /** From startedAt to endedAt, or to now while the task runs. The hook ticks it once a second. */
+  elapsedMs: number
   tokens: number
   costUsd: number
   warnings: TaskWarning[]
@@ -45,9 +52,12 @@ export function initialTask<State>(
 ): TaskState<State> {
   return {
     status: taskId ? "running" : "idle",
+    kind: null,
     stage: null,
     stages: [],
     startedAt: null,
+    endedAt: null,
+    elapsedMs: 0,
     tokens: 0,
     costUsd: 0,
     warnings: [],
@@ -60,6 +70,17 @@ export function initialTask<State>(
 
 const text = (value: unknown) => (typeof value === "string" ? value : "")
 const count = (value: unknown) => (typeof value === "number" ? value : 0)
+const time = (value: unknown) => (value ? String(value) : null)
+
+/** How long the task has run: to its terminal event once it has one, to now until then. */
+export function elapsed(
+  task: Pick<TaskState<unknown>, "startedAt" | "endedAt">,
+  now: number
+) {
+  if (!task.startedAt) return 0
+  const end = task.endedAt ? Date.parse(task.endedAt) : now
+  return Math.max(0, end - Date.parse(task.startedAt))
+}
 
 /** Folds the generic events into the task state and hands every other event to the kind's own reducer. */
 export function foldTask<State>(
@@ -73,7 +94,11 @@ export function foldTask<State>(
   }
   switch (event.type) {
     case "started":
-      return { ...task, startedAt: event.at ? String(event.at) : null }
+      return {
+        ...task,
+        kind: (text(event.kind) as TaskKind) || null,
+        startedAt: time(event.at),
+      }
     case "stage": {
       const stage: TaskStage = {
         stage: text(event.stage),
@@ -111,19 +136,33 @@ export function foldTask<State>(
         ],
       }
     case "done":
-      return { ...task, status: "done", result: event.result ?? null }
+      return ended(task, event, {
+        status: "done",
+        result: event.result ?? null,
+      })
     case "failed":
-      return { ...task, status: "failed", error: text(event.message) }
+      return ended(task, event, {
+        status: "failed",
+        error: text(event.message),
+      })
     case "cancelled":
       // A user's cancel needs no message; the deadline says where it stopped.
-      return {
-        ...task,
+      return ended(task, event, {
         status: "cancelled",
         error: text(event.message) || null,
-      }
+      })
     default:
       return reduce ? { ...task, state: reduce(task.state, event) } : task
   }
+}
+
+function ended<State>(
+  task: TaskState<State>,
+  event: TaskEvent,
+  end: Partial<TaskState<State>>
+): TaskState<State> {
+  const done = { ...task, ...end, endedAt: time(event.at) }
+  return { ...done, elapsedMs: elapsed(done, Date.now()) }
 }
 
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 10_000]
