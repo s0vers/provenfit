@@ -4,6 +4,7 @@ import { query, transaction } from "@/lib/db"
 import { newId } from "@/lib/store"
 import {
   currentTask,
+  fallible,
   shared,
   storage,
   type StageStatus,
@@ -11,7 +12,14 @@ import {
   withTask,
 } from "@/lib/tasks/context"
 
-export { currentTask, shared, withTask, type StageStatus, type TaskContext }
+export {
+  currentTask,
+  fallible,
+  shared,
+  withTask,
+  type StageStatus,
+  type TaskContext,
+}
 
 export type TaskKind =
   | "search"
@@ -21,6 +29,7 @@ export type TaskKind =
   | "undo"
   | "ats"
   | "check"
+  | "score"
   | "resume"
   | "document"
 export type TaskStatus = "running" | "done" | "failed" | "cancelled"
@@ -35,6 +44,7 @@ const BUDGET_MS: Record<TaskKind, number> = {
   undo: 3 * MINUTE,
   ats: 3 * MINUTE,
   check: 3 * MINUTE,
+  score: 3 * MINUTE,
   resume: 6 * MINUTE,
   document: 6 * MINUTE,
 }

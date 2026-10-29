@@ -12,6 +12,7 @@ const {
   cancelTask,
   currentTask,
   failOrphans,
+  fallible,
   shared,
   startTask,
   untilSettled,
@@ -498,5 +499,81 @@ test(
       pruned.map(({ seq, type, result }) => ({ seq, type, result })),
       [{ seq: 1, type: "done", result: { ok: 1 } }]
     )
+  }
+)
+
+test(
+  "fallible turns a throw into a warning event and an undefined result",
+  options,
+  async () => {
+    let value
+    const { taskId } = await start("fallible", async () => {
+      value = await fallible("ats", "ats-missing", async () => {
+        throw new Error("Scorer down")
+      })
+      return {}
+    })
+    await untilSettled(taskId)
+    assert.equal(value, undefined)
+    assert.equal((await row(taskId)).status, "done")
+    const warning = (await events(taskId)).find((e) => e.type === "warning")
+    assert.deepEqual(warning.payload, {
+      code: "ats-missing",
+      message: "Scorer down",
+      step: "ats",
+    })
+  }
+)
+
+test("fallible logs the failure when no task runs", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {})
+  const value = await fallible("check", "claims-unchecked", async () => {
+    throw new Error("Checker down")
+  })
+  assert.equal(value, undefined)
+  assert.equal(warn.mock.callCount(), 1)
+  assert.match(
+    warn.mock.calls[0].arguments[0],
+    /claims-unchecked.*Checker down/
+  )
+})
+
+test("fallible stores a failure in its record, and a later success clears it", async (t) => {
+  t.mock.method(console, "warn", () => {})
+  const warnings = { "score-missing": "Earlier" }
+  await fallible(
+    "ats",
+    "ats-missing",
+    async () => {
+      throw new Error("Scorer down")
+    },
+    warnings
+  )
+  assert.deepEqual(warnings, {
+    "score-missing": "Earlier",
+    "ats-missing": "Scorer down",
+  })
+  assert.equal(
+    await fallible("ats", "ats-missing", async () => 72, warnings),
+    72
+  )
+  assert.deepEqual(warnings, { "score-missing": "Earlier" })
+})
+
+test(
+  "a cancel inside fallible still ends the task cancelled",
+  options,
+  async () => {
+    let reached = false
+    const { taskId } = await start("fallible-cancel", async (task) => {
+      await fallible("check", "claims-unchecked", () => untilAborted(task))
+      reached = true
+      return {}
+    })
+    await cancelTask(taskId)
+    assert.equal((await row(taskId)).status, "cancelled")
+    assert.equal(reached, false)
+    const types = (await events(taskId)).map((e) => e.type)
+    assert.ok(!types.includes("warning"))
   }
 )

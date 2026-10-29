@@ -306,6 +306,16 @@ export const JudgementSchema = z.object({
     )
     .describe("The 4 to 7 requirements that matter most"),
 })
+
+/** A step that failed while the work went on with less. Each is stored with the step's error message. */
+export type WarningCode =
+  "claims-unchecked" | "ats-missing" | "requirements-missing" | "score-missing"
+export type Warnings = Partial<Record<WarningCode, string>>
+
+/** Undefined when none is left, so a record with no warnings stores no field. */
+export const someWarnings = (warnings: Warnings) =>
+  Object.keys(warnings).length ? warnings : undefined
+
 export type Judgement = z.infer<typeof JudgementSchema> & {
   /** What the per-requirement searches found, pooled by fused score. The reviewer reads the whole knowledge base. */
   retrieved: RetrievalHit[]
@@ -313,6 +323,8 @@ export type Judgement = z.infer<typeof JudgementSchema> & {
   perRequirement?: RequirementEvidence[]
   model: string
   provider?: string
+  /** Set when the review ran without the posting's requirement list. */
+  warnings?: Warnings
 }
 
 const ResumeRoleSchema = z.object({
@@ -537,6 +549,8 @@ export type Application = {
   ats?: AtsReport
   /** Earlier tailored resumes, oldest first, capped at 10; undo restores the last. Read in order, they are the edit conversation. */
   resumeVersions?: ResumeVersion[]
+  /** Steps that failed and left this application with less. The same step succeeding later deletes its key. */
+  warnings?: Warnings
   createdAt: string
 }
 

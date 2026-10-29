@@ -3,15 +3,17 @@ import "server-only"
 import { createHash } from "node:crypto"
 
 import { scoreResume } from "@/lib/ats"
-import type {
-  Application,
-  JobPosting,
-  KnowledgeBase,
-  PasteEvent,
-  PipelineEvent,
-  RankedJob,
-  Run,
-  SearchCriteria,
+import {
+  someWarnings,
+  type Application,
+  type JobPosting,
+  type KnowledgeBase,
+  type PasteEvent,
+  type PipelineEvent,
+  type RankedJob,
+  type Run,
+  type SearchCriteria,
+  type Warnings,
 } from "@/lib/domain"
 import type { WriteFailed } from "@/lib/run-state"
 import { embed } from "@/lib/embeddings"
@@ -33,7 +35,7 @@ import { bm25 } from "@/lib/rag/lexical"
 import { jobText, rankJobs } from "@/lib/rag/retrieve"
 import { rerank } from "@/lib/rerank"
 import { requirementsFor } from "@/lib/requirements"
-import { currentTask, startTask } from "@/lib/tasks"
+import { currentTask, fallible, startTask } from "@/lib/tasks"
 import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
 const MAX_POSTINGS = 100
@@ -478,20 +480,32 @@ async function* tailorPastedJob(input: PastedJob): AsyncGenerator<PasteEvent> {
     stage: "review",
     detail: `Pulling out what ${job.company || "the employer"} requires`,
   }
-  await requirementsFor([job], traceId).catch(() => undefined)
+  await fallible("review", "requirements-missing", () =>
+    requirementsFor([job], traceId)
+  )
   yield {
     type: "stage",
     stage: "write",
     detail: "Reviewing fit and writing the letter and resume",
   }
   // A failed review must not cost the documents; a score of 0 is one the UI already hides.
-  const score = judge(kb, job, vector, traceId).then(
-    (j) => j.score,
-    () => 0
-  )
+  const warnings: Warnings = {}
+  const score = fallible(
+    "review",
+    "score-missing",
+    async () => (await judge(kb, job, vector, traceId)).score,
+    warnings
+  ).then((score) => score ?? 0)
   yield {
     type: "done",
-    applicationId: await createApplication(traceId, job, vector, score, kb),
+    applicationId: await createApplication(
+      traceId,
+      job,
+      vector,
+      score,
+      kb,
+      warnings
+    ),
   }
 }
 
@@ -509,10 +523,12 @@ async function* reviewShortlist(
     status: "running",
     detail: `Extracting requirements for ${shortlist.length} postings`,
   }
-  await requirementsFor(
-    shortlist.map((r) => byId.get(r.jobId)!.job),
-    run.id
-  ).catch(() => undefined)
+  await fallible("judge", "requirements-missing", () =>
+    requirementsFor(
+      shortlist.map((r) => byId.get(r.jobId)!.job),
+      run.id
+    )
+  )
   yield {
     type: "stage",
     stage: "judge",
@@ -618,10 +634,12 @@ export async function createApplication(
   job: JobPosting,
   jobVector: number[],
   score: number | Promise<number>,
-  kb: KnowledgeBase
+  kb: KnowledgeBase,
+  /** Steps that already failed for this posting, such as its review. */
+  warnings: Warnings = {}
 ) {
   const [{ docs, evidence, model, claimCheck }, fit] = await Promise.all([
-    writeApplication(kb, job, jobVector, runId),
+    writeApplication(kb, job, jobVector, runId, warnings),
     score,
   ])
   const id = newId()
@@ -637,8 +655,17 @@ export async function createApplication(
     createdAt: new Date().toISOString(),
   }
   // A failed score must not cost the application; the page scores it again when it opens.
-  const ats = await scoreResume(kb, application).catch(() => undefined)
-  await store.saveApplication({ ...application, ats })
+  const ats = await fallible(
+    "ats",
+    "ats-missing",
+    () => scoreResume(kb, application),
+    warnings
+  )
+  await store.saveApplication({
+    ...application,
+    ats,
+    warnings: someWarnings(warnings),
+  })
   await store.setApplication(job.id, id)
   return id
 }

@@ -123,6 +123,7 @@ test("bad input and a missing application are refused", options, async () => {
 
 const atsRoute = await import("@/app/api/applications/[id]/ats/route")
 const checkRoute = await import("@/app/api/applications/[id]/check/route")
+const scoreRoute = await import("@/app/api/applications/[id]/score/route")
 const writeRoute = await import("@/app/api/applications/route")
 
 const postTo = (route, path, id) =>
@@ -147,6 +148,7 @@ const saveRun = (status) =>
 for (const [kind, route] of [
   ["ats", atsRoute],
   ["check", checkRoute],
+  ["score", scoreRoute],
 ]) {
   test(
     `${kind} answers 202 with its task, and 409 with a live edit's`,
@@ -173,6 +175,15 @@ for (const [kind, route] of [
     }
   )
 }
+
+test("a retry that fails keeps the stored warning", options, async () => {
+  const warnings = { "score-missing": "Review timed out" }
+  await store.updateApplication(ID, (latest) => ({ ...latest, warnings }))
+  const { taskId } = await (await postTo(scoreRoute, "score")).json()
+  await untilSettled(taskId)
+  assert.equal((await taskRow(taskId)).status, "failed")
+  assert.deepEqual((await store.application(ID)).warnings, warnings)
+})
 
 test(
   "writing answers 202 with a task on the posting, and 409 with the live one",

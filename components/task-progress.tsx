@@ -4,10 +4,11 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
+import { WarningChips } from "@/components/warning-chips"
 import type { Task } from "@/hooks/use-task"
 import { cn } from "@/lib/utils"
 
-/** One line of task status: the current stage while it runs, with Cancel, and the error if it failed. */
+/** One line of task status: the current stage while it runs, with Cancel, its warnings, and the error if it failed. */
 export function TaskProgress({ task }: { task: Task<unknown> }) {
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
@@ -56,6 +57,7 @@ export function TaskProgress({ task }: { task: Task<unknown> }) {
       {running && cancelError && (
         <p className="text-sm text-destructive">{cancelError}</p>
       )}
+      <WarningChips warnings={task.warnings} />
     </div>
   )
 }

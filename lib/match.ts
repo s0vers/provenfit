@@ -18,6 +18,8 @@ import {
   type KnowledgeBase,
   type RequirementEvidence,
   type RetrievalHit,
+  type Warnings,
+  someWarnings,
 } from "@/lib/domain"
 import { embed } from "@/lib/embeddings"
 import { chunkTag, knowledgeBlock } from "@/lib/knowledge"
@@ -25,7 +27,7 @@ import { generateJson } from "@/lib/llm"
 import { jobText } from "@/lib/rag/retrieve"
 import { requirementsFor, type JobRequirements } from "@/lib/requirements"
 import { store } from "@/lib/store"
-import { currentTask } from "@/lib/tasks/context"
+import { currentTask, fallible } from "@/lib/tasks/context"
 
 const HITS_PER_REQUIREMENT = 3
 const MAX_POOLED = 8
@@ -51,13 +53,17 @@ type Evidence = {
 async function gatherEvidence(
   job: JobPosting,
   jobVector: number[],
-  runId?: string
+  runId?: string,
+  warnings?: Warnings
 ): Promise<Evidence> {
   const requirements = (
-    await requirementsFor([job], runId).catch(
-      () => new Map<string, JobRequirements>()
+    await fallible(
+      "requirements",
+      "requirements-missing",
+      () => requirementsFor([job], runId),
+      warnings
     )
-  ).get(job.id)
+  )?.get(job.id)
   if (!requirements?.requirements.length) {
     const hits = await store.search(jobVector, jobText(job, 4000), MAX_POOLED, {
       excludeKinds: NOT_SEARCHED,
@@ -174,7 +180,8 @@ export async function judge(
   jobVector: number[],
   runId?: string
 ): Promise<Judgement> {
-  const evidence = await gatherEvidence(job, jobVector, runId)
+  const warnings: Warnings = {}
+  const evidence = await gatherEvidence(job, jobVector, runId, warnings)
   const requirements = requirementsBlock(evidence)
   const { value, model, provider } = await generateJson(JudgementSchema, {
     purpose: "judge",
@@ -200,6 +207,7 @@ export async function judge(
     perRequirement: evidence.perRequirement,
     model,
     provider,
+    warnings: someWarnings(warnings),
   }
 }
 
@@ -234,7 +242,9 @@ export async function writeApplication(
   kb: KnowledgeBase,
   job: JobPosting,
   jobVector: number[],
-  runId?: string
+  runId?: string,
+  /** Where the application's warnings are kept: a step that fails adds its code, one that succeeds deletes it. */
+  warnings?: Warnings
 ): Promise<{
   docs: GeneratedDocs
   evidence: string[]
@@ -243,7 +253,7 @@ export async function writeApplication(
 }> {
   const task = currentTask()
   void task?.stage("evidence", "running", "Finding your evidence")
-  const evidence = await gatherEvidence(job, jobVector, runId)
+  const evidence = await gatherEvidence(job, jobVector, runId, warnings)
   const ids = evidence.pooled.map((h) => h.chunkId)
   void task?.stage("evidence", "done", `${ids.length} facts`)
   const requirements = requirementsBlock(evidence)
@@ -266,7 +276,7 @@ export async function writeApplication(
   void task?.stage("draft", "running", "Writing the letter and resume")
   const first = await draft()
   void task?.stage("draft", "done", "Written")
-  const check = await checkedClaims(kb, first.docs, runId)
+  const check = await checkedClaims(kb, first.docs, runId, warnings)
   if (!check) return { ...first, evidence: ids, claimCheck: check }
   const fixed = await fixClaims(kb, first.docs, check, {
     job,
@@ -349,9 +359,15 @@ export async function fixClaims(
     void task?.stage("fix", "failed", "The correction could not run")
     return unchanged
   }
-  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
+  const recheck = await fallible("fix", "claims-unchecked", () =>
+    checkClaims(kb, revised, runId)
+  )
   if (!recheck || inScope(recheck).length >= corrections.length) {
-    void task?.stage("fix", "failed", "The correction did not help")
+    void task?.stage(
+      "fix",
+      "failed",
+      recheck ? "The correction did not help" : "The recheck could not run"
+    )
     return unchanged
   }
   void task?.stage("fix", "done", checked(recheck))
@@ -370,11 +386,17 @@ const checked = ({ unsupported: { length } }: ClaimCheck) =>
 async function checkedClaims(
   kb: KnowledgeBase,
   docs: GeneratedDocs,
-  runId?: string
+  runId?: string,
+  warnings?: Warnings
 ) {
   const task = currentTask()
   void task?.stage("check", "running", "Checking every claim")
-  const check = await checkClaims(kb, docs, runId).catch(() => undefined)
+  const check = await fallible(
+    "check",
+    "claims-unchecked",
+    () => checkClaims(kb, docs, runId),
+    warnings
+  )
   void task?.stage(
     "check",
     check ? "done" : "failed",
@@ -412,7 +434,8 @@ export async function editResume(
   application: Application,
   instruction: string,
   /** Extra constraints after the instruction, such as the ATS keywords that must stay on the page. */
-  constraints = ""
+  constraints = "",
+  warnings?: Warnings
 ): Promise<{
   docs: GeneratedDocs
   note: string
@@ -438,7 +461,7 @@ export async function editResume(
     application.job,
     new Set(kb.chunks.map((c) => c.id))
   )
-  const claimCheck = await checkedClaims(kb, docs, application.runId)
+  const claimCheck = await checkedClaims(kb, docs, application.runId, warnings)
   return { docs, note, claimCheck, model }
 }
 
