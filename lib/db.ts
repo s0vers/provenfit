@@ -215,6 +215,17 @@ create table if not exists task_events (
   primary key (task_id, seq)
 );
 
+-- The claim check's verdict on one passage, so a passage checked before against the same facts is not sent again.
+-- facts_hash covers the facts and the check's prompt; passage_hash covers the passage's kind and normalized text.
+create table if not exists claim_verdicts (
+  facts_hash text not null,
+  passage_hash text not null,
+  unsupported jsonb not null,
+  model text not null,
+  checked_at timestamptz not null default now(),
+  primary key (facts_hash, passage_hash)
+);
+
 alter table llm_calls add column if not exists task_id text;
 create index if not exists llm_calls_task on llm_calls (task_id);
 alter table runs add column if not exists task_id text;
