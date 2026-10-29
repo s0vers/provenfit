@@ -84,6 +84,7 @@ const { EMBEDDING_DIMENSIONS } = await import("../../lib/embedding-config.ts")
 const { jobSources } = await import("../../lib/jobs/sources.ts")
 const { runSearch } = await import("../../lib/pipeline.ts")
 const { FUNNEL } = await import("../../lib/funnel.ts")
+const { orderedJobs } = await import("../../lib/run-state.ts")
 for (const [key, value] of Object.entries(funnelArg ? JSON.parse(funnelArg) : {}))
   FUNNEL[key] = typeof value === "object" ? { ...FUNNEL[key], ...value } : value
 const { costUsd } = await import("../../lib/pricing.ts")
@@ -209,6 +210,8 @@ async function search(kb, trial, pass) {
       embedded: found(embedded).length / gold.length,
       listed: found(ranked).length / gold.length,
       top25: found(top25).length / gold.length,
+      // In the order the page shows the list: reviewed postings first, by fit.
+      top25Shown: found(orderedJobs({ jobs: ranked, ranked: run.ranked, judged: run.judged }).slice(0, 25)).length / gold.length,
       top10: found(top10).length / gold.length,
     },
     precision10: {
@@ -240,7 +243,7 @@ async function record(result) {
   if (!FIXTURE) await writeFile(HTTP_CACHE, JSON.stringify(cache))
   const b = result.backToBack
   console.log(
-    `${label}${result.fixture ? " (fixture)" : ""} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total | ${result.judgeCalls} judge calls, ${result.reviewed} reviewed to #${result.deepestReviewed} of ${result.listed} listed${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
+    `${label}${result.fixture ? " (fixture)" : ""} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} listed ${result.recall.listed.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} (as shown ${result.recall.top25Shown.toFixed(2)}) top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total | ${result.judgeCalls} judge calls, ${result.reviewed} reviewed to #${result.deepestReviewed} of ${result.listed} listed${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
   )
 }
 
