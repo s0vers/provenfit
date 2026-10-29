@@ -13,26 +13,20 @@ import {
   type KnowledgeBase,
 } from "@/lib/domain"
 import { knowledgeBlock } from "@/lib/knowledge"
-import { postingBlock } from "@/lib/match"
-
-/**
- * Bump when the review changes in a way the hashes below cannot see: its prompt, the must-have cap, or how it
- * gathers evidence, all of which live in lib/match.ts.
- */
-const REVIEW_VERSION = 1
+import { JUDGE_SYSTEM, postingBlock } from "@/lib/match"
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex")
 
 /**
- * What a stored review was judged against besides the posting: every fact (the preferences, search rules and
- * past applications among them, so a change of location, remote, or a new application counts), the review's
- * schema, and the model that ran it. Search criteria are not here: the review never reads them.
+ * What a stored review was judged against besides the posting: the review's prompt and schema, the model that
+ * ran it, and every fact (the preferences, search rules and past applications among them, so a change of
+ * location, remote, or a new application counts). Search criteria are not here: the review never reads them.
  */
 export function factsHash(kb: KnowledgeBase) {
   const { modelId, provider } = modelFor("judge")
   return sha(
     [
-      `review ${REVIEW_VERSION}`,
+      JUDGE_SYSTEM,
       `${provider} ${modelId} ${routes.judge.effort}`,
       JSON.stringify(z.toJSONSchema(JudgementSchema)),
       JSON.stringify(kb.preferences),
