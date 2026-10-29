@@ -195,23 +195,19 @@ export const jobSources: Record<SourceId, JobSource> = {
           )
           if (jobs.length) break
         }
-        return mapItems(
-          "remoteok",
-          jobs,
-          (j) => ({
-            id: `remoteok:${j.id}`,
-            source: "remoteok",
-            title: fixMojibake(j.position),
-            company: fixMojibake(j.company),
-            location: j.location || "Remote",
-            remote: true,
-            url: j.url,
-            description: htmlToText(fixMojibake(j.description)),
-            tags: j.tags ?? [],
-            salary: money(j.salary_min, j.salary_max),
-            postedAt: isoDate(j.date),
-          })
-        )
+        return mapItems("remoteok", jobs, (j) => ({
+          id: `remoteok:${j.id}`,
+          source: "remoteok",
+          title: fixMojibake(j.position),
+          company: fixMojibake(j.company),
+          location: j.location || "Remote",
+          remote: true,
+          url: j.url,
+          description: htmlToText(fixMojibake(j.description)),
+          tags: j.tags ?? [],
+          salary: money(j.salary_min, j.salary_max),
+          postedAt: isoDate(j.date),
+        }))
       }),
   },
   arbeitnow: {
