@@ -16,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { store } from "@/lib/store"
+import { liveTask } from "@/lib/tasks"
 import { toView } from "@/lib/views"
 
 export const metadata: Metadata = { title: "Application" }
@@ -27,6 +28,8 @@ export default async function ApplicationPage({
 }) {
   await connection()
   const { id } = await params
+  // First, so an edit whose process died is failed before the page shows it running.
+  const live = await liveTask(`application:${id}`)
   const [application, kb] = await Promise.all([
     store.application(id),
     store.knowledgeBase(),
@@ -92,6 +95,7 @@ export default async function ApplicationPage({
         chunks={toView(kb).chunks}
         profileBuiltAt={kb.builtAt}
         name={kb.profile.name}
+        live={live ? { id: live.id, kind: live.kind } : null}
       />
     </>
   )

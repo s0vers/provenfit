@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -41,12 +42,15 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
+import { TaskProgress } from "@/components/task-progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { useTask } from "@/hooks/use-task"
 import { inWork } from "@/lib/ats-keywords"
-import { editRunning, type Application, type Chunk } from "@/lib/domain"
+import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
+import type { TaskKind } from "@/lib/tasks"
 
 function ClaimCheckCard({
   application,
@@ -140,7 +144,7 @@ const RESUME_SUGGESTIONS = [
   "Make the bullets more concrete with my numbers",
 ]
 
-/** An instruction of your own, `{ improve: true }` for the one-click ATS pass, or `null` to undo. Resolves true on success. */
+/** An instruction of your own, `{ improve: true }` for the one-click ATS pass, or `null` to undo. Resolves true once it saved a change. */
 type Revise = (edit: string | { improve: true } | null) => Promise<boolean>
 
 const ATS_BANDS = [
@@ -161,12 +165,14 @@ function AtsCard({
   onScored,
   revise,
   busy,
+  improving,
 }: {
   application: Application
   profileBuiltAt: string
   onScored: (a: Application) => void
   revise: Revise
   busy: boolean
+  improving: boolean
 }) {
   const [scoring, setScoring] = useState(false)
   const autoScored = useRef(false)
@@ -280,12 +286,12 @@ function AtsCard({
               disabled={busy}
               onClick={workIn}
             >
-              {busy ? (
+              {improving ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <SparklesIcon data-icon="inline-start" />
               )}
-              {busy
+              {improving
                 ? "Improving…"
                 : workable.length
                   ? `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`
@@ -440,10 +446,12 @@ function ResumeEditCard({
   application,
   revise,
   busy,
+  revising,
 }: {
   application: Application
   revise: Revise
   busy: boolean
+  revising: boolean
 }) {
   const draftKey = `provenfit:resume-instruction:${application.id}`
   // A reload must not cost an instruction you have typed but not sent. The server renders no draft and the
@@ -551,13 +559,18 @@ function ResumeEditCard({
             onClick={() => send("POST")}
             disabled={busy || instruction.trim().length < 3}
           >
-            {busy && <Spinner data-icon="inline-start" />}
+            {revising && <Spinner data-icon="inline-start" />}
             Revise resume
           </Button>
         </div>
       </CardContent>
     </Card>
   )
+}
+
+const failures: Partial<Record<TaskKind, string>> = {
+  revise: "Could not revise the resume",
+  undo: "Could not undo the edit",
 }
 
 const escapeHtml = (text: string) =>
@@ -597,12 +610,15 @@ export function ApplicationView({
   chunks,
   profileBuiltAt,
   name,
+  live: initialLive,
 }: {
   application: Application
   chunks: Chunk[]
   profileBuiltAt: string
   /** The writer leaves the name out of the sign-off, because the PDF prints it on its own line. */
   name: string
+  /** The task running on this application when the page rendered, which the page follows. */
+  live: { id: string; kind: TaskKind } | null
 }) {
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks])
   const [application, setApplication] = useState(initial)
@@ -613,27 +629,73 @@ export function ApplicationView({
   } | null>(null)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [revising, setRevising] = useState(false)
-  const editing = revising || editRunning(application)
+  // Improve, Undo, the score and the claim check share one task per application. kind is null for a task
+  // another tab started, which this page follows without knowing what it is.
+  const [live, setLive] = useState<{
+    id: string
+    kind: TaskKind | null
+  } | null>(initialLive)
+  const task = useTask(live?.id)
+  const [starting, setStarting] = useState(false)
+  const busy = starting || task.status === "running"
+  const doing = busy ? live?.kind : null
+  const settle = useRef<((saved: boolean) => void) | null>(null)
+  const noted = useRef<string | null>(null)
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
 
-  // An edit started by another tab, or by this page before you left it, shows here once it saves.
+  // A task that ends, whichever tab started it, brings the application as it saved it.
+  const ended = useEffectEvent(() => {
+    const result = task.result as { changed?: boolean; note?: string } | null
+    // The ref keeps React's development double-mount from raising the note twice.
+    if (result?.changed === false && result.note && noted.current !== live?.id)
+      toast.add({ title: result.note, type: "error" })
+    noted.current = live?.id ?? null
+    settle.current?.(task.status === "done" && result?.changed !== false)
+    settle.current = null
+    return task.status === "done"
+  })
+  const over = task.status !== "running" && task.status !== "idle"
   useEffect(() => {
-    if (revising || !editRunning(application)) return
-    const timer = setInterval(async () => {
-      try {
-        const response = await fetch(`/api/applications/${application.id}`)
-        if (!response.ok) return
-        const latest: Application = await response.json()
-        if (!editRunning(latest)) setApplication(latest)
-      } catch {
-        // The next tick asks again.
-      }
-    }, 3000)
-    return () => clearInterval(timer)
-  }, [application, revising])
+    if (!over || !ended()) return
+    const controller = new AbortController()
+    fetch(`/api/applications/${application.id}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return response.json() as Promise<Application>
+      })
+      .then(setApplication, () => {
+        if (!controller.signal.aborted)
+          toast.add({ title: "Reload to see the change", type: "error" })
+      })
+    return () => controller.abort()
+  }, [over, live?.id, application.id])
+
+  /** Starts a task on this application, or follows the one already running: the server answers 409 with its id. */
+  async function start(kind: TaskKind, path: string, init: RequestInit) {
+    setStarting(true)
+    try {
+      const response = await fetch(
+        `/api/applications/${application.id}/${path}`,
+        init
+      )
+      const data = await response.json().catch(() => ({}))
+      if (typeof data.taskId !== "string")
+        throw new Error(data.error ?? `HTTP ${response.status}`)
+      setLive({ id: data.taskId, kind: response.status === 202 ? kind : null })
+      return response.status === 202
+    } catch (error) {
+      toast.add({
+        title: failures[kind],
+        description: (error as Error).message,
+        type: "error",
+      })
+      return false
+    } finally {
+      setStarting(false)
+    }
+  }
 
   function startEditing() {
     setDraft({
@@ -644,39 +706,18 @@ export function ApplicationView({
   }
 
   const revise: Revise = async (edit) => {
-    setRevising(true)
-    try {
-      const response = await fetch(
-        `/api/applications/${application.id}/revise`,
-        edit === null
-          ? { method: "DELETE" }
-          : {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(
-                typeof edit === "string" ? { instruction: edit } : edit
-              ),
-            }
-      )
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error)
-      setApplication(data)
-      return true
-    } catch (error) {
-      toast.add({
-        title:
-          edit === null
-            ? "Could not undo the edit"
-            : typeof edit === "string"
-              ? "Could not revise the resume"
-              : "Could not improve the score",
-        description: (error as Error).message,
-        type: "error",
-      })
-      return false
-    } finally {
-      setRevising(false)
-    }
+    const started =
+      edit === null
+        ? await start("undo", "revise", { method: "DELETE" })
+        : await start("revise", "revise", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              typeof edit === "string" ? { instruction: edit } : edit
+            ),
+          })
+    if (!started) return false
+    return new Promise<boolean>((resolve) => (settle.current = resolve))
   }
 
   async function save() {
@@ -711,6 +752,7 @@ export function ApplicationView({
 
   return (
     <Tabs defaultValue="letter" className="gap-6">
+      {live && <TaskProgress task={task} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList>
           <TabsTrigger value="letter">Cover letter</TabsTrigger>
@@ -918,12 +960,14 @@ export function ApplicationView({
               profileBuiltAt={profileBuiltAt}
               onScored={setApplication}
               revise={revise}
-              busy={editing}
+              busy={busy}
+              improving={doing === "revise"}
             />
             <ResumeEditCard
               application={application}
               revise={revise}
-              busy={editing}
+              busy={busy}
+              revising={doing === "revise"}
             />
             <ClaimCheckCard
               application={application}

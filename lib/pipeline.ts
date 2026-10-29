@@ -34,13 +34,7 @@ import { jobText, rankJobs } from "@/lib/rag/retrieve"
 import { rerank } from "@/lib/rerank"
 import { requirementsFor } from "@/lib/requirements"
 import { currentTask, startTask } from "@/lib/tasks"
-import {
-  EditRunning,
-  memoryKey,
-  newId,
-  StaleApplication,
-  store,
-} from "@/lib/store"
+import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
 const MAX_POSTINGS = 100
 const KEEP_RANKED = 25
@@ -631,14 +625,9 @@ export function errorMessage(error: unknown) {
   return message.length > 240 ? `${message.slice(0, 240)}...` : message
 }
 
-/** A save from a stale copy, or a second resume edit, is a conflict; anything else failed upstream. */
+/** A save from a stale copy is a conflict; anything else failed upstream. */
 export const errorResponse = (error: unknown) =>
   Response.json(
     { error: errorMessage(error) },
-    {
-      status:
-        error instanceof StaleApplication || error instanceof EditRunning
-          ? 409
-          : 502,
-    }
+    { status: error instanceof StaleApplication ? 409 : 502 }
   )

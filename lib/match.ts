@@ -25,6 +25,7 @@ import { generateJson } from "@/lib/llm"
 import { jobText } from "@/lib/rag/retrieve"
 import { requirementsFor, type JobRequirements } from "@/lib/requirements"
 import { store } from "@/lib/store"
+import { currentTask } from "@/lib/tasks/context"
 
 const HITS_PER_REQUIREMENT = 3
 const MAX_POOLED = 8
@@ -309,6 +310,12 @@ export async function fixClaims(
   const passages = claimPassages(docs, kb).filter((p) =>
     flagged.has(p.location)
   )
+  const task = currentTask()
+  void task?.stage(
+    "fix",
+    "running",
+    `Correcting ${corrections.length} unsupported ${corrections.length === 1 ? "claim" : "claims"}`
+  )
   const revised = await generateJson(FixesSchema, {
     purpose: "revise",
     runId,
@@ -333,15 +340,26 @@ export async function fixClaims(
       ),
     () => undefined
   )
-  if (!revised) return unchanged
-  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
-  if (!recheck || inScope(recheck).length >= corrections.length)
+  if (!revised) {
+    void task?.stage("fix", "failed", "The correction could not run")
     return unchanged
+  }
+  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
+  if (!recheck || inScope(recheck).length >= corrections.length) {
+    void task?.stage("fix", "failed", "The correction did not help")
+    return unchanged
+  }
+  void task?.stage("fix", "done", checked(recheck))
   return {
     docs: revised,
     claimCheck: { ...recheck, revisedFrom: check.unsupported.length },
   }
 }
+
+const checked = ({ unsupported: { length } }: ClaimCheck) =>
+  length
+    ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
+    : "Every claim is supported"
 
 /** The whole knowledge base, which a resume edit may draw on anywhere. */
 export const resumeCandidate = (kb: KnowledgeBase) =>
@@ -398,8 +416,15 @@ export async function editResume(
     application.job,
     new Set(kb.chunks.map((c) => c.id))
   )
+  const task = currentTask()
+  void task?.stage("check", "running", "Checking the claims")
   const claimCheck = await checkClaims(kb, docs, application.runId).catch(
     () => undefined
+  )
+  void task?.stage(
+    "check",
+    claimCheck ? "done" : "failed",
+    claimCheck ? checked(claimCheck) : "The claim check could not run"
   )
   return { docs, note, claimCheck, model }
 }

@@ -37,7 +37,7 @@ import { claimPassages } from "@/lib/passages"
 import { renderResume } from "@/lib/pdf/documents"
 import { onePageLadder } from "@/lib/pdf/fit"
 import { store } from "@/lib/store"
-import { shared } from "@/lib/tasks/context"
+import { currentTask, shared } from "@/lib/tasks/context"
 
 const SYSTEM = `You list the keywords a keyword-matching ATS would screen a job posting for, in terms of the candidate.
 Take only terms the posting states, in its own spelling. Skip benefits, perks, and company boilerplate.
@@ -297,6 +297,8 @@ async function score(
   kb: KnowledgeBase,
   application: Application
 ): Promise<{ report: AtsReport; printedBullets: number }> {
+  const task = currentTask()
+  void task?.stage("score", "running", "Scoring the resume")
   const [keywords, { buffer, pages, level }] = await Promise.all([
     atsKeywordsFor(application.job, application.runId),
     renderResume(kb, application),
@@ -359,6 +361,11 @@ async function score(
   const points = (ks: AtsKeyword[]) =>
     (KEYWORD_POINTS * weight(ks)) / total +
     (CHECK_POINTS * passed) / checks.length
+  void task?.stage(
+    "score",
+    "running",
+    "Matching the posting's keywords to your profile"
+  )
   const support = await supportFor(
     kb,
     [
@@ -400,6 +407,7 @@ async function score(
     checks,
     scoredAt: new Date().toISOString(),
   }
+  void task?.stage("score", "done", `ATS score ${report.score}`)
   return { report, printedBullets: onePageLadder[level].bullets }
 }
 
@@ -454,7 +462,9 @@ export async function improveForAts(
     note: "",
   }
   let rejected = ""
+  const task = currentTask()
   for (let round = 0; round < IMPROVE_ROUNDS; round++) {
+    const stage = `round-${round + 1}`
     const workable = best.ats.missing.filter((m) => m.inProfile)
     const toShow = best.ats.matched.filter((m) => m.work)
     // Moving one must-have into a bullet must not reword another out of one.
@@ -464,6 +474,11 @@ export async function improveForAts(
       )
       .map((m) => m.term)
     if (!workable.length && !toShow.length) break
+    void task?.stage(
+      stage,
+      "running",
+      `Round ${round + 1} of ${IMPROVE_ROUNDS}: ${[...workable, ...toShow].map((m) => m.term).join(", ")}`
+    )
     const constraints = [
       `KEEP ON THE PAGE, every one of these already matches the posting: ${best.ats.matched.map((m) => m.term).join(", ")}`,
       inBullets.length &&
@@ -507,6 +522,7 @@ export async function improveForAts(
     // A round whose claim check failed is unchecked, not clean, so it can never win.
     if (!edited.claimCheck) {
       rejected = "the claim check could not run"
+      void task?.stage(stage, "failed", `Round ${round + 1}: ${rejected}`)
       continue
     }
     // An edit that works a keyword in by overstating it, such as "owns frontend architecture", gets those
@@ -548,6 +564,11 @@ export async function improveForAts(
                 mustsInWork(ats) <= mustsInWork(best.ats)
               ? "the edit put no keyword where it counts"
               : ""
+    void task?.stage(
+      stage,
+      rejected ? "failed" : "done",
+      `Round ${round + 1}: ${rejected || `ATS score ${ats.score}`}`
+    )
     if (rejected) continue
     best = {
       docs,
