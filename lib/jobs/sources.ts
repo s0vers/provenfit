@@ -185,7 +185,7 @@ export const jobSources: Record<SourceId, JobSource> = {
         // Remote OK matches one tag and has no tag for many words ("frontend" returns nothing), so try each word. One
         // word ("full", "react") returns a hundred unrelated postings, so keep only those whose title matches.
         let jobs: RemoteOkJob[] = []
-        for (const tag of tokenize(title)) {
+        for (const tag of titleWords(title)) {
           const data = await getJson<(RemoteOkJob | { legal: string })[]>(
             `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`
           )

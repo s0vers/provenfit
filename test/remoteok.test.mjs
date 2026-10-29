@@ -33,7 +33,7 @@ const search = (titles) =>
 
 test("Remote OK keeps only postings whose title matches the one searched", async () => {
   fakeRemoteOk({
-    full: [
+    fullstack: [
       job(1, "Senior Full Stack Engineer"),
       job(2, "Accounting Manager"),
       job(3, "Full-Stack Developer"),
@@ -44,6 +44,15 @@ test("Remote OK keeps only postings whose title matches the one searched", async
     jobs.map((j) => j.id),
     ["remoteok:1", "remoteok:3"]
   )
+})
+
+test("Remote OK returns nothing when every tag returns only noise", async () => {
+  const asked = fakeRemoteOk({
+    frontend: [job(1, "Backend Engineer")],
+    engineer: [job(2, "Accounting Manager")],
+  })
+  assert.deepEqual(await search(["Senior Frontend Engineer"]), [])
+  assert.deepEqual(asked, ["frontend", "engineer"])
 })
 
 test("Remote OK tries the next word when a tag returns nothing that matches", async () => {
