@@ -170,25 +170,40 @@ const revised = withBullets(
 const withoutTime = ({ checkedAt, ...rest }) => (assert.ok(checkedAt), rest)
 const cached = { skip: unreachable }
 
-test("checking the same documents twice makes no model call the second time", cached, async () => {
+const stillFlagged = [
+  { location: "P2", text: "I scaled it to a million users." },
+  { location: "B0.1", text: "Cut queue latency by 40%" },
+]
+
+test("checking passing documents twice makes no model call the second time", cached, async () => {
   answer = perPassage
-  const first = await checkClaims(kb, application)
+  const passing = withBullets(["I built the billing queue in Go."], ["Built the billing queue"])
+  const first = await checkClaims(kb, passing)
   assert.equal(sent.length, 1)
   // Whitespace is not part of a passage, so a reflowed paragraph is the same passage.
-  const reflowed = { ...application, coverLetter: { ...application.coverLetter, paragraphs: application.coverLetter.paragraphs.map((p) => ({ ...p, text: ` ${p.text.replace(" ", "\n")}` })) } }
-  const second = await checkClaims(kb, application)
+  const reflowed = { ...passing, coverLetter: { ...passing.coverLetter, paragraphs: [{ text: " I built the billing\nqueue in Go.", citations: [] }] } }
+  const second = await checkClaims(kb, passing)
   const third = await checkClaims(kb, reflowed)
   assert.equal(sent.length, 1, "no second call")
   assert.deepEqual(withoutTime(second), withoutTime(first))
-  assert.deepEqual(withoutTime(third).unsupported.map((u) => u.location), withoutTime(first).unsupported.map((u) => u.location))
+  assert.deepEqual(withoutTime(third), withoutTime(first))
 })
 
-test("a recheck after a revise sends only the passage the revise changed", cached, async () => {
+test("a flagged passage is sent again on the next check, and a passing one is not", cached, async () => {
+  answer = perPassage
+  const first = await checkClaims(kb, application)
+  sent = []
+  const second = await checkClaims(kb, application)
+  assert.deepEqual(sent, [[stillFlagged[0], { location: "P3", text: "I led a team of eight and have not used Django." }, stillFlagged[1]]])
+  assert.deepEqual(withoutTime(second), withoutTime(first))
+})
+
+test("a recheck after a revise sends only the passage the revise changed and those still flagged", cached, async () => {
   answer = perPassage
   await checkClaims(kb, application)
   sent = []
   await checkClaims(kb, revised)
-  assert.deepEqual(sent, [[{ location: "P3", text: "I rewrote the billing queue in Rust." }]])
+  assert.deepEqual(sent, [[stillFlagged[0], { location: "P3", text: "I rewrote the billing queue in Rust." }, stillFlagged[1]]])
 })
 
 test("a changed confirmed fact sends every passage again, and other facts change nothing", cached, async () => {
@@ -196,11 +211,10 @@ test("a changed confirmed fact sends every passage again, and other facts change
   await checkClaims(kb, application)
   const guess = { ...kb.chunks[0], id: "inferred-k8s", kind: "skills", text: "Kubernetes", status: "inferred" }
   await checkClaims({ ...kb, chunks: [...kb.chunks, guess] }, application)
-  assert.equal(sent.length, 1, "an unconfirmed fact is not read by the check")
+  assert.equal(sent[1].length, 3, "an unconfirmed fact is not read by the check, so only the flagged passages go again")
   const edited = { ...kb, chunks: [{ ...kb.chunks[0], text: "Built the billing queue in Go and Rust." }] }
   await checkClaims(edited, application)
-  assert.equal(sent.length, 2)
-  assert.equal(sent[1].length, 6, "every passage but the headline")
+  assert.equal(sent[2].length, 6, "every passage but the headline")
 })
 
 test("stored and new verdicts merge into what a fresh full check returns", cached, async () => {

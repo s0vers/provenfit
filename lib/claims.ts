@@ -153,8 +153,8 @@ async function storeVerdicts(
 
 /**
  * Faithfulness check: every passage is compared with the whole resume, not only the chunks the writer was
- * shown, so a claim the resume supports elsewhere is not flagged. A passage checked before against the same facts
- * keeps its stored verdict, so a recheck after a revise sends only the passages the revise changed.
+ * shown, so a claim the resume supports elsewhere is not flagged. A passage that passed before against the same facts
+ * is not sent again, so a recheck after a revise sends only the passages the revise changed and those still flagged.
  */
 export async function checkClaims(
   kb: KnowledgeBase,
@@ -178,7 +178,7 @@ export async function checkClaims(
   const fresh = unchecked.length
     ? await modelVerdicts(kb, unchecked, runId)
     : undefined
-  if (fresh) await storeVerdicts(hash, fresh.answered, fresh.model)
+  if (fresh) await storeVerdicts(hash, fresh.passed, fresh.model)
   const verdict = (p: Passage) =>
     stored.get(p.hash)?.unsupported ?? fresh?.verdicts.get(p.hash) ?? []
   return {
@@ -205,8 +205,10 @@ export async function checkClaims(
 }
 
 /**
- * The model's verdict on each passage, by passage hash. Answered holds only the passages the model accounted for:
- * one it skipped was not judged, so it is asked about again next time rather than stored as passing.
+ * The model's verdict on each passage, by passage hash. Passed holds only the passages the model accounted for and
+ * flagged nothing in. One it skipped was not judged, and a flag may be wrong, so either is asked about again next
+ * time: a stored false flag would follow the passage into every application, and an unchanged passage the reviser
+ * returns would never get a second look.
  */
 async function modelVerdicts(
   kb: KnowledgeBase,
@@ -243,7 +245,7 @@ async function modelVerdicts(
   )
   const listed = new Set(value.passages.map((p) => p.location))
   const verdicts = new Map<string, Verdict>()
-  const answered = new Map<string, Verdict>()
+  const passed = new Map<string, Verdict>()
   for (const p of passages) {
     const verdict: Verdict = [
       // A statement of absence cannot overclaim, and flagging it would send an honest disclaimer to the reviser.
@@ -258,8 +260,8 @@ async function modelVerdicts(
         : []),
     ]
     verdicts.set(p.hash, verdict)
-    if (listed.has(p.location) || quoted.has(p.location))
-      answered.set(p.hash, verdict)
+    if (!verdict.length && (listed.has(p.location) || quoted.has(p.location)))
+      passed.set(p.hash, verdict)
   }
-  return { model, verdicts, answered }
+  return { model, verdicts, passed }
 }
