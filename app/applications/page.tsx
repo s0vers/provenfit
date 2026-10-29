@@ -27,6 +27,7 @@ import {
 import { applicationStatuses, applicationStatusLabels } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import { store } from "@/lib/store"
+import { liveTasks } from "@/lib/tasks/follow"
 
 export const metadata: Metadata = { title: "Applications" }
 
@@ -37,6 +38,8 @@ export default async function ApplicationsPage({
 }) {
   await connection()
   const showArchived = "archived" in (await searchParams)
+  // First, so a paste whose process died is failed before the page follows it.
+  const paste = (await liveTasks()).findLast((t) => t.kind === "paste")
   const all = await store.applications()
   const archivedCount = all.filter((a) => a.archivedAt).length
   const applications = all.filter((a) => !a.archivedAt === !showArchived)
@@ -49,7 +52,7 @@ export default async function ApplicationsPage({
   return (
     <>
       <PageHeader title="Applications" />
-      <PasteJob />
+      <PasteJob live={paste?.id ?? null} />
       {applications.length || archivedCount ? (
         <>
           <div className="flex flex-wrap items-center gap-1.5">

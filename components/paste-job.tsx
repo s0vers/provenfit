@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { PenLineIcon } from "lucide-react"
 
 import { FileDrop, postingFiles } from "@/components/profile/file-drop"
+import { TaskProgress } from "@/components/task-progress"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,27 +14,22 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import type { PasteEvent } from "@/lib/domain"
-import { readNdjson } from "@/lib/ndjson"
+import { useTask } from "@/hooks/use-task"
 
 type Mode = "link" | "text" | "file"
 
-export function PasteJob() {
+/** `live` is a paste task already running, so coming back to the page follows it to its application. */
+export function PasteJob({ live }: { live: string | null }) {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>("link")
   const [url, setUrl] = useState("")
   const [text, setText] = useState("")
   const [file, setFile] = useState<File | null>(null)
-  const [stage, setStage] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Aborted on unmount so a stream still running cannot route away from the page the user moved to.
-  const unmount = useRef<AbortController | null>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    unmount.current = controller
-    return () => controller.abort()
-  }, [])
-  const running = stage !== null
+  const [taskId, setTaskId] = useState(live)
+  const task = useTask(taskId)
+  const running = starting || task.status === "running"
   const ready =
     mode === "link"
       ? url.trim() !== ""
@@ -41,6 +37,15 @@ export function PasteJob() {
         ? text.trim() !== ""
         : file !== null
 
+  const applicationId =
+    task.status === "done"
+      ? (task.result as { applicationId?: string } | null)?.applicationId
+      : undefined
+  useEffect(() => {
+    if (applicationId) router.push(`/applications/${applicationId}`)
+  }, [applicationId, router])
+
+  /** Starts a paste, or follows the one already running on this posting: the server answers 409 with its id. */
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!ready || running) return
@@ -49,40 +54,22 @@ export function PasteJob() {
     else if (mode === "text") body.append("text", text)
     else if (file) body.append("document", file)
     setError(null)
-    setStage("Sending the posting")
-    const signal = unmount.current?.signal
+    setStarting(true)
     try {
       const response = await fetch("/api/applications/paste", {
         method: "POST",
         body,
-        signal,
       })
-      if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}))
+      const data = await response.json().catch(() => ({}))
+      if (typeof data.taskId !== "string")
         throw new Error(
           data.error ?? `That failed with HTTP ${response.status}`
         )
-      }
-      let applicationId: string | null = null
-      await readNdjson(
-        response,
-        (raw) => {
-          const event = raw as PasteEvent
-          if (event.type === "stage") setStage(event.detail)
-          if (event.type === "error") throw new Error(event.message)
-          if (event.type === "done") applicationId = event.applicationId
-        },
-        signal
-      )
-      if (signal?.aborted) return
-      if (applicationId) return router.push(`/applications/${applicationId}`)
-      throw new Error(
-        "The connection closed before the letter was written. Try again."
-      )
+      setTaskId(data.taskId)
     } catch (error) {
-      if (signal?.aborted) return
       setError((error as Error).message)
-      setStage(null)
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -167,12 +154,8 @@ export function PasteJob() {
               )}
               Write letter and resume
             </Button>
-            {running && (
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {stage}
-              </p>
-            )}
           </div>
+          {taskId && <TaskProgress task={task} />}
         </form>
       </CardContent>
     </Card>
