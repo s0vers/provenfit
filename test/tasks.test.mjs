@@ -1,41 +1,11 @@
 import assert from "node:assert/strict"
 import { after, before, test } from "node:test"
 
-import pg from "pg"
+import { testDatabase } from "./test-db.mjs"
 
-// Its own database, so the orphan check never touches real tasks. DATABASE_URL is set before lib/db loads,
-// since the pool reads it once.
-const base = new URL(
-  process.env.DATABASE_URL ??
-    "postgres://provenfit:provenfit@localhost:7587/provenfit"
-)
-const testUrl = new URL(base)
-testUrl.pathname = "/provenfit_test"
-
-async function createDatabase() {
-  const admin = new pg.Client({ connectionString: base.href })
-  await admin.connect()
-  try {
-    const { rowCount } = await admin.query(
-      "select 1 from pg_database where datname = 'provenfit_test'"
-    )
-    if (!rowCount) await admin.query("create database provenfit_test")
-  } finally {
-    await admin.end()
-  }
-}
-
-// CI runs Postgres, so there an unreachable database fails the run. Locally the rest of the suite still runs.
-const unreachable = await createDatabase().then(
-  () => undefined,
-  (error) => {
-    if (process.env.CI) throw error
-    return `Postgres is not reachable (${error.message}). Start it with: docker compose up -d`
-  }
-)
+const unreachable = await testDatabase()
 const options = { skip: unreachable }
 
-process.env.DATABASE_URL = testUrl.href
 const { query } = await import("@/lib/db")
 const {
   RESTARTED,
@@ -62,7 +32,8 @@ const untilAborted = (task) =>
   )
 
 before(async () => {
-  if (!unreachable) await query("truncate tasks cascade")
+  // Only this file's kind: other test files run at the same time and keep their own tasks.
+  if (!unreachable) await query("delete from tasks where kind = 'test'")
 })
 after(() => globalThis.provenfitPool?.end())
 

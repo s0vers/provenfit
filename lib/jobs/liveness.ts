@@ -7,6 +7,7 @@ import {
   type PublicResponse,
 } from "@/lib/jobs/public-fetch"
 import { store } from "@/lib/store"
+import { withTask } from "@/lib/tasks"
 
 export type Liveness = Omit<PostingCheck, "checkedAt">
 
@@ -85,7 +86,7 @@ const request = (url: URL, method: "HEAD" | "GET") =>
     method,
     redirect: "manual",
     headers: HEADERS,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: withTask(AbortSignal.timeout(TIMEOUT_MS)),
   })
 
 /**

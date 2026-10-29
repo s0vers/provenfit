@@ -6,6 +6,7 @@ import {
   type ModelMessage,
   type ToolModelMessage,
   type ToolResultPart,
+  type StepResult,
   type ToolSet,
 } from "ai"
 import { z } from "zod"
@@ -33,7 +34,13 @@ import {
   savePreferences,
   syncProfile,
 } from "@/lib/knowledge"
-import { traceAttempt, usageOf } from "@/lib/llm"
+import {
+  MODEL_TRIES,
+  modelTry,
+  retryOrThrow,
+  traceAttempt,
+  usageOf,
+} from "@/lib/llm"
 import { factId } from "@/lib/rag/chunk"
 import { newId, store } from "@/lib/store"
 
@@ -562,38 +569,54 @@ export async function* chat(
   const record = traceAttempt({ purpose: "chat" })
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const started = performance.now()
-    const result = streamText({
-      model: call.model,
-      instructions: {
-        role: "system",
-        content: systemPrompt(kb?.profile.name ?? ""),
-        providerOptions: call.cache,
-      },
-      messages: markLast(messages, call.cache),
-      tools: toolSet,
-      maxOutputTokens: 8000,
-      maxRetries: 3,
-      abortSignal: signal,
-      ...call.settings,
-    })
-    let step: Awaited<typeof result.finalStep>
-    try {
-      for await (const part of result.stream) {
-        if (part.type === "text-delta") yield { type: "text", text: part.text }
-        if (part.type === "error") throw part.error
-      }
-      if (signal?.aborted) return
-      step = await result.finalStep
-    } catch (error) {
-      record({
-        provider: call.provider,
-        model: call.modelId,
-        ok: false,
-        latencyMs: performance.now() - started,
-        error,
+    let step: StepResult<ToolSet>
+    let started: number
+    for (let attempt = 1; ; attempt++) {
+      started = performance.now()
+      const current = modelTry("chat", signal)
+      const result = streamText({
+        model: call.model,
+        instructions: {
+          role: "system",
+          content: systemPrompt(kb?.profile.name ?? ""),
+          providerOptions: call.cache,
+        },
+        messages: markLast(messages, call.cache),
+        tools: toolSet,
+        maxOutputTokens: 8000,
+        maxRetries: 0,
+        abortSignal: current.signal,
+        ...call.settings,
       })
-      throw error
+      // Text already shown cannot be taken back, so a round that streamed some is not tried again.
+      let streamed = false
+      try {
+        for await (const part of result.stream) {
+          current.touch()
+          if (part.type === "text-delta") {
+            streamed = true
+            yield { type: "text", text: part.text }
+          }
+          if (part.type === "error") throw part.error
+        }
+        if (signal?.aborted) return
+        step = await result.finalStep
+        break
+      } catch (error) {
+        record({
+          provider: call.provider,
+          model: call.modelId,
+          ok: false,
+          latencyMs: performance.now() - started,
+          error,
+        })
+        await retryOrThrow(
+          "chat",
+          streamed ? MODEL_TRIES : attempt,
+          error,
+          current
+        )
+      }
     }
     record({
       provider: call.provider,

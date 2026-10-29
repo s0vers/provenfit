@@ -26,32 +26,58 @@ type Route = {
   model?: string
   /** Output budget, thinking included; 16,000 unless a step needs more. */
   maxOutputTokens?: number
+  /** How long one try may take before it is aborted and tried once more. */
+  timeoutMs: number
 }
 
 /**
  * The tier and effort each step runs on. A change here is a cost and quality decision; measure it first.
  * Reviews stay on the smart tier because cheaper models scored postings too generously.
+ *
+ * Timeouts are the p99 of successful calls in llm_calls (2026-10-21 to 10-30) × 1.5, rounded up to 15 s, with a
+ * 30 s floor. The p99 and call count follow each step.
  */
 export const routes: Record<Purpose, Route> = {
-  "extract-profile": { tier: "fast", effort: "low" },
-  "extract-facts": { tier: "mid", effort: "low" },
-  "find-conflicts": { tier: "fast", effort: "low" },
-  "extract-requirements": { tier: "fast", effort: "low" },
-  "extract-posting": { tier: "fast", effort: "low" },
-  "extract-ats-keywords": { tier: "fast", effort: "low" },
-  // The fast tier missed a keyword the profile shows in 2 of 6 runs; mid found all of them and invented none.
-  "support-ats-keywords": { tier: "mid", effort: "low" },
-  rerank: { tier: "fast", effort: "low" },
-  judge: { tier: "smart", effort: "low" },
-  // Writer eval, 2 trials of 4 applications: p90 48 s on mid at low against 139 s on fast at high, flag rate within noise (2/61 vs 3/98).
-  write: { tier: "mid", effort: "low" },
-  revise: { tier: "mid", effort: "low" },
-  "edit-resume": { tier: "mid", effort: "low" },
-  // It lists every claim with a verdict and a reason, and ran out at 16,000 tokens on a long letter and resume.
-  "check-claims": { tier: "mid", effort: "low", maxOutputTokens: 32000 },
-  "web-search-jobs": { tier: "fast", effort: "high" },
-  "search-plan": { tier: "fast", effort: "low" },
-  chat: { tier: "smart", effort: "low" },
+  // 14.4 s, 32 calls
+  "extract-profile": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 19.7 s, 339 calls. The rule gives 30 s, but one long resume took 34.6 s on mid, so 45 s.
+  "extract-facts": { tier: "mid", effort: "low", timeoutMs: 45_000 },
+  // 9.9 s, 27 calls
+  "find-conflicts": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 10.7 s, 44 calls
+  "extract-requirements": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 10.4 s, 12 calls
+  "extract-posting": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 11.5 s, 84 calls
+  "extract-ats-keywords": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 7.3 s, 99 calls. The fast tier missed a keyword the profile shows in 2 of 6 runs; mid found all of them and invented none.
+  "support-ats-keywords": { tier: "mid", effort: "low", timeoutMs: 30_000 },
+  // 19.6 s, 43 calls
+  rerank: { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 38.7 s, 296 calls
+  judge: { tier: "smart", effort: "low", timeoutMs: 60_000 },
+  // 57.7 s, 116 calls, most on fast at high. Writer eval, 2 trials of 4 applications: p90 48 s on mid at low against
+  // 139 s on fast at high, flag rate within noise (2/61 vs 3/98).
+  write: { tier: "mid", effort: "low", timeoutMs: 90_000 },
+  // 30.2 s, 110 calls
+  revise: { tier: "mid", effort: "low", timeoutMs: 60_000 },
+  // 54.2 s, 75 calls
+  "edit-resume": { tier: "mid", effort: "low", timeoutMs: 90_000 },
+  // 51.4 s, 306 calls. It lists every claim with a verdict and a reason, and ran out at 16,000 tokens on a long
+  // letter and resume.
+  "check-claims": {
+    tier: "mid",
+    effort: "low",
+    maxOutputTokens: 32000,
+    timeoutMs: 90_000,
+  },
+  // 54.3 s, 28 calls, per search across its rounds; the timeout covers one round.
+  "web-search-jobs": { tier: "fast", effort: "high", timeoutMs: 90_000 },
+  // 4.8 s, only 2 calls, so the floor.
+  "search-plan": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // 14.2 s, 54 calls, per streamed round. For chat it is an idle timeout: each streamed part restarts it, so a
+  // long answer runs on, and only 30 s of silence stops it.
+  chat: { tier: "smart", effort: "low", timeoutMs: 30_000 },
 }
 
 type WebSearch = {
@@ -353,6 +379,7 @@ export function modelFor(purpose: Purpose) {
     model: spec.model(modelId),
     settings: spec.settings(modelId, route.effort, purpose),
     maxOutputTokens: route.maxOutputTokens ?? 16000,
+    timeoutMs: route.timeoutMs,
     cache: spec.cache,
     pdf: spec.pdf,
     webSearch: spec.webSearch,

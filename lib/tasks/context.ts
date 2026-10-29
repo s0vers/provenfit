@@ -34,3 +34,9 @@ export const currentTask = () => storage.getStore()
  * process-wide cache, is created in here, so cancelling the task that started it cannot break it for the rest.
  */
 export const shared = <T>(work: () => T): T => storage.exit(work)
+
+/** Joins a timeout with the task's signal, so a cancel stops the work at once. Shared work keeps the timeout alone. */
+export function withTask(timeout: AbortSignal) {
+  const task = currentTask()
+  return task ? AbortSignal.any([task.signal, timeout]) : timeout
+}
