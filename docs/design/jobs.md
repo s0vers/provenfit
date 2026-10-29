@@ -290,8 +290,8 @@ A missing task answers 404 on all three task routes and on the stream.
 | Undo an edit | `undo` | `application:<id>` | Restores the last version, then rescores it. | `{}` |
 | ATS score | `ats` | `application:<id>` | Runs `scoreResume`, then `updateApplication`. | `{}` |
 | Claim recheck | `check` | `application:<id>` | Runs `checkClaims`, then `updateApplication`. | `{}` |
-| Resume upload | `resume` | `knowledge` | Runs `ingestResume`, with a stage per step: read, extract, facts, conflicts, embed. | `{ summary }` |
-| Document upload | `document` | `knowledge` | Runs `ingestDocument`. | `{ summary }` |
+| Resume upload | `resume` | `knowledge` | Runs `ingestResume`, with a stage per step: read, extract, facts, embed, conflicts. The facts are embedded as they are saved, before the conflict check. A file read before skips extract. | `{ summary }` |
+| Document upload | `document` | `knowledge` | Runs `ingestDocument`, with a stage per step: read, extract, embed, facts, conflicts. Each fact is embedded first, to find the near-duplicates it skips. | `{ summary }` |
 
 What each move deletes:
 
