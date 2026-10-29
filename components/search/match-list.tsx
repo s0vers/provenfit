@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import {
   EllipsisIcon,
   FileCheck2Icon,
@@ -48,6 +51,9 @@ import {
 import type { RunState } from "@/lib/run-state"
 import { cn } from "@/lib/utils"
 
+/** Rows drawn before the rest of a long list is asked for. */
+const FIRST_ROWS = 50
+
 export function MatchList({
   state,
   jobs,
@@ -59,6 +65,7 @@ export function MatchList({
   onOpen: (jobId: string) => void
   onMark: (jobId: string, verdict: JobVerdict | null) => void
 }) {
+  const [all, setAll] = useState(false)
   if (state.status === "idle") {
     return (
       <Empty className="min-h-80 border">
@@ -116,7 +123,7 @@ export function MatchList({
       </CardHeader>
       <CardContent>
         <ItemGroup className="gap-2">
-          {jobs.map((job, i) => {
+          {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((job, i) => {
             const judgement = state.judged[job.id]
             const r = rank.get(job.id)
             const verdict = state.verdicts[job.id]?.verdict
@@ -186,6 +193,15 @@ export function MatchList({
             )
           })}
         </ItemGroup>
+        {!all && jobs.length > FIRST_ROWS && (
+          <Button
+            variant="outline"
+            className="mt-3 w-full"
+            onClick={() => setAll(true)}
+          >
+            Show {jobs.length - FIRST_ROWS} more
+          </Button>
+        )}
       </CardContent>
     </Card>
   )

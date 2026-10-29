@@ -12,7 +12,8 @@ resume, notes, chat ─► facts (vector + full-text, status, source) + fact his
 
 search: boards + model web search ─► filter ─► embed (cached) ─► drop seen jobs ─► hybrid rank ─► LLM rerank
         ─► per posting: extract requirements ─► one hybrid search per requirement ─► cited review
-        ─► strong matches: grounded writer ─► validator ─► PDF
+        ─► the whole list, reviewed postings first
+write, when you ask on a match: grounded writer ─► validator ─► PDF
 ```
 
 **Models.** Every model call goes through one table, `routes` in `lib/ai.ts`, which names the tier and effort each step runs on. `providers` in the same file says what each tier means on each provider, and what that provider adds: prompt caching, effort, web search, and reading PDFs. The default model for each tier on each provider is in [configuration.md](configuration.md#providers).
@@ -67,7 +68,7 @@ Status decides what the model may say. The reviewer and the writer treat inferre
 1. **Chunking.** The resume is split by structure, not by fixed windows. Each chunk carries a header ("Jordan's work experience: Senior Frontend Engineer at Ledgerly, Mar 2022 to Present") that is embedded with it, so a bare bullet keeps its role and dates.
 2. **Hybrid search in one SQL query.** pgvector ranks a candidate pool by cosine distance, Postgres full-text search ranks another by `ts_rank_cd` over title (weight A), header (B), and body (C), and reciprocal rank fusion (k = 60) merges the two.
 3. **Requirement-level multi-query retrieval.** A posting is first broken into its 4 to 8 hiring requirements, extracted once and cached. Each requirement runs its own hybrid search, so a narrow requirement such as "WCAG 2.1" finds its chunk instead of being drowned out by the posting's overall theme. Hits are pooled by fused score.
-4. **Rerank.** Before the expensive per-posting review, one fast-model call reads the whole shortlist the way a recruiter would and reorders it.
+4. **Rerank and review.** Every eligible posting is ranked. Before the expensive per-posting review, fast-model calls read the top of the list the way a recruiter would and reorder it, and the smart tier reviews the top 12. A posting reviewed before against the same facts is served from the store and takes no review slot. The window sizes are in `lib/funnel.ts`. Nothing below the review is hidden. A search never writes applications; you ask for each one with **Write** on a match.
 5. **Grounded review and writing.** The reviewer sees only the pooled evidence and the requirement list, and must cite chunk ids. A validator then removes citation tags from prose, drops skills that are not in your profile, and keeps your original bullets for any role the writer never saw.
 
 ## Only jobs open to you

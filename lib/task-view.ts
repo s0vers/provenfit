@@ -29,7 +29,6 @@ export const stagePlans: Partial<Record<TaskKind, StagePlan>> = {
     { id: "rank", label: "Rank" },
     { id: "rerank", label: "Rerank" },
     { id: "judge", label: "Review" },
-    { id: "generate", label: "Write" },
   ],
   paste: [
     { id: "read", label: "Read" },

@@ -28,7 +28,6 @@ import {
   runReducer,
   searchReducer,
   stateFromRun,
-  writtenSince,
   type RunAction,
 } from "@/lib/run-state"
 import type { KnowledgeBaseView } from "@/lib/views"
@@ -64,8 +63,6 @@ export function SearchWorkspace({
   const task = useTask(taskId, { reduce: searchReducer, initial: idleState })
   const [startError, setStartError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
-  // Events stored before this moment are a replay, already seen or written while the page was away.
-  const [followedSince, setFollowedSince] = useState(() => Date.now())
   // What this page changed itself, such as a verdict or a written application, on top of the run.
   const [local, setLocal] = useState<RunAction[]>([])
   const dispatch = (action: RunAction) => setLocal((all) => [...all, action])
@@ -90,15 +87,6 @@ export function SearchWorkspace({
   const jobs = orderedJobs(state)
   const openJob = jobs.find((j) => j.id === openJobId) ?? null
   const started = useRef(false)
-  const toasted = useRef(new Set<string>())
-  const written = writtenSince(state, followedSince).join()
-  useEffect(() => {
-    for (const jobId of written ? written.split(",") : []) {
-      if (toasted.current.has(jobId)) continue
-      toasted.current.add(jobId)
-      toast.add({ title: "Application written", type: "success" })
-    }
-  }, [written])
   const router = useRouter()
   const [dailyOn, setDailyOn] = useState(daily?.enabled ?? false)
 
@@ -151,8 +139,6 @@ export function SearchWorkspace({
           location: "",
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
-          maxJudged: 6,
-          maxGenerated: 2,
           sources: sourceIds.filter((s) => webSearch || s !== "web"),
         }
 
@@ -202,7 +188,6 @@ export function SearchWorkspace({
         )
       setLocal([])
       setStartError(null)
-      setFollowedSince(Date.now())
       setTaskId(data.taskId)
     } catch (error) {
       setTaskId(null)

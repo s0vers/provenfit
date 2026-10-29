@@ -34,8 +34,6 @@ export type RunState = {
   judged: Record<string, Judgement>
   failures: Record<string, string>
   applications: Record<string, string>
-  /** When each application event of a followed task was stored, so a replay can tell old ones from new. */
-  writtenAt: Record<string, string>
   verdicts: Record<string, JobMark>
 }
 
@@ -52,7 +50,6 @@ export const idleState: RunState = {
     rank: pending,
     rerank: pending,
     judge: pending,
-    generate: pending,
   },
   sources: [],
   hiddenSeen: 0,
@@ -66,7 +63,6 @@ export const idleState: RunState = {
   judged: {},
   failures: {},
   applications: {},
-  writtenAt: {},
   verdicts: {},
 }
 
@@ -74,14 +70,6 @@ export type RunAction =
   | PipelineEvent
   | { type: "application-added"; jobId: string; applicationId: string }
   | { type: "verdict"; jobId: string; mark: JobMark | null }
-  | WriteFailed
-
-/** Writing an application failed after its posting was judged; the UI reads failures[jobId]. */
-export type WriteFailed = {
-  type: "write-failed"
-  jobId: string
-  message: string
-}
 
 export function runReducer(state: RunState, action: RunAction): RunState {
   switch (action.type) {
@@ -124,13 +112,11 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         judged: { ...state.judged, [action.jobId]: action.judgement },
       }
     case "judge-failed":
-    case "write-failed":
       return {
         ...state,
         judging: state.judging.filter((id) => id !== action.jobId),
         failures: { ...state.failures, [action.jobId]: action.message },
       }
-    case "application":
     case "application-added":
       return {
         ...state,
@@ -155,24 +141,8 @@ export function runReducer(state: RunState, action: RunAction): RunState {
 }
 
 /** Builds a search's view from its task's events, which a page replays from the first one. */
-export function searchReducer(state: RunState, event: TaskEvent) {
-  const next = runReducer(state, event as unknown as RunAction)
-  return event.type === "application" && event.at
-    ? {
-        ...next,
-        writtenAt: {
-          ...next.writtenAt,
-          [String(event.jobId)]: String(event.at),
-        },
-      }
-    : next
-}
-
-/** Applications written since the page began following, leaving out those a replay brings back. */
-export const writtenSince = (state: RunState, since: number) =>
-  Object.entries(state.writtenAt)
-    .filter(([, at]) => Date.parse(at) >= since)
-    .map(([jobId]) => jobId)
+export const searchReducer = (state: RunState, event: TaskEvent) =>
+  runReducer(state, event as unknown as RunAction)
 
 /** A search followed as a task: its own events built `state`, and the task says where it stands. */
 export function runFromTask(task: TaskState<RunState>): RunState {
@@ -203,7 +173,6 @@ export function stateFromRun(
   verdicts: Record<string, JobMark> = {}
 ): RunState {
   const judgedCount = Object.keys(run.judged).length
-  const written = Object.keys(run.applications).length
   const done = (detail: string): StageState => ({ status: "done", detail })
   return {
     ...idleState,
@@ -224,7 +193,7 @@ export function stateFromRun(
         ? done("Postings embedded")
         : { status: "skipped", detail: "No postings" },
       rank: run.ranked.length
-        ? done(`Top ${run.ranked.length} kept for review`)
+        ? done(`${run.ranked.length} ranked`)
         : { status: "skipped", detail: "No postings" },
       rerank: run.ranked.some((r) => r.rerank !== undefined)
         ? done("Reordered by fit")
@@ -232,11 +201,6 @@ export function stateFromRun(
       judge: judgedCount
         ? done(`${judgedCount} reviewed`)
         : { status: "skipped", detail: "Nothing reviewed" },
-      generate: written
-        ? done(
-            `${written} ${written === 1 ? "application" : "applications"} written`
-          )
-        : { status: "skipped", detail: "None written" },
     },
     sources: run.sources,
     hiddenSeen: run.hiddenSeen ?? 0,

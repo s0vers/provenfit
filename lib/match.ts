@@ -206,7 +206,7 @@ function capForMissingMustHave(
   return { ...judgement, score: MUST_HAVE_CAP, verdict: "stretch" as const }
 }
 
-const JUDGE_SYSTEM = `You screen job postings for one candidate. You only know the candidate through the evidence chunks, each in a <chunk id="..."> tag.
+export const JUDGE_SYSTEM = `You screen job postings for one candidate. You only know the candidate through the evidence chunks, each in a <chunk id="..."> tag.
 The posting's requirements have been extracted for you, each with the chunks a search found closest to it. Those are leads, not verdicts: read the chunks and decide yourself.
 Judge each listed requirement. Cite chunk ids for every requirement you mark met or partial, and never cite an id that is not in the evidence.
 Give each requirement its R number from REQUIREMENTS as ref.

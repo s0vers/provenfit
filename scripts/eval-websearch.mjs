@@ -22,8 +22,6 @@ const criteria = {
   includeSeen: true,
   sources: ["web"],
   minScore: 70,
-  maxJudged: 6,
-  maxGenerated: 0,
 }
 const started = performance.now()
 let postings = []

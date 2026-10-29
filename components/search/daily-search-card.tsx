@@ -36,11 +36,7 @@ export function DailySearchCard({
       ? `Last run ${last.at} failed.`
       : last.status === "running"
         ? `Running since ${last.at}.`
-        : `Last run ${last.at}: ${plural(last.reviewed, "posting", "postings")} reviewed, ${plural(last.matches, "match", "matches")}${
-            last.written
-              ? `, ${plural(last.written, "draft", "drafts")} written`
-              : ""
-          }.`)
+        : `Last run ${last.at}: ${plural(last.reviewed, "posting", "postings")} reviewed, ${plural(last.matches, "match", "matches")}.`)
 
   return (
     <Item variant="outline" size="sm">

@@ -422,8 +422,8 @@ export const store = {
     )[0]?.url ?? null,
 
   /** Marks a run's shown postings as seen. Running it twice for one run counts the run once. */
-  async markShown(run: Run) {
-    for (const job of run.jobs) {
+  async markShown(run: Run, jobs: JobPosting[] = run.jobs) {
+    for (const job of jobs) {
       await query(
         `update jobs set shown = true,
            first_seen_at = coalesce(first_seen_at, now()), last_seen_at = now(),

@@ -2,7 +2,7 @@
 
 Provenfit helps you find jobs you actually fit, and shows you why.
 
-You give it your resume. It searches job boards for open postings, picks the ones that match you, and checks each one requirement by requirement against your own experience. For every requirement it says you meet, it shows the line from your background that proves it. For the best matches it writes a cover letter and a resume tailored to that job. Turn on the daily search and it looks again every day, shows you only postings you have not seen, and can send a phone or desktop notification once a day when it finds new matches.
+You give it your resume. It searches job boards for open postings, picks the ones that match you, and checks each one requirement by requirement against your own experience. For every requirement it says you meet, it shows the line from your background that proves it. For any match you pick, it writes a cover letter and a resume tailored to that job. Turn on the daily search and it looks again every day, shows you only postings you have not seen, and can send a phone or desktop notification once a day when it finds new matches.
 
 Provenfit runs on your own computer. Your resume and everything it writes stay there. It is free and open source.
 

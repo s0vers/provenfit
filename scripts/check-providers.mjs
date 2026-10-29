@@ -53,7 +53,7 @@ const judgeCall = () =>
     system: "SYSTEM BLOCK",
     parts: [{ type: "text", text: "posting text" }, { type: "pdf", data: pdf }],
   })
-const criteria = { query: "Frontend Engineer", location: "", remoteOnly: false, sources: ["web"], minScore: 70, maxJudged: 6, maxGenerated: 0, includeSeen: true, onlyEligible: true }
+const criteria = { query: "Frontend Engineer", location: "", remoteOnly: false, sources: ["web"], minScore: 70, includeSeen: true, onlyEligible: true }
 const searchCall = () => searchWebForJobs({ criteria, titles: [criteria.query], home: null })
 const has = (value, needle) => JSON.stringify(value).includes(needle)
 const posting = (url) => ({ title: "Frontend Engineer", company: "Example", location: "Remote", remote: true, url, description: "A role.", postedAt: "" })

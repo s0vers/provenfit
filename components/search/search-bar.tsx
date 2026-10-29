@@ -115,10 +115,6 @@ export function SearchBar({
   const summary = [
     criteria.remoteOnly ? "Remote only" : "Remote or on-site",
     `Match at ${criteria.minScore}+`,
-    `Review top ${criteria.maxJudged}`,
-    criteria.maxGenerated
-      ? `Write up to ${criteria.maxGenerated}`
-      : "No automatic writing",
     `${criteria.sources.length} ${criteria.sources.length === 1 ? "board" : "boards"}`,
     criteria.includeSeen ? "Showing seen jobs" : `Hiding ${remembered} seen`,
     criteria.onlyEligible ? "Only jobs open to you" : "Any location",
@@ -365,38 +361,6 @@ function SettingsPanel({
           aria-label="Match threshold"
         />
       </Field>
-      <div className="grid grid-cols-2 gap-5">
-        <Field>
-          <div className="flex items-center justify-between">
-            <FieldTitle>Review top</FieldTitle>
-            <span className="font-mono text-sm tabular-nums">
-              {criteria.maxJudged}
-            </span>
-          </div>
-          <Slider
-            value={criteria.maxJudged}
-            min={1}
-            max={12}
-            onValueChange={(v) => set("maxJudged", sliderValue(v))}
-            aria-label="Jobs to review"
-          />
-        </Field>
-        <Field>
-          <div className="flex items-center justify-between">
-            <FieldTitle>Write up to</FieldTitle>
-            <span className="font-mono text-sm tabular-nums">
-              {criteria.maxGenerated}
-            </span>
-          </div>
-          <Slider
-            value={criteria.maxGenerated}
-            min={0}
-            max={5}
-            onValueChange={(v) => set("maxGenerated", sliderValue(v))}
-            aria-label="Applications to write"
-          />
-        </Field>
-      </div>
       <Separator />
       <FieldSet>
         <FieldLegend variant="label">Job boards</FieldLegend>

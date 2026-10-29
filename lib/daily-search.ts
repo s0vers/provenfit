@@ -39,7 +39,6 @@ export type DailySearchView = {
     status: Run["status"]
     reviewed: number
     matches: number
-    written: number
     unread: boolean
   } | null
 }
@@ -74,7 +73,6 @@ export function dailySearchView(
       status: last.status,
       reviewed: Object.keys(last.judged).length,
       matches,
-      written: Object.keys(last.applications).length,
       unread: !last.openedAt && matches > 0,
     },
   }
@@ -107,13 +105,10 @@ export function dailyNotice(run: Run): DailyNotice | null {
     }
   const matches = matchesOf(run)
   if (run.status !== "done" || !matches) return null
-  const written = Object.keys(run.applications).length
   return {
     ...base,
     title: `${matches} new ${matches === 1 ? "match" : "matches"} for ${run.criteria.query || "your profile"}`,
-    body: written
-      ? `${written} ${written === 1 ? "draft is" : "drafts are"} ready to read.`
-      : "Open Provenfit to see them.",
+    body: "Open Provenfit to see them.",
   }
 }
 
@@ -156,7 +151,6 @@ type DailyOutcome =
       error?: string
       reviewed: number
       matches: number
-      written: number
     }
 
 /** Runs the saved search to the end if it is due. Safe to call as often as the scheduler wakes. */
@@ -193,7 +187,6 @@ async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
     error: run.error ?? error,
     reviewed: scores.length,
     matches: scores.filter((s) => s >= run.criteria.minScore).length,
-    written: Object.keys(run.applications).length,
   }
 }
 
@@ -217,10 +210,9 @@ export function scheduleDailySearch() {
           error,
           reviewed,
           matches,
-          written,
         } = outcome
         console.log(
-          `Daily search ${status} ${runId} "${query}": ${reviewed} reviewed, ${matches} at or above the threshold, ${written} written${error ? `; ${error}` : ""}`
+          `Daily search ${status} ${runId} "${query}": ${reviewed} reviewed, ${matches} at or above the threshold${error ? `; ${error}` : ""}`
         )
         const run = await store.run(runId)
         // A failure that repeats the previous run's is already known; one notification per outage is enough.
