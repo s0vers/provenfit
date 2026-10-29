@@ -285,13 +285,17 @@ A missing task answers 404 on all three task routes and on the stream.
 | Search run | `search` | `search` | Iterates `runSearch(criteria, trigger)`, appends each yielded event, and saves the run with `task_id`. | `{ runId }` |
 | Daily search | `search` | `search` | The same, started by the scheduler through `startTask`. The scheduler waits for the terminal status, then notifies as it does now. When a search is already live, it skips its turn. | `{ runId }` |
 | Paste a job | `paste` | `paste:<hash>` | Runs `tailorPastedJob(input)`. The request reads the file bytes and passes them in the closure; they are not stored. | `{ applicationId }` |
-| Write application | `write` | `posting:<jobId>` | Runs `createApplication`, with a stage each for evidence, write, claim check and ATS score. | `{ applicationId }` |
-| Improve / revise | `revise` | `application:<id>` | Runs `improveForAts` or `editResume`, with a stage per round and per PDF fit rung (`lib/pdf/fit.ts:113`). "Nothing to change" ends `done` with `{ changed: false, note }`. | `{ changed, note }` |
-| Undo an edit | `undo` | `application:<id>` | Restores the last version, then rescores it. | `{}` |
-| ATS score | `ats` | `application:<id>` | Runs `scoreResume`, then `updateApplication`. | `{}` |
-| Claim recheck | `check` | `application:<id>` | Runs `checkClaims`, then `updateApplication`. | `{}` |
+| Write application | `write` | `posting:<jobId>` | Runs `createApplication` (`startWrite` in `lib/pipeline.ts`), then adds the application to the run. Stages: `evidence`, `draft`, `check`, `fix` when the check flagged claims, and `score` with `fit`. | `{ applicationId }` |
+| Improve / revise | `revise` | `application:<id>` | Runs `improveForAts` or `editResume`. Improve has `score` and `fit` for the baseline, then `round-1` to `round-3`, each with its own `check`, `fix` and `score`; a rejected round ends `failed` with the reason, and the task goes on. A plain revise has `edit`, `check` and `score`. "Nothing to change" ends `done` with `{ changed: false, note }`, and the page shows the note. | `{ changed, note }` |
+| Undo an edit | `undo` | `application:<id>` | Restores the last version, then rescores it. With no version left it fails with "There is no edit to undo." | `{}` |
+| ATS score | `ats` | `application:<id>` | Runs `scoreResume`, then `updateApplication`. Stages: `score` and `fit`. | `{}` |
+| Claim recheck | `check` | `application:<id>` | Runs `checkClaims`, then `updateApplication`. Stage: `check`. | `{}` |
 | Resume upload | `resume` | `knowledge` | Runs `ingestResume`, with a stage per step: read, extract, facts, conflicts, embed. | `{ summary }` |
 | Document upload | `document` | `knowledge` | Runs `ingestDocument`. | `{ summary }` |
+
+The application tasks start in `lib/application-tasks.ts`, and their stages are emitted where the work happens, through `currentTask()`: `fit` in `renderFitted`, `score` in `lib/ats.ts`, `evidence`, `draft`, `check` and `fix` in `lib/match.ts`. So a search or a paste that writes an application shows the same lines; the search's stage strip keeps only its own `StageId`s. The write's model stage is `draft`, not `write`, because paste already names its own outer stage `write`.
+
+The routes check only that the application or posting exists, then start the task. A missing resume, or an Undo with nothing to undo, fails as the task. That way an Undo during an edit always answers 409 with the edit's id instead of a reason of its own. A 409 carries only `taskId`, so a page that follows another tab's task does not know its kind; it disables every action on the application and shows the task's own stage line.
 
 What each move deletes:
 

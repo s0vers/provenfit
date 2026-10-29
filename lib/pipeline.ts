@@ -34,13 +34,7 @@ import { jobText, rankJobs } from "@/lib/rag/retrieve"
 import { rerank } from "@/lib/rerank"
 import { requirementsFor } from "@/lib/requirements"
 import { currentTask, startTask } from "@/lib/tasks"
-import {
-  EditRunning,
-  memoryKey,
-  newId,
-  StaleApplication,
-  store,
-} from "@/lib/store"
+import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
 const MAX_POSTINGS = 100
 const KEEP_RANKED = 25
@@ -649,6 +643,39 @@ export async function createApplication(
   return id
 }
 
+/**
+ * Writes an application for a posting a search reviewed, as a task on the posting, so a double click writes one.
+ * The run gets the application once it is saved.
+ */
+export function startWrite(run: Run, job: JobPosting) {
+  return startTask(
+    "write",
+    {
+      subject: `posting:${job.id}`,
+      input: { runId: run.id, jobId: job.id },
+    },
+    async () => {
+      const kb = await currentKnowledgeBase()
+      if (!kb)
+        throw new Error(
+          "Upload your resume on the User information page first."
+        )
+      const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")
+      const applicationId = await createApplication(
+        run.id,
+        job,
+        vector,
+        run.judged[job.id]?.score ?? 0,
+        kb
+      )
+      const latest = (await store.run(run.id)) ?? run
+      latest.applications[job.id] = applicationId
+      await store.saveRun(latest)
+      return { applicationId }
+    }
+  )
+}
+
 export function errorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error)
   if (
@@ -661,14 +688,9 @@ export function errorMessage(error: unknown) {
   return message.length > 240 ? `${message.slice(0, 240)}...` : message
 }
 
-/** A save from a stale copy, or a second resume edit, is a conflict; anything else failed upstream. */
+/** A save from a stale copy is a conflict; anything else failed upstream. */
 export const errorResponse = (error: unknown) =>
   Response.json(
     { error: errorMessage(error) },
-    {
-      status:
-        error instanceof StaleApplication || error instanceof EditRunning
-          ? 409
-          : 502,
-    }
+    { status: error instanceof StaleApplication ? 409 : 502 }
   )

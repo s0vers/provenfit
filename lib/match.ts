@@ -25,6 +25,7 @@ import { generateJson } from "@/lib/llm"
 import { jobText } from "@/lib/rag/retrieve"
 import { requirementsFor, type JobRequirements } from "@/lib/requirements"
 import { store } from "@/lib/store"
+import { currentTask } from "@/lib/tasks/context"
 
 const HITS_PER_REQUIREMENT = 3
 const MAX_POOLED = 8
@@ -240,8 +241,11 @@ export async function writeApplication(
   model: string
   claimCheck?: ClaimCheck
 }> {
+  const task = currentTask()
+  void task?.stage("evidence", "running", "Finding your evidence")
   const evidence = await gatherEvidence(job, jobVector, runId)
   const ids = evidence.pooled.map((h) => h.chunkId)
+  void task?.stage("evidence", "done", `${ids.length} facts`)
   const requirements = requirementsBlock(evidence)
   // The candidate is the same for every posting, so it goes in the cached context; the evidence is retrieved per posting.
   const candidate = candidateBlock(kb)
@@ -259,8 +263,10 @@ export async function writeApplication(
     return { docs: groundDocs(kb, value, job, new Set(ids)), model }
   }
 
+  void task?.stage("draft", "running", "Writing the letter and resume")
   const first = await draft()
-  const check = await checkClaims(kb, first.docs, runId).catch(() => undefined)
+  void task?.stage("draft", "done", "Written")
+  const check = await checkedClaims(kb, first.docs, runId)
   if (!check) return { ...first, evidence: ids, claimCheck: check }
   const fixed = await fixClaims(kb, first.docs, check, {
     job,
@@ -309,6 +315,12 @@ export async function fixClaims(
   const passages = claimPassages(docs, kb).filter((p) =>
     flagged.has(p.location)
   )
+  const task = currentTask()
+  void task?.stage(
+    "fix",
+    "running",
+    `Correcting ${corrections.length} unsupported ${corrections.length === 1 ? "claim" : "claims"}`
+  )
   const revised = await generateJson(FixesSchema, {
     purpose: "revise",
     runId,
@@ -333,14 +345,42 @@ export async function fixClaims(
       ),
     () => undefined
   )
-  if (!revised) return unchanged
-  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
-  if (!recheck || inScope(recheck).length >= corrections.length)
+  if (!revised) {
+    void task?.stage("fix", "failed", "The correction could not run")
     return unchanged
+  }
+  const recheck = await checkClaims(kb, revised, runId).catch(() => undefined)
+  if (!recheck || inScope(recheck).length >= corrections.length) {
+    void task?.stage("fix", "failed", "The correction did not help")
+    return unchanged
+  }
+  void task?.stage("fix", "done", checked(recheck))
   return {
     docs: revised,
     claimCheck: { ...recheck, revisedFrom: check.unsupported.length },
   }
+}
+
+const checked = ({ unsupported: { length } }: ClaimCheck) =>
+  length
+    ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
+    : "Every claim is supported"
+
+/** The claim check as its own stage. A check that fails leaves the documents unchecked rather than failing them. */
+async function checkedClaims(
+  kb: KnowledgeBase,
+  docs: GeneratedDocs,
+  runId?: string
+) {
+  const task = currentTask()
+  void task?.stage("check", "running", "Checking every claim")
+  const check = await checkClaims(kb, docs, runId).catch(() => undefined)
+  void task?.stage(
+    "check",
+    check ? "done" : "failed",
+    check ? checked(check) : "The claim check could not run"
+  )
+  return check
 }
 
 /** The whole knowledge base, which a resume edit may draw on anywhere. */
@@ -398,9 +438,7 @@ export async function editResume(
     application.job,
     new Set(kb.chunks.map((c) => c.id))
   )
-  const claimCheck = await checkClaims(kb, docs, application.runId).catch(
-    () => undefined
-  )
+  const claimCheck = await checkedClaims(kb, docs, application.runId)
   return { docs, note, claimCheck, model }
 }
 

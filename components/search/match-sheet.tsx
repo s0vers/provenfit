@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import Link from "next/link"
 import { ExternalLinkIcon, FileTextIcon, PenLineIcon } from "lucide-react"
 
@@ -27,6 +27,8 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { TaskProgress } from "@/components/task-progress"
+import { useTask } from "@/hooks/use-task"
 import {
   jobVerdictLabels,
   jobVerdicts,
@@ -66,7 +68,14 @@ export function MatchSheet({
   onMark: (jobId: string, verdict: JobVerdict | null, note?: string) => void
   onWritten: (jobId: string, applicationId: string) => void
 }) {
-  const [writing, setWriting] = useState(false)
+  // The sheet stays mounted while closed, so a write started here is followed to its end.
+  const [written, setWritten] = useState<{
+    jobId: string
+    taskId: string
+  } | null>(null)
+  const task = useTask(written?.taskId)
+  const [starting, setStarting] = useState(false)
+  const writing = starting || task.status === "running"
   const [expanded, setExpanded] = useState(false)
   const judgement = job ? state.judged[job.id] : undefined
   const rank = job ? state.ranked.find((r) => r.jobId === job.id) : undefined
@@ -87,23 +96,32 @@ export function MatchSheet({
       .then((check) => check && setChecks((c) => ({ ...c, [jobId]: check })))
   }, [jobId, checks])
 
+  const finished = useEffectEvent(() => {
+    const applicationId = (task.result as { applicationId?: string } | null)
+      ?.applicationId
+    if (!written || !applicationId) return
+    onWritten(written.jobId, applicationId)
+    toast.add({ title: "Application written", type: "success" })
+  })
+  useEffect(() => {
+    if (task.status === "done") finished()
+  }, [task.status])
+
+  /** Starts a write task, or follows the one already writing this posting: the server answers 409 with its id. */
   async function write() {
     if (!job || !state.runId) return
-    setWriting(true)
+    setStarting(true)
     try {
       const response = await fetch("/api/applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ runId: state.runId, jobId: job.id }),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error)
-      onWritten(job.id, data.applicationId)
-      toast.add({
-        title: "Application written",
-        description: `${job.title} at ${job.company}`,
-        type: "success",
-      })
+      const data = await response.json().catch(() => ({}))
+      // A running search answers 409 too, with its own task and a reason.
+      if (data.error || typeof data.taskId !== "string")
+        throw new Error(data.error ?? `HTTP ${response.status}`)
+      setWritten({ jobId: job.id, taskId: data.taskId })
     } catch (error) {
       toast.add({
         title: "Could not write the application",
@@ -111,7 +129,7 @@ export function MatchSheet({
         type: "error",
       })
     } finally {
-      setWriting(false)
+      setStarting(false)
     }
   }
 
@@ -291,6 +309,11 @@ export function MatchSheet({
                 </section>
               </div>
             </ScrollArea>
+            {written?.jobId === job.id && (
+              <div className="px-6 pb-3">
+                <TaskProgress task={task} />
+              </div>
+            )}
             <SheetFooter className="border-t sm:flex-row sm:items-center sm:justify-end">
               {closed && (
                 <p className="text-sm text-muted-foreground sm:mr-auto">
@@ -329,12 +352,14 @@ export function MatchSheet({
                     state.status === "running"
                   }
                 >
-                  {writing ? (
+                  {writing && written?.jobId === job.id ? (
                     <Spinner data-icon="inline-start" />
                   ) : (
                     <PenLineIcon data-icon="inline-start" />
                   )}
-                  {writing ? "Writing" : "Write application"}
+                  {writing && written?.jobId === job.id
+                    ? "Writing"
+                    : "Write application"}
                 </Button>
               )}
             </SheetFooter>

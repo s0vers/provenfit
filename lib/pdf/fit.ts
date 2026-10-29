@@ -3,6 +3,8 @@ import "server-only"
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer"
 import type { ReactElement } from "react"
 
+import { currentTask } from "@/lib/tasks/context"
+
 /** How much of each part a document may hold. Each rung of a ladder holds less than the one before. */
 export type Fit = {
   bullets: number
@@ -110,13 +112,28 @@ export async function renderFitted(
   maxPages: number,
   make: (fit: Fit) => ReactElement
 ) {
+  const task = currentTask()
+  const limit = maxPages === 1 ? "one page" : `${maxPages} pages`
   for (const [level, fit] of ladder.entries()) {
+    void task?.stage(
+      "fit",
+      "running",
+      level
+        ? `Fitting it on ${limit}, try ${level + 1} of ${ladder.length}`
+        : "Laying out the PDF"
+    )
     const buffer = await renderToBuffer(
       make(fit) as ReactElement<DocumentProps>
     )
     const pages = pageCount(buffer)
-    if (pages <= maxPages || level === ladder.length - 1)
+    if (pages <= maxPages || level === ladder.length - 1) {
+      void task?.stage(
+        "fit",
+        "done",
+        pages <= maxPages ? `Fits on ${limit}` : `Runs to ${pages} pages`
+      )
       return { buffer, level, pages }
+    }
   }
   throw new Error("A fit ladder needs at least one rung.")
 }
