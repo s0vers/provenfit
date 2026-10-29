@@ -100,7 +100,7 @@ const factsHash = (kb: KnowledgeBase) =>
  * A passage by its kind and normalized text, not its place: the same bullet is the same claim in any application.
  * A bullet keeps its role (B0 of B0.3), since it claims the work was done there.
  */
-const passageHash = ({ location, text }: { location: string; text: string }) =>
+export const passageHash = ({ location, text }: Omit<Passage, "hash">) =>
   sha(
     `${location.replace(/\.\d+$|\d+$/, "")}\n${text.normalize("NFC").replace(/\s+/g, " ").trim()}`
   )
