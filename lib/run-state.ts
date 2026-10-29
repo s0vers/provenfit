@@ -224,7 +224,7 @@ export function stateFromRun(
         ? done("Postings embedded")
         : { status: "skipped", detail: "No postings" },
       rank: run.ranked.length
-        ? done(`Top ${run.ranked.length} kept for review`)
+        ? done(`${run.ranked.length} ranked`)
         : { status: "skipped", detail: "No postings" },
       rerank: run.ranked.some((r) => r.rerank !== undefined)
         ? done("Reordered by fit")

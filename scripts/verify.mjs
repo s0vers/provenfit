@@ -140,7 +140,6 @@ try {
     location: "United States",
     remoteOnly: true,
     minScore: 60,
-    maxJudged: 4,
     maxGenerated: 1,
     sources: ["remotive", "himalayas", "jobicy", "remoteok", "arbeitnow"],
     includeSeen: false,
@@ -192,13 +191,15 @@ try {
   const { rows: remembered } = await db.query("select memory_key from jobs where shown")
   const rememberedKeys = new Set(remembered.map((r) => r.memory_key))
   const memoryKey = (job) => `${job.company}|${job.title}`.toLowerCase().replace(/[^a-z0-9|]+/g, "")
-  for (const job of ranked.jobs) assert.ok(rememberedKeys.has(memoryKey(job)), `"${job.title}" is remembered after being shown`)
-  const second = await search({ ...criteria, maxJudged: 1, maxGenerated: 0 })
+  // The top of the list counts as shown (FUNNEL.shown in lib/funnel.ts); the rest may come back.
+  const shownFirst = (reranked ?? ranked).jobs.slice(0, 25)
+  for (const job of shownFirst) assert.ok(rememberedKeys.has(memoryKey(job)), `"${job.title}" is remembered after being shown`)
+  const second = await search({ ...criteria, maxGenerated: 0 })
   const again = second.of("ranked")[0]?.jobs ?? []
-  const shownBefore = new Set(ranked.jobs.map(memoryKey))
+  const shownBefore = new Set(shownFirst.map(memoryKey))
   for (const job of again) assert.ok(!shownBefore.has(memoryKey(job)), `"${job.title}" was shown in the first search and must not come back`)
   const hidden = second.of("memory")[0].hidden
-  assert.ok(hidden >= ranked.jobs.length * 0.8, `most of the ${ranked.jobs.length} jobs shown first were hidden (hid ${hidden})`)
+  assert.ok(hidden >= shownFirst.length * 0.8, `most of the ${shownFirst.length} jobs shown first were hidden (hid ${hidden})`)
   pass("memory", `${rememberedKeys.size} remembered; second search hid ${hidden} and showed ${again.length} new`)
   const cacheLine = second.stage("embed").detail
   const fromCache = Number(cacheLine.match(/(\d+) from the embedding cache/)?.[1] ?? 0)

@@ -25,10 +25,12 @@ import {
   type Eligibility,
   type Home,
 } from "@/lib/eligibility"
+import { FUNNEL, funnelCaps, reviewSlots } from "@/lib/funnel"
 import { checkPostings } from "@/lib/jobs/liveness"
 import { readPastedJob, type PastedJob } from "@/lib/jobs/pasted"
 import { planFor, searchTitles } from "@/lib/jobs/search-plan"
 import { describeSourceError, jobSources } from "@/lib/jobs/sources"
+import { storedJudgements, storeJudgement } from "@/lib/judgements"
 import { judge, writeApplication } from "@/lib/match"
 import { currentKnowledgeBase } from "@/lib/knowledge"
 import { bm25 } from "@/lib/rag/lexical"
@@ -38,21 +40,15 @@ import { requirementsFor } from "@/lib/requirements"
 import { currentTask, fallible, startTask } from "@/lib/tasks"
 import { memoryKey, newId, StaleApplication, store } from "@/lib/store"
 
-const MAX_POSTINGS = 100
-const KEEP_RANKED = 25
-/** Retrieval finds good postings it ranks below the top 25, so the cheap listwise rerank reads this many. */
-const RERANKED = 60
-const CLOSED_SPARES = 10
-
 /** Everything a run streams: the shared pipeline events plus the write failure only the run page acts on. */
 export type RunEvent = PipelineEvent | WriteFailed
 const JUDGE_CONCURRENCY = 4
 
 /**
  * Drops reposts and postings the hard filters rule out, including any that cannot hire where the candidate
- * lives, then keeps the postings that share the most terms with the titles searched for, so the embedding budget goes to
- * likely matches. Eligibility runs before that cut, so postings the candidate could never take cannot crowd
- * out the ones they can. Dedupe keys on title, company, and location.
+ * lives, then keeps the postings that share the most terms with the titles searched for, up to the funnel's
+ * ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot crowd out the
+ * ones they can. Dedupe keys on title, company, and location.
  */
 function prepareJobs(
   jobs: JobPosting[],
@@ -113,7 +109,7 @@ function prepareJobs(
         b.relevance - a.relevance ||
         b.job.postedAt.localeCompare(a.job.postedAt)
     )
-    .slice(0, MAX_POSTINGS)
+    .slice(0, FUNNEL.ranked)
     .map(({ job }) => job)
   return { jobs: top, ineligible, where }
 }
@@ -284,14 +280,16 @@ export async function* runSearch(
 
     const byId = new Map(candidates.map((c) => [c.job.id, c]))
     const feedback = await store.verdictFeedback()
-    // Boards keep listing some closed jobs, and web search reads a lagging index, so every link is checked
-    // before a model reads the posting. The spares replace the ones that turn out closed.
-    const top = rankJobs(
+    const caps = funnelCaps(candidates.length)
+    const ranked = rankJobs(
       kb,
       candidates.map((c) => c.job),
       candidates.map((c) => c.vector),
       feedback
-    ).slice(0, RERANKED + CLOSED_SPARES)
+    ).map((r) => ({ ...r, eligibility: where.get(r.jobId)?.reason }))
+    // Boards keep listing some closed jobs, and web search reads a lagging index, so every link a model reads is
+    // checked first. The spares replace the ones that turn out closed.
+    const top = ranked.slice(0, caps.rerank + FUNNEL.closedSpares)
     yield {
       type: "stage",
       stage: "rank",
@@ -308,33 +306,33 @@ export async function* runSearch(
         check: { ...liveness[i], checkedAt },
       }))
     )
-    const closed = liveness.filter((l) => l.status === "closed").length
-    run.hiddenClosed = closed
-    if (closed) yield { type: "closed", hidden: closed }
-    const open = top
-      .filter((_, i) => liveness[i].status !== "closed")
-      .slice(0, RERANKED)
-      .map((r) => ({ ...r, eligibility: where.get(r.jobId)?.reason }))
-    const show = (ranked: RankedJob[]) => {
-      run.ranked = ranked.slice(0, KEEP_RANKED)
-      run.jobs = run.ranked.map((r) => byId.get(r.jobId)!.job)
+    const closedIds = new Set(
+      top.flatMap((r, i) => (liveness[i].status === "closed" ? [r.jobId] : []))
+    )
+    run.hiddenClosed = closedIds.size
+    if (closedIds.size) yield { type: "closed", hidden: closedIds.size }
+    const listed = ranked.filter((r) => !closedIds.has(r.jobId))
+    const open = listed.slice(0, caps.rerank)
+    const show = (list: RankedJob[]) => {
+      run.ranked = list
+      run.jobs = list.map((r) => byId.get(r.jobId)!.job)
     }
-    show(open)
+    show(listed)
     await store.saveRun(run)
     yield { type: "ranked", jobs: run.jobs, ranked: run.ranked }
     yield {
       type: "stage",
       stage: "rank",
       status: "done",
-      detail: `Top ${run.ranked.length} of ${candidates.length} new${seen.size ? `, ${seen.size} seen before hidden` : ""}${decided.size ? `, ${decided.size} you marked hidden` : ""}${closed ? `, ${closed} closed left out` : ""}`,
+      detail: `${listed.length} new ranked${seen.size ? `, ${seen.size} seen before hidden` : ""}${decided.size ? `, ${decided.size} you marked hidden` : ""}${closedIds.size ? `, ${closedIds.size} closed left out` : ""}`,
     }
 
-    if (open.length > criteria.maxJudged) {
+    if (open.length > caps.review) {
       yield {
         type: "stage",
         stage: "rerank",
         status: "running",
-        detail: `Recruiter-style pass over ${open.length} postings`,
+        detail: `Recruiter-style pass over the top ${open.length}`,
       }
       try {
         const knownEligible = new Set(
@@ -351,7 +349,7 @@ export async function* runSearch(
           feedback,
           run.id
         )
-        show(reranked.ranked)
+        show([...reranked.ranked, ...listed.slice(open.length)])
         run.hiddenIneligible = (run.hiddenIneligible ?? 0) + reranked.ineligible
         await store.saveRun(run)
         if (reranked.ineligible)
@@ -365,7 +363,7 @@ export async function* runSearch(
           type: "stage",
           stage: "rerank",
           status: "done",
-          detail: `Kept the best ${run.ranked.length} of ${open.length} by fit${reranked.ineligible ? `, ${reranked.ineligible} more that only hire elsewhere left out` : ""}`,
+          detail: `Reordered the top ${open.length} by fit${reranked.ineligible ? `, ${reranked.ineligible} that only hire elsewhere left out` : ""}`,
         }
       } catch (error) {
         yield {
@@ -384,14 +382,14 @@ export async function* runSearch(
       }
     }
 
-    // Marked only now: postings the rerank leaves out were never really shown, so later searches may bring them back.
-    await store.markShown(run)
-    yield* reviewShortlist(kb, run, byId)
+    // Marked only now, once the rerank has set which postings sit at the top of the list.
+    await store.markShown(run, shownJobs(run))
+    yield* reviewShortlist(kb, run, byId, caps.review)
     yield* writeApplications(kb, run, byId)
 
     run.status = "done"
     await store.saveRun(run)
-    await store.markShown(run)
+    await store.markShown(run, shownJobs(run))
     yield { type: "done", runId: run.id }
   } catch (error) {
     // A cancelled task gives its run its own ending.
@@ -511,12 +509,36 @@ async function* tailorPastedJob(input: PastedJob): AsyncGenerator<PasteEvent> {
 
 type Candidates = Map<string, { job: JobPosting; vector: number[] }>
 
+/** The top of the list, and every posting reviewed or written for, which later searches hide as seen. */
+const shownJobs = (run: Run) =>
+  run.jobs.filter(
+    (job, i) =>
+      i < FUNNEL.shown || run.judged[job.id] || run.applications[job.id]
+  )
+
+/** Postings extracted in one call, so a call stays as small as the review counts it was timed at. */
+const REQUIREMENTS_PER_CALL = 10
+
+/**
+ * Serves every listed posting already reviewed against the same facts, then reviews the top `slots` of the rest,
+ * so a stored review frees its slot for the next posting down the list.
+ */
 async function* reviewShortlist(
   kb: KnowledgeBase,
   run: Run,
-  byId: Candidates
+  byId: Candidates,
+  slots: number
 ): AsyncGenerator<RunEvent> {
-  const shortlist = run.ranked.slice(0, run.criteria.maxJudged)
+  const stored = await storedJudgements(kb, run.jobs)
+  for (const [jobId, judgement] of stored) {
+    run.judged[jobId] = judgement
+    yield { type: "judged", jobId, judgement }
+  }
+  const shortlist = reviewSlots(
+    run.ranked.map((r) => r.jobId),
+    new Set(stored.keys()),
+    slots
+  ).map((jobId) => byId.get(jobId)!)
   yield {
     type: "stage",
     stage: "judge",
@@ -524,16 +546,24 @@ async function* reviewShortlist(
     detail: `Extracting requirements for ${shortlist.length} postings`,
   }
   await fallible("judge", "requirements-missing", () =>
-    requirementsFor(
-      shortlist.map((r) => byId.get(r.jobId)!.job),
-      run.id
+    Promise.all(
+      Array.from(
+        { length: Math.ceil(shortlist.length / REQUIREMENTS_PER_CALL) },
+        (_, i) =>
+          requirementsFor(
+            shortlist
+              .slice(i * REQUIREMENTS_PER_CALL, (i + 1) * REQUIREMENTS_PER_CALL)
+              .map((c) => c.job),
+            run.id
+          )
+      )
     )
   )
   yield {
     type: "stage",
     stage: "judge",
     status: "running",
-    detail: `Requirement-level review of the top ${shortlist.length}`,
+    detail: `Requirement-level review of ${shortlist.length} postings${stored.size ? `, ${stored.size} reviewed before` : ""}`,
   }
 
   let failures = 0
@@ -541,14 +571,16 @@ async function* reviewShortlist(
   // an entry none of them has finished writing.
   for (let i = 0; i < shortlist.length; i += i === 0 ? 1 : JUDGE_CONCURRENCY) {
     const batch = shortlist.slice(i, i === 0 ? 1 : i + JUDGE_CONCURRENCY)
-    for (const r of batch) yield { type: "judging", jobId: r.jobId }
+    for (const { job } of batch) yield { type: "judging", jobId: job.id }
     const results = await Promise.allSettled(
-      batch.map((r) =>
-        judge(kb, byId.get(r.jobId)!.job, byId.get(r.jobId)!.vector, run.id)
-      )
+      batch.map(async ({ job, vector }) => {
+        const judgement = await judge(kb, job, vector, run.id)
+        await storeJudgement(kb, job, judgement)
+        return judgement
+      })
     )
     for (const [k, result] of results.entries()) {
-      const jobId = batch[k].jobId
+      const jobId = batch[k].job.id
       if (result.status === "fulfilled") {
         run.judged[jobId] = result.value
         yield { type: "judged", jobId, judgement: result.value }
@@ -567,7 +599,7 @@ async function* reviewShortlist(
     type: "stage",
     stage: "judge",
     status: "done",
-    detail: `${Object.keys(run.judged).length} reviewed${failures ? `, ${failures} failed` : ""}`,
+    detail: `${shortlist.length - failures} reviewed${stored.size ? `, ${stored.size} reviewed before` : ""}${failures ? `, ${failures} failed` : ""}`,
   }
 }
 

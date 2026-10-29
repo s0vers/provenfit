@@ -184,7 +184,6 @@ export const SearchCriteriaSchema = z.object({
   location: z.string().trim().max(80),
   remoteOnly: z.boolean(),
   minScore: z.number().int().min(0).max(100),
-  maxJudged: z.number().int().min(1).max(12),
   maxGenerated: z.number().int().min(0).max(5),
   sources: z.array(z.enum(sourceIds)).min(1),
   includeSeen: z.boolean().default(false),

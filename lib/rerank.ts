@@ -8,6 +8,7 @@ import type {
   RankedJob,
   VerdictFeedback,
 } from "@/lib/domain"
+import { FUNNEL, interleave } from "@/lib/funnel"
 import { generateJson } from "@/lib/llm"
 import { neutralizeTags } from "@/lib/text"
 
@@ -42,7 +43,8 @@ The candidate lists postings they marked. Score postings like a "Not a fit" one 
 
 /**
  * Listwise rerank of the retrieval shortlist. Retrieval is good at recall but cannot read a posting the way
- * a recruiter does; one fast-model call over the whole list reorders it before the expensive per-posting review.
+ * a recruiter does; fast-model calls over the list reorder it before the expensive per-posting review. A list
+ * longer than one call reads is dealt out across calls run at once, so each call scores the same spread of ranks.
  */
 /**
  * Returns the reordered shortlist without postings whose text rules out hiring where the candidate lives,
@@ -80,25 +82,30 @@ export async function rerank(
     .filter(Boolean)
     .join("\n")
   const byId = new Map(jobs.map((j) => [j.id, j]))
-  const postings = ranked
-    .map((r) => byId.get(r.jobId)!)
-    .map(
-      (j) =>
-        `<posting id="${j.id}">${neutralizeTags(`${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}${asks(j.description)}`)}</posting>`
-    )
-    .join("\n")
-  const { value } = await generateJson(RerankSchema, {
-    purpose: "rerank",
-    runId,
-    system: SYSTEM,
-    parts: [
-      {
-        type: "text",
-        text: `CANDIDATE\n${candidate}\n\nPOSTINGS\n${postings}\n\nScore every posting id.`,
-      },
-    ],
-  })
-  const scores = new Map(value.scores.map((s) => [s.id, s]))
+  const parts = await Promise.all(
+    interleave(ranked, FUNNEL.rerank.perCall).map(async (part) => {
+      const postings = part
+        .map((r) => byId.get(r.jobId)!)
+        .map(
+          (j) =>
+            `<posting id="${j.id}">${neutralizeTags(`${j.title} at ${j.company} | ${j.location} | ${j.tags.slice(0, 8).join(", ")}\n${j.description.slice(0, 700)}${asks(j.description)}`)}</posting>`
+        )
+        .join("\n")
+      const { value } = await generateJson(RerankSchema, {
+        purpose: "rerank",
+        runId,
+        system: SYSTEM,
+        parts: [
+          {
+            type: "text",
+            text: `CANDIDATE\n${candidate}\n\nPOSTINGS\n${postings}\n\nScore every posting id.`,
+          },
+        ],
+      })
+      return value.scores
+    })
+  )
+  const scores = new Map(parts.flat().map((s) => [s.id, s]))
   const excluded = (r: RankedJob) =>
     home !== "" &&
     !knownEligible.has(r.jobId) &&

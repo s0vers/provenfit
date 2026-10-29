@@ -151,7 +151,6 @@ export function SearchWorkspace({
           location: "",
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
-          maxJudged: 6,
           maxGenerated: 2,
           sources: sourceIds.filter((s) => webSearch || s !== "web"),
         }
