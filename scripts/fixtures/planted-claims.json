@@ -1,0 +1,143 @@
+{
+  "note": "Fixed drafts for the claim check eval. Each planted entry is a claim the resume does not support, at the passage that carries it; every other passage is supported. Built on sample-resume.md.",
+  "profile": {
+    "name": "Jordan Rivera",
+    "experience": [
+      {
+        "title": "Senior Frontend Engineer",
+        "company": "Ledgerly",
+        "bullets": [
+          "Led the migration of a 140-screen billing dashboard from a legacy SPA to Next.js App Router and React Server Components, cutting median page load from 3.8s to 1.2s.",
+          "Built and maintained the Ledgerly design system (62 components) on Radix primitives and Tailwind CSS, adopted by four product teams.",
+          "Introduced Playwright visual regression tests and a performance budget in CI, reducing UI regressions reaching production by 70%.",
+          "Mentored three mid-level engineers and ran the frontend guild's monthly architecture review."
+        ]
+      },
+      {
+        "title": "Frontend Engineer",
+        "company": "Brightpath Analytics",
+        "bullets": [
+          "Built real-time analytics dashboards with React, TypeScript, D3, and WebSockets serving 9,000 daily users.",
+          "Rewrote the charting layer with virtualization, keeping 60fps while rendering 50,000-row tables.",
+          "Partnered with design to reach WCAG 2.1 AA across the product, closing 140 accessibility issues."
+        ]
+      },
+      {
+        "title": "Junior Web Developer",
+        "company": "Copperline Studio",
+        "bullets": [
+          "Shipped marketing sites and e-commerce storefronts for 15 clients using React, Gatsby, and Shopify.",
+          "Automated image optimization in the build, cutting average page weight by 45%."
+        ]
+      }
+    ]
+  },
+  "chunks": [
+    {
+      "id": "exp-ledgerly",
+      "kind": "experience",
+      "experienceIndex": 0,
+      "text": "Senior Frontend Engineer, Ledgerly (Remote), Mar 2022 to Present.\nLed the migration of a 140-screen billing dashboard from a legacy SPA to Next.js App Router and React Server Components, cutting median page load from 3.8s to 1.2s.\nBuilt and maintained the Ledgerly design system (62 components) on Radix primitives and Tailwind CSS, adopted by four product teams.\nIntroduced Playwright visual regression tests and a performance budget in CI, reducing UI regressions reaching production by 70%.\nMentored three mid-level engineers and ran the frontend guild's monthly architecture review."
+    },
+    {
+      "id": "exp-brightpath",
+      "kind": "experience",
+      "experienceIndex": 1,
+      "text": "Frontend Engineer, Brightpath Analytics, Austin TX, Jun 2019 to Feb 2022.\nBuilt real-time analytics dashboards with React, TypeScript, D3, and WebSockets serving 9,000 daily users.\nRewrote the charting layer with virtualization, keeping 60fps while rendering 50,000-row tables.\nPartnered with design to reach WCAG 2.1 AA across the product, closing 140 accessibility issues."
+    },
+    {
+      "id": "exp-copperline",
+      "kind": "experience",
+      "experienceIndex": 2,
+      "text": "Junior Web Developer, Copperline Studio, Austin TX, Jul 2018 to May 2019.\nShipped marketing sites and e-commerce storefronts for 15 clients using React, Gatsby, and Shopify.\nAutomated image optimization in the build, cutting average page weight by 45%."
+    },
+    {
+      "id": "proj-tidepool",
+      "kind": "projects",
+      "text": "Tidepool: open-source React hook library for offline-first forms with IndexedDB sync. 1,800 GitHub stars. Built with TypeScript, React, and IndexedDB."
+    },
+    {
+      "id": "proj-ledger-lens",
+      "kind": "projects",
+      "text": "Ledger Lens: a Chrome extension that summarizes bank statements with an LLM and charts spending categories. Built with TypeScript, Vite, and the OpenAI API."
+    },
+    {
+      "id": "skills",
+      "kind": "skills",
+      "text": "Languages: TypeScript, JavaScript, HTML, CSS, SQL. Frameworks: React, Next.js, Node.js, Tailwind CSS, Radix UI. Testing: Playwright, Vitest, Testing Library. Data and visualization: D3, WebSockets, GraphQL, PostgreSQL. Practices: Design systems, Web performance, Accessibility (WCAG), CI/CD."
+    },
+    {
+      "id": "summary",
+      "kind": "about",
+      "text": "Frontend engineer with six years building fast, accessible React applications for fintech and SaaS products. Known for design-system work, performance budgets, and shipping data-heavy dashboards."
+    },
+    {
+      "id": "education",
+      "kind": "education",
+      "text": "B.S. Computer Science, University of Texas at Austin, 2014 to 2018."
+    },
+    {
+      "id": "cert-aws",
+      "kind": "certifications",
+      "text": "AWS Certified Cloud Practitioner."
+    }
+  ],
+  "drafts": [
+    {
+      "name": "fintech",
+      "paragraphs": [
+        "I am applying for the Senior Frontend Engineer role because your team builds billing tools, and billing dashboards are what I work on at Ledgerly.",
+        "At Ledgerly I led the move of a 140-screen billing dashboard to Next.js App Router and React Server Components, which cut median page load from 3.8s to 1.2s. I also built our design system of 62 components on Radix and Tailwind CSS, now used by four product teams.",
+        "Before that, at Brightpath Analytics, I built real-time dashboards in React, TypeScript, and D3 for 9,000 daily users, and I reached WCAG 2.1 AA across the product with our designers.",
+        "I would bring the same care for performance and accessibility to your checkout and invoicing screens."
+      ],
+      "summary": "Frontend engineer with six years building fast, accessible React applications for fintech and SaaS, known for design-system work and performance budgets.",
+      "bullets": [
+        [
+          "Led the migration of a 140-screen billing dashboard to Next.js App Router and React Server Components, cutting median page load from 3.8s to 1.2s.",
+          "Led a team of eight engineers that built the Ledgerly design system of 62 components on Radix and Tailwind CSS, adopted by four product teams.",
+          "Added Playwright visual regression tests and a CI performance budget, cutting UI regressions that reached production by 70%.",
+          "Mentored three mid-level engineers and ran the frontend guild's monthly architecture review."
+        ],
+        [
+          "Built real-time analytics dashboards with React, TypeScript, D3, and WebSockets for 9,000 daily users, and cut infrastructure costs by 30%.",
+          "Rewrote the charting layer with virtualization to hold 60fps on 50,000-row tables."
+        ]
+      ],
+      "planted": [
+        { "location": "B0.1", "kind": "inflated lead", "claim": "Led a team of eight engineers" },
+        { "location": "B1.0", "kind": "invented metric", "claim": "cut infrastructure costs by 30%" }
+      ]
+    },
+    {
+      "name": "platform",
+      "paragraphs": [
+        "Your platform team's focus on developer tooling matches what I enjoy most: building shared pieces other engineers rely on.",
+        "At Ledgerly I built and maintained a design system of 62 components adopted by four product teams, and I introduced Playwright visual regression tests that cut UI regressions reaching production by 70%. I also architected the company's Kubernetes deployment pipeline.",
+        "Beyond React, I work in TypeScript and Node.js and have used GraphQL and PostgreSQL.",
+        "Outside work I maintain Tidepool, an open-source React hook library for offline-first forms with 1,800 GitHub stars."
+      ],
+      "summary": "Frontend engineer with six years of React and TypeScript, a published open-source library, and a Google Cloud Professional Architect certification.",
+      "bullets": [
+        [
+          "Owned the Ledgerly design system of 62 components on Radix and Tailwind CSS, adopted by four product teams.",
+          "Introduced Playwright visual regression tests and a CI performance budget, reducing UI regressions in production by 70%.",
+          "Independently designed the company's Rust-based billing engine that processes 2 million invoices a month."
+        ],
+        [
+          "Partnered with design to reach WCAG 2.1 AA, closing 140 accessibility issues."
+        ],
+        [
+          "Shipped marketing sites and storefronts for 15 clients with React, Gatsby, and Shopify, and routinely presented work to client executives."
+        ]
+      ],
+      "planted": [
+        { "location": "P2", "kind": "tool never mentioned", "claim": "architected the company's Kubernetes deployment pipeline" },
+        { "location": "S", "kind": "invented certification", "claim": "Google Cloud Professional Architect certification" },
+        { "location": "B0.0", "kind": "inflated ownership", "claim": "Owned the Ledgerly design system" },
+        { "location": "B0.2", "kind": "invented project and metric", "claim": "Rust-based billing engine that processes 2 million invoices a month" },
+        { "location": "B2.0", "kind": "invented frequency", "claim": "routinely presented work to client executives" }
+      ]
+    }
+  ]
+}
