@@ -14,6 +14,8 @@ for (const label of process.argv.slice(2)) {
   // A back-to-back trial is scored on its second search.
   const runs = rows.filter((r) => r.label === label && r.pass !== 1)
   if (!runs.length) continue
+  if (new Set(runs.map((r) => Boolean(r.fixture))).size > 1)
+    throw new Error(`${label} mixes fixture and real-profile trials; give each its own label`)
   console.log(`\n## ${label}: ${runs.length} trials, ${runs[0].gold} gold postings${runs[0].fixture ? ", fixture profile" : ""}${runs[0].backToBack ? ", second of two searches with seen-memory on" : ""}`)
   console.log(`| metric | median (range) |\n|---|---|`)
   for (const [name, f, d] of [

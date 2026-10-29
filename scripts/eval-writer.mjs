@@ -7,7 +7,9 @@
 // numbers rewritten bullets left out of the lines they rewrite, and how many rewritten bullets carry a number.
 // Per application it records wall time, the summed latency_ms of each model call purpose, the ATS score and the
 // ceiling an honest resume could reach (lib/ats.ts), the share of checked passages the app's own claim check
-// flagged, and whether Improve would be needed: the score at least IMPROVE_GAP points below the ceiling.
+// flagged, whether the application page offers Improve, and whether the score sits at least IMPROVE_GAP points
+// below the ceiling. Latency counts only calls traced under the search run's id after the request starts, so
+// calls another request makes on that run at the same time would be counted too; run nothing else meanwhile.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
@@ -32,6 +34,9 @@ if (!label) throw new Error("Pass a label for this measurement")
 if (!RUN_ID && !recheck) throw new Error("Pass --run <id of an earlier search run>")
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
 const IMPROVE_GAP = 10
+
+/** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
+const offersImprove = (ats) => ats.missing.some((m) => m.inProfile) || ats.matched.some((m) => m.work)
 
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
 
@@ -173,7 +178,8 @@ for (const jobId of POSTINGS) {
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
   const unsupported = await referenceCheck(doc.docs)
-  const checked = claimPassages(doc.docs, kb).length
+  // The app's check skips the headline, a pitch rather than a claim.
+  const checked = claimPassages(doc.docs, kb).filter((p) => p.location !== "H").length
   const selfUnsupported = doc.claimCheck?.unsupported.length ?? null
   rows.push({
     jobId,
@@ -187,7 +193,8 @@ for (const jobId of POSTINGS) {
     flagRate: selfUnsupported === null || !checked ? null : selfUnsupported / checked,
     atsScore: doc.ats?.score ?? null,
     atsCeiling: doc.ats?.ceiling ?? null,
-    improveNeeded: doc.ats?.ceiling == null ? null : doc.ats.ceiling - doc.ats.score >= IMPROVE_GAP,
+    offersImprove: doc.ats ? offersImprove(doc.ats) : null,
+    belowCeiling: doc.ats?.ceiling == null ? null : doc.ats.ceiling - doc.ats.score >= IMPROVE_GAP,
     referenceUnsupported: unsupported.length,
     referenceClaims: unsupported.map((u) => `${u.location} ${u.claim}`),
     ...bulletShape(doc.docs, kb),
@@ -201,6 +208,7 @@ const median = (xs) => {
 }
 const written = rows.filter((r) => !r.error)
 const purposes = [...new Set(rows.flatMap((r) => Object.keys(r.latencyMs)))]
+const checkedTotal = written.reduce((s, r) => s + (r.selfUnsupported === null ? 0 : r.checkedPassages), 0)
 const summary = {
   label,
   at: new Date().toISOString(),
@@ -213,10 +221,9 @@ const summary = {
   medianLatencyMs: Object.fromEntries(purposes.map((p) => [p, median(rows.map((r) => r.latencyMs[p] ?? 0))])),
   medianAtsScore: median(written.map((r) => r.atsScore)),
   medianAtsCeiling: median(written.map((r) => r.atsCeiling)),
-  improveNeeded: written.filter((r) => r.improveNeeded).length,
-  flagRate:
-    written.reduce((s, r) => s + (r.selfUnsupported ?? 0), 0) /
-    (written.reduce((s, r) => s + (r.checkedPassages ?? 0), 0) || 1),
+  offersImprove: written.filter((r) => r.offersImprove).length,
+  belowCeiling: written.filter((r) => r.belowCeiling).length,
+  flagRate: checkedTotal ? written.reduce((s, r) => s + (r.selfUnsupported ?? 0), 0) / checkedTotal : null,
   referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
   droppedNumbers: rows.reduce((s, r) => s + (r.droppedNumbers ?? 0), 0),
   bulletsWithNumber: rows.reduce((s, r) => s + (r.bulletsWithNumber ?? 0), 0),
@@ -228,13 +235,13 @@ await appendFile(".audit/hillclimb/writer-eval.jsonl", `${JSON.stringify(summary
 for (const r of rows) {
   const ms = Object.entries(r.latencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")
   console.log(
-    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `ats=${r.atsScore}/${r.atsCeiling}${r.improveNeeded ? " improve" : ""} self=${r.selfUnsupported}/${r.checkedPassages} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`} | ${ms}`
+    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `ats=${r.atsScore}/${r.atsCeiling}${r.offersImprove ? " improve" : ""}${r.belowCeiling ? ` gap>=${IMPROVE_GAP}` : ""} self=${r.selfUnsupported}/${r.checkedPassages} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`} | ${ms}`
   )
 }
 console.log(
   `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}, dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
 )
 console.log(
-  `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, improve needed ${summary.improveNeeded}/${summary.written}, flag rate ${(summary.flagRate * 100).toFixed(0)}% | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
+  `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
 )
 await db.end()

@@ -26,6 +26,7 @@ const trials = Number(trialArg ?? 3)
 
 const DIR = ".audit/search-eval"
 const FIXTURE = forceFixture || !existsSync(`${DIR}/gold.json`)
+if (FIXTURE) console.log(`Using the fictional fixture profile${forceFixture ? "" : `: ${DIR}/gold.json is missing`}.`)
 const CONTAINER = "provenfit-db-1"
 const EVAL_DB = "provenfit_eval"
 process.env.DATABASE_URL = `postgres://provenfit:provenfit@localhost:7587/${EVAL_DB}`
@@ -222,7 +223,7 @@ async function record(result) {
   if (!FIXTURE) await writeFile(HTTP_CACHE, JSON.stringify(cache))
   const b = result.backToBack
   console.log(
-    `${label} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
+    `${label}${result.fixture ? " (fixture)" : ""} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
   )
 }
 
