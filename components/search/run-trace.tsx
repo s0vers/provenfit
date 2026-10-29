@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { formatUsd } from "@/lib/format"
 import type { Purpose } from "@/lib/llm-types"
 
 type TraceRow = {
@@ -51,7 +52,6 @@ const purposeLabels: Record<Purpose, string> = {
 }
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
-const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`
 const allInput = (r: TraceRow) =>
   r.inputTokens + r.cacheReadTokens + r.cacheWriteTokens
 
@@ -145,7 +145,7 @@ export function RunTrace({
                   {r.costUsd === null ? (
                     <span className="text-muted-foreground">unpriced</span>
                   ) : (
-                    usd(r.costUsd)
+                    formatUsd(r.costUsd)
                   )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
@@ -165,7 +165,7 @@ export function RunTrace({
               </TableCell>
               <TableCell className="text-right font-mono text-xs tabular-nums">
                 {unpriced && "≥ "}
-                {usd(totals.costUsd)}
+                {formatUsd(totals.costUsd)}
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {(totals.latencyMs / 1000).toFixed(1)}s

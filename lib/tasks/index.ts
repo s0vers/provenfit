@@ -182,12 +182,13 @@ export async function startTask<Result>(
     // The live task can end between the two queries; then the subject is free and the claim goes again.
     if (live) return { conflict: live.id }
   }
-  run(id, budgetMs, work)
+  run(id, kind, budgetMs, work)
   return { taskId: id }
 }
 
 function run<Result>(
   id: string,
+  kind: TaskKind,
   budgetMs: number,
   work: (task: TaskContext) => Promise<Result>
 ) {
@@ -265,7 +266,7 @@ function run<Result>(
     })
   )
 
-  void emit("started")
+  void emit("started", { kind })
   const outcome = storage
     .run(task, async () => work(task))
     .then(

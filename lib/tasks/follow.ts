@@ -1,8 +1,9 @@
 import "server-only"
 
 import { query } from "@/lib/db"
-import { failOrphans, readTask, type TaskKind, type TaskRow } from "@/lib/tasks"
+import { failOrphans, readTask, type TaskRow } from "@/lib/tasks"
 import { isTerminal, pause, type TaskEvent } from "@/lib/task-state"
+import type { LiveTaskView } from "@/lib/task-view"
 
 const POLL_MS = 750
 /** Proxies close a connection that stays silent too long; a ping line keeps it open. */
@@ -87,25 +88,27 @@ function endingFromRow(task: TaskRow, last: number): TaskEvent {
   }
 }
 
-export type LiveTask = {
-  id: string
-  kind: TaskKind
-  subject: string
-  stage: string | null
-  detail: string | null
-  createdAt: Date
-}
+export type LiveTask = LiveTaskView & { createdAt: Date }
 
-/** Running tasks, oldest first, each with its latest stage. Orphans fail first, so a dead process's task is not listed. */
+/**
+ * Running tasks, oldest first, each with its latest stage and what its sidebar entry links to. Orphans fail first,
+ * so a dead process's task is not listed.
+ */
 export async function liveTasks() {
   await failOrphans()
   return query<LiveTask>(
     `select t.id, t.kind, t.subject, s.payload->>'stage' as stage, s.payload->>'detail' as detail,
-       t.created_at as "createdAt"
+       t.created_at as "createdAt", coalesce(r.id, t.input->>'runId') as "runId", a.id as "applicationId"
      from tasks t
      left join lateral (
        select payload from task_events e where e.task_id = t.id and e.type = 'stage' order by seq desc limit 1
      ) s on true
+     left join lateral (select id from runs where task_id = t.id limit 1) r on true
+     left join lateral (
+       select id from applications
+       where t.subject like 'posting:%' and doc->'job'->>'id' = substr(t.subject, 9)
+       order by created_at desc limit 1
+     ) a on true
      where t.status = 'running'
      order by t.created_at`
   )

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { MISSING, foldTask, followTask, initialTask } from "@/lib/task-state"
+import {
+  MISSING,
+  elapsed,
+  foldTask,
+  followTask,
+  initialTask,
+} from "@/lib/task-state"
 
 const ndjson = (...lines) =>
   new Response(lines.map((line) => `${JSON.stringify(line)}\n`).join(""), {
@@ -201,4 +207,40 @@ test("the fold ends done with the result, and a deadline cancel keeps its messag
 
   assert.equal(initialTask(null).status, "idle")
   assert.equal(initialTask("t1").status, "running")
+})
+
+test("elapsed time runs to now while the task runs and stops at its terminal event", () => {
+  const start = Date.parse("2026-10-30T10:00:00.000Z")
+  const started = foldTask(initialTask("t1"), {
+    seq: 1,
+    type: "started",
+    at: "2026-10-30T10:00:00.000Z",
+    kind: "search",
+  })
+  assert.equal(started.kind, "search")
+  assert.equal(elapsed(started, start + 42_000), 42_000)
+  assert.equal(elapsed(initialTask("t1"), start), 0)
+
+  const usage = foldTask(started, {
+    seq: 2,
+    type: "usage",
+    inputTokens: 900,
+    outputTokens: 100,
+    costUsd: 0.004,
+  })
+  const ended = foldTask(usage, {
+    seq: 3,
+    type: "done",
+    at: "2026-10-30T10:01:05.000Z",
+    result: null,
+  })
+  assert.equal(ended.endedAt, "2026-10-30T10:01:05.000Z")
+  assert.equal(ended.elapsedMs, 65_000)
+  // A page opened later still shows how long it took, not how long ago it started.
+  assert.equal(elapsed(ended, start + 3_600_000), 65_000)
+  assert.equal(ended.tokens, 1000)
+  assert.equal(ended.costUsd, 0.004)
+
+  const old = foldTask(initialTask("t2"), { seq: 1, type: "started" })
+  assert.equal(old.kind, null)
 })

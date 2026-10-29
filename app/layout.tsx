@@ -1,8 +1,10 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
 import { Archivo, JetBrains_Mono } from "next/font/google"
 
 import "./globals.css"
 import { AppSidebar } from "@/components/app-sidebar"
+import { LiveTasks } from "@/components/live-tasks"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
 import {
@@ -46,7 +48,13 @@ export default function RootLayout({
           <TooltipProvider>
             <Toaster>
               <SidebarProvider>
-                <AppSidebar />
+                <AppSidebar
+                  tasks={
+                    <Suspense>
+                      <LiveTasks />
+                    </Suspense>
+                  }
+                />
                 <SidebarInset className="min-w-0">
                   <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
                     <SidebarTrigger className="-ml-1" />

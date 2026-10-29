@@ -7,6 +7,7 @@ import {
 } from "react"
 
 import {
+  elapsed,
   foldTask,
   followTask,
   initialTask,
@@ -59,6 +60,15 @@ export function useTask<State = undefined>(
     return () => controller.abort()
   }, [taskId])
 
+  // Elapsed time moves while nothing else does, so a running task ticks once a second.
+  const [now, setNow] = useState(() => Date.now())
+  const running = task.status === "running"
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+
   const cancel = useCallback(async () => {
     if (!taskId) return
     const response = await fetch(
@@ -71,5 +81,12 @@ export function useTask<State = undefined>(
     throw new Error(data.error ?? `Cancel failed with HTTP ${response.status}`)
   }, [taskId])
 
-  return useMemo(() => ({ ...task, cancel }), [task, cancel])
+  return useMemo(
+    () => ({
+      ...task,
+      elapsedMs: running ? elapsed(task, now) : task.elapsedMs,
+      cancel,
+    }),
+    [task, running, now, cancel]
+  )
 }

@@ -243,8 +243,8 @@ export function SearchWorkspace({
       {daily && state.status !== "running" && (
         <DailySearchCard daily={daily} activeRunId={state.runId} />
       )}
-      {state.status !== "idle" && <PipelineProgress state={state} />}
       {taskId && <TaskProgress task={task} />}
+      {state.status !== "idle" && <PipelineProgress state={state} />}
       {!taskId && state.error && (
         <Alert variant="destructive">
           <AlertTitle>The search stopped</AlertTitle>
