@@ -237,6 +237,16 @@ create table if not exists claim_verdicts (
   primary key (facts_hash, passage_hash)
 );
 
+-- A posting's review, by a hash of the posting as the review reads it and a hash of the facts, schema and model it
+-- was judged against. A search serves it instead of reviewing the posting again.
+create table if not exists judgements (
+  facts_hash text not null,
+  posting_hash text not null,
+  judgement jsonb not null,
+  judged_at timestamptz not null default now(),
+  primary key (facts_hash, posting_hash)
+);
+
 alter table llm_calls add column if not exists task_id text;
 create index if not exists llm_calls_task on llm_calls (task_id);
 alter table runs add column if not exists task_id text;
