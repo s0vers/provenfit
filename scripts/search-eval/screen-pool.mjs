@@ -55,7 +55,7 @@ await Promise.all(
 const readable = titled.filter((p) => p.description.length > 80)
 console.log(`descriptions fetched for ${needText.length}; ${readable.length} readable`)
 
-const prescreen = await judgePostings(kb, readable, { purpose: "extract-facts", batch: 10, chars: 2500, runId })
+const prescreen = await judgePostings(kb, readable, { purpose: "screen-posting", batch: 10, chars: 2500, runId })
 const promising = readable.filter((p) => (prescreen.get(p.id)?.label ?? 1) >= 1)
 console.log(`mid-model prescreen kept ${promising.length}`)
 
