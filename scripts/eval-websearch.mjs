@@ -65,7 +65,13 @@ const summary = {
   perPosting: postings.length ? cost / postings.length : null,
   seconds,
   error,
-  calls: calls.map((c) => ({ model: c.model, in: c.input_tokens, out: c.output_tokens, searches: c.web_searches, note: c.error })),
+  calls: calls.map((c) => ({
+    model: c.model,
+    in: c.input_tokens,
+    cacheRead: c.cache_read_tokens,
+    cacheWrite: c.cache_write_tokens,
+    out: c.output_tokens,
+    searches: c.web_searches, note: c.error })),
   titles: postings.map((p) => `${p.title} @ ${p.company} (${p.location})`),
 }
 await mkdir(".audit/hillclimb", { recursive: true })
@@ -74,6 +80,6 @@ for (const t of summary.titles) console.log(`  ${t}`)
 console.log(
   `${label}: ${summary.postings} postings from ${summary.companies} companies, $${cost.toFixed(4)}` +
     `${summary.perPosting ? ` ($${summary.perPosting.toFixed(4)} each)` : ""}, ${seconds.toFixed(0)}s, ` +
-    `${calls.map((c) => `${c.model} in ${c.input_tokens} out ${c.output_tokens} searches ${c.web_searches}`).join("; ")}${error ? `, ERROR ${error}` : ""}`
+    `${calls.map((c) => `${c.model} in ${c.input_tokens} cache read ${c.cache_read_tokens} write ${c.cache_write_tokens} out ${c.output_tokens} searches ${c.web_searches}`).join("; ")}${error ? `, ERROR ${error}` : ""}`
 )
 process.exit(0)
