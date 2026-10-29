@@ -15,8 +15,10 @@ import {
 } from "@/components/ui/empty"
 import { aiSetup } from "@/lib/ai"
 import { dailySearchView } from "@/lib/daily-search"
+import type { SearchCriteria } from "@/lib/domain"
 import { planFor, planPreview } from "@/lib/jobs/search-plan"
 import { store } from "@/lib/store"
+import { liveTask } from "@/lib/tasks"
 import { toView } from "@/lib/views"
 
 export const metadata: Metadata = { title: "Find jobs" }
@@ -28,14 +30,20 @@ export default async function SearchPage({
 }) {
   await connection()
   const { run: runId, q } = await searchParams
-  const [kb, runs, remembered, daily, lastScheduled] = await Promise.all([
-    store.knowledgeBase(),
-    store.runs(),
-    store.rememberedCount(),
-    store.dailySearch(),
-    store.lastScheduledRun(),
-  ])
-  const run = runId ? await store.run(runId) : null
+  // First, so a search whose process died is failed, with its run, before anything below reads it.
+  const live = await liveTask("search")
+  const [kb, runs, remembered, daily, lastScheduled, liveRun] =
+    await Promise.all([
+      store.knowledgeBase(),
+      store.runs(),
+      store.rememberedCount(),
+      store.dailySearch(),
+      store.lastScheduledRun(),
+      live ? store.runOfTask(live.id) : null,
+    ])
+  // The running search shows unless the page asks for another run; a finished run comes from its document.
+  const following = live && (!runId || liveRun?.id === runId) ? live : null
+  const run = runId && !following ? await store.run(runId) : null
   const verdicts = run ? await store.verdicts(run.jobs.map((j) => j.id)) : {}
   const ai = aiSetup()
   const plan = kb ? await planPreview(kb) : null
@@ -46,12 +54,21 @@ export default async function SearchPage({
       <PageHeader title="Find jobs" />
       {kb ? (
         <SearchWorkspace
-          key={run?.id ?? `new-${q ?? ""}`}
+          key={following?.id ?? run?.id ?? `new-${q ?? ""}`}
           kb={toView(kb)}
           initialRun={run}
+          live={
+            following && {
+              id: following.id,
+              criteria: (following.input as { criteria: SearchCriteria })
+                .criteria,
+            }
+          }
           initialVerdicts={verdicts}
           autoQuery={
-            !run && q !== undefined ? q.trim().slice(0, 80) : undefined
+            !run && !following && q !== undefined
+              ? q.trim().slice(0, 80)
+              : undefined
           }
           planTitles={plan?.titles ?? []}
           remembered={remembered}
