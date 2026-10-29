@@ -220,37 +220,56 @@ function run<Result>(
   deadline.unref()
   heartbeat.unref()
 
+  const cancelled = (): Ending => {
+    const reason: unknown = controller.signal.reason
+    // By field, not instanceof: another copy of this module may have made the reason.
+    return (reason as { by?: unknown } | null)?.by === "deadline"
+      ? {
+          status: "cancelled",
+          payload: { by: "deadline", message: messageOf(reason) },
+          error: messageOf(reason),
+        }
+      : { status: "cancelled", payload: { by: "user" } }
+  }
+  const failed = (message: string, step: unknown): Ending => ({
+    status: "failed",
+    payload: {
+      message,
+      step: typeof step === "string" ? step : (stage ?? null),
+    },
+    error: message,
+  })
+  // Registered before work runs, so it fires ahead of any listener the work adds.
+  const aborted = new Promise<Ending>((resolve) =>
+    controller.signal.addEventListener("abort", () => resolve(cancelled()), {
+      once: true,
+    })
+  )
+
   void emit("started")
-  entry.settled = storage
+  const outcome = storage
     .run(task, async () => work(task))
     .then(
       (result): Ending => ({ status: "done", payload: { result }, result }),
-      (error: unknown): Ending => {
-        const message = messageOf(error)
-        const failedStep = (error as { step?: unknown } | null)?.step
-        return {
-          status: "failed",
-          payload: {
-            message,
-            step: typeof failedStep === "string" ? failedStep : (stage ?? null),
-          },
-          error: message,
-        }
-      }
+      (error: unknown): Ending =>
+        controller.signal.aborted
+          ? cancelled()
+          : failed(messageOf(error), (error as { step?: unknown } | null)?.step)
     )
-    .then((ending): Ending => {
-      if (!controller.signal.aborted) return ending
-      const reason: unknown = controller.signal.reason
-      const by = reason instanceof TaskCancelled ? reason.by : "user"
-      return by === "deadline"
-        ? {
-            status: "cancelled",
-            payload: { by, message: messageOf(reason) },
-            error: messageOf(reason),
-          }
-        : { status: "cancelled", payload: { by } }
-    })
-    .then((ending) => enqueue(entry, () => end(id, ending)))
+  // Work that ignores its signal keeps running after a cancel or the deadline, but the task ends at once and
+  // frees its subject. Whatever the work emits later is dropped by the append guard.
+  entry.settled = Promise.race([outcome, aborted])
+    .then((ending) =>
+      enqueue(entry, () =>
+        end(id, ending).catch((error) =>
+          // A result that cannot be stored, such as a BigInt, must not leave the subject locked until a restart.
+          end(
+            id,
+            failed(`Could not save the result: ${messageOf(error)}`, null)
+          )
+        )
+      )
+    )
     .then(
       () => undefined,
       (error) =>
@@ -263,15 +282,27 @@ function run<Result>(
     })
 }
 
-/** Marks the task for cancel. The owning process aborts at once if it is this one, else on its next heartbeat. */
-export async function cancelTask(id: string) {
-  const rows = await query(
+/**
+ * Marks the task for cancel and returns its status afterwards. When this process runs it, the task has ended by
+ * then: 'cancelled', or 'done' or 'failed' if it finished first. 'running' means another process owns it and stops
+ * it on its next heartbeat. Undefined means there is no such task.
+ */
+export async function cancelTask(id: string): Promise<TaskStatus | undefined> {
+  await query(
     `update tasks set cancel_requested_at = coalesce(cancel_requested_at, now())
-     where id = $1 and status = 'running' returning id`,
+     where id = $1 and status = 'running'`,
     [id]
   )
-  running.get(id)?.controller.abort(new TaskCancelled("user"))
-  return rows.length > 0
+  const entry = running.get(id)
+  if (entry) {
+    entry.controller.abort(new TaskCancelled("user"))
+    await entry.settled
+  }
+  const [row] = await query<{ status: TaskStatus }>(
+    "select status from tasks where id = $1",
+    [id]
+  )
+  return row?.status
 }
 
 /** Resolves once a task this process runs has written its terminal event. */

@@ -130,9 +130,8 @@ test("cancel aborts the signal and ends cancelled", options, async () => {
     return untilAborted(task)
   })
 
-  assert.equal(await cancelTask(taskId), true)
+  assert.equal(await cancelTask(taskId), "cancelled")
   assert.equal(signal.aborted, true)
-  await untilSettled(taskId)
 
   const task = await row(taskId)
   assert.equal(task.status, "cancelled")
@@ -143,8 +142,60 @@ test("cancel aborts the signal and ends cancelled", options, async () => {
     type: "cancelled",
     payload: { by: "user" },
   })
-  assert.equal(await cancelTask(taskId), false)
+  // A second cancel changes nothing, and a task that finished first is not reported as cancelled.
+  assert.equal(await cancelTask(taskId), "cancelled")
+  const finished = await start("test:cancel", async () => ({}))
+  await untilSettled(finished.taskId)
+  assert.equal(await cancelTask(finished.taskId), "done")
+  assert.equal(await cancelTask("no-such-task"), undefined)
 })
+
+test(
+  "work that ignores its signal still ends cancelled at once and frees the subject",
+  options,
+  async () => {
+    let release
+    const { taskId } = await start(
+      "test:ignores",
+      () => new Promise((resolve) => (release = resolve))
+    )
+
+    assert.equal(await cancelTask(taskId), "cancelled")
+    assert.equal((await row(taskId)).status, "cancelled")
+    const next = await start("test:ignores", async () => ({}))
+    assert.ok(next.taskId)
+    await untilSettled(next.taskId)
+
+    // The abandoned work finishing later writes nothing.
+    const before = await events(taskId)
+    release({ late: true })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.deepEqual(await events(taskId), before)
+    assert.equal((await row(taskId)).status, "cancelled")
+  }
+)
+
+test(
+  "a result that cannot be stored ends failed and frees the subject",
+  options,
+  async () => {
+    const { taskId } = await start("test:bigint", async () => ({ count: 1n }))
+    await untilSettled(taskId)
+
+    const task = await row(taskId)
+    assert.equal(task.status, "failed")
+    assert.equal(task.result, null)
+    assert.match(task.error, /^Could not save the result: .*BigInt/)
+    const list = await events(taskId)
+    assert.deepEqual(
+      list.map((e) => e.type),
+      ["started", "failed"]
+    )
+    const next = await start("test:bigint", async () => ({}))
+    assert.ok(next.taskId)
+    await untilSettled(next.taskId)
+  }
+)
 
 test(
   "a second start on the same subject returns the live id",
