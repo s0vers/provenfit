@@ -43,11 +43,12 @@ export const routes: Record<Purpose, Route> = {
   "support-ats-keywords": { tier: "mid", effort: "low" },
   rerank: { tier: "fast", effort: "low" },
   judge: { tier: "smart", effort: "low" },
-  write: { tier: "fast", effort: "high" },
-  revise: { tier: "fast", effort: "high" },
-  "edit-resume": { tier: "fast", effort: "high" },
+  // Writer eval, 2 trials of 4 applications: p90 48 s on mid at low effort against 139 s on fast at high, same flag rate.
+  write: { tier: "mid", effort: "low" },
+  revise: { tier: "mid", effort: "low" },
+  "edit-resume": { tier: "mid", effort: "low" },
   // It lists every claim with a verdict and a reason, and ran out at 16,000 tokens on a long letter and resume.
-  "check-claims": { tier: "fast", effort: "high", maxOutputTokens: 32000 },
+  "check-claims": { tier: "mid", effort: "low", maxOutputTokens: 32000 },
   "web-search-jobs": { tier: "fast", effort: "high" },
   "search-plan": { tier: "fast", effort: "low" },
   chat: { tier: "smart", effort: "low" },
