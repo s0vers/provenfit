@@ -11,6 +11,21 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # test/tasks.test.mjs runs against its own provenfit_test database on this server.
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: provenfit
+          POSTGRES_PASSWORD: provenfit
+          POSTGRES_DB: provenfit
+        ports:
+          - 7587:5432
+        options: >-
+          --health-cmd "pg_isready -U provenfit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

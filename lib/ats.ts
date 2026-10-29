@@ -37,6 +37,7 @@ import { claimPassages } from "@/lib/passages"
 import { renderResume } from "@/lib/pdf/documents"
 import { onePageLadder } from "@/lib/pdf/fit"
 import { store } from "@/lib/store"
+import { shared } from "@/lib/tasks/context"
 
 const SYSTEM = `You list the keywords a keyword-matching ATS would screen a job posting for, in terms of the candidate.
 Take only terms the posting states, in its own spelling. Skip benefits, perks, and company boilerplate.
@@ -122,17 +123,20 @@ function supportFor(
   const cached = supportCache.get(key)
   if (cached) return cached
   const known = new Set(evidence.map((c) => c.id))
-  const support = generateJson(SupportSchema, {
-    purpose: "support-ats-keywords",
-    runId,
-    system: SUPPORT_SYSTEM,
-    parts: [
-      {
-        type: "text",
-        text: `FACTS\n${evidence.map(chunkTag).join("\n")}\n\nKEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
-      },
-    ],
-  }).then(
+  // Cached for every task, so a cancel of the one that asked first must not reject it for the rest.
+  const support = shared(() =>
+    generateJson(SupportSchema, {
+      purpose: "support-ats-keywords",
+      runId,
+      system: SUPPORT_SYSTEM,
+      parts: [
+        {
+          type: "text",
+          text: `FACTS\n${evidence.map(chunkTag).join("\n")}\n\nKEYWORDS\n${keywords.map((k) => `- ${k.term} (posting: "${k.quote}")`).join("\n")}`,
+        },
+      ],
+    })
+  ).then(
     ({ value }) =>
       new Map(
         value.keywords

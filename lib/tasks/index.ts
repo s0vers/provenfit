@@ -1,0 +1,311 @@
+import "server-only"
+
+import { query, transaction } from "@/lib/db"
+import { newId } from "@/lib/store"
+import {
+  currentTask,
+  shared,
+  storage,
+  type StageStatus,
+  type TaskContext,
+} from "@/lib/tasks/context"
+
+export { currentTask, shared, type StageStatus, type TaskContext }
+
+export type TaskKind =
+  | "search"
+  | "paste"
+  | "write"
+  | "revise"
+  | "undo"
+  | "ats"
+  | "check"
+  | "resume"
+  | "document"
+export type TaskStatus = "running" | "done" | "failed" | "cancelled"
+
+const MINUTE = 60_000
+/** Stored as deadline_at when a task starts. It replaces the route's maxDuration, which nothing enforces under next start. */
+const BUDGET_MS: Record<TaskKind, number> = {
+  search: 15 * MINUTE,
+  paste: 6 * MINUTE,
+  write: 6 * MINUTE,
+  revise: 6 * MINUTE,
+  undo: 3 * MINUTE,
+  ats: 3 * MINUTE,
+  check: 3 * MINUTE,
+  resume: 6 * MINUTE,
+  document: 6 * MINUTE,
+}
+
+const HEARTBEAT_MS = 15_000
+/** A running task whose heartbeat is older than this has lost its process. Three missed beats, so a busy one is not. */
+const STALE = "interval '45 seconds'"
+export const RESTARTED = "Provenfit restarted during this run"
+
+export class TaskCancelled extends Error {
+  by: "user" | "deadline"
+  constructor(by: "user" | "deadline", message = "The task was cancelled.") {
+    super(message)
+    this.by = by
+  }
+}
+
+type Running = {
+  controller: AbortController
+  /** Every write for this task goes through here in order, so parallel emits never race for a seq. */
+  chain: Promise<unknown>
+  settled: Promise<void>
+}
+
+// On globalThis so a route handler loaded by another module instance, or after a hot reload, still finds the task.
+const globalForRunner = globalThis as unknown as {
+  provenfitTasks?: Map<string, Running>
+}
+const running = (globalForRunner.provenfitTasks ??= new Map<string, Running>())
+
+function enqueue<T>(entry: Running, step: () => Promise<T>): Promise<T> {
+  const next = entry.chain.then(step)
+  entry.chain = next.catch(() => undefined)
+  return next
+}
+
+/** Refuses anything after the terminal event: once the status has changed, the insert matches no row. */
+async function append(id: string, type: string, payload: object) {
+  try {
+    const [row] = await query<{ seq: number }>(
+      `insert into task_events (task_id, seq, type, payload)
+       select $1, coalesce((select max(seq) from task_events where task_id = $1), 0) + 1, $2, $3
+       where exists (select 1 from tasks where id = $1 and status = 'running')
+       returning seq`,
+      [id, type, JSON.stringify(payload)]
+    )
+    return row?.seq
+  } catch (error) {
+    // A lost progress line must not fail the work, and callers often emit without awaiting.
+    console.warn(
+      `Task ${id}: could not save its ${type} event: ${messageOf(error)}`
+    )
+    return undefined
+  }
+}
+
+type Ending = {
+  status: Exclude<TaskStatus, "running">
+  payload: object
+  result?: unknown
+  error?: string
+}
+
+/**
+ * Writes the terminal event and the row's new status in one transaction, so a reader that sees the status
+ * always finds the event. Only a running task ends, and with onlyIfStale only one whose process stopped beating.
+ */
+function end(id: string, ending: Ending, onlyIfStale = false) {
+  return transaction(async (client) => {
+    const { rowCount } = await client.query(
+      `update tasks set status = $2, result = $3, error = $4, finished_at = now()
+       where id = $1 and status = 'running' ${onlyIfStale ? `and heartbeat_at < now() - ${STALE}` : ""}`,
+      [
+        id,
+        ending.status,
+        ending.result === undefined ? null : JSON.stringify(ending.result),
+        ending.error ?? null,
+      ]
+    )
+    if (!rowCount) return false
+    await client.query(
+      `insert into task_events (task_id, seq, type, payload)
+       select $1, coalesce(max(seq), 0) + 1, $2, $3 from task_events where task_id = $1`,
+      [id, ending.status, JSON.stringify(ending.payload)]
+    )
+    return true
+  })
+}
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
+
+function duration(ms: number) {
+  const minutes = Math.round(ms / MINUTE)
+  if (minutes >= 1) return `${minutes} minute${minutes === 1 ? "" : "s"}`
+  const seconds = Math.round(ms / 1000)
+  return `${seconds} second${seconds === 1 ? "" : "s"}`
+}
+
+/**
+ * Claims the subject and runs work detached from the caller. A second start on a subject with a live task gets
+ * that task's id instead, so the page can follow it.
+ */
+export async function startTask<Result>(
+  kind: TaskKind,
+  {
+    subject,
+    input = {},
+    budgetMs = BUDGET_MS[kind],
+  }: { subject: string; input?: object; budgetMs?: number },
+  work: (task: TaskContext) => Promise<Result>
+): Promise<{ taskId: string } | { conflict: string }> {
+  const id = newId()
+  for (;;) {
+    const [claimed] = await query<{ id: string }>(
+      `insert into tasks (id, kind, subject, input, deadline_at)
+       values ($1, $2, $3, $4, now() + $5 * interval '1 millisecond')
+       on conflict (subject) where status = 'running' do nothing
+       returning id`,
+      [id, kind, subject, JSON.stringify(input), budgetMs]
+    )
+    if (claimed) break
+    const [live] = await query<{ id: string }>(
+      "select id from tasks where subject = $1 and status = 'running'",
+      [subject]
+    )
+    // The live task can end between the two queries; then the subject is free and the claim goes again.
+    if (live) return { conflict: live.id }
+  }
+  run(id, budgetMs, work)
+  return { taskId: id }
+}
+
+function run<Result>(
+  id: string,
+  budgetMs: number,
+  work: (task: TaskContext) => Promise<Result>
+) {
+  const controller = new AbortController()
+  const entry: Running = {
+    controller,
+    chain: Promise.resolve(),
+    settled: Promise.resolve(),
+  }
+  running.set(id, entry)
+
+  let stage: string | undefined
+  const emit = (type: string, payload: object = {}) =>
+    enqueue(entry, () => append(id, type, payload))
+  const task: TaskContext = {
+    id,
+    signal: controller.signal,
+    emit,
+    warn: (code, message, step) => emit("warning", { code, message, step }),
+    stage: (name, status, detail) => {
+      if (status === "running") stage = name
+      return emit("stage", { stage: name, status, detail })
+    },
+  }
+
+  const stopAtDeadline = () =>
+    controller.abort(
+      new TaskCancelled(
+        "deadline",
+        `Stopped after ${duration(budgetMs)} at ${stage ?? "the start"}.`
+      )
+    )
+  const deadline = setTimeout(stopAtDeadline, budgetMs)
+  const heartbeat = setInterval(async () => {
+    try {
+      const [row] = await query<{ cancelled: boolean; overdue: boolean }>(
+        `update tasks set heartbeat_at = now() where id = $1 and status = 'running'
+         returning cancel_requested_at is not null as cancelled, deadline_at <= now() as overdue`,
+        [id]
+      )
+      // Another process failed it as an orphan; stop the work, since nothing it writes would be kept.
+      if (!row) controller.abort(new Error("This task already ended."))
+      else if (row.cancelled) controller.abort(new TaskCancelled("user"))
+      else if (row.overdue) stopAtDeadline()
+    } catch (error) {
+      console.warn(`Task ${id}: heartbeat failed: ${messageOf(error)}`)
+    }
+  }, HEARTBEAT_MS)
+  deadline.unref()
+  heartbeat.unref()
+
+  void emit("started")
+  entry.settled = storage
+    .run(task, async () => work(task))
+    .then(
+      (result): Ending => ({ status: "done", payload: { result }, result }),
+      (error: unknown): Ending => {
+        const message = messageOf(error)
+        const failedStep = (error as { step?: unknown } | null)?.step
+        return {
+          status: "failed",
+          payload: {
+            message,
+            step: typeof failedStep === "string" ? failedStep : (stage ?? null),
+          },
+          error: message,
+        }
+      }
+    )
+    .then((ending): Ending => {
+      if (!controller.signal.aborted) return ending
+      const reason: unknown = controller.signal.reason
+      const by = reason instanceof TaskCancelled ? reason.by : "user"
+      return by === "deadline"
+        ? {
+            status: "cancelled",
+            payload: { by, message: messageOf(reason) },
+            error: messageOf(reason),
+          }
+        : { status: "cancelled", payload: { by } }
+    })
+    .then((ending) => enqueue(entry, () => end(id, ending)))
+    .then(
+      () => undefined,
+      (error) =>
+        console.warn(`Task ${id}: could not save its end: ${messageOf(error)}`)
+    )
+    .finally(() => {
+      clearTimeout(deadline)
+      clearInterval(heartbeat)
+      running.delete(id)
+    })
+}
+
+/** Marks the task for cancel. The owning process aborts at once if it is this one, else on its next heartbeat. */
+export async function cancelTask(id: string) {
+  const rows = await query(
+    `update tasks set cancel_requested_at = coalesce(cancel_requested_at, now())
+     where id = $1 and status = 'running' returning id`,
+    [id]
+  )
+  running.get(id)?.controller.abort(new TaskCancelled("user"))
+  return rows.length > 0
+}
+
+/** Resolves once a task this process runs has written its terminal event. */
+export const untilSettled = (id: string) =>
+  running.get(id)?.settled ?? Promise.resolve()
+
+/**
+ * Fails every running task whose process stopped beating. A live heartbeat from another process sharing the
+ * database, such as Docker next to npm run dev, is left alone.
+ */
+export async function failOrphans() {
+  const stale = await query<{ id: string }>(
+    `select id from tasks where status = 'running' and heartbeat_at < now() - ${STALE}`
+  )
+  let failed = 0
+  for (const { id } of stale) {
+    const ended = await end(
+      id,
+      {
+        status: "failed",
+        payload: { message: RESTARTED, step: null },
+        error: RESTARTED,
+      },
+      true
+    )
+    if (ended) failed++
+  }
+  return failed
+}
+
+/** Task rows stay; the events of tasks that finished over 30 days ago go. */
+export async function pruneTaskEvents() {
+  await query(
+    `delete from task_events where task_id in
+       (select id from tasks where finished_at < now() - interval '30 days')`
+  )
+}

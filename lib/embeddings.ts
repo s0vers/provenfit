@@ -9,6 +9,7 @@ import {
 } from "@huggingface/transformers"
 
 import { EMBEDDING_DIMENSIONS } from "@/lib/embedding-config"
+import { shared } from "@/lib/tasks/context"
 
 /** A retrieval task, so the model can tell a short question from the document that answers it. */
 type EmbeddingTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"
@@ -27,14 +28,15 @@ const globalForModel = globalThis as unknown as {
 
 /** Loaded once per server and kept across hot reloads: it takes seconds to load and nothing to keep. */
 function embedder() {
-  globalForModel.provenfitEmbedder ??= pipeline(
-    "feature-extraction",
-    "nomic-ai/nomic-embed-text-v1.5",
-    { dtype: "q8" }
-  ).catch((error) => {
-    globalForModel.provenfitEmbedder = undefined
-    throw error
-  }) as Promise<FeatureExtractionPipeline>
+  globalForModel.provenfitEmbedder ??= shared(
+    () =>
+      pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
+        dtype: "q8",
+      }).catch((error) => {
+        globalForModel.provenfitEmbedder = undefined
+        throw error
+      }) as Promise<FeatureExtractionPipeline>
+  )
   return globalForModel.provenfitEmbedder
 }
 

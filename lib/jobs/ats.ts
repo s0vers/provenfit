@@ -9,6 +9,7 @@ import { eligibility, locationTerms, matchesLocation } from "@/lib/eligibility"
 import { getJson } from "@/lib/jobs/http"
 import { matchesTitle, titleWords, wordPattern } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
+import { shared } from "@/lib/tasks/context"
 import { decodeEntities, htmlToText } from "@/lib/text"
 
 export const atsIds = ["greenhouse", "lever", "ashby"] as const
@@ -248,7 +249,7 @@ const globalForAts = globalThis as unknown as {
 
 /** Adds boards from the vendored lists that the index does not have yet. Runs once per process. */
 function seedBoards() {
-  globalForAts.provenfitAtsSeed ??= (async () => {
+  globalForAts.provenfitAtsSeed ??= shared(async () => {
     for (const ats of atsIds) {
       const boards = await readBoardList(ats)
       await query(
@@ -257,7 +258,7 @@ function seedBoards() {
         [ats, boards.map((b) => b.slug), boards.map((b) => b.name)]
       )
     }
-  })().catch((error) => {
+  }).catch((error) => {
     globalForAts.provenfitAtsSeed = undefined
     throw error
   })
@@ -337,7 +338,7 @@ export function refreshBoards({
   budgetMs,
   concurrency = 8,
 }: { budgetMs?: number; concurrency?: number } = {}) {
-  globalForAts.provenfitAtsRefresh ??= (async () => {
+  globalForAts.provenfitAtsRefresh ??= shared(async () => {
     const started = Date.now()
     await seedBoards()
     const due = await query<Board>(
@@ -370,7 +371,7 @@ export function refreshBoards({
       remaining: due.length - begun,
       ms: Date.now() - started,
     }
-  })().finally(() => {
+  }).finally(() => {
     globalForAts.provenfitAtsRefresh = undefined
   })
   return globalForAts.provenfitAtsRefresh
