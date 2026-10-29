@@ -30,6 +30,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The public homepage is its own Next.js project with its own lint setup.
     "site/**",
+    // Local-only and gitignored: personal data, old data, notes and audit runs.
+    "userInfo/**",
+    "data-json-legacy/**",
+    "teach/**",
+    ".audit/**",
   ]),
 ]);
 
