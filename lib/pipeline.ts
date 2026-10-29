@@ -434,40 +434,70 @@ export function startSearch(
   )
 }
 
-/** A job the candidate found elsewhere gets the same review and grounded documents a search match gets. */
-export async function* tailorPastedJob(
-  input: PastedJob
-): AsyncGenerator<PasteEvent> {
-  try {
-    const kb = await currentKnowledgeBase()
-    if (!kb)
-      throw new Error("Upload your resume on the User information page first.")
-    const traceId = newId()
-    yield { type: "stage", stage: "read", detail: "Reading the posting" }
-    const job = await readPastedJob(input, traceId)
-    const [{ vector }] = (await embedPostings([job])).postings
-    yield {
-      type: "stage",
-      stage: "review",
-      detail: `Pulling out what ${job.company || "the employer"} requires`,
-    }
-    await requirementsFor([job], traceId).catch(() => undefined)
-    yield {
-      type: "stage",
-      stage: "write",
-      detail: "Reviewing fit and writing the letter and resume",
-    }
-    // A failed review must not cost the documents; a score of 0 is one the UI already hides.
-    const score = judge(kb, job, vector, traceId).then(
-      (j) => j.score,
-      () => 0
+/** One paste per posting: a double click, or the same link sent again while it runs, follows the live task. */
+const pasteSubject = (input: PastedJob) =>
+  `paste:${createHash("sha256")
+    .update(
+      input.kind === "link"
+        ? input.url
+        : input.kind === "text"
+          ? input.text
+          : input.bytes
     )
-    yield {
-      type: "done",
-      applicationId: await createApplication(traceId, job, vector, score, kb),
+    .digest("hex")
+    .slice(0, 32)}`
+
+/** The file's bytes live only in this closure; the task row keeps what identifies the paste. */
+export function startPaste(input: PastedJob) {
+  return startTask(
+    "paste",
+    {
+      subject: pasteSubject(input),
+      input:
+        input.kind === "link"
+          ? { kind: "link", url: input.url }
+          : input.kind === "file"
+            ? { kind: "file", name: input.name }
+            : { kind: "text" },
+    },
+    async (task) => {
+      for await (const event of tailorPastedJob(input)) {
+        if (event.type === "done") return { applicationId: event.applicationId }
+        void task.stage(event.stage, "running", event.detail)
+      }
+      throw new Error("The paste ended without an application.")
     }
-  } catch (error) {
-    yield { type: "error", message: errorMessage(error) }
+  )
+}
+
+/** A job the candidate found elsewhere gets the same review and grounded documents a search match gets. */
+async function* tailorPastedJob(input: PastedJob): AsyncGenerator<PasteEvent> {
+  const kb = await currentKnowledgeBase()
+  if (!kb)
+    throw new Error("Upload your resume on the User information page first.")
+  const traceId = newId()
+  yield { type: "stage", stage: "read", detail: "Reading the posting" }
+  const job = await readPastedJob(input, traceId)
+  const [{ vector }] = (await embedPostings([job])).postings
+  yield {
+    type: "stage",
+    stage: "review",
+    detail: `Pulling out what ${job.company || "the employer"} requires`,
+  }
+  await requirementsFor([job], traceId).catch(() => undefined)
+  yield {
+    type: "stage",
+    stage: "write",
+    detail: "Reviewing fit and writing the letter and resume",
+  }
+  // A failed review must not cost the documents; a score of 0 is one the UI already hides.
+  const score = judge(kb, job, vector, traceId).then(
+    (j) => j.score,
+    () => 0
+  )
+  yield {
+    type: "done",
+    applicationId: await createApplication(traceId, job, vector, score, kb),
   }
 }
 
