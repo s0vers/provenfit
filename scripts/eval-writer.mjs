@@ -27,8 +27,14 @@
 // --ats rescores the drafts an earlier label wrote, three times: with the keyword support cache emptied before each
 // application, emptied once before all four, and full. It reports support-ats-keywords calls and tokens, the keywords
 // asked against those the empty-cache pass asked, and each ATS score and ceiling.
+// --here writes in this process even without a route override, so the measured code is this checkout's, not the
+// server's. --fresh forgets each posting's stored requirements and keywords before writing it, so the calls that read
+// the posting are counted. --trials repeats the postings. --improve runs Improve on each written application, as
+// the page's button does, and records its score without saving it. Every row records the posting-reading calls and
+// the cost of all the application's model calls, scoring included, next to the writer's own.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
 //        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference] [--postings 4]
+//        [--here] [--fresh] [--trials 2] [--improve]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --claims <earlier label> [--trials 2]   (claim check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --cache 4   (stored claim verdicts)
@@ -46,7 +52,7 @@ import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
-  values: { run: RUN_ID, base, recheck, claims, cache: replay, ats, trials, model, effort, purpose, "no-reference": noReference, postings },
+  values: { run: RUN_ID, base, recheck, claims, cache: replay, ats, trials, model, effort, purpose, "no-reference": noReference, postings, here, fresh, improve },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
@@ -63,17 +69,21 @@ const {
     purpose: { type: "string", default: "write,revise,edit-resume,check-claims" },
     "no-reference": { type: "boolean", default: false },
     postings: { type: "string", default: "4" },
+    here: { type: "boolean", default: false },
+    fresh: { type: "boolean", default: false },
+    improve: { type: "boolean", default: false },
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
 if (!RUN_ID && !recheck && !claims && !replay && !ats) throw new Error("Pass --run <id of an earlier search run>")
-const inProcess = Boolean(model || effort)
+const inProcess = Boolean(model || effort || here || improve)
 for (const p of purpose.split(",")) {
   if (!routes[p]) throw new Error(`No route for ${p}`)
   if (model) routes[p] = { ...routes[p], model }
   if (effort) routes[p] = { ...routes[p], effort }
 }
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
+const POSTING_READS = ["read-posting", "extract-requirements", "extract-ats-keywords"]
 const IMPROVE_GAP = 10
 
 /** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
@@ -430,9 +440,11 @@ const write = inProcess
       })
       return { ok: response.ok, status: response.status, body: await response.json() }
     }
+const improveApp = improve ? await Promise.all([import("../lib/ats.ts"), import("../lib/knowledge.ts")]) : undefined
 const rows = []
 let errors = 0
-for (const jobId of POSTINGS) {
+for (const jobId of Array.from({ length: Number(trials) }, () => POSTINGS).flat()) {
+  if (fresh) await db.query("update jobs set requirements = null, ats_terms = null where id = $1", [jobId])
   const mark = Number((await db.query("select coalesce(max(id), 0) as id from llm_calls")).rows[0].id)
   const started = performance.now()
   const response = await write(jobId)
@@ -457,21 +469,25 @@ for (const jobId of POSTINGS) {
     sum.uncached += c.input_tokens
   }
   const writerCalls = calls.filter((c) => WRITER_PURPOSES.includes(c.purpose))
-  const cost = writerCalls.reduce(
-    (sum, c) =>
-      sum +
-      (costUsd(c.model, {
-        inputTokens: c.input_tokens,
-        outputTokens: c.output_tokens,
-        cacheReadTokens: c.cache_read_tokens,
-        cacheWriteTokens: c.cache_write_tokens,
-        webSearches: c.web_searches,
-      }) ?? NaN),
-    0
-  )
+  const priced = (cs) =>
+    cs.reduce(
+      (sum, c) =>
+        sum +
+        (costUsd(c.model, {
+          inputTokens: c.input_tokens,
+          outputTokens: c.output_tokens,
+          cacheReadTokens: c.cache_read_tokens,
+          cacheWriteTokens: c.cache_write_tokens,
+          webSearches: c.web_searches,
+        }) ?? NaN),
+      0
+    )
+  const cost = priced(writerCalls)
+  const allCost = priced(calls)
+  const postingReads = calls.filter((c) => POSTING_READS.includes(c.purpose)).length
   if (!response.ok || !body.applicationId) {
     errors++
-    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, seconds, latencyMs, cache })
+    rows.push({ jobId, error: body.error ?? response.status ?? "failed", cost, allCost, postingReads, seconds, latencyMs, cache })
     continue
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
@@ -479,10 +495,19 @@ for (const jobId of POSTINGS) {
   // The app's check skips the headline, a pitch rather than a claim.
   const checked = claimPassages(doc.docs, kb).filter((p) => p.location !== "H").length
   const selfUnsupported = doc.claimCheck?.unsupported.length ?? null
+  let improved = null
+  if (improveApp) {
+    const [{ improveForAts }, { currentKnowledgeBase }] = improveApp
+    const result = await improveForAts(await currentKnowledgeBase(), doc).catch((error) => ({ error: error.message }))
+    improved = result.error ? { error: result.error } : { score: result.ats.score, ceiling: result.ats.ceiling, changed: result.changed }
+  }
   rows.push({
     jobId,
     applicationId: body.applicationId,
     cost,
+    allCost,
+    postingReads,
+    improved,
     seconds,
     latencyMs,
     cache,
@@ -505,6 +530,10 @@ const median = (xs) => {
   const sorted = xs.filter((x) => x != null).sort((a, b) => a - b)
   return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : null
 }
+const quantile = (xs, q) => {
+  const sorted = xs.filter((x) => x != null).sort((a, b) => a - b)
+  return sorted.length ? sorted[Math.ceil(q * sorted.length) - 1] : null
+}
 const written = rows.filter((r) => !r.error)
 const purposes = [...new Set(rows.flatMap((r) => Object.keys(r.latencyMs)))]
 const checkedTotal = written.reduce((s, r) => s + (r.selfUnsupported === null ? 0 : r.checkedPassages), 0)
@@ -516,6 +545,10 @@ const summary = {
   written: rows.length - errors,
   errors,
   medianCost: costs[Math.floor((costs.length - 1) / 2)] ?? 0,
+  medianAllCost: median(rows.map((r) => r.allCost)),
+  p90Seconds: quantile(rows.map((r) => r.seconds), 0.9),
+  postingReads: rows.reduce((s, r) => s + r.postingReads, 0),
+  medianImprovedScore: improve ? median(written.map((r) => r.improved?.score)) : null,
   totalCost: costs.reduce((s, c) => s + c, 0),
   medianSeconds: median(rows.map((r) => r.seconds)),
   medianLatencyMs: Object.fromEntries(purposes.map((p) => [p, median(rows.map((r) => r.latencyMs[p] ?? 0))])),
@@ -536,7 +569,7 @@ await appendFile(".audit/hillclimb/writer-eval.jsonl", `${JSON.stringify(summary
 for (const r of rows) {
   const ms = Object.entries(r.latencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")
   console.log(
-    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `ats=${r.atsScore}/${r.atsCeiling}${r.offersImprove ? " improve" : ""}${r.belowCeiling ? ` gap>=${IMPROVE_GAP}` : ""} self=${r.selfUnsupported}/${r.checkedPassages} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`} | ${ms}`
+    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `ats=${r.atsScore}/${r.atsCeiling}${r.improved ? ` improved=${r.improved.score ?? r.improved.error}` : ""}${r.offersImprove ? " improve" : ""}${r.belowCeiling ? ` gap>=${IMPROVE_GAP}` : ""} self=${r.selfUnsupported}/${r.checkedPassages} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`} | ${ms}`
   )
 }
 console.log(
@@ -547,7 +580,7 @@ for (const [i, r] of rows.entries()) {
   console.log(`application ${i + 1} cache read/write/uncached: ${parts.join(", ")}`)
 }
 console.log(
-  `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
+  `median ${summary.medianSeconds?.toFixed(0)}s, p90 ${summary.p90Seconds?.toFixed(0)}s, all calls median $${summary.medianAllCost?.toFixed(4)}, posting reads ${summary.postingReads}/${rows.length}, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}${improve ? ` (after Improve ${summary.medianImprovedScore})` : ""}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
 )
 await db.end()
 // The app's own database pool, opened when writing in this process, would keep it alive.

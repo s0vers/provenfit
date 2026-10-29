@@ -326,7 +326,7 @@ A helper `fallible(step, code, work, into?)` in `lib/tasks` runs `work`. On a th
 
 `<TaskProgress>` shows a running task's warnings as chips, each code once. The application page shows its stored warnings as chips with Retry above the tabs. The ATS card still scores an unscored resume when the Tailored resume tab opens, which also clears `ats-missing`.
 
-The other `.catch(() => undefined)` sites stay: the body cancels in `lib/jobs/liveness.ts` and `lib/jobs/link-ladder.ts` run after the data was read, and the browser cleanup in `lib/jobs/render.ts` runs after the page was, so nothing degrades when they fail. Two degrade quietly and stay for now. `atsKeywordsFor` in `lib/ats.ts` extracts keywords without the requirement list when it cannot get one. `fixClaims` keeps the unfixed documents when the correction call fails, and its stage already says so.
+The other `.catch(() => undefined)` sites stay: the body cancels in `lib/jobs/liveness.ts` and `lib/jobs/link-ladder.ts` run after the data was read, and the browser cleanup in `lib/jobs/render.ts` runs after the page was, so nothing degrades when they fail. One degrades quietly and stays for now. `fixClaims` keeps the unfixed documents when the correction call fails, and its stage already says so.
 
 ## Orphaned tasks (#25)
 

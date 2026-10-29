@@ -638,10 +638,11 @@ export async function createApplication(
   /** Steps that already failed for this posting, such as its review. */
   warnings: Warnings = {}
 ) {
-  const [{ docs, evidence, model, claimCheck }, fit] = await Promise.all([
-    writeApplication(kb, job, jobVector, runId, warnings),
-    score,
-  ])
+  const [{ docs, evidence, model, claimCheck, keywordSupport }, fit] =
+    await Promise.all([
+      writeApplication(kb, job, jobVector, runId, warnings),
+      score,
+    ])
   const id = newId()
   const application: Application = {
     id,
@@ -658,7 +659,7 @@ export async function createApplication(
   const ats = await fallible(
     "ats",
     "ats-missing",
-    () => scoreResume(kb, application),
+    () => scoreResume(kb, application, keywordSupport),
     warnings
   )
   await store.saveApplication({
