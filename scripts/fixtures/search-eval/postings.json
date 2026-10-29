@@ -1,0 +1,482 @@
+{
+  "postings": [
+    {
+      "source": "remotive",
+      "id": "fx1",
+      "title": "Senior Frontend Engineer",
+      "company": "Quillstack",
+      "location": "USA",
+      "remote": true,
+      "url": "https://quillstack.fixture.test/jobs/senior-frontend-engineer",
+      "postedAt": "2026-10-25T12:00:00.000Z",
+      "tags": [
+        "react",
+        "typescript",
+        "nextjs"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Quillstack builds invoicing software for small businesses. We need a senior frontend engineer to own our React and Next.js billing app. You have 5+ years with React and TypeScript, care about accessibility and performance budgets, and have shipped data-heavy dashboards. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "himalayas",
+      "id": "fx2",
+      "title": "Senior Frontend Engineer",
+      "company": "Quillstack",
+      "location": "United States",
+      "remote": true,
+      "url": "https://quillstack.fixture.test/jobs/senior-frontend-engineer",
+      "postedAt": "2026-10-24T12:00:00.000Z",
+      "tags": [
+        "software engineering"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Quillstack builds invoicing software for small businesses. We need a senior frontend engineer to own our React and Next.js billing app. You have 5+ years with React and TypeScript, care about accessibility and performance budgets, and have shipped data-heavy dashboards. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "himalayas",
+      "id": "fx3",
+      "title": "Senior React Engineer",
+      "company": "Fernbrook Health",
+      "location": "United States",
+      "remote": true,
+      "url": "https://fernbrook-health.fixture.test/jobs/senior-react-engineer",
+      "postedAt": "2026-10-23T12:00:00.000Z",
+      "tags": [
+        "software engineering"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Fernbrook Health is rebuilding its patient billing portal. You will lead frontend architecture in React, TypeScript, and Tailwind CSS, set up Playwright tests, and mentor two engineers. 5 to 8 years of frontend experience. WCAG 2.1 AA experience is a plus. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "jobicy",
+      "id": "fx4",
+      "title": "Design Systems Engineer",
+      "company": "Lumen Ledger",
+      "location": "USA",
+      "remote": true,
+      "url": "https://lumen-ledger.fixture.test/jobs/design-systems-engineer",
+      "postedAt": "2026-10-22T12:00:00.000Z",
+      "tags": [
+        "Engineering"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Lumen Ledger, a personal finance app, is hiring an engineer to own its design system: about 50 React components on Radix primitives, documented in Storybook, used by three product teams. You know accessibility deeply and have built or maintained a component library. 4+ years of React. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "remoteok",
+      "id": "fx5",
+      "title": "Senior Software Engineer, Frontend",
+      "company": "Tallgrass Pay",
+      "location": "United States",
+      "remote": true,
+      "url": "https://tallgrass-pay.fixture.test/jobs/senior-software-engineer-frontend",
+      "postedAt": "2026-10-21T12:00:00.000Z",
+      "tags": [
+        "react",
+        "typescript",
+        "frontend",
+        "engineer",
+        "senior"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Tallgrass Pay processes payments for marketplaces. Join the dashboard team as a senior frontend engineer: React, TypeScript, GraphQL, and D3 for merchant analytics. 5+ years building production web apps. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "companies",
+      "id": "fx6",
+      "title": "UI Engineer",
+      "company": "Northwind Atlas",
+      "location": "Remote - US",
+      "remote": true,
+      "url": "https://northwind-atlas.fixture.test/jobs/ui-engineer",
+      "postedAt": "2026-10-20T12:00:00.000Z",
+      "tags": [],
+      "label": 2,
+      "gold": true,
+      "description": "Northwind Atlas makes fleet analytics software. As a UI engineer you will build real-time dashboards with React, TypeScript, and WebSockets, keep them at 60fps with large tables, and work closely with design. 5+ years of frontend experience. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "greenhouse",
+      "slug": "northwind-atlas"
+    },
+    {
+      "source": "companies",
+      "id": "fx7",
+      "title": "Senior Frontend Engineer, Design Systems",
+      "company": "Cobalt Harbor",
+      "location": "Remote (US)",
+      "remote": true,
+      "url": "https://cobalt-harbor.fixture.test/jobs/senior-frontend-engineer-design-systems",
+      "postedAt": "2026-10-19T12:00:00.000Z",
+      "tags": [],
+      "label": 2,
+      "gold": true,
+      "description": "Cobalt Harbor is a commercial banking platform. You will lead our design system on React and Tailwind CSS, set component standards, and drive WCAG compliance across six product teams. 6+ years of frontend experience. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "lever",
+      "slug": "cobalt-harbor"
+    },
+    {
+      "source": "companies",
+      "id": "fx8",
+      "title": "Product Engineer, Frontend",
+      "company": "Mapleleaf Metrics",
+      "location": "Remote, United States",
+      "remote": true,
+      "url": "https://mapleleaf-metrics.fixture.test/jobs/product-engineer-frontend",
+      "postedAt": "2026-10-18T12:00:00.000Z",
+      "tags": [],
+      "label": 2,
+      "gold": true,
+      "description": "Mapleleaf Metrics builds revenue analytics for SaaS companies. Product engineers here own features end to end, mostly in React, Next.js, and TypeScript, with some Node.js. You have 4+ years shipping customer-facing dashboards. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "ashby",
+      "slug": "mapleleaf-metrics"
+    },
+    {
+      "source": "arbeitnow",
+      "id": "fx9",
+      "title": "Senior Frontend Developer (Remote, US)",
+      "company": "Brightwire",
+      "location": "United States",
+      "remote": true,
+      "url": "https://brightwire.fixture.test/jobs/senior-frontend-developer-remote-us",
+      "postedAt": "2026-10-17T12:00:00.000Z",
+      "tags": [
+        "Frontend",
+        "React"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Brightwire builds expense management for mid-size companies. We are hiring a senior frontend developer for our React and TypeScript web app. You have 5+ years of experience, strong CSS, and care about performance. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "himalayas",
+      "id": "fx10",
+      "title": "Frontend Performance Engineer",
+      "company": "Saltmarsh Cloud",
+      "location": "United States",
+      "remote": true,
+      "url": "https://saltmarsh-cloud.fixture.test/jobs/frontend-performance-engineer",
+      "postedAt": "2026-10-16T12:00:00.000Z",
+      "tags": [
+        "software engineering"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Saltmarsh Cloud hosts storefronts for 20,000 merchants. You will own Core Web Vitals across our Next.js apps: performance budgets in CI, bundle analysis, and rendering strategy. 5+ years of frontend work with React. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "companies",
+      "id": "fx11",
+      "title": "Senior Software Engineer, Web Platform",
+      "company": "Juniper Row",
+      "location": "Remote - United States",
+      "remote": true,
+      "url": "https://juniper-row.fixture.test/jobs/senior-software-engineer-web-platform",
+      "postedAt": "2026-10-15T12:00:00.000Z",
+      "tags": [],
+      "label": 2,
+      "gold": true,
+      "description": "Juniper Row makes accounting software for agencies. The web platform team owns our Next.js App Router migration, shared React components, and frontend tooling. 5+ years of TypeScript and React. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "greenhouse",
+      "slug": "juniper-row"
+    },
+    {
+      "source": "himalayas",
+      "id": "fx12",
+      "title": "Frontend Engineer, Data Visualization",
+      "company": "Granite Signal",
+      "location": "United States",
+      "remote": true,
+      "url": "https://granite-signal.fixture.test/jobs/frontend-engineer-data-visualization",
+      "postedAt": "2026-10-14T12:00:00.000Z",
+      "tags": [
+        "software engineering"
+      ],
+      "label": 2,
+      "gold": true,
+      "description": "Granite Signal turns market data into charts traders rely on. You will build interactive visualizations with React, D3, and canvas, rendering tens of thousands of rows smoothly. 4+ years of frontend experience. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "remotive",
+      "id": "fx13",
+      "title": "Full Stack Engineer (React/Node)",
+      "company": "Ottervale",
+      "location": "USA",
+      "remote": true,
+      "url": "https://ottervale.fixture.test/jobs/full-stack-engineer-react-node",
+      "postedAt": "2026-10-13T12:00:00.000Z",
+      "tags": [
+        "react",
+        "node"
+      ],
+      "label": 1,
+      "gold": false,
+      "description": "Ottervale builds scheduling software for clinics. You will work across our React frontend and Node.js and PostgreSQL backend. 3+ years of full stack experience. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "jobicy",
+      "id": "fx14",
+      "title": "Frontend Engineer",
+      "company": "Pinecrest Labs",
+      "location": "USA",
+      "remote": true,
+      "url": "https://pinecrest-labs.fixture.test/jobs/frontend-engineer",
+      "postedAt": "2026-10-12T12:00:00.000Z",
+      "tags": [
+        "Engineering"
+      ],
+      "label": 1,
+      "gold": false,
+      "description": "Pinecrest Labs makes survey tools. Mid-level frontend engineer, 2 to 4 years with React and TypeScript, to build our form builder. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "remoteok",
+      "id": "fx15",
+      "title": "React Native Engineer",
+      "company": "Driftwood Mobile",
+      "location": "United States",
+      "remote": true,
+      "url": "https://driftwood-mobile.fixture.test/jobs/react-native-engineer",
+      "postedAt": "2026-10-11T12:00:00.000Z",
+      "tags": [
+        "react",
+        "mobile",
+        "engineer"
+      ],
+      "label": 1,
+      "gold": false,
+      "description": "Driftwood Mobile builds a budgeting app for iOS and Android. 4+ years with React Native and TypeScript. Web React experience helps. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "companies",
+      "id": "fx16",
+      "title": "Staff Frontend Engineer",
+      "company": "Cobalt Harbor",
+      "location": "Remote (US)",
+      "remote": true,
+      "url": "https://cobalt-harbor.fixture.test/jobs/staff-frontend-engineer",
+      "postedAt": "2026-10-10T12:00:00.000Z",
+      "tags": [],
+      "label": 1,
+      "gold": false,
+      "description": "Cobalt Harbor is looking for a staff frontend engineer to set technical direction across product teams. 10+ years of frontend experience, including leading large migrations. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "lever",
+      "slug": "cobalt-harbor"
+    },
+    {
+      "source": "jobicy",
+      "id": "fx17",
+      "title": "Senior Angular Developer",
+      "company": "Ironbark Systems",
+      "location": "USA",
+      "remote": true,
+      "url": "https://ironbark-systems.fixture.test/jobs/senior-angular-developer",
+      "postedAt": "2026-10-09T12:00:00.000Z",
+      "tags": [
+        "Engineering"
+      ],
+      "label": 1,
+      "gold": false,
+      "description": "Ironbark Systems maintains an Angular 17 insurance portal. 5+ years with Angular and RxJS required; React experience is not a substitute. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "remotive",
+      "id": "fx18",
+      "title": "Senior Frontend Engineer",
+      "company": "Kestrel Works",
+      "location": "Europe",
+      "remote": true,
+      "url": "https://kestrel-works.fixture.test/jobs/senior-frontend-engineer",
+      "postedAt": "2026-10-08T12:00:00.000Z",
+      "tags": [
+        "react"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Kestrel Works builds logistics software. Senior frontend engineer with React and TypeScript, 5+ years. Remote within the EU only; we hire through our Dutch entity and cannot employ people outside the EU."
+    },
+    {
+      "source": "remotive",
+      "id": "fx19",
+      "title": "Senior Backend Engineer (Go)",
+      "company": "Quillstack",
+      "location": "USA",
+      "remote": true,
+      "url": "https://quillstack.fixture.test/jobs/senior-backend-engineer-go",
+      "postedAt": "2026-10-07T12:00:00.000Z",
+      "tags": [
+        "go",
+        "backend"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Quillstack needs a backend engineer for payment ledgers in Go and PostgreSQL. 6+ years of backend experience. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "himalayas",
+      "id": "fx20",
+      "title": "Product Designer",
+      "company": "Fernbrook Health",
+      "location": "United States",
+      "remote": true,
+      "url": "https://fernbrook-health.fixture.test/jobs/product-designer",
+      "postedAt": "2026-10-06T12:00:00.000Z",
+      "tags": [
+        "design"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Fernbrook Health is hiring a product designer to own the patient billing experience in Figma. 4+ years of product design. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "jobicy",
+      "id": "fx21",
+      "title": "Senior Frontend Engineer",
+      "company": "Maplewood Systems",
+      "location": "Canada",
+      "remote": true,
+      "url": "https://maplewood-systems.fixture.test/jobs/senior-frontend-engineer",
+      "postedAt": "2026-10-25T12:00:00.000Z",
+      "tags": [
+        "Engineering"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Maplewood Systems builds payroll software. Senior frontend engineer, 5+ years of React. Remote within Canada only; you must live in Canada and be eligible to work there."
+    },
+    {
+      "source": "remoteok",
+      "id": "fx22",
+      "title": "Junior Frontend Developer",
+      "company": "Sparrowhill",
+      "location": "United States",
+      "remote": true,
+      "url": "https://sparrowhill.fixture.test/jobs/junior-frontend-developer",
+      "postedAt": "2026-10-24T12:00:00.000Z",
+      "tags": [
+        "frontend",
+        "junior",
+        "developer"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Sparrowhill is hiring an entry-level frontend developer, 0 to 1 years of experience, to maintain marketing pages in HTML, CSS, and a little React. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "remoteok",
+      "id": "fx23",
+      "title": "DevOps Engineer",
+      "company": "Tallgrass Pay",
+      "location": "United States",
+      "remote": true,
+      "url": "https://tallgrass-pay.fixture.test/jobs/devops-engineer",
+      "postedAt": "2026-10-23T12:00:00.000Z",
+      "tags": [
+        "devops",
+        "engineer"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Tallgrass Pay needs a DevOps engineer for Kubernetes, Terraform, and AWS. 5+ years of infrastructure work. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "arbeitnow",
+      "id": "fx24",
+      "title": "Frontend Entwickler (m/w/d)",
+      "company": "Rheinwerk Digital",
+      "location": "Berlin",
+      "remote": false,
+      "url": "https://rheinwerk-digital.fixture.test/jobs/frontend-entwickler-m-w-d",
+      "postedAt": "2026-10-22T12:00:00.000Z",
+      "tags": [
+        "Frontend"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Rheinwerk Digital sucht einen Frontend Entwickler (m/w/d) mit React-Erfahrung für unser Büro in Berlin. Vor Ort, fließendes Deutsch erforderlich."
+    },
+    {
+      "source": "arbeitnow",
+      "id": "fx25",
+      "title": "Data Scientist",
+      "company": "Brightwire",
+      "location": "United States",
+      "remote": true,
+      "url": "https://brightwire.fixture.test/jobs/data-scientist",
+      "postedAt": "2026-10-21T12:00:00.000Z",
+      "tags": [
+        "Data"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Brightwire is hiring a data scientist to model spend anomalies in Python. 3+ years of applied ML. Remote within the United States. You must be authorized to work in the US."
+    },
+    {
+      "source": "companies",
+      "id": "fx26",
+      "title": "Engineering Manager, Frontend",
+      "company": "Northwind Atlas",
+      "location": "Remote - US",
+      "remote": true,
+      "url": "https://northwind-atlas.fixture.test/jobs/engineering-manager-frontend",
+      "postedAt": "2026-10-20T12:00:00.000Z",
+      "tags": [],
+      "label": 0,
+      "gold": false,
+      "description": "Northwind Atlas is hiring a manager for its eight-person frontend team. 3+ years of people management required. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "greenhouse",
+      "slug": "northwind-atlas"
+    },
+    {
+      "source": "companies",
+      "id": "fx27",
+      "title": "Senior Frontend Engineer",
+      "company": "Halden Freight",
+      "location": "London, UK",
+      "remote": false,
+      "url": "https://halden-freight.fixture.test/jobs/senior-frontend-engineer",
+      "postedAt": "2026-10-19T12:00:00.000Z",
+      "tags": [],
+      "label": 0,
+      "gold": false,
+      "description": "Halden Freight is hiring a senior frontend engineer in our London office, five days a week on site. 5+ years of React. You must have the right to work in the UK.",
+      "ats": "lever",
+      "slug": "halden-freight"
+    },
+    {
+      "source": "companies",
+      "id": "fx28",
+      "title": "Machine Learning Engineer",
+      "company": "Mapleleaf Metrics",
+      "location": "Remote, United States",
+      "remote": true,
+      "url": "https://mapleleaf-metrics.fixture.test/jobs/machine-learning-engineer",
+      "postedAt": "2026-10-18T12:00:00.000Z",
+      "tags": [],
+      "label": 0,
+      "gold": false,
+      "description": "Mapleleaf Metrics is hiring an ML engineer for forecasting models in Python. 4+ years of ML in production. Remote within the United States. You must be authorized to work in the US.",
+      "ats": "ashby",
+      "slug": "mapleleaf-metrics"
+    },
+    {
+      "source": "himalayas",
+      "id": "fx29",
+      "title": "Principal Frontend Architect",
+      "company": "Saltmarsh Cloud",
+      "location": "United States",
+      "remote": true,
+      "url": "https://saltmarsh-cloud.fixture.test/jobs/principal-frontend-architect",
+      "postedAt": "2026-10-17T12:00:00.000Z",
+      "tags": [
+        "software engineering"
+      ],
+      "label": 0,
+      "gold": false,
+      "description": "Saltmarsh Cloud is hiring a principal architect with 15+ years of experience to set frontend strategy across the company. Remote within the United States. You must be authorized to work in the US."
+    }
+  ]
+}

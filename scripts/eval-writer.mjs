@@ -5,6 +5,11 @@
 // highest in an earlier search run of your own; pass that run's id. The reference checker always runs on Claude
 // Opus 5.5, whatever provider the app uses, so it needs ANTHROPIC_API_KEY. It also counts, without a model, the
 // numbers rewritten bullets left out of the lines they rewrite, and how many rewritten bullets carry a number.
+// Per application it records wall time, the summed latency_ms of each model call purpose, the ATS score and the
+// ceiling an honest resume could reach (lib/ats.ts), the share of checked passages the app's own claim check
+// flagged, whether the application page offers Improve, and whether the score sits at least IMPROVE_GAP points
+// below the ceiling. Latency counts only calls traced under the search run's id after the request starts, so
+// calls another request makes on that run at the same time would be counted too; run nothing else meanwhile.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
@@ -28,6 +33,10 @@ const {
 if (!label) throw new Error("Pass a label for this measurement")
 if (!RUN_ID && !recheck) throw new Error("Pass --run <id of an earlier search run>")
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
+const IMPROVE_GAP = 10
+
+/** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
+const offersImprove = (ats) => ats.missing.some((m) => m.inProfile) || ats.matched.some((m) => m.work)
 
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
 
@@ -141,12 +150,16 @@ for (const jobId of POSTINGS) {
   const seconds = (performance.now() - started) / 1000
   const calls = (
     await db.query(
-      `select purpose, model, ok, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches
-       from llm_calls where id > $1 and run_id = $2 and purpose = any($3) order by id`,
-      [mark, RUN_ID, WRITER_PURPOSES]
+      `select purpose, model, ok, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches, latency_ms
+       from llm_calls where id > $1 and run_id = $2 order by id`,
+      [mark, RUN_ID]
     )
   ).rows
-  const cost = calls.reduce(
+  // Calls run in parallel at times, so these sums can add up to more than the wall time.
+  const latencyMs = {}
+  for (const c of calls) latencyMs[c.purpose] = (latencyMs[c.purpose] ?? 0) + c.latency_ms
+  const writerCalls = calls.filter((c) => WRITER_PURPOSES.includes(c.purpose))
+  const cost = writerCalls.reduce(
     (sum, c) =>
       sum +
       (costUsd(c.model, {
@@ -160,18 +173,28 @@ for (const jobId of POSTINGS) {
   )
   if (!response.ok || !body.applicationId) {
     errors++
-    rows.push({ jobId, error: body.error ?? response.status, cost, seconds })
+    rows.push({ jobId, error: body.error ?? response.status, cost, seconds, latencyMs })
     continue
   }
   const [{ doc }] = (await db.query("select doc from applications where id = $1", [body.applicationId])).rows
   const unsupported = await referenceCheck(doc.docs)
+  // The app's check skips the headline, a pitch rather than a claim.
+  const checked = claimPassages(doc.docs, kb).filter((p) => p.location !== "H").length
+  const selfUnsupported = doc.claimCheck?.unsupported.length ?? null
   rows.push({
     jobId,
     applicationId: body.applicationId,
     cost,
     seconds,
-    calls: calls.map((c) => `${c.purpose}:${c.model}${c.ok ? "" : "!"}`).join(" "),
-    selfUnsupported: doc.claimCheck?.unsupported.length ?? null,
+    latencyMs,
+    calls: writerCalls.map((c) => `${c.purpose}:${c.model}${c.ok ? "" : "!"}`).join(" "),
+    selfUnsupported,
+    checkedPassages: checked,
+    flagRate: selfUnsupported === null || !checked ? null : selfUnsupported / checked,
+    atsScore: doc.ats?.score ?? null,
+    atsCeiling: doc.ats?.ceiling ?? null,
+    offersImprove: doc.ats ? offersImprove(doc.ats) : null,
+    belowCeiling: doc.ats?.ceiling == null ? null : doc.ats.ceiling - doc.ats.score >= IMPROVE_GAP,
     referenceUnsupported: unsupported.length,
     referenceClaims: unsupported.map((u) => `${u.location} ${u.claim}`),
     ...bulletShape(doc.docs, kb),
@@ -179,6 +202,13 @@ for (const jobId of POSTINGS) {
 }
 
 const costs = rows.map((r) => r.cost).sort((a, b) => a - b)
+const median = (xs) => {
+  const sorted = xs.filter((x) => x != null).sort((a, b) => a - b)
+  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : null
+}
+const written = rows.filter((r) => !r.error)
+const purposes = [...new Set(rows.flatMap((r) => Object.keys(r.latencyMs)))]
+const checkedTotal = written.reduce((s, r) => s + (r.selfUnsupported === null ? 0 : r.checkedPassages), 0)
 const summary = {
   label,
   at: new Date().toISOString(),
@@ -187,6 +217,13 @@ const summary = {
   errors,
   medianCost: costs[Math.floor((costs.length - 1) / 2)] ?? 0,
   totalCost: costs.reduce((s, c) => s + c, 0),
+  medianSeconds: median(rows.map((r) => r.seconds)),
+  medianLatencyMs: Object.fromEntries(purposes.map((p) => [p, median(rows.map((r) => r.latencyMs[p] ?? 0))])),
+  medianAtsScore: median(written.map((r) => r.atsScore)),
+  medianAtsCeiling: median(written.map((r) => r.atsCeiling)),
+  offersImprove: written.filter((r) => r.offersImprove).length,
+  belowCeiling: written.filter((r) => r.belowCeiling).length,
+  flagRate: checkedTotal ? written.reduce((s, r) => s + (r.selfUnsupported ?? 0), 0) / checkedTotal : null,
   referenceUnsupported: rows.reduce((s, r) => s + (r.referenceUnsupported ?? 0), 0),
   droppedNumbers: rows.reduce((s, r) => s + (r.droppedNumbers ?? 0), 0),
   bulletsWithNumber: rows.reduce((s, r) => s + (r.bulletsWithNumber ?? 0), 0),
@@ -196,11 +233,15 @@ const summary = {
 await mkdir(".audit/hillclimb", { recursive: true })
 await appendFile(".audit/hillclimb/writer-eval.jsonl", `${JSON.stringify(summary)}\n`)
 for (const r of rows) {
+  const ms = Object.entries(r.latencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")
   console.log(
-    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `self=${r.selfUnsupported} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`}`
+    `${r.jobId.split("/").at(-3) ?? r.jobId} $${r.cost.toFixed(4)} ${r.seconds.toFixed(0)}s ${r.error ? `ERROR ${r.error}` : `ats=${r.atsScore}/${r.atsCeiling}${r.offersImprove ? " improve" : ""}${r.belowCeiling ? ` gap>=${IMPROVE_GAP}` : ""} self=${r.selfUnsupported}/${r.checkedPassages} ref=${r.referenceUnsupported} dropped=${r.droppedNumbers} numbered=${r.bulletsWithNumber}/${r.rewrittenBullets} words=${r.meanBulletWords.toFixed(0)} | ${r.calls}`} | ${ms}`
   )
 }
 console.log(
   `${label}: written ${summary.written}/${summary.postings}, errors ${errors}, median $${summary.medianCost.toFixed(4)}, total $${summary.totalCost.toFixed(4)}, reference unsupported ${summary.referenceUnsupported}, dropped numbers ${summary.droppedNumbers}, numbered bullets ${summary.bulletsWithNumber}/${summary.rewrittenBullets}`
+)
+console.log(
+  `median ${summary.medianSeconds?.toFixed(0)}s, ATS ${summary.medianAtsScore}/${summary.medianAtsCeiling}, Improve offered ${summary.offersImprove}/${summary.written}, ${IMPROVE_GAP}+ below ceiling ${summary.belowCeiling}/${summary.written}, flag rate ${summary.flagRate === null ? "-" : `${(summary.flagRate * 100).toFixed(0)}%`} | ${Object.entries(summary.medianLatencyMs).map(([p, v]) => `${p}=${(v / 1000).toFixed(0)}s`).join(" ")}`
 )
 await db.end()
