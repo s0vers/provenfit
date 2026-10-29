@@ -1,6 +1,7 @@
 import "server-only"
 
 import {
+  APICallError,
   generateText,
   NoObjectGeneratedError,
   Output,
@@ -10,11 +11,19 @@ import {
 import { extractText } from "unpdf"
 import type { z } from "zod"
 
-import { modelFor } from "@/lib/ai"
+import { modelFor, routes } from "@/lib/ai"
 import { query } from "@/lib/db"
-import type { Attempt, LlmPart, LlmRequest, Provider } from "@/lib/llm-types"
+import type {
+  Attempt,
+  LlmPart,
+  LlmRequest,
+  Provider,
+  Purpose,
+} from "@/lib/llm-types"
+import { costUsd } from "@/lib/pricing"
+import { currentTask } from "@/lib/tasks"
 
-/** Records one model call in llm_calls, where the run trace reads it. */
+/** Records one model call in llm_calls, where the run trace reads it, and as a usage event of the task it ran in. */
 export function traceAttempt(request: { purpose: string; runId?: string }) {
   return (attempt: Attempt) => {
     const error =
@@ -23,20 +32,38 @@ export function traceAttempt(request: { purpose: string; runId?: string }) {
         : attempt.error
           ? String(attempt.error)
           : null
+    const task = currentTask()
+    const usage = {
+      inputTokens: attempt.inputTokens ?? 0,
+      outputTokens: attempt.outputTokens ?? 0,
+      cacheReadTokens: attempt.cacheReadTokens ?? 0,
+      cacheWriteTokens: attempt.cacheWriteTokens ?? 0,
+      webSearches: attempt.webSearches ?? 0,
+    }
+    const latencyMs = Math.round(attempt.latencyMs)
+    void task?.emit("usage", {
+      purpose: request.purpose,
+      model: attempt.model,
+      ...usage,
+      costUsd: costUsd(attempt.model, usage),
+      latencyMs,
+      ok: attempt.ok,
+    })
     query(
-      `insert into llm_calls (run_id, purpose, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches, latency_ms, ok, error)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `insert into llm_calls (run_id, task_id, purpose, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches, latency_ms, ok, error)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         request.runId ?? null,
+        task?.id ?? null,
         request.purpose,
         attempt.provider,
         attempt.model,
-        attempt.inputTokens ?? 0,
-        attempt.outputTokens ?? 0,
-        attempt.cacheReadTokens ?? 0,
-        attempt.cacheWriteTokens ?? 0,
-        attempt.webSearches ?? 0,
-        Math.round(attempt.latencyMs),
+        usage.inputTokens,
+        usage.outputTokens,
+        usage.cacheReadTokens,
+        usage.cacheWriteTokens,
+        usage.webSearches,
+        latencyMs,
         attempt.ok,
         error,
       ]
@@ -55,6 +82,79 @@ export const usageOf = (usage: LanguageModelUsage) => ({
 })
 
 class ModelRefusal extends Error {}
+
+/** What a failed step is called in its error, keyed by every Purpose so a new step cannot ship without one. */
+const steps: Record<Purpose, string> = {
+  "extract-profile": "Reading the resume",
+  "extract-facts": "Extracting facts",
+  "find-conflicts": "Checking for conflicts",
+  "extract-requirements": "Listing the requirements",
+  "extract-posting": "Reading the posting",
+  "extract-ats-keywords": "Finding the ATS keywords",
+  "support-ats-keywords": "Matching the ATS keywords",
+  rerank: "Reranking",
+  judge: "Reviewing fit",
+  write: "Writing the letter and resume",
+  revise: "Revising the application",
+  "edit-resume": "Editing the resume",
+  "check-claims": "Checking the claims",
+  "web-search-jobs": "Searching the web",
+  "search-plan": "Planning the titles to search for",
+  chat: "Answering",
+}
+
+/** One try of a model call: the task's signal, an optional caller's, and the step's timeout. */
+export function modelTry(purpose: Purpose, caller?: AbortSignal) {
+  const timeout = AbortSignal.timeout(routes[purpose].timeoutMs)
+  const stops = [currentTask()?.signal, caller].filter(
+    (signal) => signal !== undefined
+  )
+  return {
+    signal: AbortSignal.any([...stops, timeout]),
+    stopped: () => stops.some((signal) => signal.aborted),
+    timedOut: () => timeout.aborted,
+  }
+}
+export type ModelTry = ReturnType<typeof modelTry>
+
+export const MODEL_TRIES = 2
+
+/**
+ * After a failed try: returns when the call should go once more, and throws otherwise. Only a timeout, a 429 or a
+ * 5xx is tried again, never a stop by the task or the caller. The second failure throws a message naming the step.
+ */
+export function retryOrThrow(
+  purpose: Purpose,
+  attempt: number,
+  error: unknown,
+  current: ModelTry
+) {
+  if (current.stopped()) throw error
+  const timedOut = current.timedOut()
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined
+  if (!timedOut && status !== 429 && !(status && status >= 500)) throw error
+  const message = timedOut
+    ? `${steps[purpose]} timed out after ${routes[purpose].timeoutMs / 1000} s.`
+    : `${steps[purpose]} failed: ${(error as Error).message}`
+  if (attempt >= MODEL_TRIES) throw new Error(message, { cause: error })
+  // attempt is the try about to start.
+  void currentTask()?.emit("retry", { purpose, attempt: attempt + 1, message })
+}
+
+/** Runs a model call under modelTry, trying once more after a timeout, a 429 or a 5xx. The SDK itself never retries. */
+export async function withRetry<T>(
+  purpose: Purpose,
+  call: (abortSignal: AbortSignal) => Promise<T>
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const current = modelTry(purpose)
+    try {
+      return await call(current.signal)
+    } catch (error) {
+      retryOrThrow(purpose, attempt, error, current)
+    }
+  }
+}
 
 /** A structured call that ended without a usable object, explained by why the model stopped. */
 export function explainFailure(error: unknown) {
@@ -101,61 +201,69 @@ export async function generateJson<S extends z.ZodType>(
 ): Promise<{ value: z.infer<S>; model: string; provider: Provider }> {
   const call = modelFor(request.purpose)
   const record = traceAttempt(request)
-  const started = performance.now()
-  try {
-    const result = await generateText({
-      model: call.model,
-      // The shared context, then the system prompt, each repeat across calls, so each is its own cache prefix.
-      instructions: [request.context, request.system].flatMap((content) =>
-        content
-          ? [{ role: "system" as const, content, providerOptions: call.cache }]
-          : []
-      ),
-      messages: [
-        { role: "user", content: await userContent(request.parts, call.pdf) },
-      ],
-      output: Output.object({ schema }),
-      maxOutputTokens: call.maxOutputTokens,
-      maxRetries: 3,
-      ...call.settings,
-    })
-    const model = result.response.modelId
-    if (result.finishReason === "content-filter") {
+  const content = await userContent(request.parts, call.pdf)
+  return withRetry(request.purpose, async (abortSignal) => {
+    const started = performance.now()
+    try {
+      const result = await generateText({
+        model: call.model,
+        // The shared context, then the system prompt, each repeat across calls, so each is its own cache prefix.
+        instructions: [request.context, request.system].flatMap((content) =>
+          content
+            ? [
+                {
+                  role: "system" as const,
+                  content,
+                  providerOptions: call.cache,
+                },
+              ]
+            : []
+        ),
+        messages: [{ role: "user", content }],
+        output: Output.object({ schema }),
+        maxOutputTokens: call.maxOutputTokens,
+        maxRetries: 0,
+        abortSignal,
+        ...call.settings,
+      })
+      const model = result.response.modelId
+      if (result.finishReason === "content-filter") {
+        record({
+          provider: call.provider,
+          model,
+          ok: false,
+          latencyMs: performance.now() - started,
+          error: "The model declined this request.",
+          ...usageOf(result.usage),
+        })
+        throw new ModelRefusal("The model declined this request.")
+      }
       record({
         provider: call.provider,
         model,
-        ok: false,
+        ok: true,
         latencyMs: performance.now() - started,
-        error: "The model declined this request.",
         ...usageOf(result.usage),
       })
-      throw new ModelRefusal("The model declined this request.")
+      return {
+        value: result.output as z.infer<S>,
+        model,
+        provider: call.provider,
+      }
+    } catch (error) {
+      if (error instanceof ModelRefusal) throw error
+      const failure = explainFailure(error)
+      record({
+        provider: call.provider,
+        model: call.modelId,
+        ok: false,
+        latencyMs: performance.now() - started,
+        error: failure,
+        ...(NoObjectGeneratedError.isInstance(error) &&
+          error.usage &&
+          usageOf(error.usage)),
+      })
+      throw failure
     }
-    record({
-      provider: call.provider,
-      model,
-      ok: true,
-      latencyMs: performance.now() - started,
-      ...usageOf(result.usage),
-    })
-    return {
-      value: result.output as z.infer<S>,
-      model,
-      provider: call.provider,
-    }
-  } catch (error) {
-    if (error instanceof ModelRefusal) throw error
-    const failure = explainFailure(error)
-    record({
-      provider: call.provider,
-      model: call.modelId,
-      ok: false,
-      latencyMs: performance.now() - started,
-      error: failure,
-      ...(NoObjectGeneratedError.isInstance(error) &&
-        error.usage &&
-        usageOf(error.usage)),
-    })
-    throw failure
-  }
+  })
 }

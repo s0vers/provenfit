@@ -11,7 +11,7 @@ import { z } from "zod"
 import { modelFor, providerLabels, type Steps } from "@/lib/ai"
 import type { JobPosting } from "@/lib/domain"
 import type { Search } from "@/lib/jobs/sources"
-import { explainFailure, traceAttempt, usageOf } from "@/lib/llm"
+import { explainFailure, traceAttempt, usageOf, withRetry } from "@/lib/llm"
 
 const MAX_SEARCHES = 5
 const MAX_FETCHES = 6
@@ -159,22 +159,25 @@ export async function searchWebForJobs({
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let postings: z.infer<typeof PostingsSchema>["postings"]
     try {
-      const result = await generateText({
-        model: call.model,
-        instructions: SYSTEM,
-        messages,
-        tools: search.tools(call.modelId, {
-          searches: MAX_SEARCHES,
-          fetches: MAX_FETCHES,
-        }),
-        output: Output.object({ schema: PostingsSchema }),
-        maxOutputTokens: 8000,
-        maxRetries: 3,
-        ...call.settings,
-        onStepEnd: (step) => {
-          steps.push(step)
-        },
-      })
+      const result = await withRetry("web-search-jobs", (abortSignal) =>
+        generateText({
+          model: call.model,
+          instructions: SYSTEM,
+          messages,
+          tools: search.tools(call.modelId, {
+            searches: MAX_SEARCHES,
+            fetches: MAX_FETCHES,
+          }),
+          output: Output.object({ schema: PostingsSchema }),
+          maxOutputTokens: 8000,
+          maxRetries: 0,
+          abortSignal,
+          ...call.settings,
+          onStepEnd: (step) => {
+            steps.push(step)
+          },
+        })
+      )
       postings = result.output.postings
     } catch (error) {
       // Anthropic pauses a long server-side search turn; sending the paused turn back lets it carry on.
