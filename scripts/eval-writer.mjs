@@ -15,9 +15,14 @@
 // check-claims) for this process only, as a row edit would. A running server cannot see that, so with either flag
 // the applications are written in this process instead of through the server. --no-reference skips the reference
 // check, to recheck later with --recheck.
+// --claims reruns only the app's claim check (lib/claims.ts as it is now) on the drafts an earlier label wrote, and on
+// the fixed drafts in scripts/fixtures/planted-claims.json, whose planted unsupported claims it should catch. It reports
+// check-claims output tokens per call, the flag rate on the earlier drafts, and the planted claims caught, so two
+// versions of the check compare on the same drafts. --trials repeats it.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
 //        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
+//        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --claims <earlier label> [--trials 2]   (claim check only)
 import { appendFile, mkdir, readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
@@ -31,7 +36,7 @@ import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
 const {
-  values: { run: RUN_ID, base, recheck, model, effort, purpose, "no-reference": noReference },
+  values: { run: RUN_ID, base, recheck, claims, trials, model, effort, purpose, "no-reference": noReference },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
@@ -39,6 +44,8 @@ const {
     run: { type: "string" },
     base: { type: "string", default: "http://localhost:7586" },
     recheck: { type: "string" },
+    claims: { type: "string" },
+    trials: { type: "string", default: "1" },
     model: { type: "string" },
     effort: { type: "string" },
     purpose: { type: "string", default: "write,revise,edit-resume,check-claims" },
@@ -46,7 +53,7 @@ const {
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
-if (!RUN_ID && !recheck) throw new Error("Pass --run <id of an earlier search run>")
+if (!RUN_ID && !recheck && !claims) throw new Error("Pass --run <id of an earlier search run>")
 const inProcess = Boolean(model || effort)
 for (const p of purpose.split(",")) {
   if (!routes[p]) throw new Error(`No route for ${p}`)
@@ -154,6 +161,100 @@ if (recheck) {
     console.log(`${row.jobId.split("/").at(-3)} ref=${unsupported.length} dropped=${shape.droppedNumbers} numbered=${shape.bulletsWithNumber}/${shape.rewrittenBullets}`)
   }
   console.log(`${label}: rechecked ${recheck}, reference unsupported ${total}`)
+  await db.end()
+  process.exit(0)
+}
+
+if (claims) {
+  const lines = (await readFile(".audit/hillclimb/writer-eval.jsonl", "utf8")).trim().split("\n").map((l) => JSON.parse(l))
+  const source = lines.findLast((l) => l.label === claims)
+  if (!source) throw new Error(`No measurement labeled ${claims}`)
+  const [{ checkClaims }, { currentKnowledgeBase }] = await Promise.all([import("../lib/claims.ts"), import("../lib/knowledge.ts")])
+  const appKb = await currentKnowledgeBase()
+  const fixture = JSON.parse(await readFile("scripts/fixtures/planted-claims.json", "utf8"))
+  const fixtureKb = {
+    profile: { name: fixture.profile.name, experience: fixture.profile.experience },
+    preferences: {},
+    chunks: fixture.chunks.map((c) => ({
+      title: c.id,
+      header: `${fixture.profile.name} > ${c.id}`,
+      context: "",
+      status: "confirmed",
+      source: "resume:sample-resume.md",
+      note: "",
+      updatedAt: "2026-10-01",
+      vector: [],
+      ...c,
+    })),
+    resumeFileName: "sample-resume.md",
+    builtAt: "2026-10-01T00:00:00.000Z",
+  }
+  const fixtureDocs = (d) => ({
+    coverLetter: { greeting: "Hello,", paragraphs: d.paragraphs.map((text) => ({ text, citations: [] })), closing: "Sincerely," },
+    resume: {
+      headline: "",
+      summary: d.summary,
+      experience: d.bullets.map((bullets, experienceIndex) => ({
+        experienceIndex,
+        bullets: bullets.map((text) => ({ text, citation: "" })),
+      })),
+      skills: [],
+    },
+  })
+  let checks = 0
+  /** Runs the check once and reads the output tokens of its model calls from llm_calls, under a run id of its own. */
+  async function check(kb, docs) {
+    const runId = `eval-claims-${label}-${++checks}`
+    const result = await checkClaims(kb, docs, runId)
+    // The trace is written without being awaited, so wait for it to land.
+    for (let i = 0; i < 50; i++) {
+      const calls = (await db.query("select output_tokens from llm_calls where run_id = $1 and purpose = 'check-claims' and ok", [runId])).rows
+      if (calls.length) return { result, outputTokens: calls.map((c) => c.output_tokens) }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    throw new Error(`No trace for ${runId}`)
+  }
+  const stored = source.rows.filter((r) => r.applicationId)
+  const drafts = []
+  for (const row of stored) drafts.push((await db.query("select doc from applications where id = $1", [row.applicationId])).rows[0].doc.docs)
+  const plantedTotal = fixture.drafts.reduce((s, d) => s + d.planted.length, 0)
+  const out = { label, at: new Date().toISOString(), claims, route: routes["check-claims"], trials: [] }
+  for (let t = 0; t < Number(trials); t++) {
+    const tokens = []
+    let flagged = 0
+    let checked = 0
+    const flags = []
+    for (const docs of drafts) {
+      const { result, outputTokens } = await check(appKb, docs)
+      tokens.push(...outputTokens)
+      flagged += result.unsupported.length
+      flags.push(...result.unsupported.map((u) => `${u.location} ${u.claim} | ${u.reason}`))
+      checked += claimPassages(docs, appKb).filter((p) => p.location !== "H").length
+    }
+    let caught = 0
+    let falseFlags = 0
+    const missed = []
+    for (const d of fixture.drafts) {
+      const { result, outputTokens } = await check(fixtureKb, fixtureDocs(d))
+      tokens.push(...outputTokens)
+      const at = new Set(result.unsupported.map((u) => u.location))
+      const planted = new Set(d.planted.map((p) => p.location))
+      for (const p of d.planted) {
+        if (at.has(p.location)) caught++
+        else missed.push(`${d.name} ${p.location} ${p.kind}`)
+      }
+      falseFlags += [...at].filter((l) => !planted.has(l)).length
+      flags.push(...result.unsupported.filter((u) => !planted.has(u.location)).map((u) => `${d.name} ${u.location} ${u.claim} | ${u.reason}`))
+    }
+    const trial = { outputTokens: tokens, meanOutputTokens: tokens.reduce((s, n) => s + n, 0) / tokens.length, flagged, checked, caught, plantedTotal, falseFlags, missed, flags }
+    out.trials.push(trial)
+    console.log(
+      `trial ${t + 1}: check-claims output ${trial.meanOutputTokens.toFixed(0)} tokens per call (${tokens.join(" ")}), flag rate ${flagged}/${checked}, planted caught ${caught}/${plantedTotal}, false flags on planted drafts ${falseFlags}${missed.length ? `, missed: ${missed.join("; ")}` : ""}`
+    )
+    for (const f of flags) console.log(`  flagged ${f}`)
+  }
+  await mkdir(".audit/hillclimb", { recursive: true })
+  await appendFile(".audit/hillclimb/claims-eval.jsonl", `${JSON.stringify(out)}\n`)
   await db.end()
   process.exit(0)
 }
