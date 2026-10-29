@@ -1,0 +1,388 @@
+{
+  "profile": {
+    "profile": {
+      "name": "Jordan Rivera",
+      "email": "jordan.rivera@example.com",
+      "links": [
+        {
+          "url": "github.com/jordan-rivera-dev",
+          "label": "GitHub"
+        },
+        {
+          "url": "jordanrivera.dev",
+          "label": "Website"
+        }
+      ],
+      "phone": "(512) 555-0142",
+      "skills": [
+        {
+          "items": [
+            "TypeScript",
+            "JavaScript",
+            "HTML",
+            "CSS",
+            "SQL"
+          ],
+          "category": "Languages"
+        },
+        {
+          "items": [
+            "React",
+            "Next.js",
+            "Node.js",
+            "Tailwind CSS",
+            "Radix UI"
+          ],
+          "category": "Frameworks"
+        },
+        {
+          "items": [
+            "Playwright",
+            "Vitest",
+            "Testing Library"
+          ],
+          "category": "Testing"
+        },
+        {
+          "items": [
+            "D3",
+            "WebSockets",
+            "GraphQL",
+            "PostgreSQL"
+          ],
+          "category": "Data and visualization"
+        },
+        {
+          "items": [
+            "Design systems",
+            "Web performance",
+            "Accessibility (WCAG)",
+            "CI/CD"
+          ],
+          "category": "Practices"
+        }
+      ],
+      "summary": "Frontend engineer with six years building fast, accessible React applications for fintech and SaaS products. Known for design-system work, performance budgets, and shipping data-heavy dashboards that customers actually enjoy using.",
+      "headline": "Frontend Engineer",
+      "location": "Austin, TX",
+      "projects": [
+        {
+          "url": "",
+          "name": "Tidepool",
+          "tech": [
+            "TypeScript",
+            "React",
+            "IndexedDB"
+          ],
+          "description": "Open-source React hook library for offline-first forms with IndexedDB sync. 1,800 GitHub stars."
+        },
+        {
+          "url": "",
+          "name": "Ledger Lens",
+          "tech": [
+            "TypeScript",
+            "Vite",
+            "OpenAI API"
+          ],
+          "description": "A Chrome extension that summarizes bank statements with an LLM and charts spending categories."
+        }
+      ],
+      "education": [
+        {
+          "end": "2018",
+          "start": "2014",
+          "degree": "B.S. Computer Science",
+          "school": "University of Texas at Austin",
+          "details": ""
+        }
+      ],
+      "experience": [
+        {
+          "end": "Present",
+          "start": "Mar 2022",
+          "title": "Senior Frontend Engineer",
+          "bullets": [
+            "Led the migration of a 140-screen billing dashboard from a legacy SPA to Next.js App Router and React Server Components, cutting median page load from 3.8s to 1.2s.",
+            "Built and maintained the Ledgerly design system (62 components) on Radix primitives and Tailwind CSS, adopted by four product teams.",
+            "Introduced Playwright visual regression tests and a performance budget in CI, reducing UI regressions reaching production by 70%.",
+            "Mentored three mid-level engineers and ran the frontend guild's monthly architecture review."
+          ],
+          "company": "Ledgerly",
+          "location": "Remote"
+        },
+        {
+          "end": "Feb 2022",
+          "start": "Jun 2019",
+          "title": "Frontend Engineer",
+          "bullets": [
+            "Built real-time analytics dashboards with React, TypeScript, D3, and WebSockets serving 9,000 daily users.",
+            "Rewrote the charting layer with virtualization, keeping 60fps while rendering 50,000-row tables.",
+            "Partnered with design to reach WCAG 2.1 AA across the product, closing 140 accessibility issues."
+          ],
+          "company": "Brightpath Analytics",
+          "location": "Austin TX"
+        },
+        {
+          "end": "May 2019",
+          "start": "Jul 2018",
+          "title": "Junior Web Developer",
+          "bullets": [
+            "Shipped marketing sites and e-commerce storefronts for 15 clients using React, Gatsby, and Shopify.",
+            "Automated image optimization in the build, cutting average page weight by 45%."
+          ],
+          "company": "Copperline Studio",
+          "location": "Austin TX"
+        }
+      ],
+      "certifications": [
+        "AWS Certified Cloud Practitioner"
+      ]
+    },
+    "preferences": {
+      "about": "I love turning complex financial data into calm, fast interfaces.\n\nI want a remote team that cares about craft and accessibility.",
+      "locations": [
+        "United States"
+      ],
+      "seniority": "Senior",
+      "remoteOnly": true,
+      "salaryNote": "",
+      "desiredRoles": [
+        "Senior Frontend Engineer",
+        "Design Systems Engineer"
+      ],
+      "workAuthorization": "US citizen"
+    },
+    "resume_file_name": "sample-resume.pdf"
+  },
+  "chunks": [
+    {
+      "id": "about-0",
+      "kind": "about",
+      "title": "About me",
+      "header": "Jordan Rivera describing themselves in their own words.",
+      "context": "",
+      "text": "I love turning complex financial data into calm, fast interfaces.\n\nI want a remote team that cares about craft and accessibility.",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "preferences",
+      "note": "",
+      "content_hash": "a73a18ea951b532a63ddd60f41ba587e"
+    },
+    {
+      "id": "certifications",
+      "kind": "certifications",
+      "title": "Certifications",
+      "header": "Jordan Rivera's certifications.",
+      "context": "",
+      "text": "AWS Certified Cloud Practitioner",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "bcf7a6ad7692a6840d3e4cc170a1067d"
+    },
+    {
+      "id": "education",
+      "kind": "education",
+      "title": "Education",
+      "header": "Jordan Rivera's education.",
+      "context": "",
+      "text": "B.S. Computer Science, University of Texas at Austin (2014 to 2018)",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "e090af21e848917fc429ef857f54126e"
+    },
+    {
+      "id": "exp-ledgerly-senior-frontend-engineer",
+      "kind": "experience",
+      "title": "Senior Frontend Engineer at Ledgerly",
+      "header": "Jordan Rivera's work experience: Senior Frontend Engineer at Ledgerly (Remote), Mar 2022 to Present.",
+      "context": "",
+      "text": "- Led the migration of a 140-screen billing dashboard from a legacy SPA to Next.js App Router and React Server Components, cutting median page load from 3.8s to 1.2s.\n- Built and maintained the Ledgerly design system (62 components) on Radix primitives and Tailwind CSS, adopted by four product teams.\n- Introduced Playwright visual regression tests and a performance budget in CI, reducing UI regressions reaching production by 70%.\n- Mentored three mid-level engineers and ran the frontend guild's monthly architecture review.",
+      "experience_index": 0,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "eaf81bb875d3c8adc30e33c96f839c6b"
+    },
+    {
+      "id": "exp-brightpath-analytics-frontend-engineer",
+      "kind": "experience",
+      "title": "Frontend Engineer at Brightpath Analytics",
+      "header": "Jordan Rivera's work experience: Frontend Engineer at Brightpath Analytics (Austin TX), Jun 2019 to Feb 2022.",
+      "context": "",
+      "text": "- Built real-time analytics dashboards with React, TypeScript, D3, and WebSockets serving 9,000 daily users.\n- Rewrote the charting layer with virtualization, keeping 60fps while rendering 50,000-row tables.\n- Partnered with design to reach WCAG 2.1 AA across the product, closing 140 accessibility issues.",
+      "experience_index": 1,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "c6a96b349a3dbc29962505279ee5cacd"
+    },
+    {
+      "id": "exp-copperline-studio-junior-web-developer",
+      "kind": "experience",
+      "title": "Junior Web Developer at Copperline Studio",
+      "header": "Jordan Rivera's work experience: Junior Web Developer at Copperline Studio (Austin TX), Jul 2018 to May 2019.",
+      "context": "",
+      "text": "- Shipped marketing sites and e-commerce storefronts for 15 clients using React, Gatsby, and Shopify.\n- Automated image optimization in the build, cutting average page weight by 45%.",
+      "experience_index": 2,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "9fcbdc749fd26383b74fe38bd6e2d267"
+    },
+    {
+      "id": "preferences",
+      "kind": "preferences",
+      "title": "Job preferences",
+      "header": "What Jordan Rivera is looking for in a next role.",
+      "context": "",
+      "text": "Target roles: Senior Frontend Engineer, Design Systems Engineer. Seniority: Senior. Preferred locations: United States. Remote only: yes. Work authorization: US citizen.",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "preferences",
+      "note": "",
+      "content_hash": "19f92b8d6d33eaccde2b780063b28024"
+    },
+    {
+      "id": "project-ledger-lens",
+      "kind": "project",
+      "title": "Ledger Lens",
+      "header": "Jordan Rivera's project \"Ledger Lens\", built with TypeScript, Vite, OpenAI API.",
+      "context": "",
+      "text": "A Chrome extension that summarizes bank statements with an LLM and charts spending categories.",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "6a2d7c45f823aa89708e98bad070578f"
+    },
+    {
+      "id": "project-tidepool",
+      "kind": "project",
+      "title": "Tidepool",
+      "header": "Jordan Rivera's project \"Tidepool\", built with TypeScript, React, IndexedDB.",
+      "context": "",
+      "text": "Open-source React hook library for offline-first forms with IndexedDB sync. 1,800 GitHub stars.",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "78e50f47b4d272a847764a77b1a1ff35"
+    },
+    {
+      "id": "skills-data-and-visualization",
+      "kind": "skills",
+      "title": "Data and visualization skills",
+      "header": "Jordan Rivera's Data and visualization skills.",
+      "context": "",
+      "text": "D3, WebSockets, GraphQL, PostgreSQL",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "f26e9fe1dab7b1a63cfc0f2fac7c9b4c"
+    },
+    {
+      "id": "skills-frameworks",
+      "kind": "skills",
+      "title": "Frameworks skills",
+      "header": "Jordan Rivera's Frameworks skills.",
+      "context": "",
+      "text": "React, Next.js, Node.js, Tailwind CSS, Radix UI",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "c266a5dc0057446c1caf2162a094c712"
+    },
+    {
+      "id": "skills-languages",
+      "kind": "skills",
+      "title": "Languages skills",
+      "header": "Jordan Rivera's Languages skills.",
+      "context": "",
+      "text": "TypeScript, JavaScript, HTML, CSS, SQL",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "698980750b7fc2e17d85b533f2546e10"
+    },
+    {
+      "id": "skills-practices",
+      "kind": "skills",
+      "title": "Practices skills",
+      "header": "Jordan Rivera's Practices skills.",
+      "context": "",
+      "text": "Design systems, Web performance, Accessibility (WCAG), CI/CD",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "01118b09c45a1f096fbf1075cef114a1"
+    },
+    {
+      "id": "skills-testing",
+      "kind": "skills",
+      "title": "Testing skills",
+      "header": "Jordan Rivera's Testing skills.",
+      "context": "",
+      "text": "Playwright, Vitest, Testing Library",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "6551ed10a0b54b44b99a2df728f450d2"
+    },
+    {
+      "id": "summary",
+      "kind": "summary",
+      "title": "Professional summary",
+      "header": "Jordan Rivera, Frontend Engineer. Professional summary from the resume.",
+      "context": "",
+      "text": "Frontend engineer with six years building fast, accessible React applications for fintech and SaaS products. Known for design-system work, performance budgets, and shipping data-heavy dashboards that customers actually enjoy using.",
+      "experience_index": null,
+      "status": "confirmed",
+      "source": "resume:sample-resume.pdf",
+      "note": "",
+      "content_hash": "a7efff1f0227bde3a5c11e78c77275c7"
+    }
+  ],
+  "plan": {
+    "titles": [
+      {
+        "title": "Senior Frontend Engineer",
+        "kind": "chosen"
+      },
+      {
+        "title": "Design Systems Engineer",
+        "kind": "chosen"
+      },
+      {
+        "title": "React Developer",
+        "kind": "lateral"
+      },
+      {
+        "title": "UI Engineer",
+        "kind": "lateral"
+      },
+      {
+        "title": "Frontend Platform Engineer",
+        "kind": "pivot"
+      },
+      {
+        "title": "Data Visualization Engineer",
+        "kind": "pivot"
+      },
+      {
+        "title": "Accessibility Engineer",
+        "kind": "pivot"
+      }
+    ],
+    "basis": "cbbff99dabd7e5759dde64a53750947a",
+    "createdAt": "2026-10-29T17:24:10.509Z"
+  }
+}

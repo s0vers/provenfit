@@ -11,9 +11,10 @@ const stat = (xs, digits = 2) => {
 }
 
 for (const label of process.argv.slice(2)) {
-  const runs = rows.filter((r) => r.label === label)
+  // A back-to-back trial is scored on its second search.
+  const runs = rows.filter((r) => r.label === label && r.pass !== 1)
   if (!runs.length) continue
-  console.log(`\n## ${label}: ${runs.length} trials, ${runs[0].gold} gold postings`)
+  console.log(`\n## ${label}: ${runs.length} trials, ${runs[0].gold} gold postings${runs[0].fixture ? ", fixture profile" : ""}${runs[0].backToBack ? ", second of two searches with seen-memory on" : ""}`)
   console.log(`| metric | median (range) |\n|---|---|`)
   for (const [name, f, d] of [
     ["recall, fetched by any source", (r) => r.recall.fetched],
@@ -26,6 +27,7 @@ for (const label of process.argv.slice(2)) {
     ["cost of search only (web, rerank), $", (r) => r.cost.search, 3],
     ["seconds to ranked list", (r) => r.seconds.toRanked, 0],
     ["seconds total", (r) => r.seconds.total, 0],
+    ...(runs[0].backToBack ? [["gold the first search fetched and never reviewed", (r) => r.backToBack.unreviewedFirst.length, 0], ["of those, ranked by the second", (r) => r.backToBack.rankedAgain.length, 0]] : []),
   ])
     console.log(`| ${name} | ${stat(runs.map(f), d)} |`)
   console.log(`\n| source | postings fetched | gold fetched (of ${runs[0].gold}) | in top 10 | good in top 10 | seconds |\n|---|---|---|---|---|---|`)

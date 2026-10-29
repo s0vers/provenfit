@@ -3,40 +3,59 @@
 // The ground truth is built once per profile, all under .audit/search-eval: build-pool, screen-pool, label-web-pool
 // for postings found by hand, review-gold, your decisions in gold-decisions.json, finalize-gold, then a snapshot:
 //   docker exec provenfit-db-1 pg_dump -U provenfit -d provenfit -Fc -f /tmp/s.dump && docker cp provenfit-db-1:/tmp/s.dump .audit/search-eval/snapshot.dump
-// Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/search-eval/run.mjs <label> [trials]
+// Without .audit/search-eval/gold.json, or with --fixture, it runs on the fictional fixture profile instead
+// (fixture.mjs): no snapshot, every board answered from scripts/fixtures/search-eval, the web source left out, and
+// precision read from hand labels. --back-to-back runs two searches per trial with seen-memory on, as the app does,
+// and counts the gold the first search fetched without reviewing that the second one still ranks.
+// Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/search-eval/run.mjs <label> [trials] [--fixture] [--back-to-back]
 // then node scripts/search-eval/report.mjs <label> [label...]
 import { execFileSync } from "node:child_process"
-import { appendFile, readFile, writeFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises"
+import { parseArgs } from "node:util"
 
-const label = process.argv[2]
+const {
+  values: { fixture: forceFixture, "back-to-back": backToBack },
+  positionals: [label, trialArg],
+} = parseArgs({
+  allowPositionals: true,
+  options: { fixture: { type: "boolean", default: false }, "back-to-back": { type: "boolean", default: false } },
+})
 if (!label) throw new Error("Pass a label for this measurement")
-const trials = Number(process.argv[3] ?? 3)
+const trials = Number(trialArg ?? 3)
 
 const DIR = ".audit/search-eval"
+const FIXTURE = forceFixture || !existsSync(`${DIR}/gold.json`)
 const CONTAINER = "provenfit-db-1"
 const EVAL_DB = "provenfit_eval"
 process.env.DATABASE_URL = `postgres://provenfit:provenfit@localhost:7587/${EVAL_DB}`
 
+const fixture = FIXTURE ? await import("./fixture.mjs") : null
 const psql = (args) => execFileSync("docker", ["exec", CONTAINER, ...args], { stdio: "pipe" }).toString()
-execFileSync("docker", ["cp", `${DIR}/snapshot.dump`, `${CONTAINER}:/tmp/search-eval.dump`])
+if (!FIXTURE) execFileSync("docker", ["cp", `${DIR}/snapshot.dump`, `${CONTAINER}:/tmp/search-eval.dump`])
 async function restoreSnapshot() {
   // Dropping the database kills the pool's connections, so the app's pool is closed and reopens on next use.
   await globalThis.provenfitPool?.end()
   globalThis.provenfitPool = undefined
   psql(["dropdb", "-U", "provenfit", "--if-exists", "--force", EVAL_DB])
   psql(["createdb", "-U", "provenfit", EVAL_DB])
+  if (FIXTURE) return fixture.loadFixture(query, EMBEDDING_DIMENSIONS)
   psql(["pg_restore", "-U", "provenfit", "-d", EVAL_DB, "--no-owner", "/tmp/search-eval.dump"])
 }
 
 // Board APIs answer differently by the hour, so the first trial records each response and later runs replay it.
 const BOARD_APIS = /^https:\/\/(remotive\.com\/api|himalayas\.app\/jobs\/api|jobicy\.com\/api|remoteok\.com\/api|www\.arbeitnow\.com\/api|api\.bdjobs\.com|gateway\.bdjobs\.com|boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com)/
 const HTTP_CACHE = `${DIR}/http-cache.json`
-const cache = JSON.parse(await readFile(HTTP_CACHE, "utf8").catch(() => "{}"))
+const cache = FIXTURE ? {} : JSON.parse(await readFile(HTTP_CACHE, "utf8").catch(() => "{}"))
 const http = { replayed: 0, recorded: 0 }
 const liveFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input.url
   if (!BOARD_APIS.test(url)) return liveFetch(input, init)
+  if (FIXTURE) {
+    http.replayed++
+    return fixture.fixtureResponse(url)
+  }
   if (cache[url]) {
     http.replayed++
     return new Response(cache[url].body, { status: cache[url].status, headers: { "content-type": "application/json" } })
@@ -51,6 +70,7 @@ globalThis.fetch = async (input, init) => {
 }
 
 const { query } = await import("../../lib/db.ts")
+const { EMBEDDING_DIMENSIONS } = await import("../../lib/embedding-config.ts")
 const { jobSources } = await import("../../lib/jobs/sources.ts")
 const { runSearch } = await import("../../lib/pipeline.ts")
 const { costUsd } = await import("../../lib/pricing.ts")
@@ -58,8 +78,10 @@ const { currentKnowledgeBase } = await import("../../lib/knowledge.ts")
 const { sameJob, jobKey, urlKey } = await import("./identity.mjs")
 const { judgePostings, readLabels, appendLabels } = await import("./rubric.mjs")
 
-const gold = JSON.parse(await readFile(`${DIR}/gold.json`, "utf8")).postings.filter((g) => g.inGold)
-const { sourceIds: SOURCES } = await import("../../lib/domain.ts")
+const gold = FIXTURE ? fixture.fixtureGold : JSON.parse(await readFile(`${DIR}/gold.json`, "utf8")).postings.filter((g) => g.inGold)
+const { sourceIds } = await import("../../lib/domain.ts")
+// Web search reads the live web, which no recording stands in for and no fictional posting is on.
+const SOURCES = FIXTURE ? sourceIds.filter((s) => s !== "web") : sourceIds
 const criteria = {
   query: "",
   location: "",
@@ -68,7 +90,7 @@ const criteria = {
   maxJudged: 6,
   maxGenerated: 0,
   sources: SOURCES,
-  includeSeen: true,
+  includeSeen: !backToBack,
   onlyEligible: true,
 }
 
@@ -96,6 +118,7 @@ const median = (xs) => {
 }
 
 async function labelTop(kb, jobs) {
+  if (FIXTURE) return jobs.map((j) => fixture.fixtureLabels.get(jobKey(j)) ?? null)
   const labels = await readLabels()
   const missing = jobs.filter((j) => !labels.has(jobKey(j)))
   if (missing.length) {
@@ -109,11 +132,9 @@ async function labelTop(kb, jobs) {
   return jobs.map((j) => labels.get(jobKey(j))?.label ?? null)
 }
 
-const results = []
-for (let t = 0; t < trials; t++) {
-  await restoreSnapshot()
+/** One search through the app, scored against the gold. */
+async function search(kb, trial, pass) {
   for (const k of Object.keys(raw)) delete raw[k]
-  const kb = await currentKnowledgeBase()
   const [{ now: dbStart }] = await query("select now()")
   const started = performance.now()
   const stages = {}
@@ -151,7 +172,9 @@ for (let t = 0; t < trials; t++) {
   const allRaw = Object.values(raw).flatMap((r) => r.jobs)
   const result = {
     label,
-    trial: t,
+    trial,
+    ...(backToBack && { pass }),
+    ...(FIXTURE && { fixture: true }),
     at: new Date().toISOString(),
     gold: gold.length,
     perSource: Object.fromEntries(
@@ -183,17 +206,46 @@ for (let t = 0; t < trials; t++) {
     http: { ...http },
     top10: top10.map((j, i) => `${topLabels[i] ?? "?"} ${j.source} | ${j.title} @ ${j.company} | ${j.location}`),
     lostGold: gold.filter((g) => !ranked.some((j) => isGold(g, j))).map((g) => g.key),
+    hiddenSeen: run.hiddenSeen ?? 0,
+  }
+  const reviewed = ranked.filter((j) => run.judged[j.id])
+  // What seen-memory may hide from the next search before anyone has looked at it.
+  const unreviewed = found(allRaw).filter((g) => !reviewed.some((j) => isGold(g, j)))
+  return { result, ranked, unreviewed }
+}
+
+async function record(result) {
+  await mkdir(DIR, { recursive: true })
+  await appendFile(`${DIR}/runs.jsonl`, JSON.stringify(result) + "\n")
+  if (!FIXTURE) await writeFile(HTTP_CACHE, JSON.stringify(cache))
+  const b = result.backToBack
+  console.log(
+    `${label} #${result.trial}${result.pass ? `.${result.pass}` : ""}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${result.seconds.total.toFixed(0)}s total${b ? ` | ${result.hiddenSeen} seen hidden, gold fetched unreviewed by the first search ${b.unreviewedFirst.length}, ranked again ${b.rankedAgain.length}` : ""}`
+  )
+}
+
+const results = []
+for (let t = 0; t < trials; t++) {
+  await restoreSnapshot()
+  const kb = await currentKnowledgeBase()
+  const first = await search(kb, t, 1)
+  if (!backToBack) {
+    results.push(first.result)
+    await record(first.result)
+    continue
+  }
+  await record(first.result)
+  const { result } = await search(kb, t, 2)
+  result.backToBack = {
+    unreviewedFirst: first.unreviewed.map((g) => g.key),
+    rankedAgain: first.unreviewed.filter((g) => result.lostGold.indexOf(g.key) === -1).map((g) => g.key),
   }
   results.push(result)
-  await appendFile(`${DIR}/runs.jsonl`, JSON.stringify(result) + "\n")
-  await writeFile(HTTP_CACHE, JSON.stringify(cache))
-  console.log(
-    `${label} #${t}: recall fetched ${result.recall.fetched.toFixed(2)} top25 ${result.recall.top25.toFixed(2)} top10 ${result.recall.top10.toFixed(2)} | P@10 good ${result.precision10.good.toFixed(1)} ok ${result.precision10.acceptable.toFixed(1)} | $${result.cost.total.toFixed(3)} (search $${result.cost.search.toFixed(3)}) | ${result.seconds.toRanked?.toFixed(0)}s to ranked, ${seconds.toFixed(0)}s total`
-  )
+  await record(result)
 }
 
 const m = (f) => median(results.map(f))
 console.log(
-  `${label} median of ${trials}: recall top25 ${m((r) => r.recall.top25).toFixed(2)} top10 ${m((r) => r.recall.top10).toFixed(2)} fetched ${m((r) => r.recall.fetched).toFixed(2)} | P@10 good ${m((r) => r.precision10.good).toFixed(2)} | $${m((r) => r.cost.total).toFixed(3)} | ${m((r) => r.seconds.toRanked).toFixed(0)}s to ranked`
+  `${label}${FIXTURE ? " (fixture)" : ""}${backToBack ? ", second searches" : ""} median of ${trials}: recall top25 ${m((r) => r.recall.top25).toFixed(2)} top10 ${m((r) => r.recall.top10).toFixed(2)} fetched ${m((r) => r.recall.fetched).toFixed(2)} | P@10 good ${m((r) => r.precision10.good).toFixed(2)} | $${m((r) => r.cost.total).toFixed(3)} | ${m((r) => r.seconds.toRanked).toFixed(0)}s to ranked${backToBack ? ` | ranked again ${m((r) => r.backToBack.rankedAgain.length)} of ${m((r) => r.backToBack.unreviewedFirst.length)} unreviewed` : ""}`
 )
 process.exit(0)
