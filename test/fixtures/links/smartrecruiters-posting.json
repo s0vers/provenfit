@@ -1,0 +1,36 @@
+{
+  "name": "Membership Sales Advisors, Tysons Corner",
+  "company": {
+    "name": "Equinox",
+    "identifier": "Equinox"
+  },
+  "location": {
+    "city": "Vienna",
+    "region": "VA",
+    "country": "us",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Vienna, VA, United States"
+  },
+  "releasedDate": "2026-10-29T16:31:25.709Z",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p><strong>WHO WE ARE</strong></p><p>Equinox is a category of one, setting the global standard for luxury health, wellness, and hospitality. Our spaces are intentionally elevated, our standards uncompromising, and our expectations high. We attract people who take pride in excellence, care deeply about quality, and want to be part of something that feels different the moment you walk through the do"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Equinox is seeking Membership Sales Advisors for our state-of-the-art location in <strong>Tysons Corner, VA</strong></p><p><br>\n<br>\nMembership Advisors are responsible for achieving or exceeding individual sales goals, renewals and ancillary service goals by pre-planning the month with strategic outreach, in-club lead generation and securing member referrals. Advisors must display, have knowle"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<p>&#xa0;</p><ul><li>Previous sales experience preferred</li><li>An entrepreneurial spirit</li><li>Confidence to perform on an incentive based salary</li><li>Excellent verbal and written communication skills</li><li>Enthusiastic, energetic, personable and friendly disposition</li><li>Personal passion for health and fitness</li><li>Enjoy working within a team</li><li>Strong time management skills a"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": "<p><strong><u>AS A MEMBER OF THE EQUINOX TEAM YOU WILL RECEIVE:</u></strong></p><ul><li>We offer competitive salary, benefits, and industry leading commission opportunities for club employees</li><li>Complimentary Club membership</li><li>Perks and incentives with our products and services including Personal Training, Pilates, Spa and Shop</li></ul><p>This job description is intended to describe th"
+      }
+    }
+  }
+}

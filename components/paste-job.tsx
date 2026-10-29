@@ -148,7 +148,9 @@ export function PasteJob() {
           {error && (
             <Alert variant="destructive">
               <AlertTitle>No letter this time</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="whitespace-pre-line">
+                {error}
+              </AlertDescription>
             </Alert>
           )}
           <div className="flex flex-wrap items-center gap-3">
