@@ -185,6 +185,39 @@ create table if not exists llm_calls (
 alter table llm_calls add column if not exists cache_write_tokens int not null default 0;
 alter table llm_calls add column if not exists web_searches int not null default 0;
 create index if not exists llm_calls_run on llm_calls (run_id);
+
+-- Long work that runs detached from the request. kind is checked by TypeScript, so a new kind needs no migration.
+create table if not exists tasks (
+  id text primary key,
+  kind text not null,
+  -- What the task works on, and what it locks: 'search', 'knowledge', 'application:<id>', 'posting:<jobId>', 'paste:<hash>'.
+  subject text not null,
+  status text not null default 'running' check (status in ('running', 'done', 'failed', 'cancelled')),
+  input jsonb not null default '{}',
+  result jsonb,
+  error text,
+  created_at timestamptz not null default now(),
+  heartbeat_at timestamptz not null default now(),
+  finished_at timestamptz,
+  deadline_at timestamptz not null,
+  cancel_requested_at timestamptz
+);
+-- One live task per subject. A second start on the same subject gets the live task's id instead.
+create unique index if not exists tasks_one_live_per_subject on tasks (subject) where status = 'running';
+create index if not exists tasks_subject on tasks (subject, created_at desc);
+
+create table if not exists task_events (
+  task_id text not null references tasks (id) on delete cascade,
+  seq int not null,
+  type text not null,
+  payload jsonb not null default '{}',
+  at timestamptz not null default now(),
+  primary key (task_id, seq)
+);
+
+alter table llm_calls add column if not exists task_id text;
+create index if not exists llm_calls_task on llm_calls (task_id);
+alter table runs add column if not exists task_id text;
 `
 
 const globalForDb = globalThis as unknown as {
