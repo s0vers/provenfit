@@ -12,6 +12,7 @@ You only need one setting: a key for one AI provider, or the address of a local 
 | `AI_PROVIDER`                                                            | No                                                     | `anthropic`, `openai`, `google`, or `openai-compatible`, to choose explicitly.                                                                                                                                                                                                   |
 | `AI_BASE_URL`, `AI_API_KEY`                                              | For a local model or another OpenAI-compatible service | The address of the model server and its key, for OpenRouter, Ollama, LM Studio, or vLLM. The key is optional, since most local servers need none. Setting `AI_BASE_URL` alone is enough to pick this provider.                                                                   |
 | `AI_MODEL_SMART`, `AI_MODEL_MID`, `AI_MODEL_FAST`                        | For `openai-compatible`                                | The model for each tier. Reviews and chat use smart, reading documents into facts uses mid, everything else uses fast. On an OpenAI-compatible server, a tier you leave empty uses the first one set of smart, mid, and fast. On the other providers they override the defaults. |
+| `LIGHTPANDA_WS` | No | The address of the optional Lightpanda browser, which renders career pages that build their posting in JavaScript. Leave it empty to skip rendering. See [Rendering JavaScript pages](#rendering-javascript-pages). |
 | `TZ`                                                                     | No                                                     | Your time zone, as a name from the [tz database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Asia/Dhaka` or `America/New_York`. The daily search's times show in it; dates elsewhere in the app are shown in UTC. Defaults to UTC.                                            |
 | `NOTIFY_URL`                                                             | No                                                     | An ntfy topic address. Provenfit posts there when the daily search finds matches or fails. See [Notifications](#notifications).                                                                                                                                                      |
 | `PROVENFIT_URL`                                                              | No                                                     | The address you open Provenfit at, used for the link in an ntfy notification. Defaults to http://localhost:7586. Set it if you changed `PROVENFIT_PORT` or reach Provenfit by another name.                                                                                                  |
@@ -93,6 +94,32 @@ It needs Docker Desktop running with Provenfit up. If you changed `PROVENFIT_POR
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/windows-notifications.ps1 -Remove
 ```
+
+## Rendering JavaScript pages
+
+When you paste a job link, Provenfit reads the job board's API or the page itself. Some career pages, such as Oracle and Workday sites, send an empty page and build the posting in JavaScript. To read those, run the optional [Lightpanda](https://lightpanda.io) browser beside Provenfit:
+
+1. Add this line to `.env`:
+
+   ```bash
+   LIGHTPANDA_WS=ws://127.0.0.1:9222
+   ```
+
+2. Start Provenfit with the `render` profile:
+
+   ```bash
+   docker compose --profile render up -d
+   ```
+
+Inside Docker, Provenfit reaches Lightpanda at `ws://lightpanda:9222` on its own, and Lightpanda is not published on your computer, since anyone who reaches it can drive it. The `127.0.0.1` address in `.env` is for `npm run dev`. Lightpanda has no Windows build, so it runs in Docker either way. For `npm run dev`, start it with `docker-compose.dev.yml`, which publishes it on `127.0.0.1:9222`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile render up -d lightpanda
+```
+
+Provenfit renders a page only when it loaded but showed no posting. A site that turned the plain request away, with HTTP 403 or 999, turns a browser away too, so it is not rendered. Each render waits up to 8 seconds for the page to stop loading, and keeps the first 2 MB of the HTML it built.
+
+Lightpanda fetches the page and its scripts itself. It runs on its own Docker network with private and Docker addresses blocked, so a page cannot reach your computer, your local network, or the database. Its telemetry is off. Lightpanda is AGPL-3.0 and runs from its official image, unmodified. See [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Running behind a reverse proxy
 

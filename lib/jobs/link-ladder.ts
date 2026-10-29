@@ -14,7 +14,7 @@ import {
   publicFetch,
   type PublicResponse,
 } from "@/lib/jobs/public-fetch"
-import { pageRenderer, type RenderPage } from "@/lib/jobs/render"
+import { pageRenderer, RenderError, type RenderPage } from "@/lib/jobs/render"
 import { pageText } from "@/lib/text"
 
 const PAGE_LIMIT = 30_000
@@ -268,7 +268,12 @@ export async function readLink(
   attempts.push({ rung: "Page", reason: thin(loaded.html) })
 
   // Only a page that loaded is rendered: a site that refused the fetch refuses a browser too.
-  if (io.render) {
+  if (!io.render)
+    attempts.push({
+      rung: "Rendered page",
+      reason: "rendering is off, set LIGHTPANDA_WS to turn it on",
+    })
+  else {
     try {
       const html = await io.render(loaded.url)
       const rendered = readHtml(html, loaded.url, {
@@ -278,7 +283,10 @@ export async function readLink(
       if (rendered) return rendered
       attempts.push({ rung: "Rendered page", reason: thin(html) })
     } catch (error) {
-      attempts.push({ rung: "Rendered page", reason: reason(error) })
+      attempts.push({
+        rung: "Rendered page",
+        reason: error instanceof RenderError ? error.message : reason(error),
+      })
     }
   }
   throw new UnreadableLink(attempts)

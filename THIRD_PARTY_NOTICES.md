@@ -9,6 +9,8 @@ Provenfit's own code is under the [MIT license](LICENSE). It builds on the work 
 | npm dependencies | Mostly MIT, Apache-2.0, ISC, and BSD | `package-lock.json` lists every package with its license. Run `npm ls --omit=dev` to see the tree. |
 | [libvips](https://github.com/libvips/libvips), through [sharp](https://sharp.pixelplumbing.com/) | LGPL-3.0-or-later | Shipped unmodified as a separate shared library in the `@img/sharp-libvips-*` packages, which Next.js and the embedding library pull in for image handling. Its source is at the link. |
 | [PostgreSQL](https://www.postgresql.org/) and [pgvector](https://github.com/pgvector/pgvector) | PostgreSQL License | Run from the `pgvector/pgvector` Docker image. Not modified. |
+| [Lightpanda](https://github.com/lightpanda-io/browser) | AGPL-3.0 | Optional. Runs from the official `lightpanda/browser` Docker image, unmodified, as a separate container that Provenfit talks to over the Chrome DevTools Protocol. It is never bundled into Provenfit or its image. Its source is at the link. |
+| [Puppeteer](https://github.com/puppeteer/puppeteer) (`puppeteer-core`) | Apache-2.0 | Connects to Lightpanda. Bundled as an npm dependency. |
 | [Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react) | MIT | |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) components in `components/ui/` and [AI Elements](https://github.com/vercel/ai-elements) in `components/ai-elements/` | MIT | Copied into this repository and edited. |
 | [Lucide](https://github.com/lucide-icons/lucide) icons | ISC | |

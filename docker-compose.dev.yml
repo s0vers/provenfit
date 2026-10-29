@@ -1,0 +1,6 @@
+# For npm run dev outside Docker: publishes Lightpanda's CDP endpoint on 127.0.0.1:9222, which has no login.
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile render up -d lightpanda
+services:
+  lightpanda:
+    ports:
+      - "127.0.0.1:9222:9222"
