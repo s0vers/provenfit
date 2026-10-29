@@ -250,6 +250,7 @@ The response is NDJSON (`application/x-ndjson`), the format `readNdjson` already
 4. On each read it also checks the task row. A `running` task whose `heartbeat_at` is more than 45 s old has lost its process. The server fails it, as described in [Orphaned tasks](#orphaned-tasks-25), and streams the `failed` event.
 5. After 15 s with nothing to send, it writes `{"type":"ping"}` so proxies keep the connection open. A ping has no `seq`.
 6. `request.signal` closes only the reader. It never touches the task.
+7. If the row has ended but its events were pruned (30 days after it finished), the stream sends one terminal event built from the row, and closes.
 
 The client loop in `useTask`:
 
@@ -270,8 +271,10 @@ Other endpoints:
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/tasks/:id` | The task row: status, result, error and timestamps. It runs the same stale-heartbeat check. |
-| `GET /api/tasks?live=1` | Live tasks with kind, subject, current stage and start time, for the sidebar indicator. |
-| `POST /api/tasks/:id/cancel` | `202`. The `cancelled` event follows on the stream. |
+| `GET /api/tasks?live=1` | Live tasks with id, kind, subject, the latest stage and its detail, and start time, for the sidebar indicator. It fails orphans first, so a dead process's task is not listed. Without `live=1` it answers 400. |
+| `POST /api/tasks/:id/cancel` | `202 { status }`. The `cancelled` event follows on the stream. |
+
+A missing task answers 404 on all three task routes and on the stream.
 
 **Pages.** A server-rendered page reads the live task for its subject, so the first paint already shows it running: `/search` reads `search`, and `/applications/[id]` reads `application:<id>`. The page passes the task id to the client, which follows from `after=0`. Replaying a whole search is about 60 small rows, and `runReducer` rebuilds the exact live state from them instead of guessing it from the run document. `stateFromRun` then serves only finished runs. The `router.refresh()` freeze noted at `search-workspace.tsx:101` goes away, because a refresh no longer owns the stream.
 
@@ -330,8 +333,10 @@ A running task updates `heartbeat_at` every 15 s. A task whose heartbeat is more
 
 ```ts
 const task = useTask(taskId, { reduce?: (state, event) => state, initial? })
-// task: { status, stage, stages, startedAt, elapsedMs, tokens, costUsd, warnings, error, result, cancel() }
+// task: { status, stage, stages, startedAt, elapsedMs, tokens, costUsd, warnings, error, result, seq, state, cancel() }
 ```
+
+`state` is what `reduce` built from `initial`. `taskId` may be null, for a page with nothing running yet, and then `status` is `idle`. A 404 sets `status` to `missing` with the error "This task no longer exists." The fold (`foldTask`) and the reconnect loop (`followTask`) are plain functions in `lib/task-state.ts`, so node tests cover them without a DOM; the hook in `hooks/use-task.ts` only wires them to React. The fold skips any event at or before `seq`, so a repeat changes nothing. `elapsedMs` arrives in PR 10.
 
 - **`useTask`** runs the reconnect loop above. It folds the generic events into `status`, the current `stage` and its detail, `stages` in order, summed `usage` as `tokens` and `costUsd`, `warnings`, `error` and `result`. It hands the kind's own events to `reduce`. Search passes `runReducer`.
 - **`<TaskProgress task={task} />`** renders the same pieces for every kind:
