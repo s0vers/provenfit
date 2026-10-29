@@ -186,7 +186,7 @@ try {
 
   const { rows: traces } = await db.query("select purpose, bool_or(ok) as ok from llm_calls where run_id = $1 group by purpose", [runId])
   const traced = new Map(traces.map((r) => [r.purpose, r.ok]))
-  for (const purpose of ["rerank", "extract-requirements", "judge"]) assert.ok(traced.get(purpose), `a successful ${purpose} call is traced for the run`)
+  for (const purpose of ["rerank", "read-posting", "judge"]) assert.ok(traced.get(purpose), `a successful ${purpose} call is traced for the run`)
   pass("trace", [...traced.keys()].join(", "))
 
   const { rows: remembered } = await db.query("select memory_key from jobs where shown")

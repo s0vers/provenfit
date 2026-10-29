@@ -46,12 +46,11 @@ export const routes: Record<Purpose, Route> = {
   "screen-posting": { tier: "mid", effort: "low", timeoutMs: 30_000 },
   // 9.9 s, 27 calls
   "find-conflicts": { tier: "fast", effort: "low", timeoutMs: 30_000 },
-  // 10.7 s, 44 calls
-  "extract-requirements": { tier: "fast", effort: "low", timeoutMs: 30_000 },
+  // New: one call in place of extract-requirements (10.7 s, 44 calls) and extract-ats-keywords (11.5 s, 84 calls),
+  // so their summed p99 × 1.5, rounded up.
+  "read-posting": { tier: "fast", effort: "low", timeoutMs: 45_000 },
   // 10.4 s, 12 calls
   "extract-posting": { tier: "fast", effort: "low", timeoutMs: 30_000 },
-  // 11.5 s, 84 calls
-  "extract-ats-keywords": { tier: "fast", effort: "low", timeoutMs: 30_000 },
   // 7.3 s, 99 calls. The fast tier missed a keyword the profile shows in 2 of 6 runs; mid found all of them and invented none.
   "support-ats-keywords": { tier: "mid", effort: "low", timeoutMs: 30_000 },
   // 19.6 s, 43 calls

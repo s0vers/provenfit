@@ -6,7 +6,6 @@ import { extractText } from "unpdf"
 import { z } from "zod"
 
 import {
-  AtsKeywordsSchema,
   type Application,
   type AtsKeyword,
   type AtsReport,
@@ -25,71 +24,26 @@ import {
   isScreenable,
   mentions,
   normalize,
-  quotedFrom,
   resumeSections,
   sectionsWith,
-  tightened,
   workPlace,
 } from "@/lib/ats-keywords"
 import { query } from "@/lib/db"
 import { chunkTag } from "@/lib/knowledge"
 import { generateJson } from "@/lib/llm"
 import { editResume, fixClaims, resumeCandidate } from "@/lib/match"
-import { requirementsFor, type JobRequirements } from "@/lib/requirements"
+import { postingKeywords } from "@/lib/requirements"
 import { claimPassages } from "@/lib/passages"
 import { renderResume } from "@/lib/pdf/documents"
 import { onePageLadder } from "@/lib/pdf/fit"
-import { store } from "@/lib/store"
 import { currentTask } from "@/lib/tasks/context"
 
-const SYSTEM = `You list the keywords a keyword-matching ATS would screen a job posting for, in terms of the candidate.
-Take only terms the posting states, in its own spelling. Skip benefits, perks, and company boilerplate.
-Never take the company's own industry, product, customers, or features as a keyword: "a platform for property management companies" asks nothing of the candidate. A domain counts only when the posting asks for experience in it.
-Each keyword is a short literal term of one to three words, as it would appear on a resume: a skill, tool, platform, certification, domain, or title. Never a descriptive phrase such as "production code experience" or "autonomous work"; a resume would not contain it word for word.
-Work style, personality, years of experience, seniority, and employment type are not keywords ("generalist", "autonomous", "ownership", "mid-level", "full-time"), even when a must requirement states them; the fit review judges those.
-Importance follows REQUIREMENTS, the posting's stated requirements: "must" only for a term a must requirement names. A tool from the company's stack, a description of the work, or one of several areas the role may cover is "nice", unless a must requirement names it.
-For each keyword, quote the posting's own words it comes from, copied exactly in the posting's language. Never translate the quote, even when the keyword itself is English.`
-
-/**
- * Keywords per posting, extracted once and cached on the posting row. A job with no row is scored uncached.
- * A keyword the posting never names is dropped: the model cannot score a resume against a term the employer
- * never wrote.
- */
-export async function atsKeywordsFor(
+/** Keywords per posting, read with its requirements and cached on the posting row. */
+export const atsKeywordsFor = async (
   job: JobPosting,
   traceId?: string
-): Promise<AtsKeyword[]> {
-  const cached = await store.atsKeywords(job.id)
-  if (cached) return eitherOr(cached.filter(isScreenable))
-  const requirements = (
-    await requirementsFor([job], traceId).catch(
-      () => new Map<string, JobRequirements>()
-    )
-  ).get(job.id)
-  const stated =
-    requirements?.requirements
-      .map((r) => `- (${r.importance}) ${r.text}`)
-      .join("\n") ?? "none extracted"
-  const { value } = await generateJson(AtsKeywordsSchema, {
-    purpose: "extract-ats-keywords",
-    runId: traceId,
-    system: SYSTEM,
-    parts: [
-      {
-        type: "text",
-        text: `REQUIREMENTS\n${stated}\n\nPOSTING\n${job.title} at ${job.company}\nLocation: ${job.location}\n${job.description.slice(0, 8000)}`,
-      },
-    ],
-  })
-  const posting = `${job.title}\n${job.description}`
-  const keywords = value.keywords
-    .filter(isScreenable)
-    .map(tightened)
-    .flatMap((k) => quotedFrom(posting, k) ?? [])
-  // An empty list is cached too, so a posting with nothing to screen for is not re-read on every page open.
-  await store.saveAtsKeywords(job.id, keywords)
-  return eitherOr(keywords)
-}
+): Promise<AtsKeyword[]> =>
+  eitherOr((await postingKeywords(job, traceId)).filter(isScreenable))
 
 const SupportSchema = z.object({
   keywords: z.array(

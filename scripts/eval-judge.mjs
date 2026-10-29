@@ -102,7 +102,7 @@ const summary = {
   reviewed: results.size,
   errors,
   judgeCost: cost("judge"),
-  requirementsCost: cost("extract-requirements"),
+  postingReadCost: cost("read-posting"),
   perReview: cost("judge") / Math.max(results.size, 1),
   seconds,
   models: [...new Set(calls.map((c) => c.model))],
