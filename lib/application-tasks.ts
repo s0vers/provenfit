@@ -2,11 +2,20 @@ import "server-only"
 
 import { improveForAts, scoreResume } from "@/lib/ats"
 import { checkClaims } from "@/lib/claims"
-import type { Application, KnowledgeBase, ResumeEdit } from "@/lib/domain"
+import {
+  someWarnings,
+  type Application,
+  type KnowledgeBase,
+  type ResumeEdit,
+  type WarningCode,
+  type Warnings,
+} from "@/lib/domain"
+import { embed } from "@/lib/embeddings"
 import { currentKnowledgeBase } from "@/lib/knowledge"
-import { editResume } from "@/lib/match"
+import { editResume, judge } from "@/lib/match"
+import { jobText } from "@/lib/rag/retrieve"
 import { StaleApplication, store } from "@/lib/store"
-import { startTask } from "@/lib/tasks"
+import { fallible, startTask } from "@/lib/tasks"
 
 const MAX_VERSIONS = 10
 
@@ -27,9 +36,19 @@ async function load(id: string) {
   return { application, kb }
 }
 
-/** A score that fails is left unset rather than stale; the page scores it again. */
-const rescore = (kb: KnowledgeBase, application: Application) =>
-  scoreResume(kb, application).catch(() => undefined)
+/** A score that fails is left unset rather than stale, with a warning; the page scores it again. */
+const rescore = (
+  kb: KnowledgeBase,
+  application: Application,
+  warnings: Warnings
+) =>
+  fallible("ats", "ats-missing", () => scoreResume(kb, application), warnings)
+
+/** The application's warnings without the one a step that just succeeded clears. */
+const cleared = ({ warnings = {} }: Application, code: WarningCode) => {
+  const { [code]: _, ...rest } = warnings
+  return someWarnings(rest)
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -41,7 +60,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const onResume =
   (
     read: Application,
-    owned: Pick<Application, "claimCheck" | "resumeVersions" | "ats"> & {
+    owned: Pick<
+      Application,
+      "claimCheck" | "resumeVersions" | "ats" | "warnings"
+    > & {
       resume: Application["docs"]["resume"]
     }
   ) =>
@@ -62,6 +84,7 @@ export function startRevise(id: string, edit: ResumeEdit) {
     { subject: subjectOf(id), input: edit },
     async (task) => {
       const { application, kb } = await load(id)
+      const warnings: Warnings = { ...application.warnings }
       const instruction =
         "improve" in edit ? "Improve the ATS match" : edit.instruction
       let result: {
@@ -76,10 +99,15 @@ export function startRevise(id: string, edit: ResumeEdit) {
         result = improved
       } else {
         void task.stage("edit", "running", "Revising the resume")
-        result = await editResume(kb, application, instruction)
+        result = await editResume(kb, application, instruction, "", warnings)
         void task.stage("edit", "done", "Revised")
       }
       const { docs, note, claimCheck } = result
+      // Improve keeps the check it started from when no round wins, so a check it returns is one that ran.
+      if (claimCheck) delete warnings["claims-unchecked"]
+      const ats =
+        result.ats ?? (await rescore(kb, { ...application, docs }, warnings))
+      if (ats) delete warnings["ats-missing"]
       const previous = {
         resume: application.docs.resume,
         claimCheck: application.claimCheck,
@@ -96,7 +124,8 @@ export function startRevise(id: string, edit: ResumeEdit) {
             ...(application.resumeVersions ?? []),
             previous,
           ].slice(-MAX_VERSIONS),
-          ats: result.ats ?? (await rescore(kb, { ...application, docs })),
+          ats,
+          warnings: someWarnings(warnings),
         })
       )
       return { changed: true, note }
@@ -112,10 +141,13 @@ export function startUndo(id: string) {
     const last = versions.at(-1)
     if (!last) throw new Error("There is no edit to undo.")
     void task.stage("undo", "running", `Undoing “${last.instruction}”`)
-    const ats = await rescore(kb, {
-      ...application,
-      docs: { ...application.docs, resume: last.resume },
-    })
+    const warnings: Warnings = { ...application.warnings }
+    if (last.claimCheck) delete warnings["claims-unchecked"]
+    const ats = await rescore(
+      kb,
+      { ...application, docs: { ...application.docs, resume: last.resume } },
+      warnings
+    )
     await store.updateApplication(
       id,
       onResume(application, {
@@ -123,6 +155,7 @@ export function startUndo(id: string) {
         claimCheck: last.claimCheck,
         resumeVersions: versions.slice(0, -1),
         ats,
+        warnings: someWarnings(warnings),
       })
     )
     void task.stage("undo", "done", "Restored")
@@ -139,7 +172,7 @@ export function startAts(id: string) {
     await store.updateApplication(id, (latest) => {
       if (!same(latest.docs.resume, application.docs.resume))
         throw new StaleApplication()
-      return { ...latest, ats }
+      return { ...latest, ats, warnings: cleared(latest, "ats-missing") }
     })
     return {}
   })
@@ -158,7 +191,11 @@ export function startCheck(id: string) {
     // A check belongs to the documents it read; an edit made meanwhile runs its own.
     await store.updateApplication(id, (latest) => {
       if (!same(latest.docs, application.docs)) throw new StaleApplication()
-      return { ...latest, claimCheck }
+      return {
+        ...latest,
+        claimCheck,
+        warnings: cleared(latest, "claims-unchecked"),
+      }
     })
     const { length } = claimCheck.unsupported
     void task.stage(
@@ -168,6 +205,28 @@ export function startCheck(id: string) {
         ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
         : "Every claim is supported"
     )
+    return {}
+  })
+}
+
+/** Reviews the posting's fit again, for an application whose review failed when it was written. */
+export function startScore(id: string) {
+  return startTask("score", { subject: subjectOf(id) }, async (task) => {
+    const { application, kb } = await load(id)
+    void task.stage("score", "running", "Reviewing fit")
+    const [vector] = await embed([jobText(application.job)], "RETRIEVAL_QUERY")
+    const { score } = await judge(
+      kb,
+      application.job,
+      vector,
+      application.runId
+    )
+    await store.updateApplication(id, (latest) => ({
+      ...latest,
+      score,
+      warnings: cleared(latest, "score-missing"),
+    }))
+    void task.stage("score", "done", `Fit ${score}`)
     return {}
   })
 }

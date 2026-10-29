@@ -29,6 +29,7 @@ export type TaskKind =
   | "undo"
   | "ats"
   | "check"
+  | "score"
   | "resume"
   | "document"
 export type TaskStatus = "running" | "done" | "failed" | "cancelled"
@@ -43,6 +44,7 @@ const BUDGET_MS: Record<TaskKind, number> = {
   undo: 3 * MINUTE,
   ats: 3 * MINUTE,
   check: 3 * MINUTE,
+  score: 3 * MINUTE,
   resume: 6 * MINUTE,
   document: 6 * MINUTE,
 }
