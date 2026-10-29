@@ -35,6 +35,7 @@ import {
   syncProfile,
 } from "@/lib/knowledge"
 import {
+  markLast,
   MODEL_TRIES,
   modelTry,
   retryOrThrow,
@@ -524,17 +525,6 @@ export async function chatMessages(
   }
   return messages
 }
-
-/** The newest message carries the cache mark, so each round and each turn reads the earlier conversation from cache. */
-const markLast = (
-  messages: ModelMessage[],
-  cache: ModelMessage["providerOptions"]
-) =>
-  cache
-    ? messages.map((m, i) =>
-        i === messages.length - 1 ? { ...m, providerOptions: cache } : m
-      )
-    : messages
 
 /**
  * One user turn: the model streams its reply, calling knowledge-base tools as it goes, until it answers in

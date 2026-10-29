@@ -11,7 +11,13 @@ import { z } from "zod"
 import { modelFor, providerLabels, type Steps } from "@/lib/ai"
 import type { JobPosting } from "@/lib/domain"
 import type { Search } from "@/lib/jobs/sources"
-import { explainFailure, traceAttempt, usageOf, withRetry } from "@/lib/llm"
+import {
+  explainFailure,
+  markLast,
+  traceAttempt,
+  usageOf,
+  withRetry,
+} from "@/lib/llm"
 
 const MAX_SEARCHES = 5
 const MAX_FETCHES = 6
@@ -162,8 +168,14 @@ export async function searchWebForJobs({
       const result = await withRetry("web-search-jobs", (abortSignal) =>
         generateText({
           model: call.model,
-          instructions: SYSTEM,
-          messages,
+          // Marked, so the provider caches the search results inside a round, and a resumed round reads the
+          // paused one from cache.
+          instructions: {
+            role: "system",
+            content: SYSTEM,
+            providerOptions: call.cache,
+          },
+          messages: markLast(messages, call.cache),
           tools: search.tools(call.modelId, {
             searches: MAX_SEARCHES,
             fetches: MAX_FETCHES,

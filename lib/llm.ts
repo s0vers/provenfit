@@ -8,6 +8,7 @@ import {
   NoObjectGeneratedError,
   Output,
   type LanguageModelUsage,
+  type ModelMessage,
   type UserContent,
 } from "ai"
 import { extractText } from "unpdf"
@@ -82,6 +83,17 @@ export const usageOf = (usage: LanguageModelUsage) => ({
   cacheReadTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
   cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
 })
+
+/** The newest message carries the cache mark, so each round and each turn reads the earlier conversation from cache. */
+export const markLast = (
+  messages: ModelMessage[],
+  cache: ModelMessage["providerOptions"]
+) =>
+  cache
+    ? messages.map((m, i) =>
+        i === messages.length - 1 ? { ...m, providerOptions: cache } : m
+      )
+    : messages
 
 class ModelRefusal extends Error {}
 
