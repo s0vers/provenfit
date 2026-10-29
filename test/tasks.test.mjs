@@ -16,6 +16,11 @@ const {
   startTask,
   untilSettled,
 } = await import("@/lib/tasks")
+const { readNdjson } = await import("@/lib/ndjson")
+const eventsRoute = await import("@/app/api/tasks/[id]/events/route")
+const taskRoute = await import("@/app/api/tasks/[id]/route")
+const cancelRoute = await import("@/app/api/tasks/[id]/cancel/route")
+const tasksRoute = await import("@/app/api/tasks/route")
 
 const start = (subject, work, budgetMs = 60_000) =>
   startTask("test", { subject, input: { subject }, budgetMs }, work)
@@ -30,6 +35,24 @@ const untilAborted = (task) =>
   new Promise((_, reject) =>
     task.signal.addEventListener("abort", () => reject(task.signal.reason))
   )
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const context = (id) => ({ params: Promise.resolve({ id }) })
+const url = (path) => `http://localhost/api/tasks${path}`
+/** Reads the events endpoint to its end, or until the signal aborts. */
+async function follow(id, after, signal) {
+  const response = await eventsRoute.GET(
+    new Request(url(`/${id}/events?after=${after}`), { signal }),
+    context(id)
+  )
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get("content-type"), /application\/x-ndjson/)
+  const lines = []
+  await readNdjson(response, (line) => lines.push(line), signal)
+  return lines
+}
+const readRow = async (id) =>
+  taskRoute.GET(new Request(url(`/${id}`)), context(id))
 
 before(async () => {
   // Only this file's kind: other test files run at the same time and keep their own tasks.
@@ -288,5 +311,192 @@ test(
     assert.equal(fresh.status, "running")
     assert.equal(fresh.error, null)
     assert.deepEqual(await events("orphan-fresh"), [])
+  }
+)
+
+test(
+  "the stream sends every event once and in order from any seq, ending at the terminal one",
+  options,
+  async () => {
+    const { taskId } = await start("test:follow", async (task) => {
+      for (let i = 1; i <= 6; i++) {
+        await task.emit("tick", { i })
+        await sleep(150)
+      }
+      return { ticks: 6 }
+    })
+    const fromStart = follow(taskId, 0)
+    await sleep(400)
+    const n = (await events(taskId)).length
+    const fromN = follow(taskId, n)
+    const [all, rest] = await Promise.all([fromStart, fromN])
+
+    const stored = await events(taskId)
+    assert.ok(n >= 2 && n < stored.length, `the second reader joined at ${n}`)
+    assert.deepEqual(
+      all.map((e) => e.seq),
+      stored.map((e) => e.seq)
+    )
+    assert.deepEqual(
+      rest.map((e) => e.seq),
+      stored.slice(n).map((e) => e.seq)
+    )
+    assert.deepEqual(
+      all.map(({ seq, type, at, ...payload }) => {
+        assert.ok(at)
+        return { seq, type, payload }
+      }),
+      stored
+    )
+    assert.equal(all.at(-1).type, "done")
+    assert.deepEqual(all.at(-1).result, { ticks: 6 })
+  }
+)
+
+test(
+  "a stream on a task whose heartbeat went stale ends with failed",
+  options,
+  async () => {
+    await query(
+      `insert into tasks (id, kind, subject, heartbeat_at, deadline_at) values
+       ('follow-stale', 'test', 'test:follow-stale', now() - interval '2 minutes', now() + interval '1 hour'),
+       ('read-stale', 'test', 'test:read-stale', now() - interval '2 minutes', now() + interval '1 hour')`
+    )
+    await query(
+      `insert into task_events (task_id, seq, type, payload) values
+       ('follow-stale', 1, 'started', '{}'),
+       ('follow-stale', 2, 'stage', '{"stage": "fetch", "status": "running"}')`
+    )
+
+    const lines = await follow("follow-stale", 1)
+    assert.deepEqual(
+      lines.map(({ seq, type, message }) => ({ seq, type, message })),
+      [
+        { seq: 2, type: "stage", message: undefined },
+        { seq: 3, type: "failed", message: RESTARTED },
+      ]
+    )
+    assert.equal((await row("follow-stale")).status, "failed")
+
+    const read = await readRow("read-stale")
+    assert.equal(read.status, 200)
+    const task = await read.json()
+    assert.equal(task.status, "failed")
+    assert.equal(task.error, RESTARTED)
+    assert.equal(task.stale, undefined)
+    assert.equal((await events("read-stale")).at(-1).type, "failed")
+  }
+)
+
+test(
+  "a live heartbeat from another process is left alone, and closing the reader leaves the task",
+  options,
+  async () => {
+    // No task in this process owns the row: it stands for one that Docker runs next to npm run dev.
+    await query(
+      `insert into tasks (id, kind, subject, heartbeat_at, deadline_at)
+       values ('follow-elsewhere', 'test', 'test:elsewhere', now() - interval '20 seconds', now() + interval '1 hour')`
+    )
+    await query(
+      "insert into task_events (task_id, seq, type) values ('follow-elsewhere', 1, 'started')"
+    )
+
+    const lines = await follow("follow-elsewhere", 0, AbortSignal.timeout(1000))
+    assert.deepEqual(
+      lines.map((e) => e.type),
+      ["started"]
+    )
+    assert.equal(
+      (await (await readRow("follow-elsewhere")).json()).status,
+      "running"
+    )
+    assert.equal((await row("follow-elsewhere")).status, "running")
+    assert.equal((await events("follow-elsewhere")).length, 1)
+  }
+)
+
+test(
+  "cancel through the endpoint ends the task cancelled, and the stream shows it",
+  options,
+  async () => {
+    const { taskId } = await start("test:cancel-endpoint", async (task) => {
+      await task.stage("judge", "running", "Reviewing 2 of 6")
+      return untilAborted(task)
+    })
+
+    // A reader that goes away does not stop the task.
+    await follow(taskId, 0, AbortSignal.timeout(300))
+    assert.equal((await row(taskId)).status, "running")
+
+    const live = await tasksRoute.GET(new Request(url("?live=1")))
+    const entry = (await live.json()).find((t) => t.id === taskId)
+    assert.equal(entry.kind, "test")
+    assert.equal(entry.subject, "test:cancel-endpoint")
+    assert.equal(entry.stage, "judge")
+    assert.equal(entry.detail, "Reviewing 2 of 6")
+    assert.ok(entry.createdAt)
+
+    const following = follow(taskId, 0)
+    await sleep(100)
+    const response = await cancelRoute.POST(
+      new Request(url(`/${taskId}/cancel`), { method: "POST" }),
+      context(taskId)
+    )
+    assert.equal(response.status, 202)
+    assert.deepEqual(await response.json(), { status: "cancelled" })
+
+    const lines = await following
+    assert.deepEqual(
+      lines.map((e) => e.type),
+      ["started", "stage", "cancelled"]
+    )
+    assert.equal(lines.at(-1).by, "user")
+    assert.equal((await row(taskId)).status, "cancelled")
+    const after = await tasksRoute.GET(new Request(url("?live=1")))
+    assert.ok(!(await after.json()).some((t) => t.id === taskId))
+  }
+)
+
+test("a missing task answers 404, and a bad request 400", options, async () => {
+  assert.equal((await readRow("no-such-task")).status, 404)
+  const stream = await eventsRoute.GET(
+    new Request(url("/no-such-task/events?after=0")),
+    context("no-such-task")
+  )
+  assert.equal(stream.status, 404)
+  const cancel = await cancelRoute.POST(
+    new Request(url("/no-such-task/cancel"), { method: "POST" }),
+    context("no-such-task")
+  )
+  assert.equal(cancel.status, 404)
+
+  for (const after of ["-1", "1.5", "two"]) {
+    const response = await eventsRoute.GET(
+      new Request(url(`/follow-stale/events?after=${after}`)),
+      context("follow-stale")
+    )
+    assert.equal(response.status, 400, `after=${after}`)
+  }
+  assert.equal((await tasksRoute.GET(new Request(url("")))).status, 400)
+})
+
+test(
+  "a reader that already has the terminal event gets nothing more, and a pruned task still ends",
+  options,
+  async () => {
+    const { taskId } = await start("test:reconnect", async () => ({ ok: 1 }))
+    await untilSettled(taskId)
+    const all = await follow(taskId, 0)
+    assert.equal(all.at(-1).type, "done")
+
+    assert.deepEqual(await follow(taskId, all.at(-1).seq), [])
+    assert.deepEqual(await follow(taskId, all.at(-1).seq + 5), [])
+
+    await query("delete from task_events where task_id = $1", [taskId])
+    const pruned = await follow(taskId, 0)
+    assert.deepEqual(
+      pruned.map(({ seq, type, result }) => ({ seq, type, result })),
+      [{ seq: 1, type: "done", result: { ok: 1 } }]
+    )
   }
 )

@@ -310,6 +310,18 @@ export async function cancelTask(id: string): Promise<TaskStatus | undefined> {
 export const untilSettled = (id: string) =>
   running.get(id)?.settled ?? Promise.resolve()
 
+/** Fails the task if it is still running and its process stopped beating. Resolves to whether it did. */
+const failIfStale = (id: string) =>
+  end(
+    id,
+    {
+      status: "failed",
+      payload: { message: RESTARTED, step: null },
+      error: RESTARTED,
+    },
+    true
+  )
+
 /**
  * Fails every running task whose process stopped beating. A live heartbeat from another process sharing the
  * database, such as Docker next to npm run dev, is left alone.
@@ -319,19 +331,45 @@ export async function failOrphans() {
     `select id from tasks where status = 'running' and heartbeat_at < now() - ${STALE}`
   )
   let failed = 0
-  for (const { id } of stale) {
-    const ended = await end(
-      id,
-      {
-        status: "failed",
-        payload: { message: RESTARTED, step: null },
-        error: RESTARTED,
-      },
-      true
-    )
-    if (ended) failed++
-  }
+  for (const { id } of stale) if (await failIfStale(id)) failed++
   return failed
+}
+
+export type TaskRow = {
+  id: string
+  kind: TaskKind
+  subject: string
+  status: TaskStatus
+  result: unknown
+  error: string | null
+  createdAt: Date
+  heartbeatAt: Date
+  finishedAt: Date | null
+  deadlineAt: Date
+  cancelRequestedAt: Date | null
+}
+
+/**
+ * Reads a task after applying the orphan rule to it, so an open page sees a dead process's task fail within 45 s
+ * without a restart. Undefined means there is no such task.
+ */
+export async function readTask(id: string): Promise<TaskRow | undefined> {
+  const select = () =>
+    query<TaskRow & { stale: boolean }>(
+      `select id, kind, subject, status, result, error, created_at as "createdAt", heartbeat_at as "heartbeatAt",
+         finished_at as "finishedAt", deadline_at as "deadlineAt", cancel_requested_at as "cancelRequestedAt",
+         status = 'running' and heartbeat_at < now() - ${STALE} as stale
+       from tasks where id = $1`,
+      [id]
+    )
+  let [row] = await select()
+  if (row?.stale) {
+    await failIfStale(id)
+    ;[row] = await select()
+  }
+  if (!row) return undefined
+  const { stale, ...task } = row
+  return task
 }
 
 /** Task rows stay; the events of tasks that finished over 30 days ago go. */
