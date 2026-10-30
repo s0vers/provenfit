@@ -64,6 +64,7 @@ test("each running task links back to its subject", () => {
   assert.equal(link("application:a1"), "/applications/a1")
   assert.equal(link("posting:remoteok:42", "r1"), "/search?run=r1")
   assert.equal(link("posting:remoteok:42", "r1", "a9"), "/applications/a9")
+  assert.equal(link("review:remoteok:42", "r1"), "/search?run=r1")
   assert.equal(link("knowledge"), "/profile")
   assert.equal(link("paste:0123abcd"), "/applications")
 })

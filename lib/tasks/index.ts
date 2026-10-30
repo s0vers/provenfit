@@ -25,6 +25,7 @@ export type TaskKind =
   | "search"
   | "paste"
   | "write"
+  | "review"
   | "revise"
   | "undo"
   | "ats"
@@ -40,6 +41,7 @@ const BUDGET_MS: Record<TaskKind, number> = {
   search: 15 * MINUTE,
   paste: 6 * MINUTE,
   write: 6 * MINUTE,
+  review: 3 * MINUTE,
   revise: 6 * MINUTE,
   undo: 3 * MINUTE,
   ats: 3 * MINUTE,
