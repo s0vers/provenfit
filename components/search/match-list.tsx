@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   Empty,
+  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -79,20 +80,35 @@ export function MatchList({
     )
   }
 
+  const hidden = [
+    state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
+    state.hiddenDecided > 0 && `${state.hiddenDecided} you marked hidden`,
+    state.hiddenIneligible > 0 &&
+      `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
+    state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
+  ].filter(Boolean)
+
   if (!jobs.length) {
-    return state.status === "running" ? (
-      <div className="flex flex-col gap-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-20 w-full" />
-        ))}
-      </div>
-    ) : (
+    if (state.status === "running")
+      return (
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-20 w-full" />
+          ))}
+        </div>
+      )
+    // A search that stopped says why above; an empty list under it would only repeat that.
+    if (state.status === "error") return null
+    return (
       <Empty className="min-h-60 border">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <SearchXIcon />
           </EmptyMedia>
           <EmptyTitle>No postings matched the filters</EmptyTitle>
+          {hidden.length > 0 && (
+            <EmptyDescription>{hidden.join(" · ")}</EmptyDescription>
+          )}
         </EmptyHeader>
       </Empty>
     )
@@ -110,15 +126,8 @@ export function MatchList({
           {[
             `${reviewed} reviewed`,
             `${jobs.length - reviewed} ranked by retrieval`,
-            state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
-            state.hiddenDecided > 0 &&
-              `${state.hiddenDecided} you marked hidden`,
-            state.hiddenIneligible > 0 &&
-              `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
-            state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+            ...hidden,
+          ].join(" · ")}
         </CardDescription>
       </CardHeader>
       <CardContent>
