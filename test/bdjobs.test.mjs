@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 import { afterEach, test } from "node:test"
 
 import { bdjobsFields } from "@/lib/jobs/bdjobs"
+import { checkPosting } from "@/lib/jobs/liveness"
+import { readLink } from "@/lib/jobs/link-ladder"
 import { jobSources } from "@/lib/jobs/sources"
 
 // Recorded from BDJobs' APIs in October 2026, with names and long text replaced.
@@ -121,4 +123,43 @@ test("A BDJobs posting abroad keeps its country", () => {
     bdjobsFields({ ...job, JobSalaryRangeText: "Negotiable" }).salary,
     ""
   )
+})
+
+test("A BDJobs posting is checked through the API, never its page", async () => {
+  const asked = fakeBdjobs({
+    details: {
+      1000011: detailsOf("1000011"),
+      1000012: detailsOf("1000012", { DeadlineDB: "2020-01-01" }),
+    },
+  })
+  const check = (id) => checkPosting(`https://bdjobs.com/h/details/${id}`)
+  assert.equal((await check("1000011")).status, "open")
+  assert.deepEqual(await check("1000012"), {
+    status: "closed",
+    reason: "its deadline has passed",
+  })
+  assert.deepEqual(await check("1000013"), {
+    status: "closed",
+    reason: "BDJobs no longer lists it",
+  })
+  assert.ok(asked.every((url) => url.startsWith("https://gateway.bdjobs.com/")))
+})
+
+test("A pasted BDJobs link is read from the API without loading the page", async () => {
+  let pageFetches = 0
+  const read = await readLink("https://bdjobs.com/h/details/1000001", {
+    json: async (url) => {
+      assert.match(url, /^https:\/\/gateway\.bdjobs\.com\/.*jobId=1000001/)
+      return DETAILS
+    },
+    fetchPage: async () => {
+      pageFetches++
+      throw new Error("the page is not read")
+    },
+    render: null,
+  })
+  assert.equal(read.rung, "BDJobs API")
+  assert.equal(read.posting.company, "Company 1 Ltd.")
+  assert.equal(read.posting.location, "Dhaka, Bangladesh")
+  assert.equal(pageFetches, 0)
 })

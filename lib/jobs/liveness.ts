@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { PostingCheck } from "@/lib/domain"
+import { BDJOBS_LINK, bdjobsLiveness } from "@/lib/jobs/bdjobs"
 import {
   PrivateAddressError,
   publicFetch,
@@ -98,6 +99,8 @@ const discard = (response: PublicResponse) =>
 
 export async function checkPosting(url: string): Promise<Liveness> {
   if (!URL.canParse(url)) return { status: "unknown", reason: "not a link" }
+  const bdjobs = url.match(BDJOBS_LINK)
+  if (bdjobs) return bdjobsLiveness(bdjobs[1])
   let current = new URL(url)
   try {
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
