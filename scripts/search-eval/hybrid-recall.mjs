@@ -62,7 +62,7 @@ const home = homeFrom(kb.profile, kb.preferences)
 const fetched = (
   await Promise.all(SOURCES.map((s) => jobSources[s].fetch({ criteria, titles, home, runId: "hybrid-recall" }).catch(() => [])))
 ).flat()
-const { jobs } = prepareJobs(fetched, criteria, titles, home)
+const { jobs, nonJobs } = prepareJobs(fetched, criteria, titles, home)
 const { postings } = await embedPostings(jobs)
 const decided = await store.decidedBefore(postings)
 const candidates = postings.filter((_, i) => !decided.has(i))
@@ -82,6 +82,7 @@ console.log(
     titles: titles.length,
     replay,
     fetched: fetched.length,
+    nonJobs,
     prepared: jobs.length,
     ranked: candidates.length,
     window,

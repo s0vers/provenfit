@@ -44,10 +44,20 @@ export type RunEvent = PipelineEvent
 const JUDGE_CONCURRENCY = 4
 
 /**
- * Drops reposts and postings the hard filters rule out, including any that cannot hire where the candidate
- * lives, then keeps the postings that share the most terms with the titles searched for, up to the funnel's
- * ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot crowd out the
- * ones they can. Dedupe keys on title, company, and location.
+ * Titles of postings that collect applications for no open job: talent pools, expressions of interest, general
+ * and open applications, "don't see a role?" forms. Built from issue #38 and the stored ATS titles; a real role
+ * that only asks for other cities ("Don't see your city?") stays.
+ */
+const NOT_A_JOB =
+  /\b(expression of interest|talent (pool|community|network|pipeline)|general (applications?|interest)|(open|spontaneous|speculative|unsolicited) applications?|interest form|register your interest|future (opportunit(y|ies)|roles?)|didn.?t find|no open roles?)\b|\bdon.?t see (?!your (city|location|country))/i
+
+export const isNotAJob = (title: string) => NOT_A_JOB.test(title)
+
+/**
+ * Drops reposts, postings that are not jobs, and postings the hard filters rule out, including any that cannot
+ * hire where the candidate lives, then keeps the postings that share the most terms with the titles searched for,
+ * up to the funnel's ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot
+ * crowd out the ones they can. Dedupe keys on title, company, and location.
  */
 export function prepareJobs(
   jobs: JobPosting[],
@@ -59,6 +69,7 @@ export function prepareJobs(
   const terms = locationTerms(criteria.location)
   const where = new Map<string, Eligibility>()
   let ineligible = 0
+  let nonJobs = 0
   // Web search often finds a board's own posting; the board's copy has the full description, so it goes first.
   const boardsFirst = [...jobs].sort(
     (a, b) => Number(a.source === "web") - Number(b.source === "web")
@@ -73,6 +84,10 @@ export function prepareJobs(
     ]
     if (keys.some((key) => seen.has(key))) return false
     for (const key of keys) seen.add(key)
+    if (isNotAJob(job.title)) {
+      nonJobs++
+      return false
+    }
     if (criteria.remoteOnly && !job.remote) return false
     if (!matchesLocation(job, terms)) return false
     if (job.description.length <= 80) return false
@@ -110,7 +125,7 @@ export function prepareJobs(
     )
     .slice(0, FUNNEL.ranked)
     .map(({ job }) => job)
-  return { jobs: top, ineligible, where }
+  return { jobs: top, ineligible, nonJobs, where }
 }
 
 const contentHash = (job: JobPosting) =>
@@ -199,7 +214,7 @@ export async function* runSearch(
         ? { source, count: r.value.length }
         : { source, count: 0, error: describeSourceError(source, r.reason) }
     })
-    const { jobs, ineligible, where } = prepareJobs(
+    const { jobs, ineligible, nonJobs, where } = prepareJobs(
       settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
       criteria,
       titles,
@@ -216,7 +231,7 @@ export async function* runSearch(
       type: "stage",
       stage: "fetch",
       status: "done",
-      detail: `${jobs.length} postings open to you${ineligible ? `, ${ineligible} that cannot hire in ${homeName} left out` : ""}`,
+      detail: `${jobs.length} postings open to you${ineligible ? `, ${ineligible} that cannot hire in ${homeName} left out` : ""}${nonJobs ? `, ${nonJobs} that are not jobs left out` : ""}`,
     }
 
     if (!jobs.length) {
