@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 import type { PasteEvent, Warnings } from "@/lib/domain"
 import { readPastedJob, type PastedJob } from "@/lib/jobs/pasted"
 import { currentKnowledgeBase } from "@/lib/knowledge"
-import { judge } from "@/lib/match"
+import { judge, withModelSlot } from "@/lib/match"
 import { embedPostings } from "@/lib/pipeline/embed"
 import { createApplication } from "@/lib/pipeline/write"
 import { requirementsFor } from "@/lib/requirements"
@@ -38,13 +38,16 @@ export function startPaste(input: PastedJob) {
             ? { kind: "file", name: input.name }
             : { kind: "text" },
     },
-    async (task) => {
-      for await (const event of tailorPastedJob(input)) {
-        if (event.type === "done") return { applicationId: event.applicationId }
-        void task.stage(event.stage, "running", event.detail)
-      }
-      throw new Error("The paste ended without an application.")
-    }
+    // One slot covers the paste's review and write, which run at the same time inside it.
+    (task) =>
+      withModelSlot(async () => {
+        for await (const event of tailorPastedJob(input)) {
+          if (event.type === "done")
+            return { applicationId: event.applicationId }
+          void task.stage(event.stage, "running", event.detail)
+        }
+        throw new Error("The paste ended without an application.")
+      })
   )
 }
 

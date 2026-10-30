@@ -18,6 +18,7 @@ import {
   type Evidence,
 } from "@/lib/match/evidence"
 import { postingBlock, STATUS_RULES } from "@/lib/match/prompts"
+import { withModelSlot } from "@/lib/match/slots"
 
 const MUST_HAVE_CAP = 55
 
@@ -50,7 +51,11 @@ A missing must-have (required years, a core skill, location or work authorizatio
 Calibrate: 85 and up is strong, 70 to 84 good, 50 to 69 a stretch, below 50 poor.
 ${STATUS_RULES}`
 
-export async function judge(
+/** Reviews one posting in a shared model slot. */
+export const judge = (...args: Parameters<typeof review>) =>
+  withModelSlot(() => review(...args))
+
+async function review(
   kb: KnowledgeBase,
   job: JobPosting,
   jobVector: number[],

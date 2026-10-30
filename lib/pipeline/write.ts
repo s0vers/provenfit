@@ -11,7 +11,7 @@ import {
 } from "@/lib/domain"
 import { embed } from "@/lib/embeddings"
 import { currentKnowledgeBase } from "@/lib/knowledge"
-import { writeApplication } from "@/lib/match"
+import { withModelSlot, writeApplication } from "@/lib/match"
 import { jobText } from "@/lib/rag/retrieve"
 import { newId, store } from "@/lib/store"
 import { fallible, startTask } from "@/lib/tasks"
@@ -70,24 +70,26 @@ export function startWrite(run: Run, job: JobPosting) {
       subject: `posting:${job.id}`,
       input: { runId: run.id, jobId: job.id },
     },
-    async () => {
-      const kb = await currentKnowledgeBase()
-      if (!kb)
-        throw new Error(
-          "Upload your resume on the User information page first."
+    // The slot comes before the first query, so a write waiting for one holds no database connection.
+    () =>
+      withModelSlot(async () => {
+        const kb = await currentKnowledgeBase()
+        if (!kb)
+          throw new Error(
+            "Upload your resume on the User information page first."
+          )
+        const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")
+        const applicationId = await createApplication(
+          run.id,
+          job,
+          vector,
+          run.judged[job.id]?.score ?? 0,
+          kb
         )
-      const [vector] = await embed([jobText(job)], "RETRIEVAL_QUERY")
-      const applicationId = await createApplication(
-        run.id,
-        job,
-        vector,
-        run.judged[job.id]?.score ?? 0,
-        kb
-      )
-      const latest = (await store.run(run.id)) ?? run
-      latest.applications[job.id] = applicationId
-      await store.saveRun(latest)
-      return { applicationId }
-    }
+        const latest = (await store.run(run.id)) ?? run
+        latest.applications[job.id] = applicationId
+        await store.saveRun(latest)
+        return { applicationId }
+      })
   )
 }

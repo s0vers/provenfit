@@ -26,6 +26,7 @@ import {
   STATUS_RULES,
   VOICE,
 } from "@/lib/match/prompts"
+import { withModelSlot } from "@/lib/match/slots"
 import { currentTask, fallible } from "@/lib/tasks/context"
 
 const WRITER_SYSTEM = `You write a cover letter and tailor a resume for one candidate and one job.
@@ -78,9 +79,13 @@ function keywordBlock(kb: KnowledgeBase, plan: KeywordPlan) {
 
 /**
  * Draft, fact-check against the whole resume, and revise once with the specific unsupported claims. The draft
- * with fewer unsupported claims is kept, and what still fails is returned with it so the UI can flag it.
+ * with fewer unsupported claims is kept, and what still fails is returned with it so the UI can flag it. It runs in
+ * a shared model slot.
  */
-export async function writeApplication(
+export const writeApplication = (...args: Parameters<typeof write>) =>
+  withModelSlot(() => write(...args))
+
+async function write(
   kb: KnowledgeBase,
   job: JobPosting,
   jobVector: number[],
