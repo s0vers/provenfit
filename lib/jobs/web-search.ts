@@ -10,6 +10,7 @@ import { z } from "zod"
 
 import { modelFor, providerLabels, type Steps } from "@/lib/ai"
 import type { JobPosting } from "@/lib/domain"
+import { titleWords } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
 import {
   explainFailure,
@@ -22,6 +23,11 @@ import {
 const MAX_SEARCHES = 5
 const MAX_FETCHES = 6
 const MAX_ROUNDS = 3
+/**
+ * Titles one search asks for, best first. With all 12 of a plan's titles, 4 of 8 searches spent every search on
+ * them and returned nothing; with one title, 1 of 18 did (Haiku calls in llm_calls, 2026-10-21 to 10-29).
+ */
+const MAX_TITLES = 3
 
 const PostingsSchema = z.object({
   postings: z.array(
@@ -53,7 +59,8 @@ const SYSTEM = `You find currently open job postings on the web for one candidat
 Return only individual job postings, one job per URL. Search and listing pages are not postings: open the promising ones and take the individual postings from them.
 Each URL must be the employer's own posting, where the candidate can apply for free without an account on a third-party site. When a board or aggregator lists a job, open it and return the employer's link it points to; if it shows none, skip the job.
 Copy every URL exactly from a search result or a page you opened. Never invent or guess a URL, a company, or a posting.
-Skip anything closed, expired, or older than about 60 days, and anything that clearly cannot hire where the candidate lives.`
+Skip anything closed, expired, or older than about 60 days, and anything that clearly cannot hire where the candidate lives.
+You have ${MAX_SEARCHES} searches and ${MAX_FETCHES} page reads. Search the titles in the order given. When they run out, return every posting you found so far.`
 
 /** The configured provider has no built-in web search, so the search runs on the job boards alone. */
 export class WebSearchUnavailable extends Error {}
@@ -109,6 +116,37 @@ const evidenceUrls = (evidence: string) =>
 const grounded = (url: string, urls: Set<string>) =>
   isHttp(url) && urls.has(normalize(url))
 
+/** The first few titles that differ in their words, so a plan's 12 titles do not use up the searches. */
+export function titlesToSearch(titles: string[]) {
+  const seen = new Set<string>()
+  return titles
+    .filter((t) => {
+      const words = titleWords(t).sort().join(" ")
+      return !seen.has(words) && seen.add(words)
+    })
+    .slice(0, MAX_TITLES)
+}
+
+/** How a search used its rounds and tools, so a stored call tells running out of searches from finding nothing. */
+function activity(steps: Steps, rounds: number) {
+  const uses = new Map<string, number>()
+  for (const part of steps.flatMap((s) => s.content))
+    if (part.type === "tool-call")
+      uses.set(part.toolName, (uses.get(part.toolName) ?? 0) + 1)
+  const refused = (
+    JSON.stringify(steps.map((s) => s.content)).match(/max_uses_exceeded/g) ??
+    []
+  ).length
+  return [
+    `${rounds} ${rounds === 1 ? "round" : "rounds"}, last stop ${steps.at(-1)?.rawFinishReason ?? "none"}`,
+    uses.size &&
+      `tools ${[...uses].map(([name, n]) => `${name} ${n}`).join(", ")}`,
+    refused && `${refused} refused at the limit`,
+  ]
+    .filter(Boolean)
+    .join("; ")
+}
+
 /**
  * A job source that searches the live web with the provider's own search tool, centered on where the candidate
  * lives, so it finds the local and regional listings the remote-job boards never carry.
@@ -130,7 +168,7 @@ export async function searchWebForJobs({
     ? `The candidate lives in ${home.places.join(", ")}. Find roles based there, or remote roles that can hire someone there.`
     : "Find remote roles open to candidates worldwide."
   // Location stays in the prompt: the search tools' user location rejects many countries, Bangladesh among them.
-  const quoted = titles.map((t) => `"${t}"`)
+  const quoted = titlesToSearch(titles).map((t) => `"${t}"`)
   const what =
     quoted.length === 1
       ? quoted[0]
@@ -141,7 +179,8 @@ export async function searchWebForJobs({
   const messages: ModelMessage[] = [{ role: "user", content: ask }]
   const steps: Steps = []
   const started = performance.now()
-  const trace = (ok: boolean, error?: unknown) => {
+  let rounds = 0
+  const trace = (ok: boolean, outcome: unknown) => {
     const usage = {
       inputTokens: 0,
       outputTokens: 0,
@@ -158,11 +197,12 @@ export async function searchWebForJobs({
       latencyMs: performance.now() - started,
       ...usage,
       webSearches: search.count(steps),
-      error,
+      error: `${(outcome instanceof Error ? outcome.message : String(outcome)).replace(/\.$/, "")}. ${activity(steps, rounds)}`,
     })
   }
 
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  while (rounds < MAX_ROUNDS) {
+    rounds++
     let postings: z.infer<typeof PostingsSchema>["postings"]
     try {
       const result = await withRetry("web-search-jobs", (abortSignal) =>
@@ -212,13 +252,11 @@ export async function searchWebForJobs({
     const gated = postings.length - open.length
     const kept = open.filter((p) => grounded(p.url, urls))
     const ungrounded = open.length - kept.length
-    const notes = [
-      gated &&
-        `${gated} of ${postings.length} postings were on a site that makes you sign up or pay to apply`,
-      ungrounded &&
-        `${ungrounded} of ${postings.length} postings had a URL no search or opened page returned`,
-    ].filter(Boolean)
-    trace(kept.length > 0, notes.length ? notes.join("; ") : undefined)
+    // Counts only: gated is a sign-up or paid aggregator, ungrounded a URL no search or opened page returned.
+    trace(
+      kept.length > 0,
+      `Returned ${postings.length}, gated ${gated}, ungrounded ${ungrounded}, kept ${kept.length}`
+    )
     if (!kept.length) {
       throw new Error(
         !postings.length
