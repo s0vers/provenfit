@@ -25,3 +25,8 @@ export function readme(heading: string) {
 export function doc(file: string, heading: string) {
   return `${repoUrl}/blob/master/docs/${file}#${heading}`
 }
+
+// The README's update steps, for a git checkout.
+export const update = ["git pull", "docker compose up -d --build"]
+
+export const contributing = `${repoUrl}/blob/master/CONTRIBUTING.md`

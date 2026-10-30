@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     "pgvector",
     "Docker",
   ],
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "text/markdown": "/guide.md" } },
   openGraph: {
     type: "website",
     url: "/",

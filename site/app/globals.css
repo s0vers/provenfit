@@ -70,7 +70,8 @@ html {
 }
 
 [id] {
-  scroll-margin-top: 1.5rem;
+  /* Clears the sticky header when a nav link jumps here. */
+  scroll-margin-top: 5.5rem;
 }
 
 /* Headlines in the app's display style: heavy lowercase monospace, tight. */
