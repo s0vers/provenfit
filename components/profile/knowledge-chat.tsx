@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import {
   ArrowUpIcon,
-  CheckIcon,
-  HistoryIcon,
   ScanSearchIcon,
   SquareIcon,
   SquarePenIcon,
@@ -13,37 +11,24 @@ import {
 
 import { BrandMark } from "@/components/brand"
 import { applyEvent } from "@/components/profile/chat/chat-events"
+import { PastConversations } from "@/components/profile/chat/past-conversations"
 import { MessageList } from "@/components/profile/chat/message-list"
 import { SearchTest } from "@/components/profile/search-test"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group"
-import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import {
-  type ChatConversation,
-  type ChatEvent,
-  type ChatMessage,
-} from "@/lib/chat-types"
+import type { ChatConversation, ChatEvent, ChatMessage } from "@/lib/chat-types"
 import type { Chunk } from "@/lib/domain"
-import { formatDate } from "@/lib/format"
 import { readNdjson } from "@/lib/ndjson"
 import { cn } from "@/lib/utils"
 
@@ -90,7 +75,6 @@ export function KnowledgeChat({
   controller: AbortController | null
   setController: (controller: AbortController | null) => void
 }) {
-  const [past, setPast] = useState<ChatConversation[] | null | "failed">(null)
   const [searching, setSearching] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
@@ -262,66 +246,11 @@ export function KnowledgeChat({
             </TooltipTrigger>
             <TooltipContent>New conversation</TooltipContent>
           </Tooltip>
-          <DropdownMenu
-            onOpenChange={(isOpen) => {
-              if (!isOpen) return
-              fetch("/api/chat/conversations")
-                .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-                .then(setPast)
-                .catch(() => setPast("failed"))
-            }}
-          >
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={searching || pending}
-                  aria-label="Past conversations"
-                />
-              }
-            >
-              <HistoryIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 w-72">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Past conversations</DropdownMenuLabel>
-                {past === null ? (
-                  <p className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-                    <Spinner /> Loading
-                  </p>
-                ) : past === "failed" ? (
-                  <p className="px-2 py-1.5 text-sm text-destructive">
-                    Could not load past conversations.
-                  </p>
-                ) : past.length === 0 ? (
-                  <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                    No earlier conversations yet.
-                  </p>
-                ) : (
-                  past.map((c) => (
-                    <DropdownMenuItem
-                      key={c.id}
-                      onClick={() => open(c)}
-                      className="items-start gap-2"
-                    >
-                      {c.id === conversation?.id ? (
-                        <CheckIcon className="mt-0.5" />
-                      ) : (
-                        <span className="size-4 shrink-0" />
-                      )}
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{c.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatDate(c.updatedAt)}
-                        </span>
-                      </span>
-                    </DropdownMenuItem>
-                  ))
-                )}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PastConversations
+            current={conversation}
+            disabled={searching || pending}
+            onOpen={open}
+          />
           {conversation && !searching && (
             <Tooltip>
               <TooltipTrigger
