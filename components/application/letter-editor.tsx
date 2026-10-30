@@ -1,6 +1,9 @@
 "use client"
 
-import type { LetterDraft } from "@/components/application/use-letter-draft"
+import type {
+  LetterDraft,
+  LetterEditing,
+} from "@/components/application/use-letter-draft"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -16,13 +19,7 @@ export function LetterEditor({
   saving,
   save,
   cancel,
-}: {
-  draft: LetterDraft
-  setDraft: (draft: LetterDraft) => void
-  saving: boolean
-  save: () => Promise<void>
-  cancel: () => void
-}) {
+}: LetterEditing & { draft: LetterDraft }) {
   return (
     <>
       <CardContent className="pb-20">

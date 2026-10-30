@@ -66,13 +66,7 @@ export function LetterCard({
         )}
       </CardHeader>
       {draft ? (
-        <LetterEditor
-          draft={draft}
-          setDraft={letter.setDraft}
-          saving={letter.saving}
-          save={letter.save}
-          cancel={letter.cancel}
-        />
+        <LetterEditor {...letter} draft={draft} />
       ) : (
         <CardContent className="flex flex-col gap-5 text-sm leading-relaxed">
           <p>{coverLetter.greeting}</p>
