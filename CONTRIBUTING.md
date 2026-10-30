@@ -2,20 +2,28 @@
 
 Thanks for helping. Provenfit is a single-user app that people run on their own machine, so every change should keep that setup simple and keep their data on their machine.
 
+[docs/architecture.md](docs/architecture.md) is a five-minute map of the processes and folders. [docs/how-it-works.md](docs/how-it-works.md) has the detail.
+
 ## Set up
 
-You need Node.js 22.19 or newer (`.nvmrc` names the version CI uses), Docker, and a key for one AI provider (see `.env.example`).
+You need Node.js 22.19 or newer (`.nvmrc` names 24, which CI uses), Docker, and for most work a key for one AI provider (see `.env.example`). Interface work can do without a key; see [Fictional data for interface work](#fictional-data-for-interface-work).
 
 ```bash
 cp .env.example .env
 docker compose up -d db
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:7586. The dev server reads the database at `postgres://provenfit:provenfit@localhost:7587/provenfit` unless `DATABASE_URL` says otherwise. The database schema applies itself on first use. The app uses port 7586 and the database 7587, so they do not clash with other development servers. [docs/configuration.md](docs/configuration.md) lists every setting.
+Open http://localhost:7586. The dev server reads the database at `postgres://provenfit:provenfit@localhost:7587/provenfit` unless `DATABASE_URL` says otherwise, and the schema applies itself on first use. The app uses port 7586 and the database 7587, so they do not clash with other development servers. [docs/configuration.md](docs/configuration.md) lists every setting.
 
-To test with fictional data instead of your own, upload `scripts/fixtures/sample-resume.md` on the **User information** page, or run `node scripts/seed-sample.mjs` with the dev server running.
+`npm run dev` runs the board refresh and the daily search itself. To run them in the worker, as Docker does, set `SCHEDULER=worker` in `.env` and start the worker in a second terminal. `npm run worker` does not read `.env`, so pass it in:
+
+```bash
+node --env-file=.env --no-warnings --import ./scripts/ts-register.mjs scripts/worker.mjs --boards=50
+```
+
+`--boards=50` reads at most 50 company boards per refresh, for a quick trial. Leave it out to read them all.
 
 ## Before you open a pull request
 
@@ -27,25 +35,98 @@ npm test
 npm run check:providers
 ```
 
-`npm run format` fixes what `format:check` reports. CI runs the same checks plus a production build, and builds and starts the Docker image. The tests in `test/` run on plain Node with no server or database. Put a regression test there for every bug you fix in `lib/`.
+`npm run format` fixes what `format:check` reports. CI runs the same checks plus a production build, and builds and starts the Docker image. `check:providers` needs no key and no network: it checks the request each provider would be sent.
 
-For changes to search, review, or writing, also run `npm run verify` with the dev server up. It runs the fixture resume through the whole product against live job boards and restores every table afterwards. It makes real model calls, so it costs a few cents.
+## Tests
+
+`npm test` runs every `test/*.test.mjs` file on plain Node with `node:test`. Most tests need nothing else. The database tests need Postgres with pgvector, and the database from `docker compose up -d db` is enough.
+
+Database tests never touch your data. `test/test-db.mjs` points them at a database named `provenfit_test` on the same server as `DATABASE_URL`, and creates it if it is missing. A test that saves a profile uses its own database, such as `provenfit_test_upload`. When Postgres is not reachable, the database tests are skipped locally and fail in CI.
+
+To run the tests against a different Postgres, such as a throwaway container, set `DATABASE_URL` to any database on it:
+
+```bash
+docker run -d --name provenfit-test-db -e POSTGRES_USER=provenfit -e POSTGRES_PASSWORD=provenfit -p 127.0.0.1:7600:5432 pgvector/pgvector:pg17
+DATABASE_URL=postgres://provenfit:provenfit@localhost:7600/provenfit npm test
+docker rm -f provenfit-test-db
+```
+
+Put a regression test in `test/` for every bug you fix in `lib/`. Files ending in `.live.mjs` read real sites and are not part of `npm test`.
+
+## Fictional data for interface work
+
+`scripts/seed-fixture-db.mjs` fills a scratch database with Jordan Rivera, a fictional candidate: a profile and facts, two finished searches with reviewed and unreviewed postings, a few marks, and three applications, one of them with warnings. Nothing calls a model, so it needs no key. It drops and recreates the database `DATABASE_URL` names, and refuses the default `provenfit` database, so your own data is safe.
+
+```bash
+DATABASE_URL=postgres://provenfit:provenfit@localhost:7587/provenfit_review node --no-warnings --import ./scripts/ts-register.mjs scripts/seed-fixture-db.mjs
+DATABASE_URL=postgres://provenfit:provenfit@localhost:7587/provenfit_review npm run dev
+```
+
+Pass `profile` to seed only the profile and facts, so Find jobs shows its first-search state, or `empty` for the schema alone, so every page shows its empty state. `--running` also stages a search that is still running. `--drop` drops the database and stops.
+
+On PowerShell, set the variable first with `$env:DATABASE_URL = "postgres://provenfit:provenfit@localhost:7587/provenfit_review"`.
+
+## Evals
+
+Changing a model, a prompt, a retrieval setting or the funnel is a quality and cost decision. Measure before and after, and say what you measured in the pull request.
+
+Most evals make real model calls on your key and cost real money. Each one writes its results under `.audit/`, which git ignores, and traces its calls in `llm_calls`. The scripts run the app's own TypeScript through the loader:
+
+```bash
+node --env-file=.env --import ./scripts/ts-register.mjs scripts/<eval>.mjs <label> [options]
+```
+
+| Script                                  | What it measures                                                                                                                                | Cost                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `scripts/search-eval/run.mjs`           | Search recall and precision against hand-checked postings, with cost and time. `--fixture` uses the fictional profile and frozen board answers. | Paid: the reviews of each trial.                                |
+| `scripts/search-eval/fetch.mjs`         | How many gold postings the sources fetch. No model.                                                                                             | Free.                                                           |
+| `scripts/search-eval/hybrid-recall.mjs` | How many gold postings reach the rerank window and the top 25 on local embeddings. No model.                                                    | Free.                                                           |
+| `scripts/eval-writer.mjs`               | Writer cost, latency, ATS score and flagged claims, checked by a frozen reference checker on Claude Opus.                                       | Paid. The reference check alone is about $0.18 per application. |
+| `scripts/eval-judge.mjs`                | Cost of the fit review and agreement with a baseline label, per posting.                                                                        | Paid.                                                           |
+| `scripts/eval-extract.mjs`              | Resume and document extraction against saved references.                                                                                        | Paid, small.                                                    |
+| `scripts/eval-conflicts.mjs`            | Accuracy of the knowledge-base conflict check on labeled cases.                                                                                 | Paid, small.                                                    |
+| `scripts/eval-websearch.mjs`            | Postings found and cost of the web search source.                                                                                               | Paid, about $0.06 a search on Anthropic.                        |
+| `scripts/eval-retrieval.mjs`            | Hit@1, MRR and recall@3 of fact retrieval on the fixture resume, against a running server.                                                      | Free, after one paid upload of the fixture resume.              |
+| `scripts/eval-reuse.mjs`                | How alike your past applications are. Read-only, no model.                                                                                      | Free.                                                           |
+
+The two free search evals need a gold set in `.audit/search-eval/`: `snapshot.dump`, `gold.json` and `http-cache.json`. Each maintainer builds their own from their own profile, as the comment at the top of `scripts/search-eval/run.mjs` describes, because it holds a real person's data, so it is not in the repository. `eval-writer` and `eval-judge` read postings from a search run of your own; pass its id with `--run`.
+
+To keep a paid eval small:
+
+- run one trial, or one posting (`eval-writer --postings 1`), before you run more;
+- pass `--no-reference` to `eval-writer` to skip the reference checker, and run it later on the same drafts with `--recheck <label>`;
+- run the free evals first, and pay only for the stage you changed;
+- use the fixture search eval (`run.mjs <label> 1 --fixture`), which reads no live board and has no web search.
+
+`npm run verify` runs the fixture resume through the whole product against live job boards with the dev server up, then restores every table. It runs two searches and writes one application, so on Anthropic it costs about a dollar. Run it for changes to search, review, or writing. [How it works](docs/how-it-works.md#verify-it) lists what it checks.
 
 ## How the code is laid out
 
-[docs/how-it-works.md](docs/how-it-works.md) explains the architecture and has a table of where each part lives. A few rules hold everywhere:
+[docs/architecture.md](docs/architecture.md) has the folders and how a search and a write flow through tasks. A few rules hold everywhere:
 
-- **Every model call goes through `generateJson` in `lib/llm.ts`** or the chat in `lib/chat.ts`, so it is traced in `llm_calls` and shows up in the run trace.
-- **Every query lives in `lib/store.ts`.** The schema is in `lib/db.ts` and only ever adds: `create ... if not exists` and `add column if not exists`, so an existing database upgrades itself.
+- **Long work runs as a task.** A route starts it with `startTask` from `lib/tasks` and answers `202` with the task id, or `409` with the id of the task already running on that subject. Work inside a task reports stages with `currentTask()?.stage(...)`.
+- **Every model call has a purpose.** Add it to `lib/llm-types.ts` and to `routes` in `lib/ai.ts` with a tier, an effort and a timeout, and call it through `generateJson` in `lib/llm.ts`. That gives it the timeout, the one retry, cancel, and a row in `llm_calls`.
+- **The schema only adds.** It lives in `lib/db.ts` as `create ... if not exists` and `add column if not exists`, so an existing database upgrades itself. Queries on facts, postings, runs and applications go in `lib/store/`.
+- **Big modules are folders.** `lib/pipeline.ts`, `lib/match.ts`, `lib/ats.ts`, `lib/knowledge.ts`, `lib/chat.ts`, `lib/store.ts` and `lib/domain.ts` re-export their folders. Import the short path, and put new code in the file that does that job.
 - **Parse input at the edge.** API routes validate request bodies with zod and trust the types after that.
 - **Comments explain why, never what.** If a line needs a comment to say what it does, rename things instead.
 
-## Changing a model, prompt, or retrieval setting
+## Product rule
 
-These are quality and cost decisions. Measure before and after with the scripts in `scripts/eval-*.mjs` and say what you measured in the pull request.
+Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout. This holds for every page, card and dialog.
+
+## Commits
+
+One change per commit. The subject is a short imperative sentence in sentence case, with no prefix and no full stop, and names the issue when there is one:
+
+```
+Share four model slots between writes and reviews (#32)
+```
+
+Add a body when the reason is not obvious from the diff.
 
 ## Reporting bugs and security issues
 
-Open an issue for bugs. Report security issues privately, as `SECURITY.md` describes.
+Open an issue for bugs. Report security issues privately, as [SECURITY.md](SECURITY.md) describes.
 
 By contributing you agree to follow the [code of conduct](CODE_OF_CONDUCT.md) and that your contribution is licensed under the MIT license.
