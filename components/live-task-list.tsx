@@ -99,7 +99,7 @@ export function LiveTaskTrigger({ className }: { className?: string }) {
       {count > 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-signal-ink ring-2 ring-background motion-safe:animate-pulse md:hidden"
+          className="pointer-events-none absolute top-2.5 right-2.5 size-2 rounded-full bg-signal-ink ring-2 ring-background motion-safe:animate-pulse md:hidden"
         />
       )}
     </span>
