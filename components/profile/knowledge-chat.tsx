@@ -56,6 +56,7 @@ export function KnowledgeChat({
 }) {
   const [searching, setSearching] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
+  const focus = () => textarea.current?.focus()
 
   useEffect(() => {
     if (focusSignal) textarea.current?.focus()
@@ -71,7 +72,7 @@ export function KnowledgeChat({
     setController,
     onInput,
     onChanged,
-    focus: () => textarea.current?.focus(),
+    focus,
   })
 
   return (
@@ -107,7 +108,7 @@ export function KnowledgeChat({
             onChanged={onChanged}
             onExample={(text) => {
               onInput(text)
-              textarea.current?.focus()
+              focus()
             }}
           />
 
