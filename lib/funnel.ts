@@ -33,8 +33,6 @@ export const FUNNEL = {
   },
   /** Spare postings checked for being open, to replace those in the rerank window that turn out closed. */
   closedSpares: 10,
-  /** The top of the list counted as shown, which later searches hide as seen. Postings below it come back. */
-  shown: 25,
 }
 
 export type Funnel = typeof FUNNEL

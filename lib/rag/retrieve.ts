@@ -4,7 +4,7 @@ import type {
   RankedJob,
   VerdictFeedback,
 } from "@/lib/domain"
-import { bm25, tokenize } from "@/lib/rag/lexical"
+import { bm25, terms } from "@/lib/rag/lexical"
 
 /** Reciprocal rank fusion constant from Cormack et al.; damps the dominance of any single top rank. */
 const RRF_K = 60
@@ -81,7 +81,7 @@ export function profileTerms(kb: KnowledgeBase): string[] {
     ...profile.projects.flatMap((p) => p.tech),
     ...preferences.desiredRoles,
     profile.headline,
-  ].flatMap(tokenize)
+  ].flatMap(terms)
 }
 
 export function rankJobs(

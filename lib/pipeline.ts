@@ -44,12 +44,22 @@ export type RunEvent = PipelineEvent
 const JUDGE_CONCURRENCY = 4
 
 /**
- * Drops reposts and postings the hard filters rule out, including any that cannot hire where the candidate
- * lives, then keeps the postings that share the most terms with the titles searched for, up to the funnel's
- * ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot crowd out the
- * ones they can. Dedupe keys on title, company, and location.
+ * Titles of postings that collect applications for no open job: talent pools, expressions of interest, general
+ * and open applications, "don't see a role?" forms. Built from issue #38 and the stored ATS titles; a real role
+ * that only asks for other cities ("Don't see your city?") stays.
  */
-function prepareJobs(
+const NOT_A_JOB =
+  /\b(expression of interest|talent (pool|community|network|pipeline)|general (applications?|interest)|(open|spontaneous|speculative|unsolicited) applications?|interest form|register your interest|future (opportunit(y|ies)|roles?)|didn.?t find|no open roles?)\b|\bdon.?t see (?!your (city|location|country))/i
+
+export const isNotAJob = (title: string) => NOT_A_JOB.test(title)
+
+/**
+ * Drops reposts, postings that are not jobs, and postings the hard filters rule out, including any that cannot
+ * hire where the candidate lives, then keeps the postings that share the most terms with the titles searched for,
+ * up to the funnel's ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot
+ * crowd out the ones they can. Dedupe keys on title, company, and location.
+ */
+export function prepareJobs(
   jobs: JobPosting[],
   criteria: SearchCriteria,
   titles: string[],
@@ -59,6 +69,7 @@ function prepareJobs(
   const terms = locationTerms(criteria.location)
   const where = new Map<string, Eligibility>()
   let ineligible = 0
+  let nonJobs = 0
   // Web search often finds a board's own posting; the board's copy has the full description, so it goes first.
   const boardsFirst = [...jobs].sort(
     (a, b) => Number(a.source === "web") - Number(b.source === "web")
@@ -73,6 +84,10 @@ function prepareJobs(
     ]
     if (keys.some((key) => seen.has(key))) return false
     for (const key of keys) seen.add(key)
+    if (isNotAJob(job.title)) {
+      nonJobs++
+      return false
+    }
     if (criteria.remoteOnly && !job.remote) return false
     if (!matchesLocation(job, terms)) return false
     if (job.description.length <= 80) return false
@@ -110,14 +125,14 @@ function prepareJobs(
     )
     .slice(0, FUNNEL.ranked)
     .map(({ job }) => job)
-  return { jobs: top, ineligible, where }
+  return { jobs: top, ineligible, nonJobs, where }
 }
 
 const contentHash = (job: JobPosting) =>
   createHash("sha256").update(jobText(job)).digest("hex").slice(0, 32)
 
 /** Embeds only postings whose text has not been embedded before; the rest come from Postgres. */
-async function embedPostings(jobs: JobPosting[]) {
+export async function embedPostings(jobs: JobPosting[]) {
   const hashes = jobs.map(contentHash)
   const cached = await store.cachedEmbeddings(hashes)
   const missing = jobs
@@ -199,7 +214,7 @@ export async function* runSearch(
         ? { source, count: r.value.length }
         : { source, count: 0, error: describeSourceError(source, r.reason) }
     })
-    const { jobs, ineligible, where } = prepareJobs(
+    const { jobs, ineligible, nonJobs, where } = prepareJobs(
       settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
       criteria,
       titles,
@@ -216,7 +231,7 @@ export async function* runSearch(
       type: "stage",
       stage: "fetch",
       status: "done",
-      detail: `${jobs.length} postings open to you${ineligible ? `, ${ineligible} that cannot hire in ${homeName} left out` : ""}`,
+      detail: `${jobs.length} postings open to you${ineligible ? `, ${ineligible} that cannot hire in ${homeName} left out` : ""}${nonJobs ? `, ${nonJobs} that are not jobs left out` : ""}`,
     }
 
     if (!jobs.length) {
@@ -375,13 +390,11 @@ export async function* runSearch(
       }
     }
 
-    // Marked only now, once the rerank has set which postings sit at the top of the list.
-    await store.markShown(run, shownJobs(run))
     yield* reviewShortlist(kb, run, byId, caps.review)
 
     run.status = "done"
     await store.saveRun(run)
-    await store.markShown(run, shownJobs(run))
+    await store.markShown(run, seenJobs(run))
     yield { type: "done", runId: run.id }
   } catch (error) {
     // A cancelled task gives its run its own ending.
@@ -501,12 +514,12 @@ async function* tailorPastedJob(input: PastedJob): AsyncGenerator<PasteEvent> {
 
 type Candidates = Map<string, { job: JobPosting; vector: number[] }>
 
-/** The top of the list, and every posting reviewed or written for, which later searches hide as seen. */
-const shownJobs = (run: Run) =>
-  run.jobs.filter(
-    (job, i) =>
-      i < FUNNEL.shown || run.judged[job.id] || run.applications[job.id]
-  )
+/**
+ * The postings a run reviewed or wrote for, which later searches hide as seen. Every eligible posting is listed,
+ * so a place in the list says nothing about whether you read it; one you open counts as seen then.
+ */
+export const seenJobs = (run: Run) =>
+  run.jobs.filter((job) => run.judged[job.id] || run.applications[job.id])
 
 /** Postings extracted in one call, so a call stays as small as the review counts it was timed at. */
 const REQUIREMENTS_PER_CALL = 10
