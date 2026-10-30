@@ -2,6 +2,8 @@ import Link from "next/link"
 import { after, connection } from "next/server"
 import { ArrowRightIcon } from "lucide-react"
 
+import { ChunkChip } from "@/components/chunk-chip"
+import { DetailList } from "@/components/detail-list"
 import { FitGauge } from "@/components/fit-gauge"
 import { QuickSearch } from "@/components/quick-search"
 import { SetupCheck } from "@/components/setup-check"
@@ -25,109 +27,9 @@ import {
 } from "@/components/ui/item"
 import { aiSetup, providerLabels } from "@/lib/ai"
 import { query } from "@/lib/db"
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@/lib/embedding-config"
 import { formatDate } from "@/lib/format"
 import { planFor, planPreview } from "@/lib/jobs/search-plan"
 import { store } from "@/lib/store"
-
-const steps = [
-  {
-    title: "Read",
-    body: "Your resume goes to your model provider and nowhere else, and becomes a typed profile, split by role, project, and skill group. A model writes a line of context for each piece, and every piece is stored in Postgres with its vector.",
-  },
-  {
-    title: "Rank",
-    body: "Postings from five live boards are embedded once and cached, jobs you have already seen are left out, and the rest are ranked by meaning and by exact terms at once.",
-  },
-  {
-    title: "Rerank",
-    body: "A fast model reads the shortlist the way a recruiter would and reorders it, so keyword overlap alone never gets a posting reviewed.",
-  },
-  {
-    title: "Review",
-    body: "Each posting is broken into its requirements, and each requirement runs its own hybrid search over your facts. The reviewer scores fit from that evidence and cites it.",
-  },
-  {
-    title: "Write",
-    body: "Strong matches get a cover letter and a tailored resume. Skills you do not have and roles it never saw are filtered out before the PDF renders.",
-  },
-]
-
-function DetailList({ rows }: { rows: string[][] }) {
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 truncate font-mono text-xs leading-5">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-async function SystemCard() {
-  const system = await store.system().catch(() => null)
-  const ai = aiSetup()
-  const rows = [
-    ["Model provider", ai.ok ? providerLabels[ai.provider] : "Not set up"],
-    ...(ai.ok
-      ? [
-          ["Reviews and chat", ai.models.smart],
-          ["Fact extraction", ai.models.mid],
-          ["Bulk steps and writing", ai.models.fast],
-          ["Web search", ai.webSearch ? "Available" : "Not available"],
-        ]
-      : []),
-    [
-      "Embeddings",
-      `${EMBEDDING_MODEL}, ${EMBEDDING_DIMENSIONS}-d, on this machine`,
-    ],
-    [
-      "Vector store",
-      system
-        ? `Postgres ${system.postgres} + pgvector ${system.pgvector}, HNSW`
-        : "Postgres unreachable",
-    ],
-    [
-      "Indexed vectors",
-      system ? system.vectors.toLocaleString("en-US") : "unknown",
-    ],
-  ]
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>System</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <DetailList rows={rows} />
-      </CardContent>
-    </Card>
-  )
-}
-
-function HowItWorks() {
-  return (
-    <ol className="relative flex flex-col gap-5 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
-      {steps.map((step, i) => (
-        <li key={step.title} className="relative flex flex-col gap-1">
-          <span className="absolute top-1.5 -left-6 size-[11px] rounded-full border-2 border-background bg-signal-ink" />
-          <span className="text-sm font-medium">
-            <span className="mr-2 font-mono text-xs text-muted-foreground">
-              0{i + 1}
-            </span>
-            {step.title}
-          </span>
-          <span className="text-sm text-pretty text-muted-foreground">
-            {step.body}
-          </span>
-        </li>
-      ))}
-    </ol>
-  )
-}
 
 /** What stops Provenfit from working at all, checked before anything reads the database. */
 async function setupSteps() {
@@ -177,31 +79,21 @@ export default async function OverviewPage() {
 
   if (!kb) {
     return (
-      <div className="grid gap-12 py-6 lg:grid-cols-[1.2fr_1fr] lg:py-12">
-        <div className="flex flex-col gap-6">
-          <h1 className="font-display text-[length:calc(var(--display-scale)*3rem)] text-balance sm:text-[length:calc(var(--display-scale)*4rem)]">
-            <span className="display-mark">Start with your resume.</span>
-          </h1>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="signal"
-              size="xl"
-              nativeButton={false}
-              render={<Link href="/profile" />}
-            >
-              Upload resume
-              <ArrowRightIcon data-icon="inline-end" />
-            </Button>
-          </div>
+      <div className="flex flex-col gap-6 py-6 lg:py-12">
+        <h1 className="font-display text-[length:calc(var(--display-scale)*3rem)] text-balance sm:text-[length:calc(var(--display-scale)*4rem)]">
+          <span className="display-mark">Start with your resume.</span>
+        </h1>
+        <div>
+          <Button
+            variant="signal"
+            size="xl"
+            nativeButton={false}
+            render={<Link href="/profile" />}
+          >
+            Upload resume
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>How Provenfit works</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <HowItWorks />
-          </CardContent>
-        </Card>
       </div>
     )
   }
@@ -221,6 +113,14 @@ export default async function OverviewPage() {
         })
     : []
   const [best, ...rest] = matches
+  const cited = best?.judgement.requirements
+    .filter((r) => r.status === "met")
+    .slice(0, 3)
+  const chunks = new Map(
+    kb.chunks
+      .filter((c) => cited?.some((r) => r.evidence.includes(c.id)))
+      .map((c) => [c.id, c])
+  )
   const threshold = latest?.criteria.minScore ?? 70
   const plan = await planPreview(kb)
   if (plan.stale) after(() => planFor(kb))
@@ -258,7 +158,7 @@ export default async function OverviewPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <div className="flex min-w-0 flex-col gap-6">
-          {best ? (
+          {best && (
             <Card>
               <CardHeader>
                 <div className="flex items-start justify-between gap-6">
@@ -280,26 +180,21 @@ export default async function OverviewPage() {
               <CardContent className="flex flex-col gap-4">
                 <p className="text-sm text-pretty">{best.judgement.summary}</p>
                 <ul className="flex flex-col gap-2">
-                  {best.judgement.requirements
-                    .filter((r) => r.status === "met")
-                    .slice(0, 3)
-                    .map((r) => (
-                      <li
-                        key={r.requirement}
-                        className="flex flex-col gap-0.5 text-sm"
-                      >
-                        <span>{r.requirement}</span>
-                        {r.evidence.length > 0 && (
-                          <span className="flex flex-wrap gap-x-3 font-mono text-xs text-muted-foreground">
-                            {r.evidence.map((id) => (
-                              <span key={id} className="min-w-0 break-all">
-                                {id}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </li>
-                    ))}
+                  {cited!.map((r) => (
+                    <li
+                      key={r.requirement}
+                      className="flex flex-col gap-1.5 text-sm"
+                    >
+                      <span>{r.requirement}</span>
+                      {r.evidence.length > 0 && (
+                        <span className="flex flex-wrap gap-1">
+                          {r.evidence.map((id) => (
+                            <ChunkChip key={id} id={id} chunks={chunks} />
+                          ))}
+                        </span>
+                      )}
+                    </li>
+                  ))}
                 </ul>
               </CardContent>
               <CardFooter className="gap-2 border-t">
@@ -326,17 +221,6 @@ export default async function OverviewPage() {
                     Open application
                   </Button>
                 )}
-              </CardFooter>
-            </Card>
-          ) : (
-            <Card>
-              <CardHeader>
-                <CardTitle>No matches yet</CardTitle>
-              </CardHeader>
-              <CardFooter>
-                <Button nativeButton={false} render={<Link href="/search" />}>
-                  Run a search
-                </Button>
               </CardFooter>
             </Card>
           )}
@@ -395,7 +279,6 @@ export default async function OverviewPage() {
               />
             </CardContent>
           </Card>
-          <SystemCard />
         </div>
       </div>
     </>

@@ -6,6 +6,7 @@ import {
   FileTextIcon,
   LayoutDashboardIcon,
   SearchIcon,
+  SettingsIcon,
   UserRoundIcon,
 } from "lucide-react"
 
@@ -13,6 +14,7 @@ import { BrandMark, productName } from "@/components/brand"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -73,6 +75,22 @@ export function AppSidebar({ tasks }: { tasks: React.ReactNode }) {
         </SidebarGroup>
         {tasks}
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="sm"
+              tooltip="System"
+              isActive={pathname.startsWith("/system")}
+              render={<Link href="/system" />}
+              className="text-muted-foreground"
+            >
+              <SettingsIcon />
+              <span>System</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
