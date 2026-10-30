@@ -108,10 +108,12 @@ export function RunTrace({
       <CollapsibleTrigger className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11 [@media(hover:hover)]:hover:text-foreground">
         <ChevronDownIcon className="size-4 -rotate-90 transition-transform duration-150 ease-(--ease-out) group-data-open/trace:rotate-0" />
         Details
-        <span className="font-mono text-xs tabular-nums">
-          {unpriced && "≥ "}
-          {formatUsd(totals.costUsd)}
-        </span>
+        {totals.costUsd > 0 && (
+          <span className="font-mono text-xs tabular-nums">
+            {unpriced && "≥ "}
+            {formatUsd(totals.costUsd)}
+          </span>
+        )}
       </CollapsibleTrigger>
       <CollapsibleContent>
         {/* The table keeps its columns and scrolls sideways on a phone. */}
