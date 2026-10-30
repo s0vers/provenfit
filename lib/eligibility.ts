@@ -210,6 +210,10 @@ const words = (text: string) => text.toLowerCase().replace(/[()]/g, " ")
 const mentions = (text: string, term: string) =>
   new RegExp(`(^|[^a-z])${escapeRegExp(term)}([^a-z]|$)`).test(text)
 
+/** Whether a location names a country, as "Samoa" does and "Dhaka" does not. */
+export const namesCountry = (location: string) =>
+  [...COUNTRIES].some((country) => mentions(words(location), country))
+
 /** The candidate's country and places, from their resume location and preferences. Null when no country is named. */
 export function homeFrom(
   profile: Profile,

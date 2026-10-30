@@ -3,6 +3,7 @@ import "server-only"
 import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
 import { companyPostings } from "@/lib/jobs/ats"
+import { bdjobsPostings } from "@/lib/jobs/bdjobs"
 import { getJson } from "@/lib/jobs/http"
 import { matchesTitle, titleWords } from "@/lib/jobs/search-plan"
 import { searchWebForJobs, WebSearchUnavailable } from "@/lib/jobs/web-search"
@@ -311,6 +312,7 @@ export const jobSources: Record<SourceId, JobSource> = {
       )
     },
   },
+  bdjobs: { fetch: bdjobsPostings },
   web: { fetch: searchWebForJobs },
   companies: { fetch: companyPostings },
 }

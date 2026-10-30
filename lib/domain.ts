@@ -143,22 +143,31 @@ export const sourceIds = [
   "jobicy",
   "remoteok",
   "arbeitnow",
+  "bdjobs",
 ] as const
 export type SourceId = (typeof sourceIds)[number]
 
 /** Where a posting came from: a search source, or pasted in by the candidate. Pasted is never searched. */
 type PostingOrigin = SourceId | "pasted"
 
-/** Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. */
+/**
+ * Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. A board
+ * with a `country` lists only jobs there, so it is searched by default only for a candidate who lives there.
+ */
 export const sourceInfo: Record<
   PostingOrigin,
-  { label: string; homepage: string }
+  { label: string; homepage: string; country?: string }
 > = {
   remotive: { label: "Remotive", homepage: "https://remotive.com" },
   himalayas: { label: "Himalayas", homepage: "https://himalayas.app" },
   jobicy: { label: "Jobicy", homepage: "https://jobicy.com" },
   remoteok: { label: "Remote OK", homepage: "https://remoteok.com" },
   arbeitnow: { label: "Arbeitnow", homepage: "https://www.arbeitnow.com" },
+  bdjobs: {
+    label: "BDJobs",
+    homepage: "https://bdjobs.com",
+    country: "bangladesh",
+  },
   web: { label: "Web search", homepage: "" },
   companies: { label: "Company job boards", homepage: "" },
   pasted: { label: "Added by you", homepage: "" },
