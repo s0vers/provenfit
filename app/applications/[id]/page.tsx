@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
+import { Suspense } from "react"
 import {
   ArrowLeftIcon,
   CircleSlashIcon,
@@ -12,8 +13,10 @@ import {
 import { ApplicationView } from "@/components/application-view"
 import { PageHeader } from "@/components/page-header"
 import { PostingRecheck } from "@/components/posting-recheck"
+import { ResumePreview } from "@/components/resume-preview"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate } from "@/lib/format"
 import { store } from "@/lib/store"
 import { liveTask } from "@/lib/tasks"
@@ -96,6 +99,11 @@ export default async function ApplicationPage({
         profileBuiltAt={kb.builtAt}
         name={kb.profile.name}
         live={live ? { id: live.id, kind: live.kind } : null}
+        resume={
+          <Suspense fallback={<Skeleton className="h-[60svh] w-full" />}>
+            <ResumePreview kb={kb} application={application} />
+          </Suspense>
+        }
       />
     </>
   )

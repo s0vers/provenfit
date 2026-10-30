@@ -8,11 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { useRouter } from "next/navigation"
 import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   PencilLineIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
@@ -143,6 +145,7 @@ const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
   )
 
 function AtsCard({
+  className,
   application,
   profileBuiltAt,
   score,
@@ -151,6 +154,7 @@ function AtsCard({
   scoring,
   improving,
 }: {
+  className?: string
   application: Application
   profileBuiltAt: string
   score: () => void
@@ -196,7 +200,7 @@ function AtsCard({
   const workIn = () => revise({ improve: true })
 
   return (
-    <Card size="sm">
+    <Card size="sm" className={className}>
       <CardHeader>
         <CardTitle>ATS match</CardTitle>
         <CardDescription>
@@ -570,6 +574,7 @@ export function ApplicationView({
   profileBuiltAt,
   name,
   live: initialLive,
+  resume,
 }: {
   application: Application
   chunks: Chunk[]
@@ -578,7 +583,10 @@ export function ApplicationView({
   name: string
   /** The task running on this application when the page rendered, which the page follows. */
   live: { id: string; kind: TaskKind } | null
+  /** The tailored resume as page text, rendered on the server. */
+  resume: React.ReactNode
 }) {
+  const router = useRouter()
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks])
   const [application, setApplication] = useState(initial)
   const [draft, setDraft] = useState<{
@@ -624,12 +632,19 @@ export function ApplicationView({
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.json() as Promise<Application>
       })
-      .then(setApplication, () => {
-        if (!controller.signal.aborted)
-          toast.add({ title: "Reload to see the change", type: "error" })
-      })
+      .then(
+        (saved) => {
+          setApplication(saved)
+          // The resume preview is rendered on the server, so it comes again with the page.
+          router.refresh()
+        },
+        () => {
+          if (!controller.signal.aborted)
+            toast.add({ title: "Reload to see the change", type: "error" })
+        }
+      )
     return () => controller.abort()
-  }, [over, live?.id, application.id])
+  }, [over, live?.id, application.id, router])
 
   /** Starts a task on this application, or follows the one already running: the server answers 409 with its id. */
   async function start(kind: TaskKind, path: string, init: RequestInit) {
@@ -920,15 +935,33 @@ export function ApplicationView({
       </TabsContent>
       <TabsContent value="resume">
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="min-w-0 overflow-hidden p-0 lg:col-span-2">
-            <iframe
-              title="Tailored resume"
-              src={`/api/applications/${application.id}/resume.pdf?v=${resumeVersion}`}
-              className="h-[80svh] w-full bg-muted"
-            />
+          <Card className="min-w-0 lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Tailored resume</CardTitle>
+              <CardAction>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={`/api/applications/${application.id}/resume.pdf?v=${resumeVersion}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    />
+                  }
+                >
+                  <ExternalLinkIcon data-icon="inline-start" />
+                  Open PDF
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>{resume}</CardContent>
           </Card>
-          <div className="flex min-w-0 flex-col gap-6">
+          {/* On a phone the score and Improve come before the resume, so the column dissolves into the grid. */}
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             <AtsCard
+              className="-order-1 lg:order-none"
               application={application}
               profileBuiltAt={profileBuiltAt}
               score={score}
