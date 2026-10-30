@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+import { homeFrom } from "@/lib/eligibility"
 import { atsApis, toDescribe } from "@/lib/jobs/ats"
 
 // Trimmed from real responses on 2026-10-27.
@@ -169,9 +170,9 @@ const row = (id, location, postedAt, remote = true) => ({
   remote,
   posted_at: postedAt,
 })
-const dhaka = {
-  country: "bangladesh",
-  places: ["bangladesh", "dhaka"],
+const pune = {
+  country: "india",
+  places: ["india", "pune"],
   regions: ["asia", "apac"],
 }
 
@@ -183,10 +184,26 @@ test("Company postings open to the candidate are described before newer ones of 
     row("us-only", "Remote, United States", "2026-10-30T00:00:00Z"),
     row("onsite", "Berlin", "2026-10-30T00:00:00Z", false),
   ]
-  const kept = toDescribe(rows, { location: "", onlyEligible: true }, dhaka)
+  const kept = toDescribe(rows, { location: "", onlyEligible: true }, pune)
   assert.deepEqual(
     kept.map((r) => r.id),
     ["mid-world", "old-asia", "new-unclear"]
+  )
+})
+
+test("Company postings in the candidate's country come first, for a home anywhere", () => {
+  const rows = [
+    row("new-unclear", "Remote", "2026-10-29T00:00:00Z"),
+    row("old-home", "Hamburg, Germany", "2026-06-01T00:00:00Z", false),
+    row("mid-europe", "Remote - Europe", "2026-09-01T00:00:00Z"),
+    row("india-only", "Remote (India)", "2026-10-30T00:00:00Z"),
+  ]
+  const berlin = homeFrom({ location: "Berlin, Germany" }, { locations: [] })
+  assert.deepEqual(
+    toDescribe(rows, { location: "", onlyEligible: true }, berlin).map(
+      (r) => r.id
+    ),
+    ["mid-europe", "old-home", "new-unclear"]
   )
 })
 

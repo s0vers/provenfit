@@ -60,10 +60,10 @@ test("a new search looks in the first place the preferences name", () => {
 test("a remote note is not a place to search", () => {
   assert.equal(
     defaultLocation([
-      "Remote (international, must hire in Bangladesh)",
-      "Dhaka",
+      "Remote (international, must hire in Brazil)",
+      "São Paulo",
     ]),
-    "Dhaka"
+    "São Paulo"
   )
   assert.equal(defaultLocation(["Remote", "Anywhere"]), "")
   // A note in brackets after a place keeps the place.

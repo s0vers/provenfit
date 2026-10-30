@@ -113,6 +113,14 @@ To keep a paid eval small:
 - **Parse input at the edge.** API routes validate request bodies with zod and trust the types after that.
 - **Comments explain why, never what.** If a line needs a comment to say what it does, rename things instead.
 
+## Add a source
+
+A source is one file in `lib/jobs/` that turns a search into postings. Check the board's terms and robots.txt first, and prefer its official API.
+
+A regional board, one that lists jobs in a few countries, also exports a `RegionalBoard` from `lib/jobs/regional.ts`: the ISO 3166 codes of the countries it hires in, the pattern of its posting links, and how to read and check one posting through its API. In its search, skip the request when `criteria.onlyEligible` is on and `hiresIn(board, home)` is false, and pass a location that names only a city through `inCountry`. `lib/jobs/bdjobs.ts` is the example.
+
+Then register it in three lines: its id and label in `sourceIds` and `sourceInfo` in `lib/domain/jobs.ts` (with `optIn: true` for a regional board, so it stays off until ticked), its search in `jobSources` in `lib/jobs/sources.ts`, and, for a regional board, the board in `lib/jobs/regional-boards.ts`. Record a few of its answers under `test/fixtures/` and test the source against them, as `test/bdjobs.test.mjs` does.
+
 ## Product rule
 
 Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout. This holds for every page, card and dialog.

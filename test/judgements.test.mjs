@@ -36,10 +36,10 @@ const chunk = (id, kind, text) => ({
 })
 const kb = {
   profile: { name: "Jordan Rivera", experience: [] },
-  preferences: { locations: ["Dhaka"], remoteOnly: true, desiredRoles: ["Frontend Engineer"] },
+  preferences: { locations: ["Lisbon"], remoteOnly: true, desiredRoles: ["Frontend Engineer"] },
   chunks: [
     chunk("exp-acme", "experience", "Built the billing queue in Go."),
-    chunk("prefs", "preferences", "Wants remote work from Dhaka."),
+    chunk("prefs", "preferences", "Wants remote work from Lisbon."),
   ],
   resumeFileName: "cv.pdf",
   builtAt: "2026-10-01T00:00:00.000Z",

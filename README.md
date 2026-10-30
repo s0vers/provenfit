@@ -27,7 +27,7 @@ You type a few commands in a terminal. That is the Terminal app on a Mac, or Pow
 1. **Download Provenfit.** Run `git clone https://github.com/s0vers/provenfit.git`, then `cd provenfit`. If you do not have git, click **Code**, then **Download ZIP** on this page, unzip it, and open a terminal in that folder.
 2. **Make your settings file.** Run `cp .env.example .env`. This copies the example settings into a file called `.env`.
 3. **Add your key.** Open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on a Mac). Paste your key after the matching name, for example `ANTHROPIC_API_KEY=sk-ant-...`. You only need one. If you skip this step, Provenfit's first page says the key is missing and where it goes.
-4. **Set your time zone.** In the same file, change `TZ=UTC` to your time zone, such as `TZ=Asia/Dhaka` or `TZ=America/New_York`. The times Provenfit shows for the daily search then match your clock. Save the file.
+4. **Set your time zone.** In the same file, change `TZ=UTC` to your time zone, such as `TZ=Europe/Berlin` or `TZ=America/New_York`. The times Provenfit shows for the daily search then match your clock. Save the file.
 5. **Start Provenfit.** Run `docker compose up -d`. This starts three parts: the app, a worker that runs the daily search and reads the company job boards in the background, and the database. The first start takes a while, because Docker builds Provenfit and downloads a 130 MB model that reads text on your computer.
 6. **Open it** at http://localhost:7586.
 7. **Optional: get a Windows notification.** Run `powershell -ExecutionPolicy Bypass -File scripts/windows-notifications.ps1 -Install` once. Windows then shows a notification when the daily search finds new matches or fails, and clicking it opens that search in your browser. Nothing stays open on your screen.
@@ -71,7 +71,7 @@ Your resume, your notes, the jobs you have seen, and everything Provenfit writes
 - **Read every cover letter before you send it.** Provenfit checks each claim against your background, but the check is done by an AI and can miss things.
 - **Provenfit does not apply for you.** It finds jobs and writes drafts. You send them.
 - **Some job sites hide their postings**, LinkedIn among them. Paste the posting's text into **Tailor for a job you found** on the Applications page instead of the link.
-- **Most public job boards list only remote jobs.** The company job boards and web search, if your provider has it, also find jobs near you. In Bangladesh, tick **BDJobs** under Job boards in the search settings; it is off by default.
+- **Most public job boards list only remote jobs.** The company job boards and web search, if your provider has it, also find jobs near you. Regional boards, which list jobs in one country, are off until you tick them under **Job boards** in the search settings.
 
 ## If something goes wrong
 
