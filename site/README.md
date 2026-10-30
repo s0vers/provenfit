@@ -24,9 +24,11 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 | Path | What it owns |
 | --- | --- |
 | `app/page.tsx` | The page: every section, its copy, and the JSON-LD |
+| `app/guide.ts` | The how-to-use steps and their screenshots, shared by the page and `/guide.md` |
+| `app/guide.md/route.ts` | The guide as Markdown, built at build time |
 | `public/shots/` | Screenshots of the app, light and dark, with a phone-sized one for the first |
-| `app/copy-button.tsx` | The only client component, the copy button on the install commands |
-| `app/site.ts` | The site URL, the repository URL, the description, and the install commands |
+| `app/copy-button.tsx` | The only client component, the copy button on every snippet and on the guide |
+| `app/site.ts` | The site URL, the repository URL, the description, and the install and update commands |
 | `app/layout.tsx` | Fonts and metadata |
 | `app/opengraph-image.tsx`, `app/sitemap.ts`, `app/robots.ts`, `app/icon.svg` | Generated metadata files |
 
@@ -34,4 +36,4 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 
 Screenshots come from the fictional fixture (`node scripts/seed-fixture-db.mjs` into a scratch database, with `--running` for the search in progress), taken at twice the size they show, cropped, and saved as WebP. Keep the fixture's contact details out of them.
 
-Claims on the page come from the repository README and `docs/how-it-works.md`. When the README changes, check the page against it.
+The guide's button and page names come from the app itself (`components/`, `app/`), so check them when the app's labels change. Claims on the page come from the repository README and `docs/how-it-works.md`. When the README changes, check the page against it.
