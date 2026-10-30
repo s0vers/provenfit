@@ -1,8 +1,5 @@
 import "server-only"
 
-import { readFile } from "node:fs/promises"
-import path from "node:path"
-
 import type { JobPosting, SearchCriteria } from "@/lib/domain"
 import { query, transaction } from "@/lib/db"
 import {
@@ -11,6 +8,7 @@ import {
   locationTerms,
   matchesLocation,
 } from "@/lib/eligibility"
+import { readBoardList } from "@/lib/jobs/board-list"
 import { getJson } from "@/lib/jobs/http"
 import { matchesTitle, titleWords, wordPattern } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
@@ -224,28 +222,6 @@ async function eachLimit<T>(
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-/** The vendored board lists (scripts/import-ats-boards.mjs writes them): slug, then name, which may be quoted. */
-async function readBoardList(ats: Ats) {
-  const text = await readFile(
-    path.join(process.cwd(), "data", "ats-boards", `${ats}.csv`),
-    "utf8"
-  )
-  return text
-    .split("\n")
-    .slice(1)
-    .filter(Boolean)
-    .map((line) => {
-      const comma = line.indexOf(",")
-      const name = line.slice(comma + 1)
-      return {
-        slug: line.slice(0, comma),
-        name: name.startsWith('"')
-          ? name.slice(1, -1).replace(/""/g, '"')
-          : name,
-      }
-    })
-}
 
 const globalForAts = globalThis as unknown as {
   provenfitAtsSeed?: Promise<void>
