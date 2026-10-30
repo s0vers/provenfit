@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { WarningChips } from "@/components/warning-chips"
 import {
   jobVerdictLabels,
   jobVerdicts,
@@ -275,6 +276,19 @@ function MatchRow({
             <Spinner data-icon="inline-start" />
             Reviewing
           </Badge>
+        ) : failure && reviewable ? (
+          <div className="relative z-1">
+            <WarningChips
+              warnings={[
+                {
+                  code: `review-failed:${job.id}`,
+                  label: "Review failed",
+                  message: failure,
+                  onRetry: () => onReview(job.id),
+                },
+              ]}
+            />
+          </div>
         ) : (
           reviewable && (
             <Button
@@ -283,7 +297,7 @@ function MatchRow({
               className="relative z-1 -my-1 pointer-coarse:h-11"
               onClick={() => onReview(job.id)}
             >
-              {failure ? "Retry review" : "Review"}
+              Review
             </Button>
           )
         )}
