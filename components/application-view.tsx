@@ -1,17 +1,12 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import {
-  CheckIcon,
-  CopyIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
-  PencilLineIcon,
-} from "lucide-react"
+import { DownloadIcon, ExternalLinkIcon, PencilLineIcon } from "lucide-react"
 
 import { useApplicationTask } from "@/components/application/use-application-task"
 import { AtsCard } from "@/components/application/ats-card"
 import { ResumeEditCard } from "@/components/application/resume-edit-card"
+import { CopyLetterButton } from "@/components/application/copy-letter-button"
 import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
@@ -37,38 +32,6 @@ import { toast } from "@/components/ui/toast"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
-
-const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-
-/**
- * Plain text for forms and plain-text email, and HTML with real paragraphs, so a paste into Gmail or Docs keeps
- * the spacing. The sign-off and the name sit on separate lines with no gap, as on the PDF.
- */
-async function copyLetter(
-  letter: Application["docs"]["coverLetter"],
-  name: string
-) {
-  const blocks = [
-    letter.greeting,
-    ...letter.paragraphs.map((p) => p.text),
-    `${letter.closing}\n${name}`,
-  ]
-  const text = blocks.join("\n\n")
-  const html = blocks
-    .map((b) => `<p>${escapeHtml(b).replace(/\n/g, "<br>")}</p>`)
-    .join("")
-  try {
-    await navigator.clipboard.write([
-      new ClipboardItem({
-        "text/plain": new Blob([text], { type: "text/plain" }),
-        "text/html": new Blob([html], { type: "text/html" }),
-      }),
-    ])
-  } catch {
-    await navigator.clipboard.writeText(text)
-  }
-}
 
 export function ApplicationView({
   application: initial,
@@ -107,7 +70,6 @@ export function ApplicationView({
     closing: string
   } | null>(null)
   const [saving, setSaving] = useState(false)
-  const [copied, setCopied] = useState(false)
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
@@ -184,30 +146,7 @@ export function ApplicationView({
               )}
               {!draft && (
                 <CardAction className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={async () => {
-                      try {
-                        await copyLetter(coverLetter, name)
-                        setCopied(true)
-                        setTimeout(() => setCopied(false), 2000)
-                      } catch (error) {
-                        toast.add({
-                          title: "Could not copy the letter",
-                          description: (error as Error).message,
-                          type: "error",
-                        })
-                      }
-                    }}
-                  >
-                    {copied ? (
-                      <CheckIcon data-icon="inline-start" />
-                    ) : (
-                      <CopyIcon data-icon="inline-start" />
-                    )}
-                    {copied ? "Copied" : "Copy"}
-                  </Button>
+                  <CopyLetterButton letter={coverLetter} name={name} />
                   <Button size="sm" variant="outline" onClick={startEditing}>
                     <PencilLineIcon data-icon="inline-start" />
                     Edit
