@@ -1,3 +1,5 @@
+"use client"
+
 import { DownloadIcon, PencilLineIcon } from "lucide-react"
 
 import { CopyLetterButton } from "@/components/application/copy-letter-button"

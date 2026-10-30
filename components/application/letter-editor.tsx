@@ -1,3 +1,5 @@
+"use client"
+
 import type { LetterDraft } from "@/components/application/use-letter-draft"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"

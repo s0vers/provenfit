@@ -1,3 +1,5 @@
+"use client"
+
 import { useState, useSyncExternalStore } from "react"
 import { SparklesIcon, Undo2Icon } from "lucide-react"
 

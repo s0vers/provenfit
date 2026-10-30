@@ -1,3 +1,5 @@
+"use client"
+
 import { ShieldAlertIcon, ShieldCheckIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
