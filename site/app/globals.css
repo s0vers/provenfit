@@ -97,6 +97,18 @@ html {
   border-radius: 0.1em;
 }
 
+/* Screenshots sit on the page like a printout: a hairline edge and a soft shadow below. */
+.shot {
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 1px 2px oklch(0.2 0.012 265 / 6%),
+    0 16px 40px -16px oklch(0.2 0.012 265 / 22%);
+}
+
+html {
+  scrollbar-color: var(--rule) transparent;
+}
+
 summary {
   list-style: none;
 }
