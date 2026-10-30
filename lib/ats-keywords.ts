@@ -1,5 +1,6 @@
 import type {
   AtsKeyword,
+  AtsReport,
   GeneratedDocs,
   KnowledgeBase,
   ResumeSection,
@@ -223,6 +224,16 @@ const employerRoles = (
     r.company && about.includes(normalize(r.company)) ? [i] : []
   )
 }
+
+/**
+ * How far below what the profile supports a score must sit before Improve runs: the gap the writer eval counts as
+ * Improve needed, about one must-have and one nice-to-have on a typical posting. Closer than that, the writer,
+ * which drafts with the keywords up front, already got what an edit could.
+ */
+export const IMPROVE_GAP = 10
+
+export const needsImprove = (ats: Pick<AtsReport, "score" | "ceiling">) =>
+  ats.ceiling !== undefined && ats.ceiling - ats.score >= IMPROVE_GAP
 
 /** Skills that are posting keywords go first, since a crowded page prints only the first ten or so. */
 export function keywordSkillsFirst(

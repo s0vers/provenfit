@@ -48,6 +48,7 @@ import pg from "pg"
 import { z } from "zod"
 
 import { routes } from "../lib/ai.ts"
+import { IMPROVE_GAP, needsImprove } from "../lib/ats-keywords.ts"
 import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
@@ -84,10 +85,8 @@ for (const p of purpose.split(",")) {
 }
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
 const POSTING_READS = ["read-posting", "extract-requirements", "extract-ats-keywords"]
-const IMPROVE_GAP = 10
-
-/** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
-const offersImprove = (ats) => ats.missing.some((m) => m.inProfile) || ats.matched.some((m) => m.work)
+/** As the application page decides to show Improve, and Improve decides to run. */
+const offersImprove = needsImprove
 
 let referenceCost = 0
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
