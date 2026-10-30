@@ -3,19 +3,22 @@
 // postings fetched, per source and in all, the postings fetched, and the fetch's wall time. Responses not yet
 // recorded (a page the code newly reads, a description) are fetched live and added to the recording.
 // It restores .audit/search-eval/snapshot.dump into its own database, provenfit_fetch, so it can run beside run.mjs.
-// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/fetch.mjs <label> [--container provenfit-db-1] [--port 7587]
+// --new-boards first reads the boards data/ats-boards lists and the snapshot lacks, and only those, to measure what
+// a grown board list adds.
+// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/fetch.mjs <label> [--new-boards] [--container provenfit-db-1] [--port 7587]
 import { execFileSync } from "node:child_process"
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
 const {
-  values: { container, port },
+  values: { container, port, "new-boards": newBoards },
   positionals: [label],
 } = parseArgs({
   allowPositionals: true,
   options: {
     container: { type: "string", default: "provenfit-db-1" },
     port: { type: "string", default: "7587" },
+    "new-boards": { type: "boolean", default: false },
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
@@ -65,6 +68,14 @@ const kb = await currentKnowledgeBase()
 const home = homeFrom(kb.profile, kb.preferences)
 const [{ plan }] = await query("select plan from search_plan")
 const titles = searchTitles(criteria, plan)
+let refresh = null
+if (newBoards) {
+  // The snapshot's boards count as just read, so the refresh reads only the boards it adds from the list.
+  await query("update ats_boards set checked_at = now() where checked_at is not null")
+  const { refreshBoards } = await import("../../lib/jobs/ats.ts")
+  refresh = await refreshBoards()
+  console.log(`New boards: ${refresh.checked} read, ${refresh.failed} failed, ${refresh.postings} postings, ${(refresh.ms / 1000).toFixed(1)} s`)
+}
 const [{ boards }] = await query("select count(*)::int as boards from ats_boards")
 
 const started = performance.now()
@@ -90,6 +101,7 @@ const row = {
   label,
   at: new Date().toISOString(),
   boards,
+  refresh,
   gold: gold.length,
   goldFetched: goldFound.length,
   fetched: all.length,
