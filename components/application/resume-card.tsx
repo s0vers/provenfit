@@ -16,7 +16,6 @@ export function ResumeCard({
   children,
 }: {
   application: Application
-  /** The tailored resume as page text, rendered on the server. */
   children: React.ReactNode
 }) {
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
