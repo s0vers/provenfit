@@ -97,16 +97,20 @@ function StageStrip({ stages }: { stages: ReturnType<typeof stripStages> }) {
   return (
     <ol className="flex items-center gap-1.5" aria-label="Stages">
       {stages.map((stage, i) => (
-        <li key={stage.id} className="flex min-w-0 flex-1 items-center gap-1.5">
+        <li
+          key={stage.id}
+          // The connectors take the slack, so the last stage is only as wide as its pill.
+          className="flex min-w-0 flex-1 items-center gap-1.5 last:flex-none"
+        >
           <Tooltip>
             <TooltipTrigger
               render={
                 <span
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-xs transition-colors duration-300",
-                    stage.status === "running" && "bg-accent font-medium",
+                    "flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pr-0.5 pl-0.5 text-xs transition-colors duration-300 sm:pr-2",
+                    stage.status === "running" && "bg-accent pr-2",
                     stage.status === "pending" && "text-muted-foreground",
-                    stage.status === "failed" && "text-destructive"
+                    stage.status === "failed" && "pr-2 text-destructive"
                   )}
                 />
               }
@@ -129,7 +133,16 @@ function StageStrip({ stages }: { stages: ReturnType<typeof stripStages> }) {
                 )}
                 {stage.status === "failed" && <XIcon className="size-2.5" />}
               </span>
-              <span className="hidden sm:inline">{stage.label}</span>
+              {/* A phone has room for the current stage's name only; the rest stay icons. */}
+              <span
+                className={cn(
+                  stage.status !== "running" &&
+                    stage.status !== "failed" &&
+                    "sr-only sm:not-sr-only"
+                )}
+              >
+                {stage.label}
+              </span>
             </TooltipTrigger>
             <TooltipContent>{stage.detail || "Waiting"}</TooltipContent>
           </Tooltip>
