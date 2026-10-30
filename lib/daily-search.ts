@@ -2,6 +2,7 @@ import "server-only"
 
 import type { DailySearch, Run, SearchCriteria } from "@/lib/domain"
 import { startSearch } from "@/lib/pipeline"
+import { scheduleOwned } from "@/lib/schedule"
 import { store } from "@/lib/store"
 import { readTask, untilSettled } from "@/lib/tasks"
 
@@ -33,6 +34,8 @@ export type DailySearchView = {
   criteria: SearchCriteria | null
   /** When the next run may start, or null when it may start on the task's next wake. */
   nextAt: string | null
+  /** While the last run is running: when the next may start if it finishes, for the page that sees it end. */
+  nextAtIfDone: string | null
   last: {
     id: string
     at: string
@@ -57,6 +60,8 @@ export function dailySearchView(
 ): DailySearchView | null {
   if (!daily && !last) return null
   const due = nextDue(daily, last)
+  const dueIfDone =
+    last?.status === "running" && nextDue(daily, { ...last, status: "done" })
   const matches = last
     ? Object.values(last.judged).filter(
         (j) => j.score >= last.criteria.minScore
@@ -67,6 +72,7 @@ export function dailySearchView(
     query: (daily?.criteria.query ?? last?.criteria.query) || "your profile",
     criteria: daily?.enabled ? daily.criteria : null,
     nextAt: due && due > now ? timeFormat.format(due) : null,
+    nextAtIfDone: dueIfDone ? timeFormat.format(dueIfDone) : null,
     last: last && {
       id: last.id,
       at: timeFormat.format(new Date(last.createdAt)),
@@ -191,14 +197,11 @@ async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
 }
 
 /**
- * Checks once a minute after the server starts and then every five minutes, for as long as it runs. One process owns
- * the schedule, and a check is skipped while the previous one is still searching.
+ * Checks once a minute after this process takes the schedule over and then every five minutes, for as long as it
+ * runs. One process owns the schedule, and a check is skipped while the previous one is still searching.
  */
 export function scheduleDailySearch() {
-  let busy = false
   const check = async () => {
-    if (busy) return
-    busy = true
     try {
       const outcome = await runDailySearch()
       if (outcome.ran) {
@@ -229,10 +232,12 @@ export function scheduleDailySearch() {
       console.error(
         `Daily search failed: ${error instanceof Error ? error.message : String(error)}`
       )
-    } finally {
-      busy = false
     }
   }
-  setTimeout(check, 60 * 1000).unref()
-  setInterval(check, CHECK_EVERY).unref()
+  return scheduleOwned({
+    name: "daily search",
+    firstMs: MINUTE,
+    everyMs: CHECK_EVERY,
+    run: check,
+  })
 }

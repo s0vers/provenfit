@@ -23,6 +23,7 @@ import {
   type SearchCriteria,
 } from "@/lib/domain"
 import {
+  dailyAfterTask,
   idleState,
   orderedJobs,
   runFromTask,
@@ -262,7 +263,10 @@ export function SearchWorkspace({
         planTitles={planTitles}
       />
       {daily && state.status !== "running" && (
-        <DailySearchCard daily={daily} activeRunId={state.runId} />
+        <DailySearchCard
+          daily={dailyAfterTask(daily, task)}
+          activeRunId={state.runId}
+        />
       )}
       {taskId && <TaskProgress task={task} />}
       {state.status !== "idle" && <PipelineProgress state={state} />}

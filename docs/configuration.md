@@ -21,8 +21,23 @@ You only need one setting: a key for one AI provider, or the address of a local 
 | `POSTGRES_PASSWORD`                                                      | No                                                     | The database password. Defaults to `provenfit`. Postgres reads it only when it first creates the database, so set it before the first `docker compose up`, or run `docker compose down -v` to start over.                                                                                                                                                                                                                                      |
 | `DB_PORT`                                                                | No                                                     | The port the database is published on, at 127.0.0.1. Defaults to 7587.                                                                                                                                                                                                           |
 | `DATABASE_URL`                                                           | Only outside Docker                                    | Where `npm run dev` finds the database. Defaults to `postgres://provenfit:provenfit@localhost:7587/provenfit`.                                                                                                                                                                               |
+| `SCHEDULER` | No | Which process refreshes the company boards and runs the daily search: `web`, the default, or `worker`. Docker sets `worker` on its own. See [The background worker](#the-background-worker). |
 
 The two ports, 7586 and 7587, were picked so they do not clash with other development servers, which often sit on 3000, or on 5432 for a local Postgres. If something else already uses one, set `PROVENFIT_PORT` or `DB_PORT` to a free port.
+
+## The background worker
+
+Every 6 hours Provenfit reads about 12,000 company job boards, and once a day it runs the daily search. Under Docker, a separate `worker` service does both, from the same image as the app, so restarting or updating the app does not cut them off. The app has `SCHEDULER=worker`, so it leaves both jobs to the worker. Searches you start, pasted jobs, applications and uploads still run in the app.
+
+With `npm run dev` alone, the app does both jobs itself, as `SCHEDULER` defaults to `web`. To run the worker beside it, set `SCHEDULER=worker` in `.env` and start the worker in a second terminal:
+
+```bash
+npm run worker
+```
+
+Each job has one owner, held as a lock in the database. If Docker and `npm run dev` share one database, or two processes both schedule, the first to ask runs the job and the others wait. When the owner stops, another process takes the job over within a minute.
+
+A search the worker runs shows in the app like any other: in the sidebar while it runs, and on Find jobs. Cancel stops it within 15 seconds. If the worker stops during a search, the search fails with "Provenfit restarted during this run" within 45 seconds.
 
 ## Providers
 

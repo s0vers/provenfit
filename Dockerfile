@@ -6,7 +6,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# The worker runs the TypeScript in lib/ through scripts/ts-hooks.mjs, which needs typescript for the .tsx files.
+RUN npm run build && cp -r node_modules/typescript /tmp/typescript && npm prune --omit=dev
 
 FROM node:24-bookworm-slim
 WORKDIR /app
@@ -17,6 +18,9 @@ COPY --from=build /app/package.json /app/next.config.ts ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/public ./public
 COPY --from=build /app/data/ats-boards ./data/ats-boards
+COPY --from=build /tmp/typescript ./node_modules/typescript
+COPY --from=build /app/lib ./lib
+COPY --from=build /app/scripts/ts-register.mjs /app/scripts/ts-hooks.mjs /app/scripts/worker.mjs ./scripts/
 COPY --from=build --chown=node:node /app/.next ./.next
 USER node
 EXPOSE 7586

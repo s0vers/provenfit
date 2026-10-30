@@ -29,6 +29,8 @@ services:
       PROVENFIT_URL: ${PROVENFIT_URL:-http://localhost:${PROVENFIT_PORT:-7586}}
       # Inside Docker the app reaches Lightpanda by its service name, whatever address .env gives npm run dev.
       LIGHTPANDA_WS: ${LIGHTPANDA_WS:+ws://lightpanda:9222}
+      # The worker below runs the board refresh and the daily search.
+      SCHEDULER: worker
     # Provenfit has no accounts, so it listens on this machine only. Change the address only behind your own auth.
     ports:
       - "127.0.0.1:${PROVENFIT_PORT:-7586}:7586"
@@ -37,6 +39,35 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks: [default, render]
+    restart: unless-stopped
+
+  # Runs the board refresh and the daily search, from the app's image, so a restart of the app does not stop them.
+  worker:
+    image: provenfit:local
+    pull_policy: never
+    command: ["node", "--no-warnings", "--import", "./scripts/ts-register.mjs", "scripts/worker.mjs"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://provenfit:${POSTGRES_PASSWORD:-provenfit}@db:5432/provenfit
+      TZ: ${TZ:-UTC}
+      PROVENFIT_URL: ${PROVENFIT_URL:-http://localhost:${PROVENFIT_PORT:-7586}}
+      LIGHTPANDA_WS: ${LIGHTPANDA_WS:+ws://lightpanda:9222}
+    volumes:
+      - provenfit-models:/app/.cache
+    # The worker touches this file after each database check, every 30 s.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s = require('fs').statSync('/tmp/provenfit-worker', { throwIfNoEntry: false }); process.exit(s && Date.now() - s.mtimeMs < 90000 ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+      # Built with the app's image.
+      app:
+        condition: service_started
     networks: [default, render]
     restart: unless-stopped
 

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { Pool, type PoolClient } from "pg"
+import { Client, Pool, type PoolClient } from "pg"
 
 import { EMBEDDING_DIMENSIONS } from "@/lib/embedding-config"
 
@@ -258,12 +258,14 @@ const globalForDb = globalThis as unknown as {
   provenfitSchemaSql?: string
 }
 
+const connectionString = () =>
+  process.env.DATABASE_URL ??
+  "postgres://provenfit:provenfit@localhost:7587/provenfit"
+
 function pool() {
   if (!globalForDb.provenfitPool) {
     globalForDb.provenfitPool = new Pool({
-      connectionString:
-        process.env.DATABASE_URL ??
-        "postgres://provenfit:provenfit@localhost:7587/provenfit",
+      connectionString: connectionString(),
       max: 10,
     })
     // An idle connection dies when Postgres restarts. Without a listener that error is uncaught and takes
@@ -333,6 +335,17 @@ export async function transaction<T>(
     client.release(rolledBack ? undefined : (error as Error))
     throw error
   }
+}
+
+/**
+ * A connection of its own, outside the pool, for a session that must outlive one query, such as one holding an
+ * advisory lock. The caller ends it.
+ */
+export async function ownConnection() {
+  await ready()
+  const client = new Client({ connectionString: connectionString() })
+  await client.connect()
+  return client
 }
 
 /** pgvector's text form. */

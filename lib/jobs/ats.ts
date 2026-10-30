@@ -12,6 +12,7 @@ import { readBoardList } from "@/lib/jobs/board-list"
 import { getJson } from "@/lib/jobs/http"
 import { matchesTitle, titleWords, wordPattern } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
+import { scheduleOwned } from "@/lib/schedule"
 import { shared } from "@/lib/tasks/context"
 import { decodeEntities, htmlToText } from "@/lib/text"
 
@@ -318,7 +319,8 @@ export type RefreshSummary = {
 export function refreshBoards({
   budgetMs,
   concurrency = 8,
-}: { budgetMs?: number; concurrency?: number } = {}) {
+  limit,
+}: { budgetMs?: number; concurrency?: number; limit?: number } = {}) {
   globalForAts.provenfitAtsRefresh ??= shared(async () => {
     const started = Date.now()
     await seedBoards()
@@ -326,7 +328,9 @@ export function refreshBoards({
       `select ats, slug, name from ats_boards
        where checked_at is null
           or checked_at < now() - case when job_count > 0 then interval '24 hours' else interval '7 days' end
-       order by checked_at nulls first, random()`
+       order by checked_at nulls first, random()
+       limit $1`,
+      [limit ?? null]
     )
     const summary = { checked: 0, failed: 0, postings: 0, remaining: 0 }
     let begun = 0
@@ -360,10 +364,13 @@ export function refreshBoards({
 
 const HOUR = 60 * 60 * 1000
 
-/** Refreshes the board index shortly after the server starts and every six hours after, logging one line each time. */
-export function scheduleBoardRefresh() {
+/**
+ * Refreshes the board index shortly after this process takes the schedule over and every six hours after, logging
+ * one line each time. `limit` caps the boards one refresh reads.
+ */
+export function scheduleBoardRefresh({ limit }: { limit?: number } = {}) {
   const refresh = () =>
-    refreshBoards().then(
+    refreshBoards({ limit }).then(
       (s) =>
         console.log(
           `Company boards: ${s.checked} read, ${s.failed} failed, ${s.postings} postings, ${Math.round(s.ms / 1000)} s`
@@ -373,8 +380,12 @@ export function scheduleBoardRefresh() {
           `Could not refresh the company boards: ${error instanceof Error ? error.message : String(error)}`
         )
     )
-  setTimeout(refresh, 30 * 1000).unref()
-  setInterval(refresh, 6 * HOUR).unref()
+  return scheduleOwned({
+    name: "board refresh",
+    firstMs: 30 * 1000,
+    everyMs: 6 * HOUR,
+    run: refresh,
+  })
 }
 
 /** Until this many boards have been read, a search reads some itself first, so the first search is not empty. */
