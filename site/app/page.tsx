@@ -1,7 +1,5 @@
-import { getImageProps } from "next/image"
-import { preload } from "react-dom"
+import Link from "next/link"
 
-import { CopyButton } from "./copy-button"
 import { guide } from "./guide"
 import {
   contributing,
@@ -13,6 +11,17 @@ import {
   siteUrl,
   update,
 } from "./site"
+import {
+  code,
+  h2,
+  link,
+  PageLink,
+  Rich,
+  Shot,
+  SiteFooter,
+  SiteHeader,
+  Snippet,
+} from "./ui"
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -46,63 +55,6 @@ const sources = [
     text: "Read through the board's API where there is one. The optional Lightpanda browser reads pages built in JavaScript.",
   },
 ]
-
-const link =
-  "underline decoration-rule underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-current"
-
-const h2 = "display text-[2.25rem] sm:text-5xl"
-
-const code = "rounded bg-wash px-1 py-px font-mono text-[0.875em]"
-
-/** Guide text: **bold** for the app's own labels, `code` for commands and file names. */
-function Rich({ text }: { text: string }) {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) =>
-    part.startsWith("**") ? (
-      <strong key={i} className="font-semibold">
-        {part.slice(2, -2)}
-      </strong>
-    ) : part.startsWith("`") ? (
-      <code key={i} className={code}>
-        {part.slice(1, -1)}
-      </code>
-    ) : (
-      part
-    )
-  )
-}
-
-/** Terminal commands with a copy button. Lines starting with # are notes, not commands, and are not prompted. */
-function Snippet({
-  lines,
-  title = "Terminal",
-}: {
-  lines: string[]
-  title?: string
-}) {
-  return (
-    <div className="bg-code text-code-ink ring-rule overflow-hidden rounded-xl ring-1">
-      <div className="border-code-ink/10 flex items-center justify-between border-b pl-4">
-        <p className="text-code-ink/70 font-mono text-xs">{title}</p>
-        <CopyButton text={lines.join("\n")} />
-      </div>
-      <pre className="overflow-x-auto px-4 py-4 font-mono text-[0.8125rem] leading-relaxed">
-        <code>
-          {lines.map((line) => (
-            <span
-              key={line}
-              className={`block ${line.startsWith("#") ? "text-code-ink/60" : ""}`}
-            >
-              {!line.startsWith("#") && (
-                <span className="text-code-ink/40 select-none">$ </span>
-              )}
-              {line}
-            </span>
-          ))}
-        </code>
-      </pre>
-    </div>
-  )
-}
 
 const needs = [
   {
@@ -227,134 +179,6 @@ const faq: { q: string; a: React.ReactNode }[] = [
   },
 ]
 
-type Size = { width: number; height: number }
-
-/** A screenshot of the real app in the reader's color scheme, with an optional phone-sized one for narrow screens. */
-function Shot({
-  name,
-  alt,
-  size,
-  phone,
-  sizes,
-  eager = false,
-}: {
-  name: string
-  alt: string
-  size: Size
-  phone?: Size
-  sizes: string
-  eager?: boolean
-}) {
-  const load = eager
-    ? // The first image decides the page's paint, so it trades a little detail for size.
-      ({ loading: "eager", fetchPriority: "high", quality: 60 } as const)
-    : ({ loading: "lazy" } as const)
-  const srcSet = (file: string, dims: Size, imgSizes = sizes) =>
-    getImageProps({
-      alt,
-      ...dims,
-      ...load,
-      sizes: imgSizes,
-      src: `/shots/${file}.webp`,
-    }).props
-  const { props: light } = getImageProps({
-    alt,
-    ...size,
-    ...load,
-    sizes,
-    src: `/shots/${name}-light.webp`,
-  })
-  const narrow = "(max-width: 639px)"
-  if (eager) {
-    // One preload per variant the <picture> can pick, each behind the same media query, so the browser fetches only its own.
-    const wide = phone ? "(min-width: 640px) and " : ""
-    const variants = [
-      ...(phone
-        ? (["light", "dark"] as const).map((scheme) => ({
-            file: `${name}-phone-${scheme}`,
-            dims: phone,
-            imgSizes: "calc(100vw - 2rem)",
-            media: `${narrow} and (prefers-color-scheme: ${scheme})`,
-          }))
-        : []),
-      ...(["light", "dark"] as const).map((scheme) => ({
-        file: `${name}-${scheme}`,
-        dims: size,
-        imgSizes: sizes,
-        media: `${wide}(prefers-color-scheme: ${scheme})`,
-      })),
-    ]
-    for (const v of variants) {
-      const props = srcSet(v.file, v.dims, v.imgSizes)
-      preload(props.src, {
-        as: "image",
-        imageSrcSet: props.srcSet,
-        imageSizes: v.imgSizes,
-        media: v.media,
-        fetchPriority: "high",
-      })
-    }
-  }
-  return (
-    <picture>
-      {phone &&
-        (["dark", "light"] as const).map((scheme) => (
-          <source
-            key={scheme}
-            media={
-              scheme === "dark"
-                ? `${narrow} and (prefers-color-scheme: dark)`
-                : narrow
-            }
-            srcSet={
-              srcSet(`${name}-phone-${scheme}`, phone, "calc(100vw - 2rem)")
-                .srcSet
-            }
-            sizes="calc(100vw - 2rem)"
-            width={phone.width}
-            height={phone.height}
-          />
-        ))}
-      <source
-        media="(prefers-color-scheme: dark)"
-        srcSet={srcSet(`${name}-dark`, size).srcSet}
-        sizes={sizes}
-      />
-      <img
-        {...light}
-        alt={alt}
-        className="shot block h-auto w-full rounded-xl"
-      />
-    </picture>
-  )
-}
-
-// The Provenfit mark: a check built from two pieces, the short arm's tenon seated in the long arm.
-function Mark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path
-        d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
-        className="fill-signal-ink"
-      />
-      <path
-        d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
-        fill="currentColor"
-      />
-    </svg>
-  )
-}
-
-const nav = [
-  { href: "#how", label: "How it works" },
-  { href: "#guide", label: "How to use" },
-  { href: "#install", label: "Install" },
-  { href: "#faq", label: "FAQ" },
-]
-
-const navLink =
-  "flex min-h-11 min-w-11 shrink-0 items-center justify-center px-1.5 sm:px-3"
-
 export default function Home() {
   return (
     <>
@@ -364,40 +188,7 @@ export default function Home() {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <a
-        href="#main"
-        className="sr-only z-30 rounded-md bg-signal px-4 py-2 font-medium text-signal-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        Skip to content
-      </a>
-      <header className="bg-paper border-rule sticky top-0 z-20 border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
-          <a
-            href="#top"
-            className="-ml-1 flex min-h-11 shrink-0 items-center gap-2 px-1 text-lg font-semibold"
-          >
-            <Mark className="size-6" />
-            <span className="max-sm:sr-only">Provenfit</span>
-          </a>
-          <nav
-            aria-label="Site"
-            className="-mr-1.5 flex min-w-0 [scrollbar-width:none] items-center overflow-x-auto text-sm sm:-mr-3 sm:text-[0.9375rem]"
-          >
-            {nav.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className={`${navLink} ${link}`}
-              >
-                {item.label}
-              </a>
-            ))}
-            <a href={repoUrl} className={`${navLink} ${link}`}>
-              GitHub
-            </a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader page="home" />
 
       <main id="main" className="mx-auto max-w-6xl px-4 sm:px-6">
         <section
@@ -448,7 +239,7 @@ export default function Home() {
         <section
           id="how"
           aria-labelledby="find-title"
-          className="mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+          className="later mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
         >
           <div>
             <h2 id="find-title" className={h2}>
@@ -485,7 +276,7 @@ export default function Home() {
 
         <section
           aria-labelledby="review-title"
-          className="mt-24 grid grid-cols-1 items-start gap-10 sm:mt-32 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-20"
+          className="later mt-24 grid grid-cols-1 items-start gap-10 sm:mt-32 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-20"
         >
           <div className="lg:sticky lg:top-28">
             <h2 id="review-title" className={h2}>
@@ -516,7 +307,7 @@ export default function Home() {
 
         <section
           aria-labelledby="write-title"
-          className="mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
+          className="later mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
         >
           <div className="lg:order-2">
             <h2 id="write-title" className={h2}>
@@ -550,72 +341,46 @@ export default function Home() {
         <section
           id="guide"
           aria-labelledby="guide-title"
-          className="border-rule mt-24 border-t pt-16 sm:mt-32 sm:pt-20"
+          className="later border-rule mt-24 border-t pt-16 sm:mt-32 sm:pt-20"
         >
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <h2 id="guide-title" className={h2}>
-              how to use it, <span className="mark">step by step.</span>
-            </h2>
-            <CopyButton
-              href="/guide.md"
-              label="Copy as Markdown"
-              className="border-rule hover:bg-wash border font-mono text-xs"
-            />
-          </div>
-          <ol className="mt-10 sm:mt-14">
+          <h2 id="guide-title" className={h2}>
+            how to use it, <span className="mark">step by step.</span>
+          </h2>
+          <ol className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
             {guide.map((step, i) => (
-              <li
-                key={step.title}
-                className="border-rule grid grid-cols-1 gap-6 border-t py-10 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
-              >
-                <div>
-                  <p
-                    aria-hidden="true"
-                    className="font-mono text-sm font-medium text-signal-ink tabular-nums"
+              <li key={step.title}>
+                <p
+                  aria-hidden="true"
+                  className="font-mono text-sm font-medium text-signal-ink tabular-nums"
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mt-1 text-lg leading-snug font-semibold text-balance">
+                  <PageLink
+                    href={`/guide#${step.id}`}
+                    className="hover:underline"
                   >
-                    {String(i + 1).padStart(2, "0")}
-                  </p>
-                  <h3 className="mt-1 text-[1.375rem] leading-snug font-semibold text-balance">
                     {step.title}
-                  </h3>
-                  <div className="mt-3 max-w-[34rem] space-y-3 text-pretty">
-                    {step.body.map((p) => (
-                      <p key={p}>
-                        <Rich text={p} />
-                      </p>
-                    ))}
-                  </div>
-                </div>
-                {step.shot && (
-                  <div
-                    className={
-                      step.shot.portrait ? "w-full max-w-[20rem]" : "min-w-0"
-                    }
-                  >
-                    <Shot
-                      name={step.shot.name}
-                      alt={step.shot.alt}
-                      size={{
-                        width: step.shot.width,
-                        height: step.shot.height,
-                      }}
-                      sizes={
-                        step.shot.portrait
-                          ? "(min-width: 352px) 320px, calc(100vw - 2rem)"
-                          : "(min-width: 1152px) 640px, (min-width: 1024px) 56vw, calc(100vw - 2rem)"
-                      }
-                    />
-                  </div>
-                )}
+                  </PageLink>
+                </h3>
+                <p className="mt-1 text-pretty text-muted">
+                  <Rich text={step.summary} />
+                </p>
               </li>
             ))}
           </ol>
+          <Link
+            href="/guide"
+            className="border-rule hover:bg-wash mt-10 inline-flex h-12 items-center rounded-lg border px-6 font-semibold transition-[background-color,transform] duration-150 active:translate-y-px sm:mt-14"
+          >
+            Read the full guide
+          </Link>
         </section>
 
         <section
           id="needs"
           aria-labelledby="needs-title"
-          className="border-rule mt-24 grid grid-cols-1 gap-10 border-t pt-16 sm:mt-32 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+          className="later border-rule mt-24 grid grid-cols-1 gap-10 border-t pt-16 sm:mt-32 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
         >
           <h2 id="needs-title" className={h2}>
             what you <span className="mark">need.</span>
@@ -638,7 +403,7 @@ export default function Home() {
         <section
           id="install"
           aria-labelledby="install-title"
-          className="mt-24 sm:mt-32"
+          className="later mt-24 sm:mt-32"
         >
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
@@ -690,7 +455,7 @@ export default function Home() {
         <section
           id="faq"
           aria-labelledby="faq-title"
-          className="mt-24 grid grid-cols-1 gap-8 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+          className="later mt-24 grid grid-cols-1 gap-8 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
         >
           <h2 id="faq-title" className={h2}>
             questions.
@@ -726,15 +491,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-rule mx-auto mt-24 flex max-w-6xl flex-col gap-3 border-t px-4 py-8 text-[0.9375rem] text-muted sm:mt-32 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p className="flex items-center gap-2">
-          <Mark className="text-ink size-4" />
-          Free and open source under the MIT license.
-        </p>
-        <a href={repoUrl} className={link}>
-          github.com/s0vers/provenfit
-        </a>
-      </footer>
+      <SiteFooter />
     </>
   )
 }

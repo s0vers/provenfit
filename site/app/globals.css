@@ -127,3 +127,9 @@ details[open] .faq-mark {
     transition: none !important;
   }
 }
+
+/* Sections below the first screen skip layout and paint until they near the viewport. The size is a first guess the browser replaces once it has drawn them. */
+.later {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
