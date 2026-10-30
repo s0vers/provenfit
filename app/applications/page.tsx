@@ -3,6 +3,7 @@ import Link from "next/link"
 import { connection } from "next/server"
 import { ArchiveIcon, DownloadIcon, FileTextIcon } from "lucide-react"
 
+import { AddJob } from "@/components/add-job"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ArchiveApplication } from "@/components/archive-application"
 import { PageHeader } from "@/components/page-header"
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardAction,
+  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
@@ -44,24 +46,35 @@ export default async function ApplicationsPage({
   const archivedCount = all.filter((a) => a.archivedAt).length
   const applications = all.filter((a) => !a.archivedAt === !showArchived)
   const postings = await store.postingChecks(applications.map((a) => a.job.id))
-  const counts = applicationStatuses.map((s) => ({
-    status: s,
-    n: applications.filter((a) => (a.status ?? "draft") === s).length,
-  }))
+  const counts = applicationStatuses
+    .map((s) => ({
+      status: s,
+      n: applications.filter((a) => (a.status ?? "draft") === s).length,
+    }))
+    .filter(({ n }) => n > 0)
+  // With nothing written yet the form is the page; after that the list is, and the form waits behind a button.
+  const formFirst = !showArchived && applications.length === 0
 
   return (
     <>
-      <PageHeader title="Applications" />
-      <PasteJob live={paste?.id ?? null} />
+      <PageHeader title="Applications">
+        {!formFirst && <AddJob live={paste?.id ?? null} />}
+      </PageHeader>
+      {formFirst && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Tailor for a job you found</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PasteJob live={paste?.id ?? null} />
+          </CardContent>
+        </Card>
+      )}
       {applications.length || archivedCount ? (
         <>
           <div className="flex flex-wrap items-center gap-1.5">
             {counts.map(({ status, n }) => (
-              <Badge
-                key={status}
-                variant={n ? "secondary" : "outline"}
-                className="tabular-nums"
-              >
+              <Badge key={status} variant="secondary" className="tabular-nums">
                 {applicationStatusLabels[status]} {n}
               </Badge>
             ))}
@@ -86,10 +99,15 @@ export default async function ApplicationsPage({
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {applications.map((app) => (
-              <Card key={app.id}>
+              <Card key={app.id} className="group relative">
                 <CardHeader>
                   <CardTitle className="line-clamp-2">
-                    {app.job.title}
+                    <Link
+                      href={`/applications/${app.id}`}
+                      className="rounded-sm outline-none group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      {app.job.title}
+                    </Link>
                   </CardTitle>
                   <CardDescription>
                     {app.job.company} · written {formatDate(app.createdAt)}
@@ -100,6 +118,14 @@ export default async function ApplicationsPage({
                   </CardDescription>
                   {(app.score > 0 || app.ats) && (
                     <CardAction className="flex items-center gap-2">
+                      {app.score > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="font-mono tabular-nums"
+                        >
+                          Fit {app.score}
+                        </Badge>
+                      )}
                       {app.ats && (
                         <Badge
                           variant="outline"
@@ -109,23 +135,10 @@ export default async function ApplicationsPage({
                           ATS {app.ats.score}
                         </Badge>
                       )}
-                      {app.score > 0 && (
-                        <span className="font-mono text-2xl leading-none font-semibold tabular-nums">
-                          {app.score}
-                        </span>
-                      )}
                     </CardAction>
                   )}
                 </CardHeader>
-                <CardFooter className="flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    nativeButton={false}
-                    render={<Link href={`/applications/${app.id}`} />}
-                  >
-                    <FileTextIcon data-icon="inline-start" />
-                    Review
-                  </Button>
+                <CardFooter className="relative flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -168,7 +181,7 @@ export default async function ApplicationsPage({
           </div>
         </>
       ) : (
-        <Empty className="min-h-[50svh] border">
+        <Empty className="flex-none p-4">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <FileTextIcon />

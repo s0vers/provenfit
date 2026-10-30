@@ -8,7 +8,6 @@ import { FileDrop, postingFiles } from "@/components/profile/file-drop"
 import { TaskProgress } from "@/components/task-progress"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -18,7 +17,10 @@ import { useTask } from "@/hooks/use-task"
 
 type Mode = "link" | "text" | "file"
 
-/** `live` is a paste task already running, so coming back to the page follows it to its application. */
+/**
+ * The paste form, unframed so the page can show it in a card or a sheet. `live` is a paste task already running,
+ * so coming back to the page follows it to its application.
+ */
 export function PasteJob({ live }: { live: string | null }) {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>("link")
@@ -74,90 +76,83 @@ export function PasteJob({ live }: { live: string | null }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Tailor for a job you found</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Tabs
-            value={mode}
-            onValueChange={(value) => setMode(value as Mode)}
-            className="gap-4"
-          >
-            <TabsList>
-              <TabsTrigger value="link" disabled={running}>
-                Link
-              </TabsTrigger>
-              <TabsTrigger value="text" disabled={running}>
-                Text
-              </TabsTrigger>
-              <TabsTrigger value="file" disabled={running}>
-                File
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="link">
-              <Field>
-                <FieldLabel htmlFor="paste-url">Posting link</FieldLabel>
-                <Input
-                  id="paste-url"
-                  type="url"
-                  placeholder="https://"
-                  value={url}
-                  disabled={running}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              </Field>
-            </TabsContent>
-            <TabsContent value="text">
-              <Field>
-                <FieldLabel htmlFor="paste-text">Posting text</FieldLabel>
-                <Textarea
-                  id="paste-text"
-                  rows={8}
-                  placeholder="Paste the whole posting: title, company, requirements, and location."
-                  value={text}
-                  disabled={running}
-                  onChange={(e) => setText(e.target.value)}
-                />
-              </Field>
-            </TabsContent>
-            <TabsContent value="file">
-              <FileDrop
-                id="paste-file"
-                kind={postingFiles}
-                file={file}
-                onFile={setFile}
-                disabled={running}
-              />
-            </TabsContent>
-          </Tabs>
-          {error && (
-            <Alert variant="destructive">
-              <AlertTitle>No letter this time</AlertTitle>
-              <AlertDescription className="whitespace-pre-line">
-                {error}
-              </AlertDescription>
-            </Alert>
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Tabs
+        value={mode}
+        onValueChange={(value) => setMode(value as Mode)}
+        className="gap-4"
+      >
+        <TabsList>
+          <TabsTrigger value="link" disabled={running}>
+            Link
+          </TabsTrigger>
+          <TabsTrigger value="text" disabled={running}>
+            Text
+          </TabsTrigger>
+          <TabsTrigger value="file" disabled={running}>
+            File
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="link">
+          <Field>
+            <FieldLabel htmlFor="paste-url">Posting link</FieldLabel>
+            <Input
+              id="paste-url"
+              type="url"
+              placeholder="https://"
+              value={url}
+              disabled={running}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+        </TabsContent>
+        <TabsContent value="text">
+          <Field>
+            <FieldLabel htmlFor="paste-text">Posting text</FieldLabel>
+            <Textarea
+              id="paste-text"
+              rows={8}
+              placeholder="Paste the whole posting: title, company, requirements, and location."
+              value={text}
+              disabled={running}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Field>
+        </TabsContent>
+        <TabsContent value="file">
+          <FileDrop
+            id="paste-file"
+            kind={postingFiles}
+            file={file}
+            onFile={setFile}
+            disabled={running}
+          />
+        </TabsContent>
+      </Tabs>
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>No letter this time</AlertTitle>
+          <AlertDescription className="whitespace-pre-line">
+            {error}
+          </AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          variant={ready ? "signal" : "outline"}
+          size="lg"
+          disabled={!ready || running}
+        >
+          {running ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <PenLineIcon data-icon="inline-start" />
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="submit"
-              variant={ready ? "signal" : "outline"}
-              size="lg"
-              disabled={!ready || running}
-            >
-              {running ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <PenLineIcon data-icon="inline-start" />
-              )}
-              Write letter and resume
-            </Button>
-          </div>
-          {taskId && <TaskProgress task={task} />}
-        </form>
-      </CardContent>
-    </Card>
+          Write letter and resume
+        </Button>
+      </div>
+      {taskId && <TaskProgress task={task} />}
+    </form>
   )
 }
