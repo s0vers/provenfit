@@ -25,7 +25,7 @@ process.env.ANTHROPIC_API_KEY = "stub"
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`
 
 const { query } = await import("@/lib/db")
-const { searchWebForJobs } = await import("@/lib/jobs/web-search")
+const { searchWebForJobs, titlesToSearch } = await import("@/lib/jobs/web-search")
 
 after(() => server.close())
 
@@ -80,6 +80,21 @@ async function stored(runId) {
 }
 
 const GREENHOUSE = "https://boards.greenhouse.io/acme/jobs/1"
+
+test("a search asks for the plan's first three distinct titles, not all of them", async () => {
+  const titles = ["Frontend Engineer", "Engineer Frontend", "React Developer", "UI Engineer", "Web Developer", "Design Engineer"]
+  assert.deepEqual(titlesToSearch(titles), ["Frontend Engineer", "React Developer", "UI Engineer"])
+
+  requests = []
+  answers = [message([...searched("s1", [GREENHOUSE]), answer([GREENHOUSE])])]
+  await search(titles)
+  const ask = requests[0].messages.at(-1).content.map((p) => p.text).join("")
+  assert.match(ask, /"React Developer"/)
+  assert.doesNotMatch(ask, /Web Developer|Design Engineer/, "titles past the third are left out")
+  const system = requests[0].system.map((p) => p.text).join("")
+  assert.match(system, /You have 5 searches and 6 page reads/, "the model is told its budget")
+  assert.match(system, /return every posting you found so far/)
+})
 
 test("a paused turn is sent back, and the resumed turn's postings are kept", async () => {
   requests = []
