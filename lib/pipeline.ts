@@ -390,13 +390,11 @@ export async function* runSearch(
       }
     }
 
-    // Marked only now, once the rerank has set which postings sit at the top of the list.
-    await store.markShown(run, shownJobs(run))
     yield* reviewShortlist(kb, run, byId, caps.review)
 
     run.status = "done"
     await store.saveRun(run)
-    await store.markShown(run, shownJobs(run))
+    await store.markShown(run, seenJobs(run))
     yield { type: "done", runId: run.id }
   } catch (error) {
     // A cancelled task gives its run its own ending.
@@ -516,12 +514,12 @@ async function* tailorPastedJob(input: PastedJob): AsyncGenerator<PasteEvent> {
 
 type Candidates = Map<string, { job: JobPosting; vector: number[] }>
 
-/** The top of the list, and every posting reviewed or written for, which later searches hide as seen. */
-const shownJobs = (run: Run) =>
-  run.jobs.filter(
-    (job, i) =>
-      i < FUNNEL.shown || run.judged[job.id] || run.applications[job.id]
-  )
+/**
+ * The postings a run reviewed or wrote for, which later searches hide as seen. Every eligible posting is listed,
+ * so a place in the list says nothing about whether you read it; one you open counts as seen then.
+ */
+export const seenJobs = (run: Run) =>
+  run.jobs.filter((job) => run.judged[job.id] || run.applications[job.id])
 
 /** Postings extracted in one call, so a call stays as small as the review counts it was timed at. */
 const REQUIREMENTS_PER_CALL = 10

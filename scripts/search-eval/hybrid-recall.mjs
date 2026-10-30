@@ -8,9 +8,10 @@ import { readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
 
 const {
-  values: { db: CONTAINER, port },
+  values: { db: CONTAINER, port, "back-to-back": backToBack },
 } = parseArgs({
   options: {
+    "back-to-back": { type: "boolean", default: false },
     db: { type: "string", default: "provenfit-db-1" },
     port: { type: "string", default: "7587" },
   },
@@ -42,7 +43,7 @@ const { jobSources } = await import("../../lib/jobs/sources.ts")
 const { basePlan, searchTitles, storedPlan } = await import("../../lib/jobs/search-plan.ts")
 const { homeFrom } = await import("../../lib/eligibility.ts")
 const { currentKnowledgeBase } = await import("../../lib/knowledge.ts")
-const { embedPostings, prepareJobs } = await import("../../lib/pipeline.ts")
+const { embedPostings, prepareJobs, seenJobs } = await import("../../lib/pipeline.ts")
 const { rankJobs } = await import("../../lib/rag/retrieve.ts")
 const { FUNNEL, funnelCaps } = await import("../../lib/funnel.ts")
 const { store } = await import("../../lib/store.ts")
@@ -64,35 +65,51 @@ const fetched = (
 ).flat()
 const { jobs, nonJobs } = prepareJobs(fetched, criteria, titles, home)
 const { postings } = await embedPostings(jobs)
-const decided = await store.decidedBefore(postings)
-const candidates = postings.filter((_, i) => !decided.has(i))
-const ranked = rankJobs(
-  kb,
-  candidates.map((c) => c.job),
-  candidates.map((c) => c.vector),
-  await store.verdictFeedback()
-)
-const byId = new Map(candidates.map((c) => [c.job.id, c.job]))
-const order = ranked.map((r) => byId.get(r.jobId))
-const window = funnelCaps(candidates.length).rerank
-console.log(
-  JSON.stringify({
-    gold: gold.length,
-    plan: stored ? "stored" : "base",
-    titles: titles.length,
-    replay,
-    fetched: fetched.length,
-    nonJobs,
-    prepared: jobs.length,
-    ranked: candidates.length,
-    window,
-    goldFetched: found(fetched),
-    goldPrepared: found(jobs),
-    goldPrepared100: found(jobs.slice(0, 100)),
-    goldInWindow: found(order.slice(0, window)),
-    goldIn120: found(order.slice(0, FUNNEL.rerank.max)),
-    goldTop25: found(order.slice(0, 25)),
-  })
-)
+
+/** One pass of the ranking stage as runSearch runs it, hiding what memory holds when `memory` is on. */
+async function rank(memory) {
+  const decided = await store.decidedBefore(postings)
+  const seen = memory ? (await store.seenBefore(postings)).difference(decided) : new Set()
+  const candidates = postings.filter((_, i) => !decided.has(i) && !seen.has(i))
+  const ranked = rankJobs(
+    kb,
+    candidates.map((c) => c.job),
+    candidates.map((c) => c.vector),
+    await store.verdictFeedback()
+  )
+  const byId = new Map(candidates.map((c) => [c.job.id, c.job]))
+  return { order: ranked.map((r) => byId.get(r.jobId)), hidden: seen.size, caps: funnelCaps(candidates.length) }
+}
+
+const first = await rank(false)
+const recall = ({ order, caps }, among = gold) => {
+  const count = (jobs) => among.filter((g) => jobs.some((j) => isGold(g, j))).length
+  return { inWindow: count(order.slice(0, caps.rerank)), in120: count(order.slice(0, FUNNEL.rerank.max)), top25: count(order.slice(0, 25)) }
+}
+const result = {
+  gold: gold.length,
+  plan: stored ? "stored" : "base",
+  titles: titles.length,
+  replay,
+  fetched: fetched.length,
+  nonJobs,
+  prepared: jobs.length,
+  window: first.caps.rerank,
+  goldFetched: found(fetched),
+  goldPrepared: found(jobs),
+  goldPrepared100: found(jobs.slice(0, 100)),
+  ...recall(first),
+}
+if (backToBack) {
+  // Memory starts empty; the first search's review stands in for the rerank, which needs a model, as its top.
+  await store.forgetJobs()
+  const reviewed = first.order.slice(0, first.caps.review)
+  const run = { id: "hybrid-recall-1", jobs: first.order, judged: Object.fromEntries(reviewed.map((j) => [j.id, {}])), applications: {} }
+  await store.markShown(run, seenJobs(run))
+  const unreviewed = gold.filter((g) => jobs.some((j) => isGold(g, j)) && !reviewed.some((j) => isGold(g, j)))
+  const second = await rank(true)
+  result.backToBack = { hidden: second.hidden, unreviewedGold: unreviewed.length, second: recall(second, unreviewed) }
+}
+console.log(JSON.stringify(result))
 await globalThis.provenfitPool?.end()
 process.exit(0)

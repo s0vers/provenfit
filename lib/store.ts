@@ -421,7 +421,7 @@ export const store = {
       )
     )[0]?.url ?? null,
 
-  /** Marks a run's shown postings as seen. Running it twice for one run counts the run once. */
+  /** Marks the postings a run reviewed or wrote for as seen. Running it twice for one run counts the run once. */
   async markShown(run: Run, jobs: JobPosting[] = run.jobs) {
     for (const job of jobs) {
       await query(
@@ -441,6 +441,14 @@ export const store = {
       )
     }
   },
+
+  /** Marks a posting you opened as seen. */
+  markSeen: (jobId: string) =>
+    query(
+      `update jobs set shown = true, first_seen_at = coalesce(first_seen_at, now()), last_seen_at = now()
+       where id = $1`,
+      [jobId]
+    ),
 
   setApplication: (jobId: string, applicationId: string) =>
     query("update jobs set application_id = $2 where id = $1", [
