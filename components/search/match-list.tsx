@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 
 import { FitGauge } from "@/components/fit-gauge"
+import { SourceCredit } from "@/components/source-credit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -57,6 +58,7 @@ import {
   jobVerdicts,
   jobVerdictStates,
   nextVerdict,
+  sourceInfo,
   type JobPosting,
   type JobVerdict,
 } from "@/lib/domain"
@@ -230,8 +232,11 @@ function MatchRow({
   // A running search may still review it, and saves over a review started meanwhile.
   const reviewable =
     state.status !== "running" && !(verdict && SET_ASIDE.includes(verdict))
-  const badges = (verdict || state.applications[job.id]) && (
+  const badges = (verdict ||
+    state.applications[job.id] ||
+    sourceInfo[job.source].creditEach) && (
     <>
+      <SourceCredit job={job} />
       {verdict && <Badge variant="outline">{jobVerdictStates[verdict]}</Badge>}
       {state.applications[job.id] && (
         <Badge variant="secondary">

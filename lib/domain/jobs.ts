@@ -9,6 +9,7 @@ export const sourceIds = [
   "remoteok",
   "arbeitnow",
   "bdjobs",
+  "adzuna",
 ] as const
 export type SourceId = (typeof sourceIds)[number]
 
@@ -17,11 +18,12 @@ type PostingOrigin = SourceId | "pasted"
 
 /**
  * Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. An
- * `optIn` board is searched only when the candidate ticks it.
+ * `optIn` board is searched only when the candidate ticks it. A `creditEach` board asks for its link on every
+ * posting wherever one is shown, not only on the open posting.
  */
 export const sourceInfo: Record<
   PostingOrigin,
-  { label: string; homepage: string; optIn?: true }
+  { label: string; homepage: string; optIn?: true; creditEach?: true }
 > = {
   remotive: { label: "Remotive", homepage: "https://remotive.com" },
   himalayas: { label: "Himalayas", homepage: "https://himalayas.app" },
@@ -34,9 +36,29 @@ export const sourceInfo: Record<
     // Its site's robots.txt turns crawlers away and its search API is unofficial.
     optIn: true,
   },
+  adzuna: {
+    label: "Adzuna",
+    homepage: "https://www.adzuna.com",
+    // It searches with the key each candidate registers, on a free tier meant for trying the API.
+    optIn: true,
+    creditEach: true,
+  },
   web: { label: "Web search", homepage: "" },
   companies: { label: "Company job boards", homepage: "" },
   pasted: { label: "Added by you", homepage: "" },
+}
+
+/** The link that credits a posting's source. Adzuna asks for the site of the ad's own country, which its link names. */
+export function sourceLink({
+  source,
+  url,
+}: Pick<JobPosting, "source" | "url">) {
+  const { homepage } = sourceInfo[source]
+  if (source !== "adzuna" || !URL.canParse(url)) return homepage
+  const { host } = new URL(url)
+  return /^(?:www\.)?adzuna\.[a-z.]+$/i.test(host)
+    ? `https://${host}`
+    : homepage
 }
 
 /** The sources a new search ticks: every one but the opt-in boards, and web search only when the provider has it. */

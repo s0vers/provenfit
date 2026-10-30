@@ -287,16 +287,22 @@ export const BOARDS: Board[] = [
       })
     },
   },
-  ...regionalBoards.map((board): Board => ({
-    name: board.name,
-    pattern: board.link,
-    read: async ([, id], get) => {
-      const posting = await board.read(id, get)
-      if (!posting)
-        throw new BoardMiss(`${board.name} no longer lists this job`)
-      return fields(posting)
-    },
-  })),
+  ...regionalBoards.flatMap(({ name, link, read }): Board[] =>
+    read
+      ? [
+          {
+            name,
+            pattern: link,
+            read: async ([, id], get) => {
+              const posting = await read(id, get)
+              if (!posting)
+                throw new BoardMiss(`${name} no longer lists this job`)
+              return fields(posting)
+            },
+          },
+        ]
+      : []
+  ),
 ]
 
 export function boardFor(url: string) {

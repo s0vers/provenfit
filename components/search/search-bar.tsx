@@ -79,6 +79,7 @@ export function SearchBar({
   daily,
   onDailyChange,
   webSearch,
+  adzuna,
   planTitles,
 }: {
   defaults: SearchCriteria
@@ -93,14 +94,17 @@ export function SearchBar({
   onDailyChange: (enabled: boolean, criteria: SearchCriteria) => void
   /** Whether the configured model provider can search the web. */
   webSearch: boolean
+  /** Whether an Adzuna key is set. */
+  adzuna: boolean
   /** What an empty search looks for. */
   planTitles: string[]
 }) {
-  const [criteria, setCriteria] = useState(() =>
-    webSearch
-      ? defaults
-      : { ...defaults, sources: defaults.sources.filter((s) => s !== "web") }
-  )
+  const unavailable = (id: SourceId) =>
+    (id === "web" && !webSearch) || (id === "adzuna" && !adzuna)
+  const [criteria, setCriteria] = useState(() => ({
+    ...defaults,
+    sources: defaults.sources.filter((s) => !unavailable(s)),
+  }))
   const set = <K extends keyof SearchCriteria>(
     key: K,
     value: SearchCriteria[K]
@@ -199,6 +203,8 @@ export function SearchBar({
                 onDailyChange={(v) => onDailyChange(v, cleaned)}
                 canRepeat={valid}
                 webSearch={webSearch}
+                adzuna={adzuna}
+                unavailable={unavailable}
               />
             </PopoverContent>
           </Popover>
@@ -273,6 +279,8 @@ function SettingsPanel({
   onDailyChange,
   canRepeat,
   webSearch,
+  adzuna,
+  unavailable,
 }: {
   criteria: SearchCriteria
   set: <K extends keyof SearchCriteria>(
@@ -285,6 +293,8 @@ function SettingsPanel({
   onDailyChange: (enabled: boolean) => void
   canRepeat: boolean
   webSearch: boolean
+  adzuna: boolean
+  unavailable: (id: SourceId) => boolean
 }) {
   return (
     <FieldGroup className="gap-5">
@@ -374,11 +384,7 @@ function SettingsPanel({
           className="flex-wrap"
         >
           {sourceIds.map((id) => (
-            <ToggleGroupItem
-              key={id}
-              value={id}
-              disabled={id === "web" && !webSearch}
-            >
+            <ToggleGroupItem key={id} value={id} disabled={unavailable(id)}>
               {criteria.sources.includes(id) && (
                 <CheckIcon data-icon="inline-start" />
               )}
@@ -389,6 +395,19 @@ function SettingsPanel({
         {!webSearch && (
           <FieldDescription>
             Web search needs an Anthropic, OpenAI, or Google key.
+          </FieldDescription>
+        )}
+        {!adzuna && (
+          <FieldDescription>
+            Adzuna needs your own free key from{" "}
+            <a
+              href="https://developer.adzuna.com/signup"
+              target="_blank"
+              rel="noreferrer"
+            >
+              developer.adzuna.com
+            </a>
+            .
           </FieldDescription>
         )}
       </FieldSet>

@@ -14,6 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { aiSetup } from "@/lib/ai"
+import { adzunaKey } from "@/lib/jobs/adzuna"
 import { dailySearchView } from "@/lib/daily-search"
 import type { SearchCriteria } from "@/lib/domain"
 import { planFor, planPreview } from "@/lib/jobs/search-plan"
@@ -80,6 +81,7 @@ export default async function SearchPage({
           planTitles={plan?.titles ?? []}
           remembered={remembered}
           webSearch={ai.ok && ai.webSearch}
+          adzuna={adzunaKey() !== null}
           daily={dailySearchView(daily, lastScheduled)}
           recentRuns={runs.slice(0, 6).map((r) => ({
             id: r.id,

@@ -1,7 +1,7 @@
 import "server-only"
 
 import type { JobPosting } from "@/lib/domain"
-import { getJson } from "@/lib/jobs/http"
+import { cachedJson } from "@/lib/jobs/http"
 import type { Liveness } from "@/lib/jobs/liveness"
 import { isoDate, type PostingFields } from "@/lib/jobs/posting-fields"
 import { hiresIn, inCountry, type RegionalBoard } from "@/lib/jobs/regional"
@@ -42,24 +42,6 @@ const PAGE_TTL = 30 * MINUTE
 /** A posting's text rarely changes once posted; the check that it is still open reads it again after ten minutes. */
 const DETAILS_TTL = 12 * 60 * MINUTE
 const RECHECK_TTL = 10 * MINUTE
-const MAX_CACHED = 2000
-
-const responses = new Map<string, { at: number; body: Promise<unknown> }>()
-
-/** getJson, reusing an answer younger than `maxAge`. A failed request is forgotten, so the next search asks again. */
-function cachedJson<T>(url: string, maxAge: number): Promise<T> {
-  const hit = responses.get(url)
-  if (hit && Date.now() - hit.at < maxAge) return hit.body as Promise<T>
-  const body = getJson<T>(url)
-  responses.delete(url)
-  responses.set(url, { at: Date.now(), body })
-  body.catch(() => {
-    if (responses.get(url)?.body === body) responses.delete(url)
-  })
-  if (responses.size > MAX_CACHED)
-    responses.delete(responses.keys().next().value!)
-  return body
-}
 
 type Listing = {
   Jobid: string

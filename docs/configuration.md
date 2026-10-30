@@ -13,6 +13,7 @@ You only need one setting: a key for one AI provider, or the address of a local 
 | `AI_BASE_URL`, `AI_API_KEY`                                              | For a local model or another OpenAI-compatible service | The address of the model server and its key, for OpenRouter, Ollama, LM Studio, or vLLM. The key is optional, since most local servers need none. Setting `AI_BASE_URL` alone is enough to pick this provider.                                                                                                                                                                                                                                                                 |
 | `AI_MODEL_SMART`, `AI_MODEL_MID`, `AI_MODEL_FAST`                        | For `openai-compatible`                                | The model for each tier. Reviews and chat use smart. Reading documents into facts, checking ATS keywords against your profile, and writing, revising, fact-checking, improving, and editing applications use mid. Everything else uses fast. On an OpenAI-compatible server, a tier you leave empty uses the first one set of smart, mid, and fast, so with only smart and fast set, the mid steps run on your smart model. On the other providers they override the defaults. |
 | `LIGHTPANDA_WS`                                                          | No                                                     | The address of the optional Lightpanda browser, which renders career pages that build their posting in JavaScript. Leave it empty to skip rendering. See [Rendering JavaScript pages](#rendering-javascript-pages).                                                                                                                                                                                                                                                            |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`                                        | No                                                     | Your own free Adzuna key, which turns on the Adzuna source. See [Adzuna](#adzuna).                                                                                                                                                                                                                                                                                                                                                                                             |
 | `TZ`                                                                     | No                                                     | Your time zone, as a name from the [tz database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Europe/Berlin` or `America/New_York`. The daily search's times show in it; dates elsewhere in the app are shown in UTC. Defaults to UTC.                                                                                                                                                                                                              |
 | `NOTIFY_URL`                                                             | No                                                     | An ntfy topic address. Provenfit posts there when the daily search finds matches or fails. See [Notifications](#notifications).                                                                                                                                                                                                                                                                                                                                                |
 | `PROVENFIT_URL`                                                          | No                                                     | The address you open Provenfit at, used for the link in an ntfy notification. Defaults to http://localhost on the port in `PROVENFIT_PORT`, 7586 unless you changed it. Set it if you reach Provenfit by another name.                                                                                                                                                                                                                                                                                   |
@@ -63,12 +64,30 @@ A local model costs nothing beyond your own computer's power. The run trace on *
 
 ## Job boards
 
-Every source is free and needs no key. Tick the ones you want under **Job boards** in search settings:
+Every source is free, and only Adzuna needs a key. Tick the ones you want under **Job boards** in search settings:
 
 - **Company job boards.** About 12,000 Greenhouse, Lever and Ashby boards. The worker reads them every 6 hours.
 - **Remotive, Himalayas, Jobicy, Remote OK and Arbeitnow.** Public boards, mostly remote jobs.
 - **Regional boards.** Boards that list jobs in one country, off until you tick them. BDJobs, a Bangladeshi board, is one: its site's robots.txt turns crawlers away, and Provenfit reads it through the unofficial search API its own site uses.
+- **Adzuna.** Local, on-site and hybrid jobs in 19 countries, through Adzuna's official API, with your own free key. See [Adzuna](#adzuna).
 - **Web search.** Only with Anthropic, OpenAI or Google.
+
+### Adzuna
+
+[Adzuna](https://www.adzuna.com) is a job search engine whose official API covers 19 countries: Australia, Austria, Belgium, Brazil, Canada, France, Germany, India, Italy, Mexico, the Netherlands, New Zealand, Poland, Singapore, South Africa, Spain, Switzerland, the United Kingdom and the United States. The list is the one in [Adzuna's API reference](https://developer.adzuna.com/activedocs).
+
+1. Register at [developer.adzuna.com](https://developer.adzuna.com/signup). The key is free and comes at once, with no card. Each person registers their own. Provenfit ships no shared key, and Adzuna's terms count several accounts for one person as misuse.
+2. Read [Adzuna's terms](https://developer.adzuna.com/docs/terms_of_service). Personal job search is a permitted use, and the free tier is meant for trying the API. Your account page shows your key's limits.
+3. Put the app ID and key in `.env`:
+
+   ```bash
+   ADZUNA_APP_ID=your-app-id
+   ADZUNA_APP_KEY=your-app-key
+   ```
+
+4. Run `docker compose up -d`, then tick **Adzuna** under **Job boards** in search settings. Until a key is set, Adzuna shows there greyed out.
+
+Adzuna searches only the country you live in, as your profile names it, so it makes no request for anyone outside those 19 countries. Each Adzuna posting shows an **Adzuna** label linked to the Adzuna site for that country, as its terms ask, and its link goes through Adzuna to the employer.
 
 ## Using a local model
 

@@ -14,6 +14,7 @@ import { ApplicationView } from "@/components/application-view"
 import { PageHeader } from "@/components/page-header"
 import { PostingRecheck } from "@/components/posting-recheck"
 import { ResumePreview } from "@/components/resume-preview"
+import { SourceCredit } from "@/components/source-credit"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -60,6 +61,7 @@ export default async function ApplicationPage({
         title={application.job.title}
         meta={[job.company, job.location].filter(Boolean).join(" · ")}
       >
+        <SourceCredit job={job} />
         {job.url && (
           <Button
             variant="outline"

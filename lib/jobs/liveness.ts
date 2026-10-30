@@ -101,7 +101,7 @@ export async function checkPosting(url: string): Promise<Liveness> {
   if (!URL.canParse(url)) return { status: "unknown", reason: "not a link" }
   for (const board of regionalBoards) {
     const id = url.match(board.link)?.[1]
-    if (id) return board.check(id)
+    if (id) return board.check(id, url)
   }
   let current = new URL(url)
   try {
