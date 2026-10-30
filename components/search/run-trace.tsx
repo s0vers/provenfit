@@ -48,6 +48,7 @@ const purposeLabels: Record<Purpose, string> = {
   "check-claims": "Claim check",
   revise: "Revise",
   "edit-resume": "Resume edit",
+  "improve-ats": "Improve",
 }
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))

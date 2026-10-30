@@ -111,6 +111,7 @@ const steps: Record<Purpose, string> = {
   write: "Writing the letter and resume",
   revise: "Revising the application",
   "edit-resume": "Editing the resume",
+  "improve-ats": "Improving the ATS match",
   "check-claims": "Checking the claims",
   "web-search-jobs": "Searching the web",
   "search-plan": "Planning the titles to search for",
