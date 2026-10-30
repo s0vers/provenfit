@@ -1,14 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { atsApis } from "@/lib/jobs/ats"
+import { atsApis, toDescribe } from "@/lib/jobs/ats"
 
 // Trimmed from real responses on 2026-10-27.
 test("Greenhouse listings take the title, location, link, first publish date, and workplace type", () => {
   const listings = atsApis.greenhouse.parse({
     jobs: [
       {
-        absolute_url: "https://job-boards.greenhouse.io/10beauty/jobs/5259160007",
+        absolute_url:
+          "https://job-boards.greenhouse.io/10beauty/jobs/5259160007",
         location: { name: "Burlington, Massachusetts, United States" },
         metadata: null,
         id: 5259160007,
@@ -21,8 +22,18 @@ test("Greenhouse listings take the title, location, link, first publish date, an
         absolute_url: "https://careers.airbnb.com/positions/7300001",
         location: { name: "United States" },
         metadata: [
-          { id: 9245691, name: "Is this job part of ACC?", value: false, value_type: "yes_no" },
-          { id: 10216612, name: "Workplace Type", value: "Remote", value_type: "single_select" },
+          {
+            id: 9245691,
+            name: "Is this job part of ACC?",
+            value: false,
+            value_type: "yes_no",
+          },
+          {
+            id: 10216612,
+            name: "Workplace Type",
+            value: "Remote",
+            value_type: "single_select",
+          },
         ],
         id: 7300001,
         updated_at: "2026-10-20T09:00:00-07:00",
@@ -56,10 +67,15 @@ test("Lever listings read every location, the workplace type, and a millisecond 
     {
       id: "e155aa0e-6327-49d4-b601-854174cad3ba",
       text: "Senior DevOps Engineer",
-      categories: { commitment: "Full Time Exempt", location: "US, Remote", allLocations: ["US, Remote"] },
+      categories: {
+        commitment: "Full Time Exempt",
+        location: "US, Remote",
+        allLocations: ["US, Remote"],
+      },
       createdAt: 1792170792681,
       workplaceType: "remote",
-      hostedUrl: "https://jobs.lever.co/15five/e155aa0e-6327-49d4-b601-854174cad3ba",
+      hostedUrl:
+        "https://jobs.lever.co/15five/e155aa0e-6327-49d4-b601-854174cad3ba",
     },
     {
       id: "a1",
@@ -104,7 +120,8 @@ test("Ashby listings skip unlisted jobs and join secondary locations", () => {
         isListed: true,
         isRemote: true,
         workplaceType: "Remote",
-        jobUrl: "https://jobs.ashbyhq.com/0x/c6510c38-a082-4d6b-8872-4645071543f3",
+        jobUrl:
+          "https://jobs.ashbyhq.com/0x/c6510c38-a082-4d6b-8872-4645071543f3",
         descriptionPlain: "COMPANY\nAt 0x, our mission is...",
       },
       {
@@ -118,7 +135,12 @@ test("Ashby listings skip unlisted jobs and join secondary locations", () => {
         workplaceType: "OnSite",
         jobUrl: "https://jobs.ashbyhq.com/acme/b2",
       },
-      { id: "hidden", title: "Internal", isListed: false, jobUrl: "https://jobs.ashbyhq.com/acme/hidden" },
+      {
+        id: "hidden",
+        title: "Internal",
+        isListed: false,
+        jobUrl: "https://jobs.ashbyhq.com/acme/hidden",
+      },
     ],
   })
   assert.deepEqual(listings, [
@@ -139,4 +161,58 @@ test("Ashby listings skip unlisted jobs and join secondary locations", () => {
       postedAt: "2026-10-01T00:00:00.000Z",
     },
   ])
+})
+
+const row = (id, location, postedAt, remote = true) => ({
+  id,
+  location,
+  remote,
+  posted_at: postedAt,
+})
+const dhaka = {
+  country: "bangladesh",
+  places: ["bangladesh", "dhaka"],
+  regions: ["asia", "apac"],
+}
+
+test("Company postings open to the candidate are described before newer ones of unknown reach", () => {
+  const rows = [
+    row("new-unclear", "Remote", "2026-10-29T00:00:00Z"),
+    row("old-asia", "Remote (Asia)", "2026-06-01T00:00:00Z"),
+    row("mid-world", "Remote - Worldwide", "2026-09-01T00:00:00Z"),
+    row("us-only", "Remote, United States", "2026-10-30T00:00:00Z"),
+    row("onsite", "Berlin", "2026-10-30T00:00:00Z", false),
+  ]
+  const kept = toDescribe(rows, { location: "", onlyEligible: true }, dhaka)
+  assert.deepEqual(
+    kept.map((r) => r.id),
+    ["mid-world", "old-asia", "new-unclear"]
+  )
+})
+
+test("Without a home, company postings are described newest first", () => {
+  const rows = [
+    row("old", "Remote (Asia)", "2026-06-01T00:00:00Z"),
+    row("new", "Remote", "2026-10-29T00:00:00Z"),
+  ]
+  assert.deepEqual(
+    toDescribe(rows, { location: "", onlyEligible: true }, null).map(
+      (r) => r.id
+    ),
+    ["new", "old"]
+  )
+})
+
+test("At most 150 company postings are described", () => {
+  const rows = Array.from({ length: 200 }, (_, i) =>
+    row(
+      String(i),
+      "Remote",
+      `2026-10-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`
+    )
+  )
+  assert.equal(
+    toDescribe(rows, { location: "", onlyEligible: false }, null).length,
+    150
+  )
 })

@@ -3,9 +3,14 @@ import "server-only"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 
-import type { JobPosting } from "@/lib/domain"
+import type { JobPosting, SearchCriteria } from "@/lib/domain"
 import { query, transaction } from "@/lib/db"
-import { eligibility, locationTerms, matchesLocation } from "@/lib/eligibility"
+import {
+  eligibility,
+  type Home,
+  locationTerms,
+  matchesLocation,
+} from "@/lib/eligibility"
 import { getJson } from "@/lib/jobs/http"
 import { matchesTitle, titleWords, wordPattern } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
@@ -437,7 +442,38 @@ async function postingsTitled(titles: string[], remoteOnly: boolean) {
   return rows.filter((r) => matchesTitle(r.title, titles))
 }
 
-/** Fetches and stores the descriptions the index lacks. A posting whose description cannot be read is left out. */
+/**
+ * The postings worth a description request, at most MAX_DESCRIBED: in the typed location, not ruled out where the
+ * candidate lives, and those certainly open to them first, then newest first. Where a posting hires is known
+ * without its description, so this costs nothing. Most boards say only "Remote", so newest first alone spent the
+ * cap on postings of unknown reach and cut the ones open to the candidate.
+ */
+export function toDescribe<
+  T extends Pick<PostingRow, "location" | "remote" | "posted_at">,
+>(
+  rows: T[],
+  criteria: Pick<SearchCriteria, "location" | "onlyEligible">,
+  home: Home | null
+) {
+  const terms = locationTerms(criteria.location)
+  const open = (r: T) => (home ? eligibility(r, home).verdict : "unclear")
+  return rows
+    .filter((r) => matchesLocation(r, terms))
+    .map((r) => ({ row: r, verdict: open(r) }))
+    .filter((r) => !(criteria.onlyEligible && r.verdict === "ineligible"))
+    .sort(
+      (a, b) =>
+        Number(b.verdict === "eligible") - Number(a.verdict === "eligible") ||
+        b.row.posted_at.localeCompare(a.row.posted_at)
+    )
+    .slice(0, MAX_DESCRIBED)
+    .map((r) => r.row)
+}
+
+/**
+ * Fetches and stores the descriptions the index lacks, asking twice. A posting whose description cannot be read is
+ * left out.
+ */
 async function describe(rows: PostingRow[]) {
   const texts = new Map(
     (
@@ -452,11 +488,14 @@ async function describe(rows: PostingRow[]) {
   ) as Record<Ats, ReturnType<AtsApi["describer"]>>
   const missing = rows.filter((r) => !texts.has(r.id))
   await eachLimit(missing, 8, async (row) => {
-    try {
-      const text = await describers[row.ats](
+    const read = () =>
+      describers[row.ats](
         row.slug,
         row.id.slice(`${row.ats}:${row.slug}:`.length)
       )
+    try {
+      // A board API that times out or answers 5xx under load usually answers the second ask.
+      const text = await read().catch(read)
       texts.set(row.id, text)
       await query("update ats_postings set description = $2 where id = $1", [
         row.id,
@@ -469,7 +508,7 @@ async function describe(rows: PostingRow[]) {
   return texts
 }
 
-/** The "companies" source: postings on Greenhouse, Lever, and Ashby boards whose titles match the search, newest first. */
+/** The "companies" source: postings on Greenhouse, Lever, and Ashby boards whose titles match the search. */
 export async function companyPostings({
   criteria,
   titles,
@@ -484,20 +523,11 @@ export async function companyPostings({
       refreshBoards({ budgetMs: FIRST_READ_BUDGET_MS }),
       delay(FIRST_READ_BUDGET_MS),
     ])
-  const terms = locationTerms(criteria.location)
-  const kept = (await postingsTitled(titles, criteria.remoteOnly))
-    .filter(
-      (r) =>
-        matchesLocation(r, terms) &&
-        // Where it hires is known without the description, so postings the candidate cannot take do not use up the cap.
-        !(
-          criteria.onlyEligible &&
-          home &&
-          eligibility(r, home).verdict === "ineligible"
-        )
-    )
-    .sort((a, b) => b.posted_at.localeCompare(a.posted_at))
-    .slice(0, MAX_DESCRIBED)
+  const kept = toDescribe(
+    await postingsTitled(titles, criteria.remoteOnly),
+    criteria,
+    home
+  )
   const texts = await describe(kept)
   return kept
     .filter((r) => texts.has(r.id))
