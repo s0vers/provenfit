@@ -55,13 +55,17 @@ import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
 
+type Warning = { code: string; message: string }
+
 function ClaimCheckCard({
   application,
+  warnings,
   run,
   busy,
   checking,
 }: {
   application: Application
+  warnings: Warning[]
   run: () => void
   busy: boolean
   checking: boolean
@@ -84,7 +88,9 @@ function ClaimCheckCard({
         </CardTitle>
         <CardDescription>
           {!check
-            ? "Not checked yet."
+            ? warnings.length
+              ? null
+              : "Not checked yet."
             : stale
               ? "You edited the letter after the last check."
               : check.unsupported.length
@@ -98,6 +104,15 @@ function ClaimCheckCard({
           </Button>
         </CardAction>
       </CardHeader>
+      {warnings.length > 0 && (
+        <CardContent>
+          <WarningChips
+            warnings={warnings}
+            retry={{ "claims-unchecked": run }}
+            busy={busy}
+          />
+        </CardContent>
+      )}
       {check && check.unsupported.length > 0 && (
         <CardContent>
           <ul className="flex flex-col gap-3">
@@ -147,6 +162,7 @@ const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
 function AtsCard({
   className,
   application,
+  warnings,
   profileBuiltAt,
   score,
   revise,
@@ -156,6 +172,7 @@ function AtsCard({
 }: {
   className?: string
   application: Application
+  warnings: Warning[]
   profileBuiltAt: string
   score: () => void
   revise: Revise
@@ -217,6 +234,15 @@ function AtsCard({
           </Button>
         </CardAction>
       </CardHeader>
+      {warnings.length > 0 && (
+        <CardContent>
+          <WarningChips
+            warnings={warnings}
+            retry={{ "ats-missing": score }}
+            busy={busy}
+          />
+        </CardContent>
+      )}
       {ats && (
         <CardContent className="flex flex-col gap-4 text-sm">
           <div className="flex flex-col gap-1.5">
@@ -611,6 +637,8 @@ export function ApplicationView({
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
+  const warnings = warningList(application.warnings)
+  const warned = (code: string) => warnings.filter((w) => w.code === code)
 
   // A task that ends, whichever tab started it, brings the application as it saved it.
   const ended = useEffectEvent(() => {
@@ -731,12 +759,10 @@ export function ApplicationView({
     <Tabs defaultValue="letter" className="gap-6">
       {live && <TaskProgress task={task} />}
       <WarningChips
-        warnings={warningList(application.warnings)}
-        retry={{
-          "claims-unchecked": check,
-          "ats-missing": score,
-          "score-missing": review,
-        }}
+        warnings={warnings.filter(
+          (w) => w.code !== "claims-unchecked" && w.code !== "ats-missing"
+        )}
+        retry={{ "score-missing": review }}
         busy={busy}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -914,6 +940,7 @@ export function ApplicationView({
           <div className="flex min-w-0 flex-col gap-6">
             <ClaimCheckCard
               application={application}
+              warnings={warned("claims-unchecked")}
               run={check}
               busy={busy}
               checking={doing === "check"}
@@ -963,6 +990,7 @@ export function ApplicationView({
             <AtsCard
               className="-order-1 lg:order-none"
               application={application}
+              warnings={warned("ats-missing")}
               profileBuiltAt={profileBuiltAt}
               score={score}
               revise={revise}
@@ -978,6 +1006,7 @@ export function ApplicationView({
             />
             <ClaimCheckCard
               application={application}
+              warnings={warned("claims-unchecked")}
               run={check}
               busy={busy}
               checking={doing === "check"}
