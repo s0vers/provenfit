@@ -2,13 +2,11 @@
 
 import {
   useEffect,
-  useEffectEvent,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react"
-import { useRouter } from "next/navigation"
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -23,6 +21,10 @@ import {
   XIcon,
 } from "lucide-react"
 
+import {
+  useApplicationTask,
+  type Revise,
+} from "@/components/application/use-application-task"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
 import { Badge } from "@/components/ui/badge"
@@ -49,7 +51,6 @@ import { WarningChips, warningList } from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { useTask } from "@/hooks/use-task"
 import { inWork, needsImprove } from "@/lib/ats-keywords"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
@@ -143,9 +144,6 @@ const RESUME_SUGGESTIONS = [
   "Open the summary with my most relevant experience",
   "Make the bullets more concrete with my numbers",
 ]
-
-/** An instruction of your own, `{ improve: true }` for the one-click ATS pass, or `null` to undo. Resolves true once it saved a change. */
-type Revise = (edit: string | { improve: true } | null) => Promise<boolean>
 
 const ATS_BANDS = [
   { min: 80, label: "Strong", variant: "default" },
@@ -523,14 +521,6 @@ function ResumeEditCard({
   )
 }
 
-const failures: Partial<Record<TaskKind, string>> = {
-  revise: "Could not revise the resume",
-  undo: "Could not undo the edit",
-  ats: "Could not score the resume",
-  check: "Could not check the claims",
-  score: "Could not review the fit",
-}
-
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -581,9 +571,19 @@ export function ApplicationView({
   /** The tailored resume as page text, rendered on the server. */
   resume: React.ReactNode
 }) {
-  const router = useRouter()
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks])
-  const [application, setApplication] = useState(initial)
+  const {
+    application,
+    setApplication,
+    live,
+    task,
+    busy,
+    doing,
+    score,
+    check,
+    review,
+    revise,
+  } = useApplicationTask(initial, initialLive)
   const [draft, setDraft] = useState<{
     greeting: string
     paragraphs: string[]
@@ -591,82 +591,11 @@ export function ApplicationView({
   } | null>(null)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
-  // Improve, Undo, the score and the claim check share one task per application. kind is null for a task
-  // another tab started, which this page follows without knowing what it is.
-  const [live, setLive] = useState<{
-    id: string
-    kind: TaskKind | null
-  } | null>(initialLive)
-  const task = useTask(live?.id)
-  const [starting, setStarting] = useState(false)
-  const busy = starting || task.status === "running"
-  const doing = busy ? live?.kind : null
-  const settle = useRef<((saved: boolean) => void) | null>(null)
-  const noted = useRef<string | null>(null)
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
   const warnings = warningList(application.warnings)
   const warned = (code: string) => warnings.filter((w) => w.code === code)
-
-  // A task that ends, whichever tab started it, brings the application as it saved it.
-  const ended = useEffectEvent(() => {
-    const result = task.result as { changed?: boolean; note?: string } | null
-    // The ref keeps React's development double-mount from raising the note twice.
-    if (result?.changed === false && result.note && noted.current !== live?.id)
-      toast.add({ title: result.note, type: "error" })
-    noted.current = live?.id ?? null
-    settle.current?.(task.status === "done" && result?.changed !== false)
-    settle.current = null
-    return task.status === "done"
-  })
-  const over = task.status !== "running" && task.status !== "idle"
-  useEffect(() => {
-    if (!over || !ended()) return
-    const controller = new AbortController()
-    fetch(`/api/applications/${application.id}`, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<Application>
-      })
-      .then(
-        (saved) => {
-          setApplication(saved)
-          // The resume preview is rendered on the server, so it comes again with the page.
-          router.refresh()
-        },
-        () => {
-          if (!controller.signal.aborted)
-            toast.add({ title: "Reload to see the change", type: "error" })
-        }
-      )
-    return () => controller.abort()
-  }, [over, live?.id, application.id, router])
-
-  /** Starts a task on this application, or follows the one already running: the server answers 409 with its id. */
-  async function start(kind: TaskKind, path: string, init: RequestInit) {
-    setStarting(true)
-    try {
-      const response = await fetch(
-        `/api/applications/${application.id}/${path}`,
-        init
-      )
-      const data = await response.json().catch(() => ({}))
-      if (typeof data.taskId !== "string")
-        throw new Error(data.error ?? `HTTP ${response.status}`)
-      setLive({ id: data.taskId, kind: response.status === 202 ? kind : null })
-      return response.status === 202
-    } catch (error) {
-      toast.add({
-        title: failures[kind],
-        description: (error as Error).message,
-        type: "error",
-      })
-      return false
-    } finally {
-      setStarting(false)
-    }
-  }
 
   function startEditing() {
     setDraft({
@@ -674,24 +603,6 @@ export function ApplicationView({
       paragraphs: coverLetter.paragraphs.map((p) => p.text),
       closing: coverLetter.closing,
     })
-  }
-
-  const score = () => void start("ats", "ats", { method: "POST" })
-  const check = () => void start("check", "check", { method: "POST" })
-  const review = () => void start("score", "score", { method: "POST" })
-  const revise: Revise = async (edit) => {
-    const started =
-      edit === null
-        ? await start("undo", "revise", { method: "DELETE" })
-        : await start("revise", "revise", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(
-              typeof edit === "string" ? { instruction: edit } : edit
-            ),
-          })
-    if (!started) return false
-    return new Promise<boolean>((resolve) => (settle.current = resolve))
   }
 
   async function save() {
