@@ -44,7 +44,7 @@ const sources = [
   },
   {
     name: "Job boards",
-    text: "Remotive, Himalayas, Jobicy, Remote OK and Arbeitnow. BDJobs, for Bangladesh, when you tick it.",
+    text: "Remotive, Himalayas, Jobicy, Remote OK and Arbeitnow. Regional boards, off until you tick them.",
   },
   {
     name: "Web search",
@@ -144,8 +144,8 @@ const faq: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "What does BDJobs opt-in mean?",
-    a: "BDJobs is a job board in Bangladesh. Provenfit reads it through the search API its own site uses, and the site asks crawlers to stay away, so it's off until you tick BDJobs under Job boards in search settings.",
+    q: "Why are some boards off by default?",
+    a: "Regional boards list jobs in one country, and some ask crawlers to stay away from their pages, so Provenfit reads them through the search API their own site uses. They're off until you tick them under Job boards in search settings. BDJobs is one.",
   },
   {
     q: "How do I update?",

@@ -131,7 +131,7 @@ export const guide: GuideStep[] = [
     ],
     shot: {
       name: "settings",
-      alt: "Search settings: Repeat daily switched on, filters for remote and seen jobs, the match threshold, and the job boards to search, with BDJobs off.",
+      alt: "Search settings: Repeat daily switched on, filters for remote and seen jobs, the match threshold, and the job boards to search, with a regional board off.",
       width: 772,
       height: 950,
       portrait: true,
