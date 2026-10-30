@@ -16,12 +16,14 @@ import { useTask } from "@/hooks/use-task"
 import type { DailySearchView } from "@/lib/daily-search"
 import {
   sourceIds,
+  sourceInfo,
   type JobMark,
   type JobVerdict,
   type Judgement,
   type Run,
   type SearchCriteria,
 } from "@/lib/domain"
+import { homeFrom } from "@/lib/eligibility"
 import {
   idleState,
   orderedJobs,
@@ -140,7 +142,13 @@ export function SearchWorkspace({
           location: "",
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
-          sources: sourceIds.filter((s) => webSearch || s !== "web"),
+          sources: sourceIds.filter(
+            (s) =>
+              (webSearch || s !== "web") &&
+              (!sourceInfo[s].country ||
+                sourceInfo[s].country ===
+                  homeFrom(kb.profile, kb.preferences)?.country)
+          ),
         }
 
   async function forget() {
