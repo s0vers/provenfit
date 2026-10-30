@@ -16,7 +16,7 @@ import type { DailySearchView } from "@/lib/daily-search"
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`
 
-/** The daily search at a glance: what it repeats, what its last run found, and when it runs next. */
+/** The daily search at a glance: what it repeats and what its last run found. */
 export function DailySearchCard({
   daily,
   activeRunId,
@@ -25,20 +25,20 @@ export function DailySearchCard({
   activeRunId: string | null
 }) {
   const { last } = daily
-  const next = !daily.enabled
-    ? "Off."
-    : daily.nextAt
-      ? `Next run after ${daily.nextAt}.`
-      : "Next run within the hour."
-  const result =
-    last &&
-    (last.status === "failed"
-      ? `Last run ${last.at} failed.`
-      : last.status === "cancelled"
-        ? `Last run ${last.at} was cancelled.`
-        : last.status === "running"
-          ? `Running since ${last.at}.`
-          : `Last run ${last.at}: ${plural(last.reviewed, "posting", "postings")} reviewed, ${plural(last.matches, "match", "matches")}.`)
+  // The last run's outcome, or when the next starts while none has run.
+  const status = !daily.enabled
+    ? "Off"
+    : last?.status === "failed"
+      ? `Failed ${last.at}`
+      : last?.status === "cancelled"
+        ? `Cancelled ${last.at}`
+        : last?.status === "running"
+          ? "Running"
+          : last
+            ? `${plural(last.matches, "match", "matches")} · ${last.at}`
+            : daily.nextAt
+              ? `Next ${daily.nextAt}`
+              : "Next within the hour"
 
   return (
     <Item variant="outline" size="sm">
@@ -47,12 +47,10 @@ export function DailySearchCard({
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full">
-          <span className="truncate">Daily search: {daily.query}</span>
+          <span className="truncate">Daily: {daily.query}</span>
           {last?.unread && last.id !== activeRunId && <Badge>New</Badge>}
         </ItemTitle>
-        <ItemDescription>
-          {result} {next}
-        </ItemDescription>
+        <ItemDescription className="tabular-nums">{status}</ItemDescription>
       </ItemContent>
       {last && last.id !== activeRunId && (
         <ItemActions>

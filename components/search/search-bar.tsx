@@ -45,6 +45,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
+  defaultSources,
   sourceIds,
   sourceInfo,
   type SearchCriteria,
@@ -65,8 +66,7 @@ const sliderValue = (value: number | readonly number[]) =>
 
 /**
  * The one primary action on the search page, kept in a single row: what, where, go. Everything that tunes a
- * search lives one click away in Settings and is summarized underneath, so nothing is hidden and nothing
- * pushes the button below the fold.
+ * search lives one click away in Settings, whose badge counts the filters on, so nothing pushes the list down.
  */
 export function SearchBar({
   defaults,
@@ -112,14 +112,12 @@ export function SearchBar({
     location: criteria.location.trim(),
   }
 
-  const summary = [
-    criteria.remoteOnly ? "Remote only" : "Remote or on-site",
-    `Match at ${criteria.minScore}+`,
-    `${criteria.sources.length} ${criteria.sources.length === 1 ? "board" : "boards"}`,
-    criteria.includeSeen ? "Showing seen jobs" : `Hiding ${remembered} seen`,
-    criteria.onlyEligible ? "Only jobs open to you" : "Any location",
-    ...(daily ? ["Repeats daily"] : []),
-  ]
+  // What narrows the list beyond the defaults; the settings themselves are in the popover.
+  const filters = [
+    criteria.remoteOnly,
+    criteria.onlyEligible,
+    defaultSources(webSearch).some((id) => !criteria.sources.includes(id)),
+  ].filter(Boolean).length
 
   return (
     <form
@@ -169,12 +167,24 @@ export function SearchBar({
                   type="button"
                   variant="outline"
                   size="icon-lg"
-                  className="size-11 rounded-xl"
-                  aria-label="Search settings"
+                  className="relative size-11 rounded-xl"
+                  aria-label={
+                    filters
+                      ? `Search settings, ${filters} ${filters === 1 ? "filter" : "filters"} on`
+                      : "Search settings"
+                  }
                 />
               }
             >
               <SlidersHorizontalIcon />
+              {filters > 0 && (
+                <Badge
+                  aria-hidden
+                  className="absolute -top-1.5 -right-1.5 h-4.5 min-w-4.5 px-1 tabular-nums"
+                >
+                  {filters}
+                </Badge>
+              )}
             </PopoverTrigger>
             <PopoverContent
               align="end"
@@ -250,16 +260,6 @@ export function SearchBar({
           </Button>
         </div>
       </div>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground">
-        {summary.map((item, i) => (
-          <span key={item} className="flex items-center gap-2">
-            {i > 0 && (
-              <span aria-hidden className="size-1 rounded-full bg-border" />
-            )}
-            {item}
-          </span>
-        ))}
-      </p>
     </form>
   )
 }

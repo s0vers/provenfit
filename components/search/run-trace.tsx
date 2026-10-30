@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ChevronDownIcon } from "lucide-react"
+
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Table,
   TableBody,
@@ -55,7 +61,7 @@ const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
 const allInput = (r: TraceRow) =>
   r.inputTokens + r.cacheReadTokens + r.cacheWriteTokens
 
-/** Every model call the run made, grouped by step: what it cost in tokens, dollars, and time, and what failed. */
+/** Every model call the run made, grouped by step, folded under Details with the run's cost: tokens, dollars, time, and what failed. */
 export function RunTrace({
   runId,
   refreshKey,
@@ -98,12 +104,20 @@ export function RunTrace({
   const unpriced = rows.some((r) => r.costUsd === null)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Run trace</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Table>
+    <Collapsible className="group/trace">
+      <CollapsibleTrigger className="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11 [@media(hover:hover)]:hover:text-foreground">
+        <ChevronDownIcon className="size-4 -rotate-90 transition-transform duration-150 ease-(--ease-out) group-data-open/trace:rotate-0" />
+        Details
+        {totals.costUsd > 0 && (
+          <span className="font-mono text-xs tabular-nums">
+            {unpriced && "≥ "}
+            {formatUsd(totals.costUsd)}
+          </span>
+        )}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {/* The table keeps its columns and scrolls sideways on a phone. */}
+        <Table className="mt-2 min-w-[36rem] whitespace-nowrap">
           <TableHeader>
             <TableRow>
               <TableHead>Step</TableHead>
@@ -173,7 +187,7 @@ export function RunTrace({
             </TableRow>
           </TableFooter>
         </Table>
-      </CardContent>
-    </Card>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

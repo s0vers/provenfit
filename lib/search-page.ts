@@ -25,3 +25,9 @@ export function pageRun({
   if (q !== undefined || !latestRunId) return { show: "new" }
   return { show: "run", runId: latestRunId }
 }
+
+/** Where a new search looks first: the first place in the preferences, skipping notes such as "Remote" that name none. */
+export const defaultLocation = (locations: string[]) =>
+  locations
+    .map((l) => l.replace(/\(.*?\)/g, "").trim())
+    .find((l) => l && !/remote|international|anywhere|worldwide/i.test(l)) ?? ""
