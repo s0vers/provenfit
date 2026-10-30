@@ -8,6 +8,7 @@ import { AtsCard } from "@/components/application/ats-card"
 import { ResumeEditCard } from "@/components/application/resume-edit-card"
 import { CopyLetterButton } from "@/components/application/copy-letter-button"
 import { useLetterDraft } from "@/components/application/use-letter-draft"
+import { LetterEditor } from "@/components/application/letter-editor"
 import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
@@ -21,14 +22,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Kbd } from "@/components/ui/kbd"
-import { Spinner } from "@/components/ui/spinner"
 import { TaskProgress } from "@/components/task-progress"
 import { WarningChips, warningList } from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
@@ -129,86 +125,13 @@ export function ApplicationView({
             </CardHeader>
             {draft ? (
               <>
-                <CardContent className="pb-20">
-                  <FieldGroup
-                    onKeyDown={(e) => {
-                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                        e.preventDefault()
-                        void save()
-                      }
-                    }}
-                  >
-                    <Field>
-                      <FieldLabel htmlFor="greeting">Greeting</FieldLabel>
-                      <Input
-                        id="greeting"
-                        value={draft.greeting}
-                        onChange={(e) =>
-                          setDraft({ ...draft, greeting: e.target.value })
-                        }
-                      />
-                    </Field>
-                    {draft.paragraphs.map((text, i) => (
-                      <Field key={i}>
-                        <FieldLabel htmlFor={`paragraph-${i}`}>
-                          Paragraph {i + 1}
-                        </FieldLabel>
-                        <Textarea
-                          id={`paragraph-${i}`}
-                          rows={5}
-                          value={text}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              paragraphs: draft.paragraphs.map((p, k) =>
-                                k === i ? e.target.value : p
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                    ))}
-                    <Field>
-                      <FieldLabel htmlFor="closing">Sign-off</FieldLabel>
-                      <Input
-                        id="closing"
-                        value={draft.closing}
-                        onChange={(e) =>
-                          setDraft({ ...draft, closing: e.target.value })
-                        }
-                      />
-                    </Field>
-                  </FieldGroup>
-                </CardContent>
-                <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border border-signal-ink/40 bg-background/95 py-2.5 pr-2.5 pl-4 shadow-[0_8px_24px_-8px_oklch(0_0_0/0.25)] backdrop-blur">
-                  <p className="flex min-w-0 items-center gap-2 text-sm">
-                    <span
-                      aria-hidden
-                      className="size-2 shrink-0 rounded-full bg-signal-ink"
-                    />
-                    <span className="truncate">Editing the letter</span>
-                    <Kbd className="hidden md:inline-flex">Ctrl ↵</Kbd>
-                  </p>
-                  <div className="flex shrink-0 gap-2">
-                    <Button
-                      variant="ghost"
-                      size="lg"
-                      onClick={cancel}
-                      disabled={saving}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      variant="signal"
-                      size="lg"
-                      onClick={save}
-                      disabled={saving}
-                    >
-                      {saving && <Spinner data-icon="inline-start" />}
-                      Save letter
-                    </Button>
-                  </div>
-                </div>
+                <LetterEditor
+                  draft={draft}
+                  setDraft={setDraft}
+                  saving={saving}
+                  save={save}
+                  cancel={cancel}
+                />
               </>
             ) : (
               <CardContent className="flex flex-col gap-5 text-sm leading-relaxed">
