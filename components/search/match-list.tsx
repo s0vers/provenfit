@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import {
+  ChevronDownIcon,
   EllipsisIcon,
   FileCheck2Icon,
-  SearchIcon,
   SearchXIcon,
 } from "lucide-react"
 
@@ -13,11 +13,16 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -39,6 +44,11 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -50,10 +60,12 @@ import {
   type JobVerdict,
 } from "@/lib/domain"
 import type { RunState } from "@/lib/run-state"
-import { cn } from "@/lib/utils"
 
 /** Rows drawn before the rest of a long list is asked for. */
 const FIRST_ROWS = 50
+
+/** Marks that set a posting aside: it moves to the end, and is not offered a review. */
+const SET_ASIDE: JobVerdict[] = ["ignored", "unfit"]
 
 export function MatchList({
   state,
@@ -69,26 +81,19 @@ export function MatchList({
   onReview: (jobId: string) => void
 }) {
   const [all, setAll] = useState(false)
-  if (state.status === "idle") {
-    return (
-      <Empty className="min-h-80 border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <SearchIcon />
-          </EmptyMedia>
-          <EmptyTitle>No search yet</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
+  // Before the first search, the search bar is the whole page.
+  if (state.status === "idle") return null
 
   const hidden = [
-    state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
-    state.hiddenDecided > 0 && `${state.hiddenDecided} you marked hidden`,
-    state.hiddenIneligible > 0 &&
-      `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
-    state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
-  ].filter(Boolean)
+    { count: state.hiddenSeen, label: "Seen before" },
+    { count: state.hiddenDecided, label: "Marked in an earlier search" },
+    {
+      count: state.hiddenIneligible,
+      label: `Not hiring in ${state.home || "your country"}`,
+    },
+    { count: state.hiddenClosed, label: "Closed" },
+  ].filter((h) => h.count > 0)
+  const hiddenTotal = hidden.reduce((n, h) => n + h.count, 0)
 
   if (!jobs.length) {
     if (state.status === "running")
@@ -109,111 +114,186 @@ export function MatchList({
           </EmptyMedia>
           <EmptyTitle>No postings matched the filters</EmptyTitle>
           {hidden.length > 0 && (
-            <EmptyDescription>{hidden.join(" · ")}</EmptyDescription>
+            <EmptyDescription>
+              {hidden
+                .map((h) => `${h.count} ${h.label.toLowerCase()}`)
+                .join(" · ")}
+            </EmptyDescription>
           )}
         </EmptyHeader>
       </Empty>
     )
   }
 
-  const threshold = state.criteria?.minScore ?? 70
-  const reviewed = jobs.filter((j) => state.judged[j.id]).length
+  const setAside = (job: JobPosting) => {
+    const verdict = state.verdicts[job.id]?.verdict
+    return !!verdict && SET_ASIDE.includes(verdict)
+  }
+  const open = jobs.filter((j) => !setAside(j))
+  const marked = jobs.filter(setAside)
+  const row = (job: JobPosting, i: number) => (
+    <MatchRow
+      key={job.id}
+      job={job}
+      index={i}
+      state={state}
+      onOpen={onOpen}
+      onMark={onMark}
+      onReview={onReview}
+    />
+  )
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Matches</CardTitle>
-        <CardDescription>
-          {[
-            `${reviewed} reviewed`,
-            `${jobs.length - reviewed} ranked by retrieval`,
-            ...hidden,
-          ].join(" · ")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ItemGroup className="gap-2">
-          {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((job, i) => {
-            const judgement = state.judged[job.id]
-            const verdict = state.verdicts[job.id]?.verdict
-            return (
-              <Item
-                key={job.id}
-                variant="outline"
-                role="listitem"
-                className="rise relative flex-nowrap transition-[background-color,border-color,transform] duration-150 ease-(--ease-out) has-[[data-slot=open-job]:active]:scale-[0.99] has-[[data-slot=open-job]:focus-visible]:border-ring has-[[data-slot=open-job]:focus-visible]:ring-[3px] has-[[data-slot=open-job]:focus-visible]:ring-ring/50 [@media(hover:hover)]:hover:border-signal-ink/60 [@media(hover:hover)]:hover:bg-accent/40"
-                style={{ "--i": Math.min(i, 10) } as React.CSSProperties}
-              >
-                <ItemContent className={cn("min-w-0", verdict && "opacity-50")}>
-                  <ItemTitle className="w-full">
-                    {/* Its hit area stretches over the row; the menu sits above it, so neither button holds the other. */}
-                    <button
-                      type="button"
-                      data-slot="open-job"
-                      onClick={() => onOpen(job.id)}
-                      className="truncate text-left outline-none after:absolute after:inset-0 after:rounded-lg"
-                    >
-                      {job.title}
-                    </button>
-                  </ItemTitle>
-                  <ItemDescription className="truncate">
-                    {job.company} · {job.location}
-                    {job.salary && ` · ${job.salary}`}
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions className="shrink-0">
-                  {verdict && (
-                    <Badge variant="outline">{jobVerdictStates[verdict]}</Badge>
-                  )}
-                  {state.applications[job.id] && (
-                    <Badge variant="secondary">
-                      <FileCheck2Icon data-icon="inline-start" />
-                      Docs
-                    </Badge>
-                  )}
-                  {judgement ? (
-                    <FitGauge judgement={judgement} threshold={threshold} />
-                  ) : state.judging.includes(job.id) ? (
-                    <Badge variant="outline">
-                      <Spinner data-icon="inline-start" />
-                      Reviewing
-                    </Badge>
-                  ) : (
-                    // A running search may still review it, and saves over a review started meanwhile.
-                    state.status !== "running" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="relative z-1 -my-1 pointer-coarse:h-11"
-                        onClick={() => onReview(job.id)}
-                      >
-                        {state.failures[job.id] ? "Retry review" : "Review"}
-                      </Button>
-                    )
-                  )}
-                  <VerdictMenu
-                    job={job}
-                    verdict={verdict}
-                    onMark={(chosen) =>
-                      onMark(job.id, nextVerdict(verdict, chosen))
-                    }
+        {hiddenTotal > 0 && (
+          <CardAction>
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-my-1 text-muted-foreground tabular-nums pointer-coarse:h-11"
                   />
-                </ItemActions>
-              </Item>
-            )
-          })}
-        </ItemGroup>
-        {!all && jobs.length > FIRST_ROWS && (
+                }
+              >
+                {hiddenTotal} hidden
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64">
+                <dl className="flex flex-col gap-1.5 text-sm">
+                  {hidden.map((h) => (
+                    <div key={h.label} className="flex justify-between gap-4">
+                      <dt className="text-muted-foreground">{h.label}</dt>
+                      <dd className="tabular-nums">{h.count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </PopoverContent>
+            </Popover>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {open.length > 0 && (
+          <ItemGroup className="gap-2">
+            {(all ? open : open.slice(0, FIRST_ROWS)).map(row)}
+          </ItemGroup>
+        )}
+        {!all && open.length > FIRST_ROWS && (
           <Button
             variant="outline"
-            className="mt-3 w-full"
+            className="w-full"
             onClick={() => setAll(true)}
           >
-            Show {jobs.length - FIRST_ROWS} more
+            Show {open.length - FIRST_ROWS} more
           </Button>
+        )}
+        {marked.length > 0 && (
+          <Collapsible className="group/marked">
+            <CollapsibleTrigger className="-mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11 [@media(hover:hover)]:hover:text-foreground">
+              <ChevronDownIcon className="size-4 -rotate-90 transition-transform duration-150 ease-(--ease-out) group-data-open/marked:rotate-0" />
+              Marked
+              <span className="tabular-nums">{marked.length}</span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ItemGroup className="gap-2 pt-2">{marked.map(row)}</ItemGroup>
+            </CollapsibleContent>
+          </Collapsible>
         )}
       </CardContent>
     </Card>
+  )
+}
+
+function MatchRow({
+  job,
+  index,
+  state,
+  onOpen,
+  onMark,
+  onReview,
+}: {
+  job: JobPosting
+  index: number
+  state: RunState
+  onOpen: (jobId: string) => void
+  onMark: (jobId: string, verdict: JobVerdict | null) => void
+  onReview: (jobId: string) => void
+}) {
+  const judgement = state.judged[job.id]
+  const verdict = state.verdicts[job.id]?.verdict
+  const failure = state.failures[job.id]
+  const threshold = state.criteria?.minScore ?? 70
+  // A running search may still review it, and saves over a review started meanwhile.
+  const reviewable =
+    state.status !== "running" && !(verdict && SET_ASIDE.includes(verdict))
+  const badges = (verdict || state.applications[job.id]) && (
+    <>
+      {verdict && <Badge variant="outline">{jobVerdictStates[verdict]}</Badge>}
+      {state.applications[job.id] && (
+        <Badge variant="secondary">
+          <FileCheck2Icon data-icon="inline-start" />
+          <span className="max-sm:sr-only">Docs</span>
+        </Badge>
+      )}
+    </>
+  )
+
+  return (
+    <Item
+      variant="outline"
+      role="listitem"
+      className="rise relative flex-nowrap transition-[background-color,border-color,transform] duration-150 ease-(--ease-out) has-[[data-slot=open-job]:active]:scale-[0.99] has-[[data-slot=open-job]:focus-visible]:border-ring has-[[data-slot=open-job]:focus-visible]:ring-[3px] has-[[data-slot=open-job]:focus-visible]:ring-ring/50 [@media(hover:hover)]:hover:border-signal-ink/60 [@media(hover:hover)]:hover:bg-accent/40"
+      style={{ "--i": Math.min(index, 10) } as React.CSSProperties}
+    >
+      <ItemContent className="min-w-0">
+        <ItemTitle className="line-clamp-none w-full sm:line-clamp-1">
+          {/* Its hit area stretches over the row; the menu sits above it, so neither button holds the other. */}
+          <button
+            type="button"
+            data-slot="open-job"
+            onClick={() => onOpen(job.id)}
+            className="line-clamp-2 text-left text-pretty outline-none after:absolute after:inset-0 after:rounded-lg sm:line-clamp-1"
+          >
+            {job.title}
+          </button>
+        </ItemTitle>
+        <ItemDescription className="truncate">
+          {job.company} · {job.location}
+          {job.salary && ` · ${job.salary}`}
+        </ItemDescription>
+        {badges && <div className="flex gap-1.5 sm:hidden">{badges}</div>}
+      </ItemContent>
+      <ItemActions className="shrink-0">
+        {badges && <div className="hidden gap-2 sm:flex">{badges}</div>}
+        {judgement ? (
+          <FitGauge judgement={judgement} threshold={threshold} />
+        ) : state.judging.includes(job.id) ? (
+          <Badge variant="outline">
+            <Spinner data-icon="inline-start" />
+            Reviewing
+          </Badge>
+        ) : (
+          reviewable && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="relative z-1 -my-1 pointer-coarse:h-11"
+              onClick={() => onReview(job.id)}
+            >
+              {failure ? "Retry review" : "Review"}
+            </Button>
+          )
+        )}
+        <VerdictMenu
+          job={job}
+          verdict={verdict}
+          onMark={(chosen) => onMark(job.id, nextVerdict(verdict, chosen))}
+        />
+      </ItemActions>
+    </Item>
   )
 }
 
