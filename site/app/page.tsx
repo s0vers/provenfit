@@ -145,7 +145,7 @@ const faq: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Why are some boards off by default?",
-    a: "Regional boards list jobs in one country, and some ask crawlers to stay away from their pages, so Provenfit reads them through the search API their own site uses. They're off until you tick them under Job boards in search settings. BDJobs is one.",
+    a: "Regional boards list jobs in one country, and some ask crawlers to stay away from their pages, so Provenfit reads them through the search API their own site uses. They're off until you tick them under Job boards in search settings. BDJobs is one, and Adzuna covers 19 countries through its official API with a free key you register yourself.",
   },
   {
     q: "How do I update?",

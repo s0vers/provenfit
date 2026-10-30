@@ -45,6 +45,8 @@ Postings come from the public APIs of [Remotive](https://remotive.com), [Himalay
 
 [BDJobs](https://bdjobs.com) is off unless you turn it on, and it searches only for a candidate in Bangladesh. It reads the JSON APIs that BDJobs serves its own site. Those APIs are not published for others, and its robots.txt allows those API hosts and not its pages, so searches and link checks use the APIs only.
 
-Remotive, Himalayas, Jobicy, Remote OK, and Arbeitnow each ask that a posting link back to them, BDJobs postings link to their BDJobs page, and Provenfit shows that link on every posting. Their terms, not this license, cover the postings themselves.
+[Adzuna](https://www.adzuna.com) is off unless you set your own key and turn it on, and it searches only the candidate's country. It uses the official [Adzuna API](https://developer.adzuna.com) under [its terms](https://developer.adzuna.com/docs/terms_of_service). Each user registers their own key, and none ships with Provenfit. Postings link through Adzuna's redirect URL, and link checks ask that redirect without following it.
+
+Remotive, Himalayas, Jobicy, Remote OK, and Arbeitnow each ask that a posting link back to them, BDJobs postings link to their BDJobs page, and Provenfit shows that link on every posting. Adzuna asks for an "Adzuna" label linked to its local site on each ad shown, and Provenfit shows one on every Adzuna posting wherever it appears. Their terms, not this license, cover the postings themselves.
 
 Calls to Anthropic, OpenAI, Google, or any other AI provider you configure are covered by your own agreement with that provider.
