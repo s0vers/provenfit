@@ -45,6 +45,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
+  defaultSources,
   sourceIds,
   sourceInfo,
   type SearchCriteria,
@@ -111,12 +112,11 @@ export function SearchBar({
     location: criteria.location.trim(),
   }
 
-  const available = sourceIds.filter((id) => id !== "web" || webSearch)
   // What narrows the list beyond the defaults; the settings themselves are in the popover.
   const filters = [
     criteria.remoteOnly,
     criteria.onlyEligible,
-    criteria.sources.length < available.length,
+    defaultSources(webSearch).some((id) => !criteria.sources.includes(id)),
   ].filter(Boolean).length
 
   return (
