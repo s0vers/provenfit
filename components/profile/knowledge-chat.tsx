@@ -62,13 +62,14 @@ export function KnowledgeChat({
     if (focusSignal) textarea.current?.focus()
   }, [focusSignal])
 
-  const { send, startNew, open, remove } = useConversation({
+  const { send, stop, startNew, open, remove } = useConversation({
     setMessages,
     conversation,
     setConversation,
     ready,
     pending,
     setPending,
+    controller,
     setController,
     onInput,
     onChanged,
@@ -117,7 +118,7 @@ export function KnowledgeChat({
             input={input}
             onInput={onInput}
             onSend={() => void send(input)}
-            onStop={() => controller?.abort()}
+            onStop={stop}
             ready={ready}
             pending={pending}
           />

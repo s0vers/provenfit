@@ -3,7 +3,7 @@ import { toast } from "@/components/ui/toast"
 import type { ChatConversation, ChatEvent, ChatMessage } from "@/lib/chat-types"
 import { readNdjson } from "@/lib/ndjson"
 
-/** Sends a message and streams the reply into it, and opens, starts or deletes a conversation, through /api/chat. */
+/** Talks to /api/chat: sends a message and streams the reply, stops it, and opens, starts or deletes a conversation. */
 export function useConversation({
   setMessages,
   conversation,
@@ -11,6 +11,7 @@ export function useConversation({
   ready,
   pending,
   setPending,
+  controller,
   setController,
   onInput,
   onChanged,
@@ -22,6 +23,7 @@ export function useConversation({
   ready: boolean
   pending: boolean
   setPending: (pending: boolean) => void
+  controller: AbortController | null
   setController: (controller: AbortController | null) => void
   onInput: (value: string) => void
   onChanged: () => void
@@ -138,5 +140,5 @@ export function useConversation({
     startNew()
   }
 
-  return { send, startNew, open, remove }
+  return { send, stop: () => controller?.abort(), startNew, open, remove }
 }
