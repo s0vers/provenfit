@@ -167,7 +167,7 @@ export async function searchWebForJobs({
   const where = home
     ? `The candidate lives in ${home.places.join(", ")}. Find roles based there, or remote roles that can hire someone there.`
     : "Find remote roles open to candidates worldwide."
-  // Location stays in the prompt: the search tools' user location rejects many countries, Bangladesh among them.
+  // Location stays in the prompt: the search tools' user location setting rejects many countries.
   const quoted = titlesToSearch(titles).map((t) => `"${t}"`)
   const what =
     quoted.length === 1
