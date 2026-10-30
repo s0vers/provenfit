@@ -108,7 +108,7 @@ A search asks every source you tick at once. A source that fails is shown as a w
 | Jobicy             | Up to 5 pages per tag, filtered to APAC when you live there.                                                                                                                                                                           |
 | Remote OK          | One tag per word of each title, keeping only postings whose title matches it.                                                                                                                                                          |
 | Arbeitnow          | Up to 3 pages. It skews toward Germany.                                                                                                                                                                                                |
-| BDJobs             | A Bangladeshi board, read through the unofficial search API its own site uses. Off until you tick it, because its site's robots.txt turns crawlers away.                                                                               |
+| BDJobs             | A regional board for Bangladesh, read through the unofficial search API its own site uses. Off until you tick it, because its site's robots.txt turns crawlers away.                                                                   |
 | Web search         | The provider's web search tool, when it has one. See [Web search](#web-search).                                                                                                                                                        |
 
 The titles come from a search plan, made once from your profile and kept until it changes: your desired roles, your current title, the same work under other names, one step up, and an adjacent move. Text you type in the search bar replaces the plan for that search.
@@ -141,7 +141,7 @@ Your home country and city come from your resume location and preferences. Board
 
 ## Only postings still open
 
-Boards keep listing some jobs after they close, and web search reads an index that lags behind the boards, so the links at the top of the ranked list are checked before any model reads them, with 10 spares to replace the ones that turn out closed. A 404 or 410, a redirect to a shorter path on the same site (Himalayas sends a closed job to `/jobs`), or a page that says the job is no longer available counts as closed, and the posting is left out and counted. A site that blocks the check or times out counts as unknown, and the posting stays. Requests go out two at a time per site, HEAD first, because Himalayas refuses a scripted GET but answers HEAD honestly. BDJobs postings are checked through its details API instead of its pages. The result is kept on the job, and it is checked again when you open a posting from a past run or an application. So a job that closed after Provenfit found it shows as closed there, and the Overview stops featuring it.
+Boards keep listing some jobs after they close, and web search reads an index that lags behind the boards, so the links at the top of the ranked list are checked before any model reads them, with 10 spares to replace the ones that turn out closed. A 404 or 410, a redirect to a shorter path on the same site (Himalayas sends a closed job to `/jobs`), or a page that says the job is no longer available counts as closed, and the posting is left out and counted. A site that blocks the check or times out counts as unknown, and the posting stays. Requests go out two at a time per site, HEAD first, because Himalayas refuses a scripted GET but answers HEAD honestly. A regional board's postings, such as BDJobs', are checked through the board's API instead of its pages. The result is kept on the job, and it is checked again when you open a posting from a past run or an application. So a job that closed after Provenfit found it shows as closed there, and the Overview stops featuring it.
 
 ## Web search
 
@@ -191,7 +191,7 @@ Two edits to one application never overwrite each other. Model work on an applic
 
 A link is read through a ladder of fallbacks, cheapest first (`lib/jobs/link-ladder.ts`):
 
-1. **The board's public API**, for Ashby, Lever, Greenhouse (including a career page that embeds a Greenhouse board), SmartRecruiters, Workday, Workable and BDJobs. A short link that redirects to one of these boards gets that board's API too.
+1. **The board's public API**, for Ashby, Lever, Greenhouse (including a career page that embeds a Greenhouse board), SmartRecruiters, Workday, Workable and the regional boards. A short link that redirects to one of these boards gets that board's API too.
 2. **The page's JSON-LD**, when it states the whole posting.
 3. **The page's text**, read at most 2 MB, in the charset the page declares.
 4. **A rendered page**, when the page loaded but showed no posting and the optional Lightpanda browser is set up. See [configuration.md](configuration.md#rendering-javascript-pages).
