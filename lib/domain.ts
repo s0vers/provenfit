@@ -509,7 +509,7 @@ export const ApplicationPatchSchema = z.union([
   }),
 ])
 
-/** Your own instruction, or `improve`: work in every ATS keyword the profile supports, in one go. */
+/** Your own instruction, or `improve`: one targeted pass of edits that work in the ATS keywords the profile supports. */
 export const ResumeEditSchema = z.union([
   z.object({ instruction: z.string().trim().min(3).max(1000) }),
   z.object({ improve: z.literal(true) }),
