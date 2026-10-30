@@ -1,12 +1,13 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { DownloadIcon, ExternalLinkIcon, PencilLineIcon } from "lucide-react"
 
 import { useApplicationTask } from "@/components/application/use-application-task"
 import { AtsCard } from "@/components/application/ats-card"
 import { ResumeEditCard } from "@/components/application/resume-edit-card"
 import { CopyLetterButton } from "@/components/application/copy-letter-button"
+import { useLetterDraft } from "@/components/application/use-letter-draft"
 import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
@@ -28,7 +29,6 @@ import { TaskProgress } from "@/components/task-progress"
 import { WarningChips, warningList } from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { toast } from "@/components/ui/toast"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
@@ -64,55 +64,15 @@ export function ApplicationView({
     review,
     revise,
   } = useApplicationTask(initial, initialLive)
-  const [draft, setDraft] = useState<{
-    greeting: string
-    paragraphs: string[]
-    closing: string
-  } | null>(null)
-  const [saving, setSaving] = useState(false)
+  const { draft, setDraft, saving, edit, cancel, save } = useLetterDraft(
+    application,
+    setApplication
+  )
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
   const warnings = warningList(application.warnings)
   const warned = (code: string) => warnings.filter((w) => w.code === code)
-
-  function startEditing() {
-    setDraft({
-      greeting: coverLetter.greeting,
-      paragraphs: coverLetter.paragraphs.map((p) => p.text),
-      closing: coverLetter.closing,
-    })
-  }
-
-  async function save() {
-    if (!draft || saving) return
-    setSaving(true)
-    try {
-      const response = await fetch(`/api/applications/${application.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          coverLetter: {
-            ...draft,
-            paragraphs: draft.paragraphs.filter((p) => p.trim()),
-          },
-        }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error)
-      setApplication(data)
-      setDraft(null)
-      toast.add({ title: "Letter saved", type: "success" })
-    } catch (error) {
-      toast.add({
-        title: "Could not save the letter",
-        description: (error as Error).message,
-        type: "error",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
 
   return (
     <Tabs defaultValue="letter" className="gap-6">
@@ -147,7 +107,7 @@ export function ApplicationView({
               {!draft && (
                 <CardAction className="flex gap-2">
                   <CopyLetterButton letter={coverLetter} name={name} />
-                  <Button size="sm" variant="outline" onClick={startEditing}>
+                  <Button size="sm" variant="outline" onClick={edit}>
                     <PencilLineIcon data-icon="inline-start" />
                     Edit
                   </Button>
@@ -233,7 +193,7 @@ export function ApplicationView({
                     <Button
                       variant="ghost"
                       size="lg"
-                      onClick={() => setDraft(null)}
+                      onClick={cancel}
                       disabled={saving}
                     >
                       Cancel
