@@ -14,8 +14,6 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
   PencilLineIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
   SparklesIcon,
   Undo2Icon,
   XIcon,
@@ -25,6 +23,7 @@ import {
   useApplicationTask,
   type Revise,
 } from "@/components/application/use-application-task"
+import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
 import { Badge } from "@/components/ui/badge"
@@ -47,7 +46,11 @@ import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
 import { TaskProgress } from "@/components/task-progress"
-import { WarningChips, warningList } from "@/components/warning-chips"
+import {
+  WarningChips,
+  warningList,
+  type WarningItem,
+} from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
@@ -55,88 +58,6 @@ import { inWork, needsImprove } from "@/lib/ats-keywords"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
-
-type Warning = { code: string; message: string }
-
-function ClaimCheckCard({
-  application,
-  warnings,
-  run,
-  busy,
-  checking,
-}: {
-  application: Application
-  warnings: Warning[]
-  run: () => void
-  busy: boolean
-  checking: boolean
-}) {
-  const check = application.claimCheck
-  const stale = Boolean(
-    check && application.editedAt && application.editedAt > check.checkedAt
-  )
-
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {check && !check.unsupported.length && !stale ? (
-            <ShieldCheckIcon className="size-4 text-signal-ink" />
-          ) : (
-            <ShieldAlertIcon className="size-4 text-muted-foreground" />
-          )}
-          Claim check
-        </CardTitle>
-        <CardDescription>
-          {!check
-            ? warnings.length
-              ? null
-              : "Not checked yet."
-            : stale
-              ? "You edited the letter after the last check."
-              : check.unsupported.length
-                ? `${check.unsupported.length} ${check.unsupported.length === 1 ? "problem" : "problems"} to fix.`
-                : `Every sentence matches your resume${check.revisedFrom ? `, after fixing ${check.revisedFrom} ${check.revisedFrom === 1 ? "problem" : "problems"} in the first draft` : ""}.`}
-        </CardDescription>
-        <CardAction>
-          <Button size="xs" variant="outline" onClick={run} disabled={busy}>
-            {checking && <Spinner data-icon="inline-start" />}
-            {check ? "Recheck" : "Check"}
-          </Button>
-        </CardAction>
-      </CardHeader>
-      {warnings.length > 0 && (
-        <CardContent>
-          <WarningChips
-            warnings={warnings}
-            retry={{ "claims-unchecked": run }}
-            busy={busy}
-          />
-        </CardContent>
-      )}
-      {check && check.unsupported.length > 0 && (
-        <CardContent>
-          <ul className="flex flex-col gap-3">
-            {check.unsupported.map((c, i) => (
-              <li
-                key={i}
-                className="flex flex-col gap-1 border-l-2 border-destructive/60 pl-3 text-sm"
-              >
-                <span className="font-mono text-[0.7rem] text-muted-foreground">
-                  {c.location}
-                </span>
-                <span className="text-pretty">&ldquo;{c.claim}&rdquo;</span>
-                <span className="text-xs text-muted-foreground">
-                  {c.reason}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      )}
-    </Card>
-  )
-}
 
 const RESUME_SUGGESTIONS = [
   "Lead with what this posting asks for most",
@@ -170,7 +91,7 @@ function AtsCard({
 }: {
   className?: string
   application: Application
-  warnings: Warning[]
+  warnings: WarningItem[]
   profileBuiltAt: string
   score: () => void
   revise: Revise
