@@ -46,6 +46,7 @@ export function SearchWorkspace({
   planTitles,
   daily,
   webSearch,
+  adzuna,
 }: {
   kb: KnowledgeBaseView
   daily: DailySearchView | null
@@ -61,6 +62,8 @@ export function SearchWorkspace({
   planTitles: string[]
   /** Whether the configured model provider can search the web. */
   webSearch: boolean
+  /** Whether an Adzuna key is set. */
+  adzuna: boolean
 }) {
   const [taskId, setTaskId] = useState(live?.id ?? null)
   const task = useTask(taskId, { reduce: searchReducer, initial: idleState })
@@ -261,6 +264,7 @@ export function SearchWorkspace({
         daily={dailyOn}
         onDailyChange={saveDaily}
         webSearch={webSearch}
+        adzuna={adzuna}
         planTitles={planTitles}
       />
       {daily && state.status !== "running" && (

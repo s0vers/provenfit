@@ -8,6 +8,7 @@ import { ApplicationStatusSelect } from "@/components/application-status"
 import { ArchiveApplication } from "@/components/archive-application"
 import { PageHeader } from "@/components/page-header"
 import { PasteJob } from "@/components/paste-job"
+import { SourceCredit } from "@/components/source-credit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -116,6 +117,7 @@ export default async function ApplicationsPage({
                     {postings.get(app.job.id)?.status === "closed" &&
                       " · posting closed"}
                   </CardDescription>
+                  <SourceCredit job={app.job} />
                   {(app.score > 0 || app.ats) && (
                     <CardAction className="flex items-center gap-2">
                       {app.score > 0 && (

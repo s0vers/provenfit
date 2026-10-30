@@ -7,6 +7,7 @@ import { DetailList } from "@/components/detail-list"
 import { FitGauge } from "@/components/fit-gauge"
 import { QuickSearch } from "@/components/quick-search"
 import { SetupCheck } from "@/components/setup-check"
+import { SourceCredit } from "@/components/source-credit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -171,6 +172,7 @@ export default async function OverviewPage() {
                     <span className="text-sm text-muted-foreground">
                       {best.job.company} · {best.job.location}
                     </span>
+                    <SourceCredit job={best.job} />
                   </div>
                   <FitGauge
                     judgement={best.judgement}
@@ -244,6 +246,7 @@ export default async function OverviewPage() {
                       </ItemDescription>
                     </ItemContent>
                     <ItemActions>
+                      <SourceCredit job={job} />
                       {latest!.applications[job.id] && (
                         <Badge variant="secondary">Written</Badge>
                       )}

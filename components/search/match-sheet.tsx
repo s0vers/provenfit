@@ -6,6 +6,7 @@ import { ExternalLinkIcon, FileTextIcon, PenLineIcon } from "lucide-react"
 
 import { ChunkChip } from "@/components/chunk-chip"
 import { FitGauge } from "@/components/fit-gauge"
+import { SourceCredit } from "@/components/source-credit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -34,6 +35,7 @@ import {
   jobVerdictLabels,
   jobVerdicts,
   sourceInfo,
+  sourceLink,
   type Chunk,
   type JobMark,
   type JobPosting,
@@ -155,16 +157,20 @@ export function MatchSheet({
                   {job.company} · {job.location}
                   {job.salary && ` · ${job.salary}`}
                 </SheetDescription>
-                <span className="text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   Listed on{" "}
-                  <a
-                    href={sourceInfo[job.source].homepage}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline decoration-border underline-offset-2 hover:decoration-foreground"
-                  >
-                    {sourceInfo[job.source].label}
-                  </a>
+                  {sourceInfo[job.source].creditEach ? (
+                    <SourceCredit job={job} />
+                  ) : (
+                    <a
+                      href={sourceLink(job)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline decoration-border underline-offset-2 hover:decoration-foreground"
+                    >
+                      {sourceInfo[job.source].label}
+                    </a>
+                  )}
                   {job.remote && " · remote"}
                 </span>
               </div>
