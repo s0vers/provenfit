@@ -6,6 +6,8 @@ import assert from "node:assert/strict"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import pg from "pg"
 
+import { followTask } from "./follow-task.mjs"
+
 const base = process.argv[2] ?? "http://localhost:7586"
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })
 const tables = {
@@ -20,6 +22,13 @@ const tables = {
   runs: "*",
   applications: "*",
   llm_calls: "*",
+  // Stored reviews, claim verdicts and keyword support keep only the current facts' rows, so the fixture's would
+  // replace yours. task_events follows tasks, which it references.
+  judgements: "*",
+  claim_verdicts: "*",
+  ats_support: "*",
+  tasks: "*",
+  task_events: "*",
 }
 const report = { base, startedAt: new Date().toISOString(), checks: [] }
 const pass = (name, detail) => {
@@ -33,9 +42,8 @@ async function search(criteria) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(criteria),
   })
-  const events = (await response.text()).trim().split("\n").map((l) => JSON.parse(l))
+  const { events } = await followTask(base, response)
   const of = (type) => events.filter((e) => e.type === type)
-  assert.equal(of("error").length, 0, JSON.stringify(of("error")))
   const stage = (id) => events.filter((e) => e.type === "stage" && e.stage === id).at(-1)
   return { events, of, stage }
 }
@@ -52,14 +60,16 @@ try {
   await db.query("truncate profile, chunks, chunk_events, chat_messages, chat_conversations, sources")
 
   const pdf = await readFile(new URL("./fixtures/sample-resume.pdf", import.meta.url))
-  const upload = () => {
+  // The upload runs as a task whose result is the change summary; the facts are read back once it ends.
+  const upload = async () => {
     const form = new FormData()
     form.append("resume", new Blob([pdf], { type: "application/pdf" }), "sample-resume.pdf")
-    return fetch(`${base}/api/profile`, { method: "POST", body: form }).then((r) => r.json())
+    const { result } = await followTask(base, await fetch(`${base}/api/profile`, { method: "POST", body: form }))
+    const kb = await (await fetch(`${base}/api/profile`)).json()
+    return { summary: result.summary, kb }
   }
   let t = performance.now()
-  const built = await upload()
-  assert.ok(!built.error, built.error)
+  await upload()
   const saved = await fetch(`${base}/api/profile`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -91,7 +101,6 @@ try {
 
   t = performance.now()
   const repeat = await upload()
-  assert.ok(!repeat.error, repeat.error)
   assert.equal(repeat.summary.added.length + repeat.summary.updated.length + repeat.summary.retired.length, 0, "the same resume again changes no fact")
   assert.equal(repeat.summary.embedded, 0, "and embeds nothing")
   assert.equal(repeat.kb.chunks.length, kb.chunks.length, "and keeps every fact")
@@ -211,15 +220,15 @@ try {
   let applicationId
   {
     const best = judged.sort((a, b) => b.judgement.score - a.judgement.score)[0]
-    const made = await (
+    const { result } = await followTask(
+      base,
       await fetch(`${base}/api/applications`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ runId, jobId: best.jobId }),
       })
-    ).json()
-    assert.ok(!made.error, made.error)
-    applicationId = made.applicationId
+    )
+    applicationId = result.applicationId
   }
   const { rows: apps } = await db.query("select doc from applications where id = $1", [applicationId])
   const application = apps[0].doc
@@ -270,7 +279,8 @@ try {
 } finally {
   for (const [table, columns] of Object.entries(tables)) {
     const list = columns === "*" ? "" : `(${columns})`
-    await db.query(`truncate public.${table}`)
+    // Cascade, since task_events references tasks; it is restored after them.
+    await db.query(`truncate public.${table} cascade`)
     await db.query(`insert into public.${table} ${list} select * from verify_backup.${table}`)
     await db.query(`drop table verify_backup.${table}`)
   }
