@@ -104,7 +104,7 @@ function StageStrip({ stages }: { stages: ReturnType<typeof stripStages> }) {
                 <span
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 text-xs transition-colors duration-300",
-                    stage.status === "running" && "bg-accent font-medium",
+                    stage.status === "running" && "bg-accent",
                     stage.status === "pending" && "text-muted-foreground",
                     stage.status === "failed" && "text-destructive"
                   )}
@@ -129,7 +129,16 @@ function StageStrip({ stages }: { stages: ReturnType<typeof stripStages> }) {
                 )}
                 {stage.status === "failed" && <XIcon className="size-2.5" />}
               </span>
-              <span className="hidden sm:inline">{stage.label}</span>
+              {/* A phone has room for the current stage's name only; the rest stay icons. */}
+              <span
+                className={cn(
+                  stage.status !== "running" &&
+                    stage.status !== "failed" &&
+                    "sr-only sm:not-sr-only"
+                )}
+              >
+                {stage.label}
+              </span>
             </TooltipTrigger>
             <TooltipContent>{stage.detail || "Waiting"}</TooltipContent>
           </Tooltip>
