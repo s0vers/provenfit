@@ -36,11 +36,11 @@ You type a few commands in a terminal. That is the Terminal app on a Mac, or Pow
 
 1. Go to **User information** and choose **Add a resume or notes**. Upload your resume (PDF, Markdown, or plain text) and any notes about yourself.
 2. Set your preferences on the same page with **Edit**, such as the roles you want, your seniority, and where you can work.
-3. Open **Find jobs** and run a search. Provenfit shows each stage as it works, then lists every posting open to you. The top 12 show a fit score and the reasons behind it. Any other posting has a **Review** button.
+3. Open **Find jobs** and run a search. Provenfit shows each stage as it works, then lists every posting open to you. The best of them show a fit score and the reasons behind it. Any other posting has a **Review** button.
 4. Open a match you like and choose **Write application** for a tailored cover letter and resume.
 5. Turn on **Repeat daily** in the search settings. Provenfit runs that search once a day and shows only jobs you have not seen.
 
-A search, an upload, and a written application keep running if you leave the page. The sidebar shows what is running, and you can cancel it there.
+A search, an upload, and a written application keep running if you leave the page. The sidebar shows what is running. Each one has a **Cancel** button on its own page.
 
 To keep your details current, tell the chat on the **User information** page what changed, like "I left Acme in March". It updates just that fact and shows you the change.
 
