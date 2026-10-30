@@ -2,6 +2,7 @@ import "server-only"
 
 import type { DailySearch, Run, SearchCriteria } from "@/lib/domain"
 import { startSearch } from "@/lib/pipeline"
+import { scheduleOwned } from "@/lib/schedule"
 import { store } from "@/lib/store"
 import { readTask, untilSettled } from "@/lib/tasks"
 
@@ -191,14 +192,11 @@ async function runDailySearch(now = new Date()): Promise<DailyOutcome> {
 }
 
 /**
- * Checks once a minute after the server starts and then every five minutes, for as long as it runs. One process owns
- * the schedule, and a check is skipped while the previous one is still searching.
+ * Checks once a minute after this process takes the schedule over and then every five minutes, for as long as it
+ * runs. One process owns the schedule, and a check is skipped while the previous one is still searching.
  */
 export function scheduleDailySearch() {
-  let busy = false
   const check = async () => {
-    if (busy) return
-    busy = true
     try {
       const outcome = await runDailySearch()
       if (outcome.ran) {
@@ -229,10 +227,12 @@ export function scheduleDailySearch() {
       console.error(
         `Daily search failed: ${error instanceof Error ? error.message : String(error)}`
       )
-    } finally {
-      busy = false
     }
   }
-  setTimeout(check, 60 * 1000).unref()
-  setInterval(check, CHECK_EVERY).unref()
+  return scheduleOwned({
+    name: "daily search",
+    firstMs: MINUTE,
+    everyMs: CHECK_EVERY,
+    run: check,
+  })
 }

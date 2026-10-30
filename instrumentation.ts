@@ -1,14 +1,12 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return
   const [
-    { scheduleDailySearch },
     { embed },
-    { scheduleBoardRefresh },
+    { startSchedules },
     { failOrphans, pruneTaskEvents, repairLegacyRuns },
   ] = await Promise.all([
-    import("@/lib/daily-search"),
     import("@/lib/embeddings"),
-    import("@/lib/jobs/ats"),
+    import("@/lib/schedule"),
     import("@/lib/tasks"),
   ])
   // Tasks the last process left running. A task it beat less than 45 s before dying is not stale yet, so the
@@ -29,8 +27,10 @@ export async function register() {
   pruneTaskEvents().catch((error) =>
     console.warn(`Could not prune old task events: ${(error as Error).message}`)
   )
-  scheduleDailySearch()
-  scheduleBoardRefresh()
+  // The board refresh and the daily search, unless SCHEDULER=worker leaves them to the worker.
+  startSchedules("web").catch((error) =>
+    console.warn(`Could not start the schedules: ${(error as Error).message}`)
+  )
   // The embedding model downloads on first use, about 130 MB. Fetching it at startup keeps that wait off the first upload.
   embed(["warm up"], "RETRIEVAL_QUERY").catch((error) =>
     console.warn(
