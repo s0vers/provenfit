@@ -156,9 +156,11 @@ export default async function OverviewPage() {
         <QuickSearch titles={plan.titles} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          {best && (
+      <div
+        className={best ? "grid gap-6 lg:grid-cols-[1.5fr_1fr]" : "grid gap-6"}
+      >
+        {best && (
+          <div className="flex min-w-0 flex-col gap-6">
             <Card>
               <CardHeader>
                 <div className="flex items-start justify-between gap-6">
@@ -223,38 +225,40 @@ export default async function OverviewPage() {
                 )}
               </CardFooter>
             </Card>
-          )}
 
-          {rest.length > 0 && (
-            <ItemGroup className="gap-2">
-              {rest.slice(0, 5).map(({ job, judgement }, i) => (
-                <Item
-                  key={job.id}
-                  variant="outline"
-                  className="rise bg-card"
-                  style={{ "--i": i } as React.CSSProperties}
-                >
-                  <ItemContent className="min-w-0">
-                    <ItemTitle className="w-full truncate">
-                      {job.title}
-                    </ItemTitle>
-                    <ItemDescription className="truncate">
-                      {job.company} · {job.location}
-                    </ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    {latest!.applications[job.id] && (
-                      <Badge variant="secondary">Written</Badge>
-                    )}
-                    <FitGauge judgement={judgement} threshold={threshold} />
-                  </ItemActions>
-                </Item>
-              ))}
-            </ItemGroup>
-          )}
-        </div>
+            {rest.length > 0 && (
+              <ItemGroup className="gap-2">
+                {rest.slice(0, 5).map(({ job, judgement }, i) => (
+                  <Item
+                    key={job.id}
+                    variant="outline"
+                    className="rise bg-card"
+                    style={{ "--i": i } as React.CSSProperties}
+                  >
+                    <ItemContent className="min-w-0">
+                      <ItemTitle className="w-full truncate">
+                        {job.title}
+                      </ItemTitle>
+                      <ItemDescription className="truncate">
+                        {job.company} · {job.location}
+                      </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      {latest!.applications[job.id] && (
+                        <Badge variant="secondary">Written</Badge>
+                      )}
+                      <FitGauge judgement={judgement} threshold={threshold} />
+                    </ItemActions>
+                  </Item>
+                ))}
+              </ItemGroup>
+            )}
+          </div>
+        )}
 
-        <div className="flex min-w-0 flex-col gap-6 self-start">
+        <div
+          className={`flex min-w-0 flex-col gap-6 self-start ${best ? "" : "max-w-md"}`}
+        >
           <Card size="sm">
             <CardHeader>
               <CardTitle>Profile</CardTitle>
