@@ -48,7 +48,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { useTask } from "@/hooks/use-task"
-import { inWork } from "@/lib/ats-keywords"
+import { inWork, needsImprove } from "@/lib/ats-keywords"
 import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
@@ -189,7 +189,6 @@ function AtsCard({
     ats?.matched.filter(
       (m) => m.importance === "must" && m.sections && !inWork(m.sections)
     ) ?? []
-  const toShow = listedOnly.filter((m) => m.work)
   const band = ats && ATS_BANDS.find((b) => ats.score >= b.min)
   const worstGap = [...gaps].sort(
     (a, b) => (b.points ?? 0) - (a.points ?? 0)
@@ -237,7 +236,7 @@ function AtsCard({
               </p>
             )}
           </div>
-          {(workable.length > 0 || toShow.length > 0) && (
+          {needsImprove(ats) && (
             <Button
               variant="signal"
               size="sm"
@@ -252,9 +251,7 @@ function AtsCard({
               )}
               {improving
                 ? "Improving…"
-                : workable.length
-                  ? `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`
-                  : `Show ${toShow.length} ${toShow.length === 1 ? "must-have" : "must-haves"} in your experience`}
+                : `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`}
             </Button>
           )}
           {listedOnly.length > 0 && (

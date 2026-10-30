@@ -11,8 +11,8 @@
 // cache, written to it, and uncached, and whether the score sits at least IMPROVE_GAP points
 // below the ceiling. Latency counts only calls traced under the search run's id after the request starts, so
 // calls another request makes on that run at the same time would be counted too; run nothing else meanwhile.
-// --model and --effort override the routes of the purposes in --purpose (by default write, revise, edit-resume and
-// check-claims) for this process only, as a row edit would. A running server cannot see that, so with either flag
+// --model and --effort override the routes of the purposes in --purpose (by default write, revise, edit-resume,
+// improve-ats and check-claims) for this process only, as a row edit would. A running server cannot see that, so with either flag
 // the applications are written in this process instead of through the server. --no-reference skips the reference
 // check, to recheck later with --recheck.
 // --claims reruns only the app's claim check (lib/claims.ts as it is now) on the drafts an earlier label wrote, and on
@@ -33,7 +33,7 @@
 // the page's button does, and records its score without saving it. Every row records the posting-reading calls and
 // the cost of all the application's model calls, scoring included, next to the writer's own.
 // Usage: node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --run <runId> [--base http://localhost:7586]
-//        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,check-claims] [--no-reference] [--postings 4]
+//        [--model <id>] [--effort low|medium|high] [--purpose write,revise,edit-resume,improve-ats,check-claims] [--no-reference] [--postings 4]
 //        [--here] [--fresh] [--trials 2] [--improve]
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --recheck <earlier label>   (reference check only)
 //        node --env-file=.env --import ./scripts/ts-register.mjs scripts/eval-writer.mjs <label> --claims <earlier label> [--trials 2]   (claim check only)
@@ -48,6 +48,7 @@ import pg from "pg"
 import { z } from "zod"
 
 import { routes } from "../lib/ai.ts"
+import { IMPROVE_GAP, needsImprove } from "../lib/ats-keywords.ts"
 import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
 
@@ -66,7 +67,7 @@ const {
     trials: { type: "string", default: "1" },
     model: { type: "string" },
     effort: { type: "string" },
-    purpose: { type: "string", default: "write,revise,edit-resume,check-claims" },
+    purpose: { type: "string", default: "write,revise,edit-resume,improve-ats,check-claims" },
     "no-reference": { type: "boolean", default: false },
     postings: { type: "string", default: "4" },
     here: { type: "boolean", default: false },
@@ -84,10 +85,8 @@ for (const p of purpose.split(",")) {
 }
 const WRITER_PURPOSES = ["write", "revise", "check-claims"]
 const POSTING_READS = ["read-posting", "extract-requirements", "extract-ats-keywords"]
-const IMPROVE_GAP = 10
-
-/** As the application page decides to show Improve: a keyword the profile supports is missing, or a must-have is only listed. */
-const offersImprove = (ats) => ats.missing.some((m) => m.inProfile) || ats.matched.some((m) => m.work)
+/** As the application page decides to show Improve, and Improve decides to run. */
+const offersImprove = needsImprove
 
 let referenceCost = 0
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhost:7587/provenfit" })

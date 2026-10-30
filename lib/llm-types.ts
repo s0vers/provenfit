@@ -12,6 +12,7 @@ export type Purpose =
   | "write"
   | "revise"
   | "edit-resume"
+  | "improve-ats"
   | "check-claims"
   | "web-search-jobs"
   | "search-plan"

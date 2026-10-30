@@ -64,6 +64,8 @@ export const routes: Record<Purpose, Route> = {
   revise: { tier: "mid", effort: "low", timeoutMs: 60_000 },
   // 54.2 s, 75 calls
   "edit-resume": { tier: "mid", effort: "low", timeoutMs: 90_000 },
+  // Not measured yet. Like revise, it writes a few passages rather than the whole resume, so it takes revise's.
+  "improve-ats": { tier: "mid", effort: "low", timeoutMs: 60_000 },
   // 51.4 s, 306 calls. It lists every claim with a verdict and a reason, and ran out at 16,000 tokens on a long
   // letter and resume.
   "check-claims": {

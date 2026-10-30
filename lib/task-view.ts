@@ -19,7 +19,7 @@ export type StagePlan = readonly { id: string; label: string }[]
 
 /**
  * The stages a kind always goes through, in order, for the stage strip. A kind with one step, or with steps that
- * depend on the input such as ATS rounds, has none and shows only its current stage line. Stages outside the
+ * depend on the input such as a revise, has none and shows only its current stage line. Stages outside the
  * plan, such as the writer's inside a paste, still show on that line.
  */
 export const stagePlans: Partial<Record<TaskKind, StagePlan>> = {
