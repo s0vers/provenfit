@@ -193,40 +193,19 @@ function AtsCard({
     void score()
   })
 
-  const total = ats ? ats.matched.length + ats.missing.length : 0
   const workable = byImportance(ats?.missing.filter((m) => m.inProfile) ?? [])
   const gaps = byImportance(ats?.missing.filter((m) => !m.inProfile) ?? [])
-  // Reports from before sections were recorded say nothing about where a keyword sits.
-  const sectioned = ats?.matched.some((m) => m.sections) ?? false
-  const musts = ats
-    ? [...ats.matched, ...ats.missing].filter((m) => m.importance === "must")
-        .length
-    : 0
-  const mustsInWork =
-    ats?.matched.filter(
-      (m) => m.importance === "must" && m.sections && inWork(m.sections)
-    ) ?? []
   const listedOnly =
     ats?.matched.filter(
       (m) => m.importance === "must" && m.sections && !inWork(m.sections)
     ) ?? []
   const band = ats && ATS_BANDS.find((b) => ats.score >= b.min)
-  const worstGap = [...gaps].sort(
-    (a, b) => (b.points ?? 0) - (a.points ?? 0)
-  )[0]
   const workIn = () => revise({ improve: true })
 
   return (
     <Card size="sm" className={className}>
       <CardHeader>
         <CardTitle>ATS match</CardTitle>
-        <CardDescription>
-          {ats
-            ? `${ats.matched.length} of ${total} posting keywords matched${sectioned && musts ? ` · ${mustsInWork.length} of ${musts} must-haves in your experience` : ""}`
-            : scoring
-              ? "Scoring…"
-              : "Not scored yet."}
-        </CardDescription>
         <CardAction>
           <Button size="xs" variant="outline" onClick={score} disabled={busy}>
             {scoring && <Spinner data-icon="inline-start" />}
@@ -245,27 +224,15 @@ function AtsCard({
       )}
       {ats && (
         <CardContent className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-col gap-1.5">
-            <p className="flex items-baseline gap-2">
-              <span className="font-mono text-4xl leading-none font-semibold tabular-nums">
-                {ats.score}
-              </span>
-              <span className="font-mono text-muted-foreground tabular-nums">
-                /100
-              </span>
-              {band && <Badge variant={band.variant}>{band.label}</Badge>}
-            </p>
-            {ats.ceiling !== undefined && (
-              <p className="text-pretty text-muted-foreground">
-                {ats.ceiling > ats.score
-                  ? `You can reach ${ats.ceiling} with what your profile already shows.`
-                  : "This is the best your profile supports for this posting."}
-                {worstGap?.points && worstGap.importance === "must"
-                  ? ` The biggest drag is ${worstGap.term}, a must-have you don't have (${Math.round(worstGap.points)} points).`
-                  : ""}
-              </p>
-            )}
-          </div>
+          <p className="flex items-baseline gap-2">
+            <span className="font-mono text-4xl leading-none font-semibold tabular-nums">
+              {ats.score}
+            </span>
+            <span className="font-mono text-muted-foreground tabular-nums">
+              /100
+            </span>
+            {band && <Badge variant={band.variant}>{band.label}</Badge>}
+          </p>
           {needsImprove(ats) && (
             <Button
               variant="signal"
@@ -281,7 +248,7 @@ function AtsCard({
               )}
               {improving
                 ? "Improving…"
-                : `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`}
+                : `Reach ${ats.ceiling}: add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"}`}
             </Button>
           )}
           {listedOnly.length > 0 && (
@@ -379,9 +346,11 @@ function AtsCard({
                 )}
                 <span className="flex flex-col">
                   <span>{c.label}</span>
-                  <span className="text-xs text-pretty text-muted-foreground">
-                    {c.detail}
-                  </span>
+                  {!c.ok && (
+                    <span className="text-xs text-pretty text-muted-foreground">
+                      {c.detail}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
