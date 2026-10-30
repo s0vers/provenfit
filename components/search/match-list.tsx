@@ -60,11 +60,13 @@ export function MatchList({
   jobs,
   onOpen,
   onMark,
+  onReview,
 }: {
   state: RunState
   jobs: JobPosting[]
   onOpen: (jobId: string) => void
   onMark: (jobId: string, verdict: JobVerdict | null) => void
+  onReview: (jobId: string) => void
 }) {
   const [all, setAll] = useState(false)
   if (state.status === "idle") {
@@ -114,7 +116,6 @@ export function MatchList({
     )
   }
 
-  const rank = new Map(state.ranked.map((r) => [r.jobId, r]))
   const threshold = state.criteria?.minScore ?? 70
   const reviewed = jobs.filter((j) => state.judged[j.id]).length
 
@@ -134,7 +135,6 @@ export function MatchList({
         <ItemGroup className="gap-2">
           {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((job, i) => {
             const judgement = state.judged[job.id]
-            const r = rank.get(job.id)
             const verdict = state.verdicts[job.id]?.verdict
             return (
               <Item
@@ -178,16 +178,17 @@ export function MatchList({
                       <Spinner data-icon="inline-start" />
                       Reviewing
                     </Badge>
-                  ) : state.failures[job.id] ? (
-                    <Badge variant="destructive">Review failed</Badge>
                   ) : (
-                    r && (
-                      <Badge
+                    // A running search may still review it, and saves over a review started meanwhile.
+                    state.status !== "running" && (
+                      <Button
                         variant="outline"
-                        className="text-muted-foreground tabular-nums"
+                        size="sm"
+                        className="relative z-1 -my-1 pointer-coarse:h-11"
+                        onClick={() => onReview(job.id)}
                       >
-                        similarity {r.similarity.toFixed(2)}
-                      </Badge>
+                        {state.failures[job.id] ? "Retry review" : "Review"}
+                      </Button>
                     )
                   )}
                   <VerdictMenu

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { DailySearchCard } from "@/components/search/daily-search-card"
@@ -18,6 +18,7 @@ import {
   sourceIds,
   type JobMark,
   type JobVerdict,
+  type Judgement,
   type Run,
   type SearchCriteria,
 } from "@/lib/domain"
@@ -172,6 +173,40 @@ export function SearchWorkspace({
     }
   }
 
+  // The review each posting's Review button started, by job id; each is followed until it ends.
+  const [reviews, setReviews] = useState<Record<string, string>>({})
+
+  /** Starts a review of one listed posting, or follows the one already reviewing it: the server answers 409 with its id. */
+  async function review(jobId: string) {
+    if (!state.runId) return
+    dispatch({ type: "judging", jobId })
+    try {
+      const response = await fetch(
+        `/api/runs/${encodeURIComponent(state.runId)}/review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId }),
+        }
+      )
+      const data = await response.json().catch(() => ({}))
+      if (data.error || typeof data.taskId !== "string")
+        throw new Error(data.error ?? `HTTP ${response.status}`)
+      setReviews((all) => ({ ...all, [jobId]: data.taskId }))
+    } catch (error) {
+      dispatch({
+        type: "judge-failed",
+        jobId,
+        message: (error as Error).message,
+      })
+      toast.add({
+        title: "Could not review that posting",
+        description: (error as Error).message,
+        type: "error",
+      })
+    }
+  }
+
   /** Starts a search, or follows the one already running: the server answers 409 with its id. */
   async function start(criteria: SearchCriteria) {
     setStarting(true)
@@ -187,6 +222,7 @@ export function SearchWorkspace({
           data.error ?? `Search failed with HTTP ${response.status}`
         )
       setLocal([])
+      setReviews({})
       setStartError(null)
       setTaskId(data.taskId)
     } catch (error) {
@@ -241,7 +277,11 @@ export function SearchWorkspace({
         jobs={jobs}
         onOpen={setOpenJobId}
         onMark={mark}
+        onReview={review}
       />
+      {Object.entries(reviews).map(([jobId, id]) => (
+        <ReviewTask key={id} taskId={id} jobId={jobId} onEnd={dispatch} />
+      ))}
       {state.runId && state.status !== "running" && (
         <RunTrace runId={state.runId} refreshKey={state.status} />
       )}
@@ -257,4 +297,33 @@ export function SearchWorkspace({
       />
     </div>
   )
+}
+
+/** Follows one posting's review to its end, then hands the result to the list. */
+function ReviewTask({
+  taskId,
+  jobId,
+  onEnd,
+}: {
+  taskId: string
+  jobId: string
+  onEnd: (action: RunAction) => void
+}) {
+  const task = useTask(taskId)
+  const ended = useEffectEvent(() => {
+    const judgement = (task.result as { judgement?: Judgement } | null)
+      ?.judgement
+    if (task.status === "done" && judgement)
+      onEnd({ type: "judged", jobId, judgement })
+    else
+      onEnd({
+        type: "judge-failed",
+        jobId,
+        message: task.error ?? "The review stopped.",
+      })
+  })
+  useEffect(() => {
+    if (task.status !== "running" && task.status !== "idle") ended()
+  }, [task.status])
+  return null
 }
