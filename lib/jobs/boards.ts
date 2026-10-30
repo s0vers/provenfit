@@ -1,14 +1,9 @@
 import {
-  BDJOBS_LINK,
-  bdjobsDetailsUrl,
-  bdjobsFields,
-  listedDetails,
-} from "@/lib/jobs/bdjobs"
-import {
   isoDate,
   mentionsRemote,
   type PostingFields,
 } from "@/lib/jobs/posting-fields"
+import { regionalBoards } from "@/lib/jobs/regional-boards"
 import { decodeEntities, htmlToText } from "@/lib/text"
 
 /**
@@ -292,16 +287,16 @@ export const BOARDS: Board[] = [
       })
     },
   },
-  {
-    // robots.txt disallows the page, so a pasted BDJobs link is read from the API its site reads.
-    name: "BDJobs",
-    pattern: BDJOBS_LINK,
+  ...regionalBoards.map((board): Board => ({
+    name: board.name,
+    pattern: board.link,
     read: async ([, id], get) => {
-      const job = listedDetails(await get.json(bdjobsDetailsUrl(id)))
-      if (!job) throw new BoardMiss("BDJobs no longer lists this job")
-      return fields(bdjobsFields(job))
+      const posting = await board.read(id, get)
+      if (!posting)
+        throw new BoardMiss(`${board.name} no longer lists this job`)
+      return fields(posting)
     },
-  },
+  })),
 ]
 
 export function boardFor(url: string) {

@@ -1,10 +1,10 @@
 import "server-only"
 
 import type { JobPosting } from "@/lib/domain"
-import { namesCountry } from "@/lib/eligibility"
 import { getJson } from "@/lib/jobs/http"
 import type { Liveness } from "@/lib/jobs/liveness"
 import { isoDate, type PostingFields } from "@/lib/jobs/posting-fields"
+import { hiresIn, inCountry, type RegionalBoard } from "@/lib/jobs/regional"
 import { matchesTitle, titleWords } from "@/lib/jobs/search-plan"
 import type { Search } from "@/lib/jobs/sources"
 import { htmlToText } from "@/lib/text"
@@ -16,6 +16,9 @@ import { htmlToText } from "@/lib/text"
 const SEARCH = "https://api.bdjobs.com/Jobs/api/JobSearch/GetJobSearch"
 const DETAILS =
   "https://gateway.bdjobs.com/jobapply/api/JobSubsystem/Job-Details"
+
+/** Every posting hires in Bangladesh unless it names another country ("Samoa"). */
+const COUNTRY = "BD"
 
 /** A posting's page, as BDJobs links it now and as it linked it before. */
 export const BDJOBS_LINK =
@@ -111,16 +114,6 @@ export const listedDetails = ({ data }: DetailsResponse) => {
 const details = (id: string, maxAge = DETAILS_TTL) =>
   cachedJson<DetailsResponse>(bdjobsDetailsUrl(id), maxAge).then(listedDetails)
 
-/**
- * Every posting on BDJobs hires in Bangladesh unless it names another country ("Samoa"), and most name only a city
- * ("Dhaka"), so the country is added for the eligibility check to read.
- */
-const place = (location: string) => {
-  const where = location.trim()
-  if (!where) return "Bangladesh"
-  return namesCountry(where) ? where : `${where}, Bangladesh`
-}
-
 const skills = (list: string | undefined) =>
   (list ?? "")
     .split(",")
@@ -139,7 +132,8 @@ export function bdjobsFields(d: Details): PostingFields {
   return {
     title: d.JobTitle?.trim() ?? "",
     company: d.CompnayName?.trim() ?? "",
-    location: place(d.JobLocation ?? ""),
+    // Most postings name only a city ("Dhaka").
+    location: inCountry(COUNTRY, d.JobLocation ?? ""),
     remote: /\b(home|remote)\b/i.test(workplace),
     salary: Number(d.ShowSalary) && salary !== "Negotiable" ? salary : "",
     postedAt: isoDate(d.PostedOn),
@@ -208,7 +202,7 @@ export async function bdjobsPostings({
   titles,
   home,
 }: Search): Promise<JobPosting[]> {
-  if (criteria.onlyEligible && home?.country !== "bangladesh") return []
+  if (criteria.onlyEligible && !hiresIn(bdjobs, home)) return []
   const distinct = [
     ...new Map(titles.map((t) => [titleWords(t).sort().join(" "), t])).values(),
   ]
@@ -261,4 +255,16 @@ export async function bdjobsLiveness(id: string): Promise<Liveness> {
       reason: error instanceof Error ? error.message : "request failed",
     }
   }
+}
+
+export const bdjobs: RegionalBoard = {
+  name: "BDJobs",
+  countries: [COUNTRY],
+  link: BDJOBS_LINK,
+  // robots.txt disallows the page, so a pasted link is read from the API its site reads.
+  read: async (id, get) => {
+    const job = listedDetails(await get.json(bdjobsDetailsUrl(id)))
+    return job && bdjobsFields(job)
+  },
+  check: bdjobsLiveness,
 }

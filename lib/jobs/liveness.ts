@@ -1,12 +1,12 @@
 import "server-only"
 
 import type { PostingCheck } from "@/lib/domain"
-import { BDJOBS_LINK, bdjobsLiveness } from "@/lib/jobs/bdjobs"
 import {
   PrivateAddressError,
   publicFetch,
   type PublicResponse,
 } from "@/lib/jobs/public-fetch"
+import { regionalBoards } from "@/lib/jobs/regional-boards"
 import { store } from "@/lib/store"
 import { withTask } from "@/lib/tasks"
 
@@ -99,8 +99,10 @@ const discard = (response: PublicResponse) =>
 
 export async function checkPosting(url: string): Promise<Liveness> {
   if (!URL.canParse(url)) return { status: "unknown", reason: "not a link" }
-  const bdjobs = url.match(BDJOBS_LINK)
-  if (bdjobs) return bdjobsLiveness(bdjobs[1])
+  for (const board of regionalBoards) {
+    const id = url.match(board.link)?.[1]
+    if (id) return board.check(id)
+  }
   let current = new URL(url)
   try {
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
