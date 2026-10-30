@@ -51,6 +51,7 @@ import { routes } from "../lib/ai.ts"
 import { IMPROVE_GAP, needsImprove } from "../lib/ats-keywords.ts"
 import { claimPassages, droppedNumbers } from "../lib/passages.ts"
 import { costUsd } from "../lib/pricing.ts"
+import { followTask } from "./follow-task.mjs"
 
 const {
   values: { run: RUN_ID, base, recheck, claims, cache: replay, ats, trials, model, effort, purpose, "no-reference": noReference, postings, here, fresh, improve },
@@ -432,12 +433,18 @@ async function writeHere() {
 const write = inProcess
   ? await writeHere()
   : async (jobId) => {
+      // The route starts a write task and answers at once, so the clock runs to the task's end, not the response.
       const response = await fetch(`${base}/api/applications`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ runId: RUN_ID, jobId }),
       })
-      return { ok: response.ok, status: response.status, body: await response.json() }
+      try {
+        const { result } = await followTask(base, response)
+        return { ok: true, body: result }
+      } catch (error) {
+        return { ok: false, status: response.status, body: { error: error.message } }
+      }
     }
 const improveApp = improve ? await Promise.all([import("../lib/ats.ts"), import("../lib/knowledge.ts")]) : undefined
 const rows = []

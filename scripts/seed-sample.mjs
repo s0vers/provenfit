@@ -2,12 +2,14 @@
 // Usage: node scripts/seed-sample.mjs [baseUrl]. Merges into the current knowledge base; clear it first for a clean demo.
 import { readFile } from "node:fs/promises"
 
+import { followTask } from "./follow-task.mjs"
+
 const base = process.argv[2] ?? "http://localhost:7586"
 const form = new FormData()
 const pdf = await readFile(new URL("./fixtures/sample-resume.pdf", import.meta.url))
 form.append("resume", new Blob([pdf], { type: "application/pdf" }), "sample-resume.pdf")
-const built = await (await fetch(`${base}/api/profile`, { method: "POST", body: form })).json()
-if (built.error) throw new Error(built.error)
+// The upload runs as a task; preferences are saved once it has built the profile they belong to.
+await followTask(base, await fetch(`${base}/api/profile`, { method: "POST", body: form }))
 const response = await fetch(`${base}/api/profile`, {
   method: "PUT",
   headers: { "Content-Type": "application/json" },

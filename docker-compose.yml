@@ -21,7 +21,8 @@ services:
 
   app:
     build: .
-    image: provenfit:local
+    # A second checkout or a fork sets its own PROVENFIT_IMAGE, so its build does not replace this one's image.
+    image: ${PROVENFIT_IMAGE:-provenfit:local}
     env_file: .env
     environment:
       DATABASE_URL: postgres://provenfit:${POSTGRES_PASSWORD:-provenfit}@db:5432/provenfit
@@ -44,7 +45,7 @@ services:
 
   # Runs the board refresh and the daily search, from the app's image, so a restart of the app does not stop them.
   worker:
-    image: provenfit:local
+    image: ${PROVENFIT_IMAGE:-provenfit:local}
     pull_policy: never
     command: ["node", "--no-warnings", "--import", "./scripts/ts-register.mjs", "scripts/worker.mjs"]
     env_file: .env

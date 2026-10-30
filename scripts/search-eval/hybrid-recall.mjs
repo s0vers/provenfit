@@ -2,7 +2,9 @@
 // (a board URL with no recording answers 404), takes the stored search plan, and runs the search as far as the
 // hybrid ranking on local embeddings. Prints the gold fetched, kept by prepareJobs, in the rerank window, and in
 // the top 25. The web source and the link checks are left out, since both read the live web.
-// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/hybrid-recall.mjs [--db <container>] [--port <port>]
+// It restores into a database of its own, provenfit_eval, inside the Postgres container --db names. Name a scratch
+// pgvector container, not the one holding your data, since it copies the dump there and drops that database.
+// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/hybrid-recall.mjs --db <container> --port <its port>
 import { execFileSync } from "node:child_process"
 import { readFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
@@ -12,10 +14,12 @@ const {
 } = parseArgs({
   options: {
     "back-to-back": { type: "boolean", default: false },
-    db: { type: "string", default: "provenfit-db-1" },
-    port: { type: "string", default: "7587" },
+    db: { type: "string" },
+    port: { type: "string" },
   },
 })
+if (!CONTAINER || !port)
+  throw new Error("Name a scratch Postgres container and its published port: --db <container> --port <port>.")
 const DIR = ".audit/search-eval"
 const EVAL_DB = "provenfit_eval"
 process.env.DATABASE_URL = `postgres://provenfit:provenfit@localhost:${port}/${EVAL_DB}`

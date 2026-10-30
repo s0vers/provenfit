@@ -2,10 +2,11 @@
 // frozen database, with board responses replayed from the eval's recording. No model is called. It reports the gold
 // postings fetched, per source and in all, the postings fetched, and the fetch's wall time. Responses not yet
 // recorded (a page the code newly reads, a description) are fetched live and added to the recording.
-// It restores .audit/search-eval/snapshot.dump into its own database, provenfit_fetch, so it can run beside run.mjs.
+// It restores .audit/search-eval/snapshot.dump into its own database, provenfit_fetch, so it can run beside run.mjs,
+// inside the Postgres container --container names. Name a scratch pgvector container, not the one holding your data.
 // --new-boards first reads the boards data/ats-boards lists and the snapshot lacks, and only those, to measure what
 // a grown board list adds.
-// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/fetch.mjs <label> [--new-boards] [--container provenfit-db-1] [--port 7587]
+// Usage: node --import ./scripts/ts-register.mjs scripts/search-eval/fetch.mjs <label> --container <container> --port <its port> [--new-boards]
 import { execFileSync } from "node:child_process"
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { parseArgs } from "node:util"
@@ -16,12 +17,14 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: {
-    container: { type: "string", default: "provenfit-db-1" },
-    port: { type: "string", default: "7587" },
+    container: { type: "string" },
+    port: { type: "string" },
     "new-boards": { type: "boolean", default: false },
   },
 })
 if (!label) throw new Error("Pass a label for this measurement")
+if (!container || !port)
+  throw new Error("Name a scratch Postgres container and its published port: --container <container> --port <port>.")
 
 const DIR = ".audit/search-eval"
 const DB = "provenfit_fetch"
