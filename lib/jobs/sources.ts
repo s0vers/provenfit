@@ -2,6 +2,7 @@ import "server-only"
 
 import type { JobPosting, SearchCriteria, SourceId } from "@/lib/domain"
 import type { Home } from "@/lib/eligibility"
+import { adzunaPostings } from "@/lib/jobs/adzuna"
 import { companyPostings } from "@/lib/jobs/ats"
 import { bdjobsPostings } from "@/lib/jobs/bdjobs"
 import { getJson } from "@/lib/jobs/http"
@@ -313,6 +314,7 @@ export const jobSources: Record<SourceId, JobSource> = {
     },
   },
   bdjobs: { fetch: bdjobsPostings },
+  adzuna: { fetch: adzunaPostings },
   web: { fetch: searchWebForJobs },
   companies: { fetch: companyPostings },
 }

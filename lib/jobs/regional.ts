@@ -18,10 +18,13 @@ export type RegionalBoard = {
   countries: string[]
   /** A posting's page, with the posting's id as the first group. */
   link: RegExp
-  /** A pasted link's posting, or null when the board no longer lists it. */
-  read: (id: string, get: BoardFetch) => Promise<PostingFields | null>
-  /** Whether a posting is still open. */
-  check: (id: string) => Promise<Liveness>
+  /**
+   * A pasted link's posting, or null when the board no longer lists it. Absent when the API cannot look up one
+   * posting, so a pasted link is read from its page.
+   */
+  read?: (id: string, get: BoardFetch) => Promise<PostingFields | null>
+  /** Whether a posting is still open, from its id or the whole link. */
+  check: (id: string, url: string) => Promise<Liveness>
 }
 
 /** Whether the board hires in the candidate's country. */
