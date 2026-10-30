@@ -26,6 +26,7 @@ Provenfit's own code is under the [MIT license](LICENSE). It builds on the work 
 | Component | License | Notes |
 | --- | --- | --- |
 | Company job board lists in `data/ats-boards/`, from [kalil0321/ats-scrapers](https://github.com/kalil0321/ats-scrapers) | MIT, Copyright (c) 2026 Kalil Bouzigues | The Greenhouse, Lever, and Ashby board slugs and company names, filtered by `scripts/import-ats-boards.mjs`. |
+| Boards added to `data/ats-boards/` by `scripts/harvest-boards.mjs`, found in the [Common Crawl](https://commoncrawl.org) index | [Common Crawl Terms of Use](https://commoncrawl.org/terms-of-use) | Board slugs taken from crawled links, each kept only when its board's own API lists an open job. Greenhouse names come from its board API. The approach follows freehire's `harvest-boards` (freehire.me); no code is taken from it. |
 
 ## Fonts
 
