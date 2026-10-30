@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  dailyAfterTask,
   idleState,
   runFromTask,
   runReducer,
@@ -86,4 +87,75 @@ test("a cancelled run shows as stopped", () => {
   const state = stateFromRun(run("cancelled"))
   assert.equal(state.status, "error")
   assert.equal(state.error, "Cancelled.")
+})
+
+const dailyRunning = {
+  enabled: true,
+  query: "frontend engineer",
+  criteria: null,
+  nextAt: "Fri 7:38 AM",
+  nextAtIfDone: "Sat 6:35 AM",
+  last: {
+    id: "daily",
+    at: "Fri 6:38 AM",
+    status: "running",
+    reviewed: 0,
+    matches: 0,
+    unread: false,
+  },
+}
+const searchTask = (status, runId = "daily") => ({
+  status,
+  state: {
+    ...idleState,
+    runId,
+    criteria: { minScore: 70 },
+    judged: { a: { score: 80 }, b: { score: 40 } },
+  },
+})
+
+test("the daily card shows its run's ending as soon as the task ends", () => {
+  assert.equal(
+    dailyAfterTask(dailyRunning, searchTask("running")),
+    dailyRunning
+  )
+
+  const cancelled = dailyAfterTask(dailyRunning, searchTask("cancelled"))
+  assert.equal(cancelled.last.status, "cancelled")
+  assert.equal(
+    cancelled.nextAt,
+    "Fri 7:38 AM",
+    "a run that did not finish retries in an hour"
+  )
+
+  assert.equal(
+    dailyAfterTask(dailyRunning, searchTask("failed")).last.status,
+    "failed"
+  )
+
+  const done = dailyAfterTask(dailyRunning, searchTask("done"))
+  assert.deepEqual(
+    { ...done.last, nextAt: done.nextAt },
+    {
+      id: "daily",
+      at: "Fri 6:38 AM",
+      status: "done",
+      reviewed: 2,
+      matches: 1,
+      unread: true,
+      nextAt: "Sat 6:35 AM",
+    }
+  )
+})
+
+test("another search ending leaves the daily card as the server sent it", () => {
+  assert.equal(
+    dailyAfterTask(dailyRunning, searchTask("cancelled", "manual")),
+    dailyRunning
+  )
+  const finished = {
+    ...dailyRunning,
+    last: { ...dailyRunning.last, status: "failed" },
+  }
+  assert.equal(dailyAfterTask(finished, searchTask("done")), finished)
 })

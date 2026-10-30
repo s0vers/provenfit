@@ -34,6 +34,8 @@ export type DailySearchView = {
   criteria: SearchCriteria | null
   /** When the next run may start, or null when it may start on the task's next wake. */
   nextAt: string | null
+  /** While the last run is running: when the next may start if it finishes, for the page that sees it end. */
+  nextAtIfDone: string | null
   last: {
     id: string
     at: string
@@ -58,6 +60,8 @@ export function dailySearchView(
 ): DailySearchView | null {
   if (!daily && !last) return null
   const due = nextDue(daily, last)
+  const dueIfDone =
+    last?.status === "running" && nextDue(daily, { ...last, status: "done" })
   const matches = last
     ? Object.values(last.judged).filter(
         (j) => j.score >= last.criteria.minScore
@@ -68,6 +72,7 @@ export function dailySearchView(
     query: (daily?.criteria.query ?? last?.criteria.query) || "your profile",
     criteria: daily?.enabled ? daily.criteria : null,
     nextAt: due && due > now ? timeFormat.format(due) : null,
+    nextAtIfDone: dueIfDone ? timeFormat.format(dueIfDone) : null,
     last: last && {
       id: last.id,
       at: timeFormat.format(new Date(last.createdAt)),

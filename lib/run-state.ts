@@ -9,6 +9,7 @@ import type {
   SourceResult,
   StageId,
 } from "@/lib/domain"
+import type { DailySearchView } from "@/lib/daily-search"
 import type { TaskEvent, TaskState } from "@/lib/task-state"
 
 export type StageState = {
@@ -164,6 +165,36 @@ export function runFromTask(task: TaskState<RunState>): RunState {
     error: task.error,
     stages,
     judging: running ? task.state.judging : [],
+  }
+}
+
+/**
+ * The daily search card once the search this page follows has ended, when that search is the card's running last
+ * run: its ending and counts come from the task, so the card changes with the progress line, without a reload.
+ */
+export function dailyAfterTask(
+  daily: DailySearchView,
+  task: Pick<TaskState<RunState>, "status" | "state">
+): DailySearchView {
+  const { last } = daily
+  const { status } = task
+  if (status !== "done" && status !== "failed" && status !== "cancelled")
+    return daily
+  if (last?.status !== "running" || task.state.runId !== last.id) return daily
+  const minScore = task.state.criteria?.minScore ?? 0
+  const scores = Object.values(task.state.judged).map((j) => j.score)
+  const matches = scores.filter((s) => s >= minScore).length
+  return {
+    ...daily,
+    nextAt: status === "done" ? daily.nextAtIfDone : daily.nextAt,
+    nextAtIfDone: null,
+    last: {
+      ...last,
+      status,
+      reviewed: scores.length,
+      matches,
+      unread: matches > 0,
+    },
   }
 }
 
