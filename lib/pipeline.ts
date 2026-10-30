@@ -49,7 +49,7 @@ const JUDGE_CONCURRENCY = 4
  * ceiling. Eligibility runs before that cut, so postings the candidate could never take cannot crowd out the
  * ones they can. Dedupe keys on title, company, and location.
  */
-function prepareJobs(
+export function prepareJobs(
   jobs: JobPosting[],
   criteria: SearchCriteria,
   titles: string[],
@@ -117,7 +117,7 @@ const contentHash = (job: JobPosting) =>
   createHash("sha256").update(jobText(job)).digest("hex").slice(0, 32)
 
 /** Embeds only postings whose text has not been embedded before; the rest come from Postgres. */
-async function embedPostings(jobs: JobPosting[]) {
+export async function embedPostings(jobs: JobPosting[]) {
   const hashes = jobs.map(contentHash)
   const cached = await store.cachedEmbeddings(hashes)
   const missing = jobs
