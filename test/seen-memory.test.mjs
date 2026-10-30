@@ -67,3 +67,17 @@ test("only postings reviewed or opened are hidden from the next search", options
   const seen = await store.seenBefore(listed.map((job, i) => ({ job, vector: vector(i * 4) })))
   assert.deepEqual([...seen].sort(), [0, 2])
 })
+
+test("a repost is the same company and title, or a near-identical posting at another company", options, async () => {
+  await query("delete from jobs")
+  const reviewed = posting("seen", "Frontend Engineer", "Acme")
+  await store.savePostings([{ job: reviewed, hash: "seen", vector: vector(0) }])
+  await store.markShown(run([reviewed], ["seen"]), [reviewed])
+  const candidates = [
+    { job: posting("repost", "Frontend  Engineer!", "ACME"), vector: vector(40) },
+    { job: posting("other-board", "Frontend Engineer (Remote)", "Acme Inc."), vector: vector(0, 0.2) },
+    { job: posting("same-company", "Backend Engineer", "Acme"), vector: vector(0, 0.2) },
+    { job: posting("unrelated", "Frontend Engineer", "Globex"), vector: vector(80) },
+  ]
+  assert.deepEqual([...(await store.seenBefore(candidates))].sort(), [0, 1])
+})

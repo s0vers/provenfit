@@ -40,6 +40,39 @@ const REPOST_SIMILARITY = 0.95
 export const memoryKey = (job: Pick<JobPosting, "title" | "company">) =>
   `${job.company}|${job.title}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, "")
 
+const companyKey = (column: string) =>
+  `regexp_replace(lower(${column}), '[^[:alnum:]]', '', 'g')`
+
+/**
+ * Indices of candidates that repost a stored posting matching `filter`: the same company and title, or a
+ * near-identical embedding at another company, since boards spell one company several ways. Within one company
+ * the embedding says little: of the 16 stored pairs there at 0.95 or more with different titles, most were
+ * different roles. The scan is exact, not the HNSW index, since a filtered index search can return nothing when
+ * few rows match the filter.
+ */
+async function reposts(
+  candidates: { job: JobPosting; vector: number[] }[],
+  filter: "j.shown" | "j.verdict is not null"
+): Promise<Set<number>> {
+  if (!candidates.length) return new Set()
+  const rows = await query<{ ord: string }>(
+    `select c.ord from unnest($1::text[], $2::text[], $5::text[]) with ordinality as c(key, v, company, ord)
+     where exists (select 1 from jobs j where ${filter} and j.memory_key = c.key)
+        or exists (
+          select 1 from jobs j where ${filter} and j.embedding_model = $4
+            and ${companyKey("j.posting->>'company'")} <> ${companyKey("c.company")}
+            and 1 - (j.embedding <=> c.v::vector) >= $3)`,
+    [
+      candidates.map((c) => memoryKey(c.job)),
+      candidates.map((c) => toVector(c.vector)),
+      REPOST_SIMILARITY,
+      EMBEDDING_MODEL,
+      candidates.map((c) => c.job.company),
+    ]
+  )
+  return new Set(rows.map((r) => Number(r.ord) - 1))
+}
+
 /**
  * An OR query over the meaningful words, so a long posting matches chunks that share any of them. Postgres indexes
  * "C++", "C#", and "C" all as "c", so a one-letter word is kept when it was written with + or #; a bare letter is noise.
@@ -290,53 +323,16 @@ export const store = {
     }
   },
 
-  /** Indices of candidates already shown: same company and title, or a near-identical embedding. */
-  async seenBefore(
-    candidates: { job: JobPosting; vector: number[] }[]
-  ): Promise<Set<number>> {
-    if (!candidates.length) return new Set()
-    const rows = await query<{ ord: string }>(
-      `select c.ord from unnest($1::text[], $2::text[]) with ordinality as c(key, v, ord)
-       where exists (select 1 from jobs j where j.shown and j.memory_key = c.key)
-          or exists (
-            select 1 from (
-              select 1 - (j.embedding <=> c.v::vector) as sim from jobs j where j.shown and j.embedding_model = $4
-              order by j.embedding <=> c.v::vector limit 1
-            ) n where n.sim >= $3)`,
-      [
-        candidates.map((c) => memoryKey(c.job)),
-        candidates.map((c) => toVector(c.vector)),
-        REPOST_SIMILARITY,
-        EMBEDDING_MODEL,
-      ]
-    )
-    return new Set(rows.map((r) => Number(r.ord) - 1))
-  },
+  /** Indices of candidates you saw before, or that repost one by `reposts`' rule. */
+  seenBefore: (candidates: { job: JobPosting; vector: number[] }[]) =>
+    reposts(candidates, "j.shown"),
 
   /**
-   * Indices of candidates you marked before, or that repost a marked posting by seenBefore's rule. Only that
-   * posting: another job at the same company is not a repost. The scan is exact, not the HNSW index, since a
-   * filtered index search can return nothing when few rows match the filter.
+   * Indices of candidates you marked before, or that repost a marked posting by `reposts`' rule. Only that
+   * posting: another job at the same company is not a repost.
    */
-  async decidedBefore(
-    candidates: { job: JobPosting; vector: number[] }[]
-  ): Promise<Set<number>> {
-    if (!candidates.length) return new Set()
-    const rows = await query<{ ord: string }>(
-      `select c.ord from unnest($1::text[], $2::text[]) with ordinality as c(key, v, ord)
-       where exists (select 1 from jobs j where j.verdict is not null and j.memory_key = c.key)
-          or exists (
-            select 1 from jobs j where j.verdict is not null and j.embedding_model = $4
-              and 1 - (j.embedding <=> c.v::vector) >= $3)`,
-      [
-        candidates.map((c) => memoryKey(c.job)),
-        candidates.map((c) => toVector(c.vector)),
-        REPOST_SIMILARITY,
-        EMBEDDING_MODEL,
-      ]
-    )
-    return new Set(rows.map((r) => Number(r.ord) - 1))
-  },
+  decidedBefore: (candidates: { job: JobPosting; vector: number[] }[]) =>
+    reposts(candidates, "j.verdict is not null"),
 
   /** Saves one posting's verdict, or clears it with null. Null when no such posting is stored. */
   async setVerdict(jobId: string, verdict: JobVerdict | null, note: string) {
