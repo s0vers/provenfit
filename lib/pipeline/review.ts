@@ -16,16 +16,16 @@ import { fallible } from "@/lib/tasks"
 
 const JUDGE_CONCURRENCY = 4
 
-export type Candidates = Map<string, { job: JobPosting; vector: number[] }>
+type Candidates = Map<string, { job: JobPosting; vector: number[] }>
 
 /** Postings extracted in one call, so a call stays as small as the review counts it was timed at. */
 const REQUIREMENTS_PER_CALL = 10
 
-export /**
+/**
  * Serves every listed posting already reviewed against the same facts, then reviews the top `slots` of the rest,
  * so a stored review frees its slot for the next posting down the list.
  */
-async function* reviewShortlist(
+export async function* reviewShortlist(
   kb: KnowledgeBase,
   run: Run,
   byId: Candidates,

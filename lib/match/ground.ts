@@ -1,5 +1,5 @@
 import type { GeneratedDocs, JobPosting, KnowledgeBase } from "@/lib/domain"
-import { roleChunkIds } from "@/lib/match/evidence"
+import { roleChunkIds } from "@/lib/match/prompts"
 import { isConfidentialProject } from "@/lib/passages"
 import { escapeRegExp } from "@/lib/text"
 

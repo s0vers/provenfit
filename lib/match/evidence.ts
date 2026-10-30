@@ -97,14 +97,6 @@ export function evidenceBlock(kb: KnowledgeBase, ids: string[]) {
   return chosen.map(chunkTag).join("\n")
 }
 
-/** The chunk id of each role in the structured profile, by its index in the experience list. */
-export const roleChunkIds = (kb: KnowledgeBase) =>
-  new Map(
-    kb.chunks
-      .filter((c) => c.experienceIndex !== undefined)
-      .map((c) => [c.experienceIndex!, c.id])
-  )
-
 export function requirementsBlock(evidence: Evidence) {
   if (!evidence.perRequirement.length) return ""
   return evidence.perRequirement

@@ -14,12 +14,11 @@ import { generateJson } from "@/lib/llm"
 import { groundDocs } from "@/lib/match/ground"
 import { STATUS_RULES, VOICE } from "@/lib/match/prompts"
 import { claimPassages } from "@/lib/passages"
+import { plural } from "@/lib/resume-edits"
 import { currentTask, fallible } from "@/lib/tasks/context"
 
 const checked = ({ unsupported: { length } }: ClaimCheck) =>
-  length
-    ? `${length} unsupported ${length === 1 ? "claim" : "claims"}`
-    : "Every claim is supported"
+  length ? plural(length, "unsupported claim") : "Every claim is supported"
 
 /** The claim check as its own stage. A check that fails leaves the documents unchecked rather than failing them. */
 export async function checkedClaims(
@@ -80,7 +79,7 @@ export async function fixClaims(
   void task?.stage(
     "fix",
     "running",
-    `Correcting ${corrections.length} unsupported ${corrections.length === 1 ? "claim" : "claims"}`
+    `Correcting ${plural(corrections.length, "unsupported claim")}`
   )
   const revised = await generateJson(FixesSchema, {
     purpose: "revise",

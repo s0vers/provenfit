@@ -1,7 +1,7 @@
 import "server-only"
 
 import { keywordSkillsFirst, rolesOf, workPlace } from "@/lib/ats-keywords"
-import { keywordPlan, type KeywordPlan } from "@/lib/ats/support"
+import { keywordPlan, type KeywordPlan } from "@/lib/ats"
 import {
   GeneratedDocsSchema,
   type ClaimCheck,
@@ -15,7 +15,6 @@ import {
   evidenceBlock,
   gatherEvidence,
   requirementsBlock,
-  roleChunkIds,
 } from "@/lib/match/evidence"
 import { checkedClaims, fixClaims } from "@/lib/match/fact-check"
 import { groundDocs } from "@/lib/match/ground"
@@ -23,6 +22,7 @@ import {
   BULLETS,
   candidateBlock,
   postingBlock,
+  roleChunkIds,
   STATUS_RULES,
   VOICE,
 } from "@/lib/match/prompts"

@@ -1,5 +1,4 @@
 import type { JobPosting, KnowledgeBase } from "@/lib/domain"
-import { roleChunkIds } from "@/lib/match/evidence"
 import { neutralizeTags } from "@/lib/text"
 
 export const STATUS_RULES = `Chunks marked status="inferred", "stale", or "conflict" are unverified: never state them as fact, and never count them alone as meeting a requirement.
@@ -15,6 +14,14 @@ export const BULLETS = `Each bullet is one achievement: an action verb, what was
 export const postingBlock = (job: JobPosting) =>
   neutralizeTags(
     `${job.title} at ${job.company}\nLocation: ${job.location}${job.remote ? " (remote)" : ""}\n${job.salary ? `Salary: ${job.salary}\n` : ""}\n${job.description.slice(0, 6000)}`
+  )
+
+/** The chunk id of each role in the structured profile, by its index in the experience list. */
+export const roleChunkIds = (kb: KnowledgeBase) =>
+  new Map(
+    kb.chunks
+      .filter((c) => c.experienceIndex !== undefined)
+      .map((c) => [c.experienceIndex!, c.id])
   )
 
 /** The candidate in the resume schema's terms: each role's experienceIndex and chunk id, the projects, the skills. */
