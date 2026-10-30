@@ -6,8 +6,7 @@ import type {
   SourceResult,
 } from "@/lib/domain/search"
 
-export const stageIds = ["fetch", "embed", "rank", "rerank", "judge"] as const
-export type StageId = (typeof stageIds)[number]
+export type StageId = "fetch" | "embed" | "rank" | "rerank" | "judge"
 
 export type PipelineEvent =
   | { type: "run"; runId: string; criteria: SearchCriteria }

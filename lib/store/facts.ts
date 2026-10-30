@@ -87,15 +87,6 @@ export const factStore = {
     )
   },
 
-  async factsByKind(kinds: string[]) {
-    return (
-      await query<ChunkRow>(
-        `select ${CHUNK_COLUMNS} from chunks where status <> 'retired' and kind = any($1) order by id`,
-        [kinds]
-      )
-    ).map(toChunk)
-  },
-
   /** Active facts closest to a vector, for duplicate and contradiction checks. */
   async nearest(vector: number[], limit: number, exclude: string[] = []) {
     const rows = await query<ChunkRow & { similarity: number }>(
