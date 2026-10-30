@@ -17,7 +17,7 @@ const kb = {
     email: "jordan@example.com",
     phone: "",
     location: "Austin, TX",
-    links: [{ url: "https://github.com/jordan-rivera/" }, { url: "javascript:alert(1)" }],
+    links: [{ url: "https://code.jordanrivera.example/jordan/" }, { url: "javascript:alert(1)" }],
     summary: "",
     experience: [
       { title: "Senior Frontend Engineer", company: "Ledgerly", location: "Remote", start: "2022", end: "Present", bullets: [] },
@@ -68,7 +68,7 @@ test("the preview holds what one rung of the fit ladder prints, and no more", ()
   )
   assert.equal(resume.projects.length, fit.projects)
   assert.equal(resume.experience[0].meta, "Remote  ·  2022 to Present")
-  assert.deepEqual(resume.links, [{ href: "https://github.com/jordan-rivera/", label: "github.com/jordan-rivera" }], "an unsafe link is dropped")
+  assert.deepEqual(resume.links, [{ href: "https://code.jordanrivera.example/jordan/", label: "code.jordanrivera.example/jordan" }], "an unsafe link is dropped")
 })
 
 test("every line the preview shows is in the PDF that gets sent", async () => {

@@ -1,6 +1,6 @@
 # Jordan Rivera
 
-Frontend Engineer · Austin, TX · jordan.rivera@example.com · (512) 555-0142 · github.com/jordan-rivera-dev · jordanrivera.dev
+Frontend Engineer · Austin, TX · jordan.rivera@example.com · (512) 555-0142 · code.jordanrivera.example · jordanrivera.example
 
 ## Summary
 
