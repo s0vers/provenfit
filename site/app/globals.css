@@ -70,7 +70,8 @@ html {
 }
 
 [id] {
-  scroll-margin-top: 1.5rem;
+  /* Clears the sticky header when a nav link jumps here. */
+  scroll-margin-top: 5.5rem;
 }
 
 /* Headlines in the app's display style: heavy lowercase monospace, tight. */
@@ -125,4 +126,10 @@ details[open] .faq-mark {
   * {
     transition: none !important;
   }
+}
+
+/* Sections below the first screen skip layout and paint until they near the viewport. The size is a first guess the browser replaces once it has drawn them. */
+.later {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
