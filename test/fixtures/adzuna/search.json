@@ -1,0 +1,112 @@
+{
+  "__fixture": "Hand-built from the examples at https://developer.adzuna.com/docs/search and the JobSearchResults schema in https://developer.adzuna.com/swagger/spec/test2.json, not recorded from the API. Replace it with a recorded answer once a key is set.",
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 4,
+  "mean": 52000,
+  "results": [
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4100000001",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.fixture-1",
+      "title": "Senior <strong>Platform</strong> <strong>Engineer</strong>",
+      "description": "We run the platform behind our logistics apps.&nbspYou will own the Kubernetes clusters, CI pipelines and the on-call rota ...",
+      "created": "2026-10-20T09:15:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4100000001?se=fixture&utm_medium=api&utm_source=fixture&v=FIXTURE1",
+      "latitude": 51.571999,
+      "longitude": -0.776902,
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "area": ["UK", "South East England", "Buckinghamshire", "Marlow"],
+        "display_name": "Marlow, Buckinghamshire"
+      },
+      "category": {
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "IT Jobs",
+        "tag": "it-jobs"
+      },
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Company 1 Ltd"
+      },
+      "salary_min": 60000,
+      "salary_max": 75000,
+      "salary_is_predicted": "0",
+      "contract_time": "full_time",
+      "contract_type": "permanent"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4100000002",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.fixture-2",
+      "title": "Platform Engineer (Remote)",
+      "description": "A fully remote role on our developer platform team ...",
+      "created": "2026-10-22T14:00:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4100000002?se=fixture&utm_medium=api&utm_source=fixture&v=FIXTURE2",
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "area": ["UK", "London", "Central London", "The City"],
+        "display_name": "The City, Central London"
+      },
+      "category": {
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "IT Jobs",
+        "tag": "it-jobs"
+      },
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Company 2 plc"
+      },
+      "salary_min": 58312.4,
+      "salary_max": 58312.4,
+      "salary_is_predicted": "1",
+      "contract_type": "contract"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4100000003",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.fixture-3",
+      "title": "Sales Assistant",
+      "description": "Mentions platform engineer tooling in passing ...",
+      "created": "2026-10-21T08:00:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4100000003?se=fixture&utm_medium=api&utm_source=fixture&v=FIXTURE3",
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "area": ["UK", "Scotland", "Edinburgh"],
+        "display_name": "Edinburgh"
+      },
+      "category": {
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "Retail Jobs",
+        "tag": "retail-jobs"
+      },
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Company 3"
+      }
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4100000004",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.fixture-4",
+      "title": "Platform Engineer",
+      "description": "Hybrid, three days a week in our office ...",
+      "created": "2026-10-23T10:30:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4100000004?se=fixture&utm_medium=api&utm_source=fixture&v=FIXTURE4",
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "area": ["UK", "North West England", "Greater Manchester", "Manchester"]
+      },
+      "category": {
+        "__CLASS__": "Adzuna::API::Response::Category",
+        "label": "IT Jobs",
+        "tag": "it-jobs"
+      },
+      "company": {
+        "__CLASS__": "Adzuna::API::Response::Company",
+        "display_name": "Company 4"
+      },
+      "salary_min": 55000,
+      "contract_time": "full_time"
+    }
+  ]
+}

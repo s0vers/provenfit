@@ -114,7 +114,8 @@ const REMOTE = /\b(remote|work from home|home[- ]based)\b/i
 /** One ad as a posting; the description is the 500-character snippet the search returns. */
 export function adzunaPosting(code: string, ad: Ad): JobPosting {
   const title = htmlToText(ad.title)
-  const description = htmlToText(ad.description)
+  // Snippets drop the semicolon from &nbsp, as the docs' example shows ("The&nbspSenior").
+  const description = htmlToText(ad.description.replace(/&nbsp(?!;)/g, " "))
   return {
     id: `adzuna:${ad.id}`,
     source: "adzuna",
