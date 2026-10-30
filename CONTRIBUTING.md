@@ -15,12 +15,14 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:7586. The dev server reads the database at `postgres://provenfit:provenfit@localhost:7587/provenfit` unless `DATABASE_URL` says otherwise, and the schema applies itself on first use. The app uses port 7586 and the database 7587, so they do not clash with other development servers. [docs/configuration.md](docs/configuration.md) lists every setting.
+`npm ci` warns that it skipped the install scripts of `onnxruntime-node`, `protobufjs` and `unrs-resolver`, and prints `ERESOLVE overriding peer dependency` warnings. Both are expected, and the app, the tests and the local embeddings work without them.
 
-`npm run dev` runs the board refresh and the daily search itself. To run them in the worker, as Docker does, set `SCHEDULER=worker` in `.env` and start the worker in a second terminal. `npm run worker` does not read `.env`, so pass it in:
+Open http://localhost:7586. The dev server reads the database at `postgres://provenfit:provenfit@localhost:7587/provenfit` unless `DATABASE_URL` says otherwise, and the schema applies itself on first use. The app uses port 7586 and the database 7587, so they do not clash with other development servers. `npm run dev` reads `PROVENFIT_PORT` from `.env` like Docker does. If you change `DB_PORT`, set `DATABASE_URL` to the same port, since the dev server does not build its address from `DB_PORT`. [docs/configuration.md](docs/configuration.md) lists every setting.
+
+`npm run dev` runs the board refresh and the daily search itself. To run them in the worker, as Docker does, set `SCHEDULER=worker` in `.env` and start the worker in a second terminal:
 
 ```bash
-node --env-file=.env --no-warnings --import ./scripts/ts-register.mjs scripts/worker.mjs --boards=50
+npm run worker -- --boards=50
 ```
 
 `--boards=50` reads at most 50 company boards per refresh, for a quick trial. Leave it out to read them all.
@@ -89,7 +91,7 @@ node --env-file=.env --import ./scripts/ts-register.mjs scripts/<eval>.mjs <labe
 | `scripts/eval-retrieval.mjs`            | Hit@1, MRR and recall@3 of fact retrieval on the fixture resume, against a running server.                                                      | Free, after one paid upload of the fixture resume.              |
 | `scripts/eval-reuse.mjs`                | How alike your past applications are. Read-only, no model.                                                                                      | Free.                                                           |
 
-The two free search evals need a gold set in `.audit/search-eval/`: `snapshot.dump`, `gold.json` and `http-cache.json`. Each maintainer builds their own from their own profile, as the comment at the top of `scripts/search-eval/run.mjs` describes, because it holds a real person's data, so it is not in the repository. `eval-writer` and `eval-judge` read postings from a search run of your own; pass its id with `--run`.
+The two free search evals need a gold set in `.audit/search-eval/`: `snapshot.dump`, `gold.json` and `http-cache.json`. Each maintainer builds their own from their own profile, as the comment at the top of `scripts/search-eval/run.mjs` describes, because it holds a real person's data, so it is not in the repository. They also restore that snapshot into a scratch Postgres container you name with `--db` (hybrid recall) or `--container` (fetch), plus `--port`, so they never touch the database that holds your own data. `eval-writer` and `eval-judge` read postings from a search run of your own; pass its id with `--run`.
 
 To keep a paid eval small:
 

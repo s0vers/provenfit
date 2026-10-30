@@ -10,7 +10,7 @@ Here is a [sample tailored resume](docs/samples/sample-resume.pdf) and [cover le
 
 ## What you need
 
-- **Docker Desktop.** A free app that runs Provenfit in its own box on your computer. [Download it here](https://docs.docker.com/get-docker/) and open it once.
+- **Docker Desktop.** A free app that runs Provenfit in its own box on your computer. [Download it here](https://docs.docker.com/get-docker/) and open it once. Docker is the supported way to run Provenfit; running it with Node.js directly is for development, and [CONTRIBUTING.md](CONTRIBUTING.md) covers it.
 - **An AI key**, from one of these:
   - Anthropic, at [console.anthropic.com](https://console.anthropic.com)
   - OpenAI, at [platform.openai.com](https://platform.openai.com)
@@ -26,7 +26,7 @@ You type a few commands in a terminal. That is the Terminal app on a Mac, or Pow
 
 1. **Download Provenfit.** Run `git clone https://github.com/s0vers/provenfit.git`, then `cd provenfit`. If you do not have git, click **Code**, then **Download ZIP** on this page, unzip it, and open a terminal in that folder.
 2. **Make your settings file.** Run `cp .env.example .env`. This copies the example settings into a file called `.env`.
-3. **Add your key.** Open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on a Mac). Paste your key after the matching name, for example `ANTHROPIC_API_KEY=sk-ant-...`. You only need one.
+3. **Add your key.** Open `.env` in a text editor (`notepad .env` on Windows, `open -e .env` on a Mac). Paste your key after the matching name, for example `ANTHROPIC_API_KEY=sk-ant-...`. You only need one. If you skip this step, Provenfit's first page says the key is missing and where it goes.
 4. **Set your time zone.** In the same file, change `TZ=UTC` to your time zone, such as `TZ=Asia/Dhaka` or `TZ=America/New_York`. The times Provenfit shows for the daily search then match your clock. Save the file.
 5. **Start Provenfit.** Run `docker compose up -d`. This starts three parts: the app, a worker that runs the daily search and reads the company job boards in the background, and the database. The first start takes a while, because Docker builds Provenfit and downloads a 130 MB model that reads text on your computer.
 6. **Open it** at http://localhost:7586.
@@ -59,7 +59,7 @@ Provenfit keeps running in the background whenever Docker Desktop is open. It st
 
 Stopping and updating keep your data. Only `docker compose down -v` deletes it. If you downloaded the ZIP, update by unzipping the new ZIP over the old folder, which keeps your `.env`, and running `docker compose up -d --build`.
 
-**Ports.** Provenfit opens on port 7586 and its database on 7587. These numbers were picked so they do not clash with other development servers you may run. To use different ones, set `PROVENFIT_PORT` and `DB_PORT` in `.env`.
+**Ports.** Provenfit opens on port 7586 and its database on 7587. These numbers were picked so they do not clash with other development servers you may run. To use different ones, set `PROVENFIT_PORT` and `DB_PORT` in `.env`. The app's log still says it is ready on 7586, because that is the port inside its container; open the port you set.
 
 ## Privacy
 
