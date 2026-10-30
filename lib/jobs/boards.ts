@@ -1,4 +1,10 @@
 import {
+  BDJOBS_LINK,
+  bdjobsDetailsUrl,
+  bdjobsFields,
+  listedDetails,
+} from "@/lib/jobs/bdjobs"
+import {
   isoDate,
   mentionsRemote,
   type PostingFields,
@@ -284,6 +290,16 @@ export const BOARDS: Board[] = [
           )
         ),
       })
+    },
+  },
+  {
+    // robots.txt disallows the page, so a pasted BDJobs link is read from the API its site reads.
+    name: "BDJobs",
+    pattern: BDJOBS_LINK,
+    read: async ([, id], get) => {
+      const job = listedDetails(await get.json(bdjobsDetailsUrl(id)))
+      if (!job) throw new BoardMiss("BDJobs no longer lists this job")
+      return fields(bdjobsFields(job))
     },
   },
 ]

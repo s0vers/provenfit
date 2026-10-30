@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/toast"
 import { useTask } from "@/hooks/use-task"
 import type { DailySearchView } from "@/lib/daily-search"
 import {
-  sourceIds,
+  defaultSources,
   type JobMark,
   type JobVerdict,
   type Judgement,
@@ -141,7 +141,7 @@ export function SearchWorkspace({
           location: "",
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
-          sources: sourceIds.filter((s) => webSearch || s !== "web"),
+          sources: defaultSources(webSearch),
         }
 
   async function forget() {

@@ -52,6 +52,10 @@ Each step's model was chosen by measuring quality and cost on Claude. Other prov
 
 You pay your provider for each call. On Anthropic, a web search for jobs came to about $0.06 a search in testing, most of it the provider's flat fee per web search request. You can turn web search off in search settings. Writing one application came to about $0.17 on Anthropic in testing, against $0.017 when it ran on Haiku, and the slowest took 48 seconds instead of 139. A local model costs nothing beyond your own computer's power.
 
+## Job boards
+
+BDJobs is off until you tick it in search settings, because its site's robots.txt turns crawlers away and Provenfit reads it through the unofficial search API its own site uses.
+
 ## Using a local model
 
 Provenfit talks to any server that speaks the OpenAI API, which Ollama and LM Studio both do. Provenfit runs inside Docker, so `localhost` from Provenfit's point of view is its own container, not your computer. Docker Desktop gives your computer the name `host.docker.internal` instead.
