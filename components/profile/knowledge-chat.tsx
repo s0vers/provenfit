@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * Talk to the knowledge base: ask what it knows, or tell it what changed. Every edit shows as a card with
- * the text before and after and an Undo, and facts waiting on a decision sit in a banner at the top.
+ * the text before and after and an Undo.
  */
 export function KnowledgeChat({
   messages,
