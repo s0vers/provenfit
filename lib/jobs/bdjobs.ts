@@ -1,6 +1,6 @@
 import "server-only"
 
-import { sourceInfo, type JobPosting } from "@/lib/domain"
+import type { JobPosting } from "@/lib/domain"
 import { namesCountry } from "@/lib/eligibility"
 import { getJson } from "@/lib/jobs/http"
 import type { Liveness } from "@/lib/jobs/liveness"
@@ -208,8 +208,7 @@ export async function bdjobsPostings({
   titles,
   home,
 }: Search): Promise<JobPosting[]> {
-  if (criteria.onlyEligible && home?.country !== sourceInfo.bdjobs.country)
-    return []
+  if (criteria.onlyEligible && home?.country !== "bangladesh") return []
   const distinct = [
     ...new Map(titles.map((t) => [titleWords(t).sort().join(" "), t])).values(),
   ]

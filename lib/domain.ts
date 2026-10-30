@@ -151,12 +151,12 @@ export type SourceId = (typeof sourceIds)[number]
 type PostingOrigin = SourceId | "pasted"
 
 /**
- * Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. A board
- * with a `country` lists only jobs there, so it is searched by default only for a candidate who lives there.
+ * Each board's terms ask for a visible link back to it; the UI renders `homepage` next to every posting. An
+ * `optIn` board is searched only when the candidate ticks it.
  */
 export const sourceInfo: Record<
   PostingOrigin,
-  { label: string; homepage: string; country?: string }
+  { label: string; homepage: string; optIn?: true }
 > = {
   remotive: { label: "Remotive", homepage: "https://remotive.com" },
   himalayas: { label: "Himalayas", homepage: "https://himalayas.app" },
@@ -166,12 +166,17 @@ export const sourceInfo: Record<
   bdjobs: {
     label: "BDJobs",
     homepage: "https://bdjobs.com",
-    country: "bangladesh",
+    // Its site's robots.txt turns crawlers away and its search API is unofficial.
+    optIn: true,
   },
   web: { label: "Web search", homepage: "" },
   companies: { label: "Company job boards", homepage: "" },
   pasted: { label: "Added by you", homepage: "" },
 }
+
+/** The sources a new search ticks: every one but the opt-in boards, and web search only when the provider has it. */
+export const defaultSources = (webSearch: boolean) =>
+  sourceIds.filter((s) => (webSearch || s !== "web") && !sourceInfo[s].optIn)
 
 export type JobPosting = {
   id: string

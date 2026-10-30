@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { afterEach, test } from "node:test"
 
+import { defaultSources } from "@/lib/domain"
 import { bdjobsFields } from "@/lib/jobs/bdjobs"
 import { checkPosting } from "@/lib/jobs/liveness"
 import { readLink } from "@/lib/jobs/link-ladder"
@@ -78,6 +79,14 @@ test("BDJobs reads the open postings whose title matches, with their place in Ba
   assert.equal(home.location, "Anywhere in Bangladesh")
   assert.equal(home.remote, true)
   assert.ok(asked.every((url) => !url.startsWith("https://bdjobs.com/")))
+})
+
+test("A new search leaves BDJobs unticked, whoever the candidate is", () => {
+  // The default does not read the candidate's home, so a candidate in Bangladesh gets it off too.
+  assert.ok(!defaultSources(true).includes("bdjobs"))
+  assert.ok(!defaultSources(false).includes("bdjobs"))
+  assert.ok(defaultSources(true).includes("web"))
+  assert.ok(!defaultSources(false).includes("web"))
 })
 
 test("BDJobs is not searched for a candidate who lives elsewhere while only eligible jobs are shown", async () => {
