@@ -109,6 +109,26 @@ const evidenceUrls = (evidence: string) =>
 const grounded = (url: string, urls: Set<string>) =>
   isHttp(url) && urls.has(normalize(url))
 
+/** How a search used its rounds and tools, so a stored call tells running out of searches from finding nothing. */
+function activity(steps: Steps, rounds: number) {
+  const uses = new Map<string, number>()
+  for (const part of steps.flatMap((s) => s.content))
+    if (part.type === "tool-call")
+      uses.set(part.toolName, (uses.get(part.toolName) ?? 0) + 1)
+  const refused = (
+    JSON.stringify(steps.map((s) => s.content)).match(/max_uses_exceeded/g) ??
+    []
+  ).length
+  return [
+    `${rounds} ${rounds === 1 ? "round" : "rounds"}, last stop ${steps.at(-1)?.rawFinishReason ?? "none"}`,
+    uses.size &&
+      `tools ${[...uses].map(([name, n]) => `${name} ${n}`).join(", ")}`,
+    refused && `${refused} refused at the limit`,
+  ]
+    .filter(Boolean)
+    .join("; ")
+}
+
 /**
  * A job source that searches the live web with the provider's own search tool, centered on where the candidate
  * lives, so it finds the local and regional listings the remote-job boards never carry.
@@ -141,7 +161,8 @@ export async function searchWebForJobs({
   const messages: ModelMessage[] = [{ role: "user", content: ask }]
   const steps: Steps = []
   const started = performance.now()
-  const trace = (ok: boolean, error?: unknown) => {
+  let rounds = 0
+  const trace = (ok: boolean, outcome: unknown) => {
     const usage = {
       inputTokens: 0,
       outputTokens: 0,
@@ -158,11 +179,12 @@ export async function searchWebForJobs({
       latencyMs: performance.now() - started,
       ...usage,
       webSearches: search.count(steps),
-      error,
+      error: `${(outcome instanceof Error ? outcome.message : String(outcome)).replace(/\.$/, "")}. ${activity(steps, rounds)}`,
     })
   }
 
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  while (rounds < MAX_ROUNDS) {
+    rounds++
     let postings: z.infer<typeof PostingsSchema>["postings"]
     try {
       const result = await withRetry("web-search-jobs", (abortSignal) =>
@@ -212,13 +234,11 @@ export async function searchWebForJobs({
     const gated = postings.length - open.length
     const kept = open.filter((p) => grounded(p.url, urls))
     const ungrounded = open.length - kept.length
-    const notes = [
-      gated &&
-        `${gated} of ${postings.length} postings were on a site that makes you sign up or pay to apply`,
-      ungrounded &&
-        `${ungrounded} of ${postings.length} postings had a URL no search or opened page returned`,
-    ].filter(Boolean)
-    trace(kept.length > 0, notes.length ? notes.join("; ") : undefined)
+    // Counts only: gated is a sign-up or paid aggregator, ungrounded a URL no search or opened page returned.
+    trace(
+      kept.length > 0,
+      `Returned ${postings.length}, gated ${gated}, ungrounded ${ungrounded}, kept ${kept.length}`
+    )
     if (!kept.length) {
       throw new Error(
         !postings.length
