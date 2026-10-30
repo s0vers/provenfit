@@ -1,24 +1,21 @@
 "use client"
 
 import { useMemo } from "react"
-import { DownloadIcon, ExternalLinkIcon, PencilLineIcon } from "lucide-react"
+import { ExternalLinkIcon } from "lucide-react"
 
 import { useApplicationTask } from "@/components/application/use-application-task"
 import { AtsCard } from "@/components/application/ats-card"
 import { ResumeEditCard } from "@/components/application/resume-edit-card"
-import { CopyLetterButton } from "@/components/application/copy-letter-button"
 import { useLetterDraft } from "@/components/application/use-letter-draft"
-import { LetterEditor } from "@/components/application/letter-editor"
+import { LetterCard } from "@/components/application/letter-card"
 import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
-import { ChunkChip } from "@/components/chunk-chip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -26,7 +23,6 @@ import { TaskProgress } from "@/components/task-progress"
 import { WarningChips, warningList } from "@/components/warning-chips"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { Application, Chunk } from "@/lib/domain"
-import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
 
 export function ApplicationView({
@@ -60,13 +56,10 @@ export function ApplicationView({
     review,
     revise,
   } = useApplicationTask(initial, initialLive)
-  const { draft, setDraft, saving, edit, cancel, save } = useLetterDraft(
-    application,
-    setApplication
-  )
+  const letter = useLetterDraft(application, setApplication)
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
-  const { coverLetter, keywordsCovered } = application.docs
+  const { keywordsCovered } = application.docs
   const warnings = warningList(application.warnings)
   const warned = (code: string) => warnings.filter((w) => w.code === code)
 
@@ -92,70 +85,12 @@ export function ApplicationView({
       </div>
       <TabsContent value="letter">
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="min-w-0 lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Cover letter</CardTitle>
-              {!draft && application.editedAt && (
-                <CardDescription>
-                  Edited {formatDate(application.editedAt)}
-                </CardDescription>
-              )}
-              {!draft && (
-                <CardAction className="flex gap-2">
-                  <CopyLetterButton letter={coverLetter} name={name} />
-                  <Button size="sm" variant="outline" onClick={edit}>
-                    <PencilLineIcon data-icon="inline-start" />
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    nativeButton={false}
-                    render={
-                      <a
-                        href={`/api/applications/${application.id}/cover-letter.pdf?download&v=${application.editedAt ?? ""}`}
-                      />
-                    }
-                  >
-                    <DownloadIcon data-icon="inline-start" />
-                    PDF
-                  </Button>
-                </CardAction>
-              )}
-            </CardHeader>
-            {draft ? (
-              <>
-                <LetterEditor
-                  draft={draft}
-                  setDraft={setDraft}
-                  saving={saving}
-                  save={save}
-                  cancel={cancel}
-                />
-              </>
-            ) : (
-              <CardContent className="flex flex-col gap-5 text-sm leading-relaxed">
-                <p>{coverLetter.greeting}</p>
-                {coverLetter.paragraphs.map((p, i) => (
-                  <div key={i} className="flex flex-col gap-2">
-                    <p className="text-pretty">{p.text}</p>
-                    {p.citations.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {p.citations.map((id) => (
-                          <ChunkChip key={id} id={id} chunks={byId} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <p>
-                  {coverLetter.closing}
-                  <br />
-                  {name}
-                </p>
-              </CardContent>
-            )}
-          </Card>
+          <LetterCard
+            application={application}
+            chunks={byId}
+            name={name}
+            letter={letter}
+          />
           <div className="flex min-w-0 flex-col gap-6">
             <ClaimCheckCard
               application={application}
