@@ -3,7 +3,6 @@
 import { useMemo, useState, useSyncExternalStore } from "react"
 import {
   CheckIcon,
-  ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
@@ -17,6 +16,7 @@ import {
   type Revise,
 } from "@/components/application/use-application-task"
 import { AtsCard } from "@/components/application/ats-card"
+import { ResumeHistory } from "@/components/application/resume-history"
 import { ClaimCheckCard } from "@/components/application/claim-check-card"
 import { ApplicationStatusSelect } from "@/components/application-status"
 import { ChunkChip } from "@/components/chunk-chip"
@@ -30,11 +30,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
@@ -54,25 +49,6 @@ const RESUME_SUGGESTIONS = [
   "Open the summary with my most relevant experience",
   "Make the bullets more concrete with my numbers",
 ]
-
-function ResumeEdit({
-  version,
-}: {
-  version: NonNullable<Application["resumeVersions"]>[number]
-}) {
-  return (
-    <li className="flex flex-col gap-1.5">
-      <p className="self-end rounded-lg bg-muted px-3 py-1.5 text-pretty">
-        {version.instruction}
-      </p>
-      {version.note && (
-        <p className="border-l-2 border-signal-ink/60 pl-3 text-pretty text-muted-foreground">
-          {version.note}
-        </p>
-      )}
-    </li>
-  )
-}
 
 const noSubscription = () => () => {}
 
@@ -114,7 +90,6 @@ function ResumeEditCard({
   const instruction = typed ?? saved
   const versions = application.resumeVersions ?? []
   const last = versions.at(-1)
-  const earlier = versions.slice(0, -1)
 
   function setInstruction(next: string) {
     setTyped(next)
@@ -152,26 +127,7 @@ function ResumeEditCard({
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {earlier.length > 0 && (
-          <Collapsible className="group/history">
-            <CollapsibleTrigger className="flex w-full items-center gap-2 text-left text-sm text-muted-foreground">
-              <ChevronDownIcon className="size-4 -rotate-90 transition-transform duration-150 group-data-open/history:rotate-0" />
-              {earlier.length} earlier {earlier.length === 1 ? "edit" : "edits"}
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <ol className="flex flex-col gap-3 pt-3 text-sm">
-                {earlier.map((v) => (
-                  <ResumeEdit key={v.editedAt} version={v} />
-                ))}
-              </ol>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-        {last && (
-          <ol className="text-sm">
-            <ResumeEdit version={last} />
-          </ol>
-        )}
+        <ResumeHistory versions={versions} />
         <Textarea
           aria-label="What to change"
           rows={3}
