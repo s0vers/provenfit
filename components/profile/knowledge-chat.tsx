@@ -1,26 +1,15 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import {
-  ArrowUpIcon,
-  ScanSearchIcon,
-  SquareIcon,
-  SquarePenIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { ScanSearchIcon, SquarePenIcon, Trash2Icon } from "lucide-react"
 
 import { BrandMark } from "@/components/brand"
 import { applyEvent } from "@/components/profile/chat/chat-events"
 import { PastConversations } from "@/components/profile/chat/past-conversations"
+import { Composer } from "@/components/profile/chat/composer"
 import { MessageList } from "@/components/profile/chat/message-list"
 import { SearchTest } from "@/components/profile/search-test"
 import { Button } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@/components/ui/input-group"
 import { toast } from "@/components/ui/toast"
 import {
   Tooltip,
@@ -288,74 +277,15 @@ export function KnowledgeChat({
             }}
           />
 
-          <form
-            className="p-3 pt-0"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void send(input)
-            }}
-          >
-            <InputGroup
-              className={cn(
-                "rounded-2xl bg-background shadow-[0_1px_2px_oklch(0_0_0/0.05),0_4px_12px_-6px_oklch(0_0_0/0.08)] dark:bg-input/30",
-                "has-[[data-slot=input-group-control]:focus-visible]:border-signal-ink/60 has-[[data-slot=input-group-control]:focus-visible]:ring-signal/30"
-              )}
-            >
-              <InputGroupTextarea
-                ref={textarea}
-                value={input}
-                onChange={(e) => onInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault()
-                    e.currentTarget.form?.requestSubmit()
-                  }
-                }}
-                placeholder={
-                  ready
-                    ? "Ask a question, or tell Provenfit what changed"
-                    : "Add a resume first"
-                }
-                aria-label="Message"
-                disabled={!ready}
-                rows={2}
-                className="max-h-48 min-h-14 px-4 pt-3 text-base md:text-[0.9375rem]"
-              />
-              <InputGroupAddon
-                align="block-end"
-                className="justify-end px-3 pb-2.5"
-              >
-                {pending ? (
-                  <InputGroupButton
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    className="ml-auto size-8 rounded-xl"
-                    onClick={() => controller?.abort()}
-                    aria-label="Stop"
-                  >
-                    <SquareIcon className="size-3 fill-current" />
-                  </InputGroupButton>
-                ) : (
-                  <InputGroupButton
-                    type="submit"
-                    variant="signal"
-                    size="icon-sm"
-                    className="ml-auto size-8 rounded-xl"
-                    disabled={!ready || !input.trim()}
-                    aria-label="Send"
-                    aria-keyshortcuts="Enter"
-                  >
-                    <ArrowUpIcon className="size-4" />
-                  </InputGroupButton>
-                )}
-              </InputGroupAddon>
-            </InputGroup>
-          </form>
+          <Composer
+            ref={textarea}
+            input={input}
+            onInput={onInput}
+            onSend={() => void send(input)}
+            onStop={() => controller?.abort()}
+            ready={ready}
+            pending={pending}
+          />
         </>
       )}
     </section>
