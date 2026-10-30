@@ -31,25 +31,25 @@ Embeddings run inside the app and the worker, on a local model. Only model calls
 
 ## Folders
 
-| Path                                   | Its one job                                                                                  |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `app/`                                 | Pages and API routes. Routes parse input with zod, start a task, and answer with its id.     |
-| `components/`                          | The interface. `components/ui/` is shadcn; the rest is Provenfit's own.                      |
-| `lib/tasks/`                           | The task runner: start, stages, events, cancel, deadlines, heartbeats, orphan cleanup.       |
-| `lib/pipeline/`                        | A search from fetch to review, a pasted job, and writing an application.                     |
-| `lib/jobs/`                            | Job sources, company boards, link checks, and reading a pasted link.                         |
-| `lib/rag/`                             | Chunking, BM25, and hybrid ranking of postings.                                              |
-| `lib/match/`                           | Evidence per requirement, the fit review, the writer, the claim revision, grounding checks.   |
-| `lib/ats/`                             | ATS keyword support, the score from the printed PDF, and Improve.                            |
-| `lib/knowledge/`                       | The knowledge base: uploads, resume merging, fact changes, conflicts, history.               |
-| `lib/chat/`                            | The knowledge chat: the model with fact tools, streamed to the browser.                      |
-| `lib/store/`                           | Every SQL query, one file per area. Code outside `lib/store` and `lib/db.ts` writes no SQL.  |
-| `lib/domain/`                          | Shared types and zod schemas.                                                                |
-| `lib/ai.ts`, `lib/llm.ts`              | Which model each step runs on, and every structured model call with its timeout and trace.   |
-| `lib/pdf/`                             | The resume and cover letter PDFs, and fitting the resume on one page.                        |
-| `scripts/`                             | The worker, seeds, evals, `verify`, and the TypeScript loader that lets Node run `lib/`.      |
-| `test/`                                | `node:test` tests. Database tests use their own `provenfit_test` database.                  |
-| `data/ats-boards/`                     | The list of about 12,000 company boards, one CSV per applicant tracking system.              |
+| Path                      | Its one job                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `app/`                    | Pages and API routes. Routes parse input with zod, start a task, and answer with its id.    |
+| `components/`             | The interface. `components/ui/` is shadcn; the rest is Provenfit's own.                     |
+| `lib/tasks/`              | The task runner: start, stages, events, cancel, deadlines, heartbeats, orphan cleanup.      |
+| `lib/pipeline/`           | A search from fetch to review, a pasted job, and writing an application.                    |
+| `lib/jobs/`               | Job sources, company boards, link checks, and reading a pasted link.                        |
+| `lib/rag/`                | Chunking, BM25, and hybrid ranking of postings.                                             |
+| `lib/match/`              | Evidence per requirement, the fit review, the writer, the claim revision, grounding checks. |
+| `lib/ats/`                | ATS keyword support, the score from the printed PDF, and Improve.                           |
+| `lib/knowledge/`          | The knowledge base: uploads, resume merging, fact changes, conflicts, history.              |
+| `lib/chat/`               | The knowledge chat: the model with fact tools, streamed to the browser.                     |
+| `lib/store/`              | The queries on facts, postings, runs, applications and settings, one file per area.         |
+| `lib/domain/`             | Shared types and zod schemas.                                                               |
+| `lib/ai.ts`, `lib/llm.ts` | Which model each step runs on, and every structured model call with its timeout and trace.  |
+| `lib/pdf/`                | The resume and cover letter PDFs, and fitting the resume on one page.                       |
+| `scripts/`                | The worker, seeds, evals, `verify`, and the TypeScript loader that lets Node run `lib/`.    |
+| `test/`                   | `node:test` tests. Database tests use their own `provenfit_test` database.                  |
+| `data/ats-boards/`        | The list of about 12,000 company boards, one CSV per applicant tracking system.             |
 
 `lib/pipeline.ts`, `lib/match.ts`, `lib/ats.ts`, `lib/knowledge.ts`, `lib/chat.ts`, `lib/store.ts` and `lib/domain.ts` re-export their folders, so imports use the short path.
 

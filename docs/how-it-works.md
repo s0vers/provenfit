@@ -100,16 +100,16 @@ Status decides what the model may say. The reviewer and the writer treat inferre
 
 A search asks every source you tick at once. A source that fails is shown as a warning on the run, and the others carry on.
 
-| Source             | What it reads                                                                                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source             | What it reads                                                                                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Company job boards | About 12,000 Greenhouse, Lever and Ashby boards, listed in `data/ats-boards/`. A refresh reads every board's open jobs every 6 hours. A search takes the title matches you can take, newest first, and fetches up to 150 descriptions. |
-| Remotive           | Its public list of remote jobs, read once per search and filtered to the searched titles.                                                                                                        |
-| Himalayas          | Up to 5 pages per title, filtered to your country.                                                                                                                                               |
-| Jobicy             | Up to 5 pages per tag, filtered to APAC when you live there.                                                                                                                                     |
-| Remote OK          | One tag per word of each title, keeping only postings whose title matches it.                                                                                                                    |
-| Arbeitnow          | Up to 3 pages. It skews toward Germany.                                                                                                                                                          |
-| BDJobs             | A Bangladeshi board, read through the unofficial search API its own site uses. Off until you tick it, because its site's robots.txt turns crawlers away.                                          |
-| Web search         | The provider's web search tool, when it has one. See [Web search](#web-search).                                                                                                                  |
+| Remotive           | Its public list of remote jobs, read once per search and filtered to the searched titles.                                                                                                                                              |
+| Himalayas          | Up to 5 pages per title, filtered to your country.                                                                                                                                                                                     |
+| Jobicy             | Up to 5 pages per tag, filtered to APAC when you live there.                                                                                                                                                                           |
+| Remote OK          | One tag per word of each title, keeping only postings whose title matches it.                                                                                                                                                          |
+| Arbeitnow          | Up to 3 pages. It skews toward Germany.                                                                                                                                                                                                |
+| BDJobs             | A Bangladeshi board, read through the unofficial search API its own site uses. Off until you tick it, because its site's robots.txt turns crawlers away.                                                                               |
+| Web search         | The provider's web search tool, when it has one. See [Web search](#web-search).                                                                                                                                                        |
 
 The titles come from a search plan, made once from your profile and kept until it changes: your desired roles, your current title, the same work under other names, one step up, and an adjacent move. Text you type in the search bar replaces the plan for that search.
 
