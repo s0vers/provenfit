@@ -8,11 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { useRouter } from "next/navigation"
 import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   PencilLineIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
@@ -53,13 +55,17 @@ import type { Application, Chunk } from "@/lib/domain"
 import { formatDate } from "@/lib/format"
 import type { TaskKind } from "@/lib/tasks"
 
+type Warning = { code: string; message: string }
+
 function ClaimCheckCard({
   application,
+  warnings,
   run,
   busy,
   checking,
 }: {
   application: Application
+  warnings: Warning[]
   run: () => void
   busy: boolean
   checking: boolean
@@ -82,7 +88,9 @@ function ClaimCheckCard({
         </CardTitle>
         <CardDescription>
           {!check
-            ? "Not checked yet."
+            ? warnings.length
+              ? null
+              : "Not checked yet."
             : stale
               ? "You edited the letter after the last check."
               : check.unsupported.length
@@ -96,6 +104,15 @@ function ClaimCheckCard({
           </Button>
         </CardAction>
       </CardHeader>
+      {warnings.length > 0 && (
+        <CardContent>
+          <WarningChips
+            warnings={warnings}
+            retry={{ "claims-unchecked": run }}
+            busy={busy}
+          />
+        </CardContent>
+      )}
       {check && check.unsupported.length > 0 && (
         <CardContent>
           <ul className="flex flex-col gap-3">
@@ -143,7 +160,9 @@ const byImportance = <T extends { importance: "must" | "nice" }>(items: T[]) =>
   )
 
 function AtsCard({
+  className,
   application,
+  warnings,
   profileBuiltAt,
   score,
   revise,
@@ -151,7 +170,9 @@ function AtsCard({
   scoring,
   improving,
 }: {
+  className?: string
   application: Application
+  warnings: Warning[]
   profileBuiltAt: string
   score: () => void
   revise: Revise
@@ -172,40 +193,19 @@ function AtsCard({
     void score()
   })
 
-  const total = ats ? ats.matched.length + ats.missing.length : 0
   const workable = byImportance(ats?.missing.filter((m) => m.inProfile) ?? [])
   const gaps = byImportance(ats?.missing.filter((m) => !m.inProfile) ?? [])
-  // Reports from before sections were recorded say nothing about where a keyword sits.
-  const sectioned = ats?.matched.some((m) => m.sections) ?? false
-  const musts = ats
-    ? [...ats.matched, ...ats.missing].filter((m) => m.importance === "must")
-        .length
-    : 0
-  const mustsInWork =
-    ats?.matched.filter(
-      (m) => m.importance === "must" && m.sections && inWork(m.sections)
-    ) ?? []
   const listedOnly =
     ats?.matched.filter(
       (m) => m.importance === "must" && m.sections && !inWork(m.sections)
     ) ?? []
   const band = ats && ATS_BANDS.find((b) => ats.score >= b.min)
-  const worstGap = [...gaps].sort(
-    (a, b) => (b.points ?? 0) - (a.points ?? 0)
-  )[0]
   const workIn = () => revise({ improve: true })
 
   return (
-    <Card size="sm">
+    <Card size="sm" className={className}>
       <CardHeader>
         <CardTitle>ATS match</CardTitle>
-        <CardDescription>
-          {ats
-            ? `${ats.matched.length} of ${total} posting keywords matched${sectioned && musts ? ` · ${mustsInWork.length} of ${musts} must-haves in your experience` : ""}`
-            : scoring
-              ? "Scoring…"
-              : "Not scored yet."}
-        </CardDescription>
         <CardAction>
           <Button size="xs" variant="outline" onClick={score} disabled={busy}>
             {scoring && <Spinner data-icon="inline-start" />}
@@ -213,29 +213,26 @@ function AtsCard({
           </Button>
         </CardAction>
       </CardHeader>
+      {warnings.length > 0 && (
+        <CardContent>
+          <WarningChips
+            warnings={warnings}
+            retry={{ "ats-missing": score }}
+            busy={busy}
+          />
+        </CardContent>
+      )}
       {ats && (
         <CardContent className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-col gap-1.5">
-            <p className="flex items-baseline gap-2">
-              <span className="font-mono text-4xl leading-none font-semibold tabular-nums">
-                {ats.score}
-              </span>
-              <span className="font-mono text-muted-foreground tabular-nums">
-                /100
-              </span>
-              {band && <Badge variant={band.variant}>{band.label}</Badge>}
-            </p>
-            {ats.ceiling !== undefined && (
-              <p className="text-pretty text-muted-foreground">
-                {ats.ceiling > ats.score
-                  ? `You can reach ${ats.ceiling} with what your profile already shows.`
-                  : "This is the best your profile supports for this posting."}
-                {worstGap?.points && worstGap.importance === "must"
-                  ? ` The biggest drag is ${worstGap.term}, a must-have you don't have (${Math.round(worstGap.points)} points).`
-                  : ""}
-              </p>
-            )}
-          </div>
+          <p className="flex items-baseline gap-2">
+            <span className="font-mono text-4xl leading-none font-semibold tabular-nums">
+              {ats.score}
+            </span>
+            <span className="font-mono text-muted-foreground tabular-nums">
+              /100
+            </span>
+            {band && <Badge variant={band.variant}>{band.label}</Badge>}
+          </p>
           {needsImprove(ats) && (
             <Button
               variant="signal"
@@ -251,7 +248,7 @@ function AtsCard({
               )}
               {improving
                 ? "Improving…"
-                : `Add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"} from your profile`}
+                : `Reach ${ats.ceiling}: add ${workable.length} ${workable.length === 1 ? "keyword" : "keywords"}`}
             </Button>
           )}
           {listedOnly.length > 0 && (
@@ -349,9 +346,11 @@ function AtsCard({
                 )}
                 <span className="flex flex-col">
                   <span>{c.label}</span>
-                  <span className="text-xs text-pretty text-muted-foreground">
-                    {c.detail}
-                  </span>
+                  {!c.ok && (
+                    <span className="text-xs text-pretty text-muted-foreground">
+                      {c.detail}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
@@ -570,6 +569,7 @@ export function ApplicationView({
   profileBuiltAt,
   name,
   live: initialLive,
+  resume,
 }: {
   application: Application
   chunks: Chunk[]
@@ -578,7 +578,10 @@ export function ApplicationView({
   name: string
   /** The task running on this application when the page rendered, which the page follows. */
   live: { id: string; kind: TaskKind } | null
+  /** The tailored resume as page text, rendered on the server. */
+  resume: React.ReactNode
 }) {
+  const router = useRouter()
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks])
   const [application, setApplication] = useState(initial)
   const [draft, setDraft] = useState<{
@@ -603,6 +606,8 @@ export function ApplicationView({
   // Built from saved state, so a reload never lands on the link a pre-edit draft was served under.
   const resumeVersion = `${application.resumeVersions?.length ?? 0}-${application.resumeVersions?.at(-1)?.editedAt ?? ""}`
   const { coverLetter, keywordsCovered } = application.docs
+  const warnings = warningList(application.warnings)
+  const warned = (code: string) => warnings.filter((w) => w.code === code)
 
   // A task that ends, whichever tab started it, brings the application as it saved it.
   const ended = useEffectEvent(() => {
@@ -624,12 +629,19 @@ export function ApplicationView({
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.json() as Promise<Application>
       })
-      .then(setApplication, () => {
-        if (!controller.signal.aborted)
-          toast.add({ title: "Reload to see the change", type: "error" })
-      })
+      .then(
+        (saved) => {
+          setApplication(saved)
+          // The resume preview is rendered on the server, so it comes again with the page.
+          router.refresh()
+        },
+        () => {
+          if (!controller.signal.aborted)
+            toast.add({ title: "Reload to see the change", type: "error" })
+        }
+      )
     return () => controller.abort()
-  }, [over, live?.id, application.id])
+  }, [over, live?.id, application.id, router])
 
   /** Starts a task on this application, or follows the one already running: the server answers 409 with its id. */
   async function start(kind: TaskKind, path: string, init: RequestInit) {
@@ -716,12 +728,10 @@ export function ApplicationView({
     <Tabs defaultValue="letter" className="gap-6">
       {live && <TaskProgress task={task} />}
       <WarningChips
-        warnings={warningList(application.warnings)}
-        retry={{
-          "claims-unchecked": check,
-          "ats-missing": score,
-          "score-missing": review,
-        }}
+        warnings={warnings.filter(
+          (w) => w.code !== "claims-unchecked" && w.code !== "ats-missing"
+        )}
+        retry={{ "score-missing": review }}
         busy={busy}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -899,6 +909,7 @@ export function ApplicationView({
           <div className="flex min-w-0 flex-col gap-6">
             <ClaimCheckCard
               application={application}
+              warnings={warned("claims-unchecked")}
               run={check}
               busy={busy}
               checking={doing === "check"}
@@ -920,16 +931,35 @@ export function ApplicationView({
       </TabsContent>
       <TabsContent value="resume">
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="min-w-0 overflow-hidden p-0 lg:col-span-2">
-            <iframe
-              title="Tailored resume"
-              src={`/api/applications/${application.id}/resume.pdf?v=${resumeVersion}`}
-              className="h-[80svh] w-full bg-muted"
-            />
+          <Card className="min-w-0 lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Tailored resume</CardTitle>
+              <CardAction>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={`/api/applications/${application.id}/resume.pdf?v=${resumeVersion}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    />
+                  }
+                >
+                  <ExternalLinkIcon data-icon="inline-start" />
+                  Open PDF
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>{resume}</CardContent>
           </Card>
-          <div className="flex min-w-0 flex-col gap-6">
+          {/* On a phone the score and Improve come before the resume, so the column dissolves into the grid. */}
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             <AtsCard
+              className="-order-1 lg:order-none"
               application={application}
+              warnings={warned("ats-missing")}
               profileBuiltAt={profileBuiltAt}
               score={score}
               revise={revise}
@@ -945,6 +975,7 @@ export function ApplicationView({
             />
             <ClaimCheckCard
               application={application}
+              warnings={warned("claims-unchecked")}
               run={check}
               busy={busy}
               checking={doing === "check"}

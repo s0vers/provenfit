@@ -10,8 +10,7 @@ import {
 
 import type { Application, KnowledgeBase, Profile } from "@/lib/domain"
 import { projectParts } from "@/lib/format"
-import { linkHref } from "@/lib/links"
-import { isConfidentialProject, resumeRole } from "@/lib/passages"
+import { isConfidentialProject } from "@/lib/passages"
 import {
   clip,
   fullFit,
@@ -19,6 +18,11 @@ import {
   renderFitted,
   type Fit,
 } from "@/lib/pdf/fit"
+import {
+  contactLines,
+  contactLinks,
+  tailoredResume,
+} from "@/lib/resume-content"
 
 // A resume breaks lines between words; hyphenating "back-end" or "owner-ship" reads as a typo.
 Font.registerHyphenationCallback((word) => [word])
@@ -82,27 +86,19 @@ const s = StyleSheet.create({
 })
 
 function Header({ profile, headline }: { profile: Profile; headline: string }) {
-  const contact = [profile.email, profile.phone, profile.location].filter(
-    Boolean
-  )
   return (
     <View>
       <Text style={s.name}>{profile.name}</Text>
       <Text style={s.headline}>{headline}</Text>
       <View style={s.contact}>
-        {contact.map((c) => (
+        {contactLines(profile).map((c) => (
           <Text key={c}>{c}</Text>
         ))}
-        {profile.links.flatMap((l) => {
-          const href = linkHref(l.url)
-          return href
-            ? [
-                <Link key={l.url} src={href} style={s.link}>
-                  {l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-                </Link>,
-              ]
-            : []
-        })}
+        {contactLinks(profile).map((l) => (
+          <Link key={l.href} src={l.href} style={s.link}>
+            {l.label}
+          </Link>
+        ))}
       </View>
     </View>
   )
@@ -169,14 +165,7 @@ export function ResumeDocument({
   fit?: Fit
 }) {
   const { profile } = kb
-  const { resume } = application.docs
-  // Also applied here, so a resume written before confidential projects were left out never prints one.
-  const confidential = isConfidentialProject(kb)
-  const projects = resume.projectNames
-    .filter((name) => !confidential(name))
-    .map((name) => profile.projects.find((p) => p.name === name))
-    .filter((p) => p !== undefined)
-    .slice(0, fit.projects)
+  const resume = tailoredResume(kb, application, fit)
   return (
     <Document
       title={`${profile.name} resume for ${application.job.company}`}
@@ -189,73 +178,55 @@ export function ResumeDocument({
         </Section>
         {resume.skills.length > 0 && (
           <Section title="Skills">
-            <Text style={s.skills}>
-              {resume.skills.slice(0, fit.skills).join("  ·  ")}
-            </Text>
+            <Text style={s.skills}>{resume.skills.join("  ·  ")}</Text>
           </Section>
         )}
         <Section title="Experience">
-          {resume.experience.map((entry) => {
-            const role = resumeRole(kb, entry)
-            if (!role) return null
-            return (
-              <View key={entry.roleId ?? entry.experienceIndex}>
-                <View style={s.roleHead} wrap={false}>
-                  <Text>
-                    <Text style={s.roleTitle}>{role.title}</Text>
-                    <Text>{`, ${role.company}`}</Text>
-                  </Text>
-                  <Text style={s.roleMeta}>
-                    {[role.location, `${role.start} to ${role.end}`]
-                      .filter(Boolean)
-                      .join("  ·  ")}
-                  </Text>
-                </View>
-                {entry.bullets.slice(0, fit.bullets).map((b, i) => (
-                  <Bullet key={i}>{b.text}</Bullet>
-                ))}
+          {resume.experience.map((role) => (
+            <View key={role.key}>
+              <View style={s.roleHead} wrap={false}>
+                <Text>
+                  <Text style={s.roleTitle}>{role.title}</Text>
+                  <Text>{`, ${role.company}`}</Text>
+                </Text>
+                <Text style={s.roleMeta}>{role.meta}</Text>
               </View>
-            )
-          })}
+              {role.bullets.map((b, i) => (
+                <Bullet key={i}>{b}</Bullet>
+              ))}
+            </View>
+          ))}
         </Section>
-        {projects.length > 0 && (
+        {resume.projects.length > 0 && (
           <Section title="Projects">
-            {projects.map((p) => (
+            {resume.projects.map((p) => (
               <View key={p.name} style={{ marginTop: 4 }} wrap={false}>
                 <Text>
                   <Text style={s.roleTitle}>{p.name}</Text>
-                  {p.tech.length > 0 && (
-                    <Text style={s.roleMeta}>{`  ${p.tech.join(", ")}`}</Text>
-                  )}
+                  {p.tech && <Text style={s.roleMeta}>{`  ${p.tech}`}</Text>}
                 </Text>
-                <ProjectBody project={p} fit={fit} />
+                {p.lead && <Text>{p.lead}</Text>}
+                {p.bullets.map((b, i) => (
+                  <Bullet key={i}>{b}</Bullet>
+                ))}
               </View>
             ))}
           </Section>
         )}
-        {(profile.education.length > 0 ||
-          profile.certifications.length > 0) && (
-          <Section
-            title={
-              profile.certifications.length
-                ? "Education and certifications"
-                : "Education"
-            }
-          >
-            {profile.education.map((e, i) => (
+        {(resume.education.length > 0 || resume.certifications.length > 0) && (
+          <Section title={resume.educationTitle}>
+            {resume.education.map((e, i) => (
               <View key={i} style={s.roleHead} wrap={false}>
                 <Text>
                   <Text style={s.roleTitle}>{e.degree}</Text>
                   <Text>{`, ${e.school}`}</Text>
                 </Text>
-                <Text style={s.roleMeta}>
-                  {[e.start, e.end].filter(Boolean).join(" to ")}
-                </Text>
+                <Text style={s.roleMeta}>{e.dates}</Text>
               </View>
             ))}
-            {profile.certifications.length > 0 && (
+            {resume.certifications.length > 0 && (
               <Text style={{ marginTop: 3 }}>
-                {profile.certifications.join("  ·  ")}
+                {resume.certifications.join("  ·  ")}
               </Text>
             )}
           </Section>

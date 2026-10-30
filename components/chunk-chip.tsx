@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/hover-card"
 import type { Chunk } from "@/lib/domain"
 
-/** A citation to a knowledge-base chunk; hover shows exactly what the model was given. */
+/** A citation to a knowledge-base chunk, labelled by its title; hover shows exactly what the model was given. */
 export function ChunkChip({
   id,
   chunks,
@@ -24,11 +24,11 @@ export function ChunkChip({
           <Badge
             variant="outline"
             render={<button type="button" />}
-            className="cursor-help gap-1.5 font-mono before:size-1.5 before:rounded-full before:bg-signal-ink before:content-['']"
+            className="max-w-full cursor-help gap-1.5 before:size-1.5 before:rounded-full before:bg-signal-ink before:content-['']"
           />
         }
       >
-        {id}
+        <span className="truncate">{chunk?.title || "Removed fact"}</span>
       </HoverCardTrigger>
       <HoverCardContent className="w-80">
         {chunk ? (
