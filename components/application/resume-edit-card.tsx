@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, useSyncExternalStore } from "react"
 import { SparklesIcon, Undo2Icon } from "lucide-react"
 
 import { ResumeHistory } from "@/components/application/resume-history"
+import { useStoredDraft } from "@/components/application/use-stored-draft"
 import type { Revise } from "@/components/application/use-application-task"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,23 +25,6 @@ const RESUME_SUGGESTIONS = [
   "Make the bullets more concrete with my numbers",
 ]
 
-const noSubscription = () => () => {}
-
-function readDraft(key: string) {
-  try {
-    return localStorage.getItem(key) ?? ""
-  } catch {
-    return ""
-  }
-}
-
-function writeDraft(key: string, text: string) {
-  try {
-    if (text) localStorage.setItem(key, text)
-    else localStorage.removeItem(key)
-  } catch {}
-}
-
 /** Where you ask AI to revise the resume, and undo its last edit. */
 export function ResumeEditCard({
   application,
@@ -54,30 +37,17 @@ export function ResumeEditCard({
   busy: boolean
   revising: boolean
 }) {
-  const draftKey = `provenfit:resume-instruction:${application.id}`
-  // A reload must not cost an instruction you have typed but not sent. The server renders no draft and the
-  // browser then reads it, so the box and its button agree after hydration.
-  const saved = useSyncExternalStore(
-    noSubscription,
-    () => readDraft(draftKey),
-    () => ""
+  const [instruction, setInstruction, storeInstruction] = useStoredDraft(
+    `provenfit:resume-instruction:${application.id}`
   )
-  const [typed, setTyped] = useState<string | null>(null)
-  const instruction = typed ?? saved
   const versions = application.resumeVersions ?? []
   const last = versions.at(-1)
 
-  function setInstruction(next: string) {
-    setTyped(next)
-    writeDraft(draftKey, next)
-  }
-
-  async function send(method: "POST" | "DELETE") {
-    if (method === "DELETE") return void (await revise(null))
+  async function submit() {
     // Cleared before the request, so an edit that finishes after you leave is not offered again on return.
-    writeDraft(draftKey, "")
+    storeInstruction("")
     if (await revise(instruction)) setInstruction("")
-    else writeDraft(draftKey, instruction)
+    else storeInstruction(instruction)
   }
 
   return (
@@ -92,7 +62,7 @@ export function ResumeEditCard({
             <Button
               size="xs"
               variant="outline"
-              onClick={() => send("DELETE")}
+              onClick={() => revise(null)}
               disabled={busy}
               title={`Undo “${last.instruction}”`}
             >
@@ -114,7 +84,7 @@ export function ResumeEditCard({
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault()
-              if (instruction.trim().length >= 3) void send("POST")
+              if (instruction.trim().length >= 3) void submit()
             }
           }}
         />
@@ -137,7 +107,7 @@ export function ResumeEditCard({
           <Button
             size="sm"
             variant="signal"
-            onClick={() => send("POST")}
+            onClick={submit}
             disabled={busy || instruction.trim().length < 3}
           >
             {revising && <Spinner data-icon="inline-start" />}
