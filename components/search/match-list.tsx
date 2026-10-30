@@ -156,7 +156,7 @@ export function MatchList({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="-my-1 text-muted-foreground tabular-nums pointer-coarse:h-11"
+                    className="-my-1 text-muted-foreground tabular-nums"
                   />
                 }
               >
@@ -294,7 +294,7 @@ function MatchRow({
             <Button
               variant="outline"
               size="sm"
-              className="relative z-1 -my-1 pointer-coarse:h-11"
+              className="relative z-1 -my-1"
               onClick={() => onReview(job.id)}
             >
               Review
@@ -327,7 +327,7 @@ function VerdictMenu({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="relative z-1 -my-1 pointer-coarse:size-11"
+            className="relative z-1 -my-1"
             aria-label={`Mark ${job.title} at ${job.company}`}
           />
         }
