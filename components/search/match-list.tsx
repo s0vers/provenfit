@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   Empty,
+  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -59,11 +60,13 @@ export function MatchList({
   jobs,
   onOpen,
   onMark,
+  onReview,
 }: {
   state: RunState
   jobs: JobPosting[]
   onOpen: (jobId: string) => void
   onMark: (jobId: string, verdict: JobVerdict | null) => void
+  onReview: (jobId: string) => void
 }) {
   const [all, setAll] = useState(false)
   if (state.status === "idle") {
@@ -79,26 +82,40 @@ export function MatchList({
     )
   }
 
+  const hidden = [
+    state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
+    state.hiddenDecided > 0 && `${state.hiddenDecided} you marked hidden`,
+    state.hiddenIneligible > 0 &&
+      `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
+    state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
+  ].filter(Boolean)
+
   if (!jobs.length) {
-    return state.status === "running" ? (
-      <div className="flex flex-col gap-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-20 w-full" />
-        ))}
-      </div>
-    ) : (
+    if (state.status === "running")
+      return (
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-20 w-full" />
+          ))}
+        </div>
+      )
+    // A search that stopped says why above; an empty list under it would only repeat that.
+    if (state.status === "error") return null
+    return (
       <Empty className="min-h-60 border">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <SearchXIcon />
           </EmptyMedia>
           <EmptyTitle>No postings matched the filters</EmptyTitle>
+          {hidden.length > 0 && (
+            <EmptyDescription>{hidden.join(" · ")}</EmptyDescription>
+          )}
         </EmptyHeader>
       </Empty>
     )
   }
 
-  const rank = new Map(state.ranked.map((r) => [r.jobId, r]))
   const threshold = state.criteria?.minScore ?? 70
   const reviewed = jobs.filter((j) => state.judged[j.id]).length
 
@@ -110,22 +127,14 @@ export function MatchList({
           {[
             `${reviewed} reviewed`,
             `${jobs.length - reviewed} ranked by retrieval`,
-            state.hiddenSeen > 0 && `${state.hiddenSeen} seen before hidden`,
-            state.hiddenDecided > 0 &&
-              `${state.hiddenDecided} you marked hidden`,
-            state.hiddenIneligible > 0 &&
-              `${state.hiddenIneligible} not hiring in ${state.home || "your country"} hidden`,
-            state.hiddenClosed > 0 && `${state.hiddenClosed} closed hidden`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+            ...hidden,
+          ].join(" · ")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <ItemGroup className="gap-2">
           {(all ? jobs : jobs.slice(0, FIRST_ROWS)).map((job, i) => {
             const judgement = state.judged[job.id]
-            const r = rank.get(job.id)
             const verdict = state.verdicts[job.id]?.verdict
             return (
               <Item
@@ -169,16 +178,17 @@ export function MatchList({
                       <Spinner data-icon="inline-start" />
                       Reviewing
                     </Badge>
-                  ) : state.failures[job.id] ? (
-                    <Badge variant="destructive">Review failed</Badge>
                   ) : (
-                    r && (
-                      <Badge
+                    // A running search may still review it, and saves over a review started meanwhile.
+                    state.status !== "running" && (
+                      <Button
                         variant="outline"
-                        className="text-muted-foreground tabular-nums"
+                        size="sm"
+                        className="relative z-1 -my-1 pointer-coarse:h-11"
+                        onClick={() => onReview(job.id)}
                       >
-                        similarity {r.similarity.toFixed(2)}
-                      </Badge>
+                        {state.failures[job.id] ? "Retry review" : "Review"}
+                      </Button>
                     )
                   )}
                   <VerdictMenu

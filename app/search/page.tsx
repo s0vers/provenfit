@@ -17,6 +17,7 @@ import { aiSetup } from "@/lib/ai"
 import { dailySearchView } from "@/lib/daily-search"
 import type { SearchCriteria } from "@/lib/domain"
 import { planFor, planPreview } from "@/lib/jobs/search-plan"
+import { pageRun } from "@/lib/search-page"
 import { store } from "@/lib/store"
 import { liveTask } from "@/lib/tasks"
 import { toView } from "@/lib/views"
@@ -41,9 +42,15 @@ export default async function SearchPage({
       store.lastScheduledRun(),
       live ? store.runOfTask(live.id) : null,
     ])
-  // The running search shows unless the page asks for another run; a finished run comes from its document.
-  const following = live && (!runId || liveRun?.id === runId) ? live : null
-  const run = runId && !following ? await store.run(runId) : null
+  const shows = pageRun({
+    asked: runId,
+    q,
+    live: !!live,
+    liveRunId: liveRun?.id,
+    latestRunId: runs[0]?.id,
+  })
+  const following = shows.show === "live" && live ? live : null
+  const run = shows.show === "run" ? await store.run(shows.runId) : null
   const verdicts = run ? await store.verdicts(run.jobs.map((j) => j.id)) : {}
   const ai = aiSetup()
   const plan = kb ? await planPreview(kb) : null

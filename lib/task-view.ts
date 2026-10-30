@@ -6,6 +6,7 @@ export const taskLabels: Record<TaskKind, string> = {
   search: "Search",
   paste: "Paste",
   write: "Write",
+  review: "Review",
   revise: "Improve",
   undo: "Undo",
   ats: "ATS score",
@@ -107,6 +108,7 @@ export function taskHref(
     : "/search"
   switch (scope) {
     case "search":
+    case "review":
       return run
     case "application":
       return `/applications/${encodeURIComponent(id)}`
