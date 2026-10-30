@@ -32,6 +32,8 @@ export function startReview(run: Run, job: JobPosting) {
       const latest = (await store.run(run.id)) ?? run
       latest.judged[job.id] = judgement
       await store.saveRun(latest)
+      // A posting reviewed on request counts as seen, as a search's own reviews do.
+      await store.markSeen(job.id)
       return { judgement }
     }
   )

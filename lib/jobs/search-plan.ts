@@ -26,7 +26,7 @@ const SPELLINGS: [word: string, pattern: string][] = [
   ["fullstack", "full[\\s-]*stack"],
   ["frontend", "front[\\s-]*end"],
   ["backend", "back[\\s-]*end"],
-  ["engineer", "engineer|developer"],
+  ["engineer", "engineer|developer|dev|eng"],
 ]
 
 /** A title's words with seniority left out and spellings unified, as matching compares them. */

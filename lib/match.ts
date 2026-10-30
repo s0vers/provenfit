@@ -479,10 +479,6 @@ async function checkedClaims(
   return check
 }
 
-/** The whole knowledge base, which a resume edit may draw on anywhere. */
-export const resumeCandidate = (kb: KnowledgeBase) =>
-  `${candidateBlock(kb)}\n\n${knowledgeBlock(kb)}`
-
 const ResumeEditOutputSchema = GeneratedDocsSchema.shape.resume.extend({
   note: z
     .string()
