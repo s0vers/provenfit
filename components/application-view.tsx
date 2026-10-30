@@ -53,6 +53,15 @@ export function ApplicationView({
   const { keywordsCovered } = application.docs
   const warnings = warningList(application.warnings)
   const warned = (code: string) => warnings.filter((w) => w.code === code)
+  const claimCheck = (
+    <ClaimCheckCard
+      application={application}
+      warnings={warned("claims-unchecked")}
+      run={check}
+      busy={busy}
+      checking={doing === "check"}
+    />
+  )
 
   return (
     <Tabs defaultValue="letter" className="gap-6">
@@ -83,13 +92,7 @@ export function ApplicationView({
             letter={letter}
           />
           <div className="flex min-w-0 flex-col gap-6">
-            <ClaimCheckCard
-              application={application}
-              warnings={warned("claims-unchecked")}
-              run={check}
-              busy={busy}
-              checking={doing === "check"}
-            />
+            {claimCheck}
             <Card size="sm">
               <CardHeader>
                 <CardTitle>Posting keywords addressed</CardTitle>
@@ -127,13 +130,7 @@ export function ApplicationView({
               busy={busy}
               revising={doing === "revise"}
             />
-            <ClaimCheckCard
-              application={application}
-              warnings={warned("claims-unchecked")}
-              run={check}
-              busy={busy}
-              checking={doing === "check"}
-            />
+            {claimCheck}
           </div>
         </div>
       </TabsContent>
