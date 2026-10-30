@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
@@ -10,9 +10,11 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Spinner } from "@/components/ui/spinner"
 import { taskHref, taskLabels, type LiveTaskView } from "@/lib/task-view"
+import { cn } from "@/lib/utils"
 
 const POLL_MS = 3000
 
@@ -29,14 +31,16 @@ async function listLive(signal?: AbortSignal) {
   }
 }
 
+const LiveTasksContext = createContext<LiveTaskView[] | null>(null)
+
 /**
- * The running tasks, each a link back to its page. It reads the list again on every navigation, and every 3 s
- * while anything runs, so a task started on one page stays in reach from all the others.
+ * Reads the running tasks again on every navigation, and every 3 s while anything runs, for the sidebar list and
+ * the header's trigger. It sits outside the sidebar because on a phone the sidebar is a sheet that unmounts when shut.
  */
-export function LiveTaskList({ initial }: { initial: LiveTaskView[] }) {
-  const [tasks, setTasks] = useState(initial)
+export function LiveTasksProvider({ children }: { children: React.ReactNode }) {
+  const [tasks, setTasks] = useState<LiveTaskView[] | null>(null)
   const pathname = usePathname()
-  const busy = tasks.length > 0
+  const busy = Boolean(tasks?.length)
   useEffect(() => {
     const controller = new AbortController()
     const load = () =>
@@ -48,8 +52,17 @@ export function LiveTaskList({ initial }: { initial: LiveTaskView[] }) {
       clearInterval(timer)
     }
   }, [pathname, busy])
+  return (
+    <LiveTasksContext.Provider value={tasks}>
+      {children}
+    </LiveTasksContext.Provider>
+  )
+}
 
-  if (!busy) return null
+/** The running tasks, each a link back to its page. initial is the server's list, shown until the first read. */
+export function LiveTaskList({ initial }: { initial: LiveTaskView[] }) {
+  const tasks = useContext(LiveTasksContext) ?? initial
+  if (!tasks.length) return null
   return (
     <SidebarGroup className="mt-auto">
       <SidebarGroupContent>
@@ -68,5 +81,27 @@ export function LiveTaskList({ initial }: { initial: LiveTaskView[] }) {
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
+  )
+}
+
+/** The header's sidebar trigger, with a dot on phones while a task runs, since the sidebar there is shut. */
+export function LiveTaskTrigger({ className }: { className?: string }) {
+  const count = useContext(LiveTasksContext)?.length ?? 0
+  return (
+    <span className={cn("relative inline-flex", className)}>
+      <SidebarTrigger
+        aria-label={
+          count
+            ? `Toggle Sidebar, ${count} ${count === 1 ? "task" : "tasks"} running`
+            : undefined
+        }
+      />
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-signal-ink ring-2 ring-background motion-safe:animate-pulse md:hidden"
+        />
+      )}
+    </span>
   )
 }

@@ -4,14 +4,11 @@ import { Archivo, JetBrains_Mono } from "next/font/google"
 
 import "./globals.css"
 import { AppSidebar } from "@/components/app-sidebar"
+import { LiveTasksProvider, LiveTaskTrigger } from "@/components/live-task-list"
 import { LiveTasks } from "@/components/live-tasks"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -48,24 +45,26 @@ export default function RootLayout({
           <TooltipProvider>
             <Toaster>
               <SidebarProvider>
-                <AppSidebar
-                  tasks={
-                    <Suspense>
-                      <LiveTasks />
-                    </Suspense>
-                  }
-                />
-                <SidebarInset className="min-w-0">
-                  <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-                    <SidebarTrigger className="-ml-1" />
-                    <div className="ml-auto">
-                      <ThemeToggle />
-                    </div>
-                  </header>
-                  <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
-                    {children}
-                  </main>
-                </SidebarInset>
+                <LiveTasksProvider>
+                  <AppSidebar
+                    tasks={
+                      <Suspense>
+                        <LiveTasks />
+                      </Suspense>
+                    }
+                  />
+                  <SidebarInset className="min-w-0">
+                    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+                      <LiveTaskTrigger className="-ml-1" />
+                      <div className="ml-auto">
+                        <ThemeToggle />
+                      </div>
+                    </header>
+                    <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 p-4 md:p-8">
+                      {children}
+                    </main>
+                  </SidebarInset>
+                </LiveTasksProvider>
               </SidebarProvider>
             </Toaster>
           </TooltipProvider>
