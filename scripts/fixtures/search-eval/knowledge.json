@@ -5,11 +5,11 @@
       "email": "jordan.rivera@example.com",
       "links": [
         {
-          "url": "github.com/jordan-rivera-dev",
-          "label": "GitHub"
+          "url": "code.jordanrivera.example",
+          "label": "Code"
         },
         {
-          "url": "jordanrivera.dev",
+          "url": "jordanrivera.example",
           "label": "Website"
         }
       ],
