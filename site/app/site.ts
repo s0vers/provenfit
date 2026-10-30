@@ -7,13 +7,14 @@ export const siteUrl =
 
 export const title = "Provenfit: jobs you actually fit, with receipts"
 export const description =
-  "A free, open-source job search that runs on your computer. Provenfit checks each posting against your real experience, shows the proof behind every match, and writes cover letters and resumes that stick to the facts."
+  "A free, open-source job search assistant that runs on your computer. Provenfit finds postings you could take, shows the proof behind every match, and writes resumes and cover letters it checks against your own facts."
 
+// The README's Docker setup, command for command. Lines starting with # are the steps done in an editor.
 export const quickstart = [
-  "git clone https://github.com/s0vers/provenfit",
+  "git clone https://github.com/s0vers/provenfit.git",
   "cd provenfit",
   "cp .env.example .env",
-  "# add one AI key to .env: Anthropic, OpenAI, or Gemini",
+  "# in .env: paste one AI key and set TZ to your time zone",
   "docker compose up -d",
 ]
 

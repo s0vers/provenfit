@@ -24,6 +24,7 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 | Path | What it owns |
 | --- | --- |
 | `app/page.tsx` | The page: every section, its copy, and the JSON-LD |
+| `public/shots/` | Screenshots of the app, light and dark, with a phone-sized one for the first |
 | `app/copy-button.tsx` | The only client component, the copy button on the install commands |
 | `app/site.ts` | The site URL, the repository URL, the description, and the install commands |
 | `app/layout.tsx` | Fonts and metadata |
@@ -31,4 +32,6 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 
 `app/icon.svg` is written by `node scripts/make-icons.mjs` in the repository root, with the app's favicons. The mark's two paths also appear in `app/page.tsx` and `app/opengraph-image.tsx`, so change them together.
 
-Claims on the page come from the repository README. When the README changes, check the page against it.
+Screenshots come from the fictional fixture (`node scripts/seed-fixture-db.mjs` into a scratch database, with `--running` for the search in progress), taken at twice the size they show, cropped, and saved as WebP. Keep the fixture's contact details out of them.
+
+Claims on the page come from the repository README and `docs/how-it-works.md`. When the README changes, check the page against it.

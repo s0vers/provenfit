@@ -24,7 +24,7 @@ async function googleFont(family: string, weight: number, text: string) {
 const lead = "jobs you actually fit,"
 const marked = "with receipts."
 const subline =
-  "A free job search that runs on your computer and cites the proof behind every match."
+  "A free job search assistant that runs on your computer and shows the proof behind every match."
 const footer = "github.com/s0vers/provenfit"
 
 export default async function Image() {
