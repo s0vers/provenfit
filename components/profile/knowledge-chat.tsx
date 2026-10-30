@@ -1,21 +1,13 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ScanSearchIcon, SquarePenIcon, Trash2Icon } from "lucide-react"
 
-import { BrandMark } from "@/components/brand"
 import { applyEvent } from "@/components/profile/chat/chat-events"
-import { PastConversations } from "@/components/profile/chat/past-conversations"
+import { ChatHeader } from "@/components/profile/chat/chat-header"
 import { Composer } from "@/components/profile/chat/composer"
 import { MessageList } from "@/components/profile/chat/message-list"
 import { SearchTest } from "@/components/profile/search-test"
-import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import type { ChatConversation, ChatEvent, ChatMessage } from "@/lib/chat-types"
 import type { Chunk } from "@/lib/domain"
 import { readNdjson } from "@/lib/ndjson"
@@ -190,76 +182,17 @@ export function KnowledgeChat({
           "rounded-2xl border shadow-[0_1px_2px_oklch(0_0_0/0.04),0_12px_32px_-16px_oklch(0_0_0/0.14)]"
       )}
     >
-      <header className="flex items-center gap-3 border-b px-4 py-3">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-signal/25">
-          <BrandMark className="size-5" />
-        </span>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {searching
-            ? "Search test"
-            : (conversation?.title ?? "New conversation")}
-        </h2>
-        <div className="flex shrink-0 items-center">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant={searching ? "secondary" : "ghost"}
-                  size="icon-sm"
-                  onClick={() => setSearching((v) => !v)}
-                  disabled={!ready}
-                  aria-pressed={searching}
-                  aria-label="Search test"
-                />
-              }
-            >
-              <ScanSearchIcon />
-            </TooltipTrigger>
-            <TooltipContent>
-              {searching ? "Back to the conversation" : "Search test"}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={startNew}
-                  disabled={searching || pending || messages.length === 0}
-                  aria-label="New conversation"
-                />
-              }
-            >
-              <SquarePenIcon />
-            </TooltipTrigger>
-            <TooltipContent>New conversation</TooltipContent>
-          </Tooltip>
-          <PastConversations
-            current={conversation}
-            disabled={searching || pending}
-            onOpen={open}
-          />
-          {conversation && !searching && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={remove}
-                    disabled={pending}
-                    aria-label="Delete this conversation"
-                  />
-                }
-              >
-                <Trash2Icon />
-              </TooltipTrigger>
-              <TooltipContent>Delete this conversation</TooltipContent>
-            </Tooltip>
-          )}
-        </div>
-      </header>
+      <ChatHeader
+        conversation={conversation}
+        searching={searching}
+        toggleSearch={() => setSearching((v) => !v)}
+        ready={ready}
+        pending={pending}
+        empty={messages.length === 0}
+        startNew={startNew}
+        open={open}
+        remove={remove}
+      />
 
       {searching ? (
         <SearchTest facts={facts} />
