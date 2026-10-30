@@ -32,6 +32,7 @@ import {
   stateFromRun,
   type RunAction,
 } from "@/lib/run-state"
+import { defaultLocation } from "@/lib/search-page"
 import type { KnowledgeBaseView } from "@/lib/views"
 
 export function SearchWorkspace({
@@ -138,7 +139,7 @@ export function SearchWorkspace({
           includeSeen: false,
           onlyEligible: true,
           query: autoQuery ?? "",
-          location: "",
+          location: defaultLocation(kb.preferences.locations),
           remoteOnly: kb.preferences.remoteOnly,
           minScore: 70,
           sources: defaultSources(webSearch),

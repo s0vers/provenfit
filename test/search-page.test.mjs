@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { pageRun } from "@/lib/search-page"
+import { defaultLocation, pageRun } from "@/lib/search-page"
 
 test("with no run, the page opens on a new search", () => {
   assert.deepEqual(pageRun({ live: false }), { show: "new" })
@@ -50,4 +50,22 @@ test("a search started from the Overview starts fresh instead of showing the new
   assert.deepEqual(pageRun({ q: "Rust", live: true, latestRunId: "daily" }), {
     show: "live",
   })
+})
+
+test("a new search looks in the first place the preferences name", () => {
+  assert.equal(defaultLocation(["United States", "Canada"]), "United States")
+  assert.equal(defaultLocation([]), "")
+})
+
+test("a remote note is not a place to search", () => {
+  assert.equal(
+    defaultLocation([
+      "Remote (international, must hire in Bangladesh)",
+      "Dhaka",
+    ]),
+    "Dhaka"
+  )
+  assert.equal(defaultLocation(["Remote", "Anywhere"]), "")
+  // A note in brackets after a place keeps the place.
+  assert.equal(defaultLocation(["Berlin (hybrid)"]), "Berlin")
 })
