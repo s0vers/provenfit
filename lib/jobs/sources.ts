@@ -51,6 +51,36 @@ async function perTitle(
   return [...byId.values()]
 }
 
+/**
+ * Pages read per board query at most. A keyword board's later pages match the query less and less, so paging stops
+ * at a page with no matching title anyway; the cap (100 Himalayas or 250 Jobicy postings per title) holds a broad
+ * title to a few seconds instead of a walk through the whole board.
+ */
+const MAX_PAGES = 5
+
+/**
+ * Reads a paginated board: the first page, then each next one while the last page held a posting `wanted` keeps,
+ * up to `maxPages`. Every posting read is returned; the caller filters.
+ */
+async function readPages<T>(
+  page: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>,
+  wanted: (item: T) => boolean,
+  maxPages = MAX_PAGES
+) {
+  const items: T[] = []
+  let cursor: string | null = null
+  for (let read = 0; read < maxPages; read++) {
+    const { items: more, next } = await page(cursor)
+    items.push(...more)
+    if (!next || !more.some(wanted)) break
+    cursor = next
+  }
+  return items
+}
+
+const ARBEITNOW = "https://www.arbeitnow.com/api/job-board-api"
+const ARBEITNOW_PAGES = 3
+
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
 
 /** RemoteOK serves some UTF-8 text decoded as Latin-1 ("QuÃ©"); undo it when that pattern shows. */
@@ -124,10 +154,28 @@ export const jobSources: Record<SourceId, JobSource> = {
           ? `&country=${encodeURIComponent(titleCase(home.country))}`
           : ""
       return perTitle(titles, async (title) => {
-        const data = await getJson<{ jobs: HimalayasJob[] }>(
-          `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(title)}${country}`
+        // Search results come 20 to a page, numbered from 1.
+        const jobs = await readPages(
+          async (page) => {
+            const data = await getJson<{
+              jobs: HimalayasJob[]
+              offset?: number
+              totalCount?: number
+            }>(
+              `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(title)}${country}${page ? `&page=${page}` : ""}`
+            )
+            const seen = (data.offset ?? 0) + data.jobs.length
+            return {
+              items: data.jobs,
+              next:
+                data.jobs.length && seen < (data.totalCount ?? 0)
+                  ? String(Number(page ?? 1) + 1)
+                  : null,
+            }
+          },
+          (j) => matchesTitle(j.title, [title])
         )
-        return mapItems("himalayas", data.jobs, (j) => ({
+        return mapItems("himalayas", jobs, (j) => ({
           id: `himalayas:${j.guid}`,
           source: "himalayas",
           title: j.title,
@@ -156,10 +204,23 @@ export const jobSources: Record<SourceId, JobSource> = {
           : ""
       return perTitle(titles, async (title) => {
         const tag = tokenize(title).join(" ")
-        const data = await getJson<{ jobs?: JobicyJob[] }>(
-          `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}`
+        const jobs = await readPages(
+          async (cursor) => {
+            const data = await getJson<{
+              jobs?: JobicyJob[]
+              hasMore?: boolean
+              nextCursor?: string | null
+            }>(
+              `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+            )
+            return {
+              items: data.jobs ?? [],
+              next: (data.hasMore && data.nextCursor) || null,
+            }
+          },
+          (j) => matchesTitle(htmlToText(j.jobTitle), [title])
         )
-        return mapItems("jobicy", data.jobs ?? [], (j) => ({
+        return mapItems("jobicy", jobs, (j) => ({
           id: `jobicy:${j.id}`,
           source: "jobicy",
           title: htmlToText(j.jobTitle),
@@ -212,12 +273,28 @@ export const jobSources: Record<SourceId, JobSource> = {
   },
   arbeitnow: {
     async fetch({ titles }) {
-      const data = await getJson<{ data: ArbeitnowJob[] }>(
-        "https://www.arbeitnow.com/api/job-board-api"
+      // The feed is every posting, newest first, not a search, so a page with no match says nothing of the next one.
+      // Three pages of 300 cover a few days of postings; Arbeitnow asks that its free API not be leaned on harder.
+      const jobs = await readPages(
+        async (next) => {
+          const data = await getJson<{
+            data: ArbeitnowJob[]
+            links?: { next?: string | null }
+          }>(next ?? ARBEITNOW)
+          const after = data.links?.next ?? ""
+          return {
+            items: data.data,
+            next: after.startsWith(ARBEITNOW) ? after : null,
+          }
+        },
+        () => true,
+        ARBEITNOW_PAGES
       )
       return mapItems(
         "arbeitnow",
-        data.data.filter((j) => matchesTitle(j.title, titles)),
+        [...new Map(jobs.map((j) => [j.slug, j])).values()].filter((j) =>
+          matchesTitle(j.title, titles)
+        ),
         (j) => ({
           id: `arbeitnow:${j.slug}`,
           source: "arbeitnow",
