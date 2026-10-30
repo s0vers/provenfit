@@ -195,6 +195,7 @@ export async function POST(request: Request) {
 | --- | --- | --- |
 | Live tasks per subject | 1 | See the subjects list below. |
 | Inside a search | `JUDGE_CONCURRENCY = 4`, unchanged | Already tuned. The first review still runs alone, so it writes the cache the others read. |
+| Writes and reviews in one process | `MODEL_SLOTS = 4` | See the model slots below. |
 
 The per-subject lock covers each long operation:
 
@@ -204,7 +205,13 @@ The per-subject lock covers each long operation:
 - **Writing an application** (`posting:<jobId>`): a double click cannot write two applications for one posting.
 - **Paste** (`paste:<hash>`): the hash is of the link, the text or the file bytes. A double click on one posting starts one task.
 
-There is no process-wide cap. A search, a paste and an Improve can run at once, and for one user that is the most that happens.
+**Model slots.** Writes and reviews share one semaphore, `withModelSlot` in `lib/match/slots.ts`. A search's reviews, a review started from the list, Write, paste and the application page's fit review each take a slot, so at most four run at once in a process. Searches no longer write, and Write starts one task per posting, so before this nothing stopped ten Write clicks from running ten writes in parallel.
+
+- **Why 4.** It is the review concurrency searches were tuned at against provider rate limits, so a search on its own runs as before. It also protects the database pool's 10 connections. Each write or review searches the facts once per requirement, and the runner's heartbeats and events need connections too. JobNavigator drained its pool with 80 concurrent scorings.
+- **Taken before the database.** Write and paste take the slot before their first query, so a task waiting for a slot holds no connection. `judge` and `writeApplication` take one too, so evals and other callers are bounded the same way.
+- **Nesting.** Work that already holds a slot runs straight away. A paste's review and write run inside the paste's slot, and a write inside a search or paste cannot wait on itself.
+- **Order and cancel.** A freed slot goes to the longest waiter. A cancel ends the wait at once. A cancel also frees a held slot at once, even when the work ignores its signal.
+- **Not bounded.** Improve, resume edits and the claim check are not writes or reviews, so they take no slot. The slots are per process, so Docker and `npm run dev` on one database each get four.
 
 ### Task deadlines
 
