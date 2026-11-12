@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* v1 and site are separate projects; their class names must not reach this stylesheet. */
+@source not "../v1";
+@source not "../site";
+
+@theme {
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+
+  --color-canvas: #f1f0ec;
+  --color-pane: #ffffff;
+  --color-ink: #14211d;
+  --color-proof: #0f4a3c;
+
+  --radius-pane: 22px;
+  --shadow-raised:
+    inset 0 1px 0 #fff, 0 0 0 1px rgb(20 33 29 / 0.05), 0 8px 16px -6px rgb(20 33 29 / 0.12);
+}

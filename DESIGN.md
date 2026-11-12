@@ -13,11 +13,11 @@ same components the conversation does.
 
 Three zones on a tinted canvas with a 10px gutter:
 
-| Zone         | Width  | Holds                                                                    |
-| ------------ | ------ | ------------------------------------------------------------------------ |
-| Rail         | 52px   | Logo, then Chat, Profile, Searches, Applications, Memory; Settings at the bottom |
-| Main         | fills  | The conversation by default. A page from the rail replaces it            |
-| Today panel  | 392px  | Kept rate, responses and spend; new matches by search; Needs you         |
+| Zone        | Width | Holds                                                                            |
+| ----------- | ----- | -------------------------------------------------------------------------------- |
+| Rail        | 52px  | Logo, then Chat, Profile, Searches, Applications, Memory; Settings at the bottom |
+| Main        | fills | The conversation by default. A page from the rail replaces it                    |
+| Today panel | 392px | Kept rate, responses and spend; new matches by search; Needs you                 |
 
 - The conversation is about whatever is selected in the Today panel, and its header names it. With nothing selected it
   is the general thread.
@@ -30,17 +30,17 @@ Three zones on a tinted canvas with a 10px gutter:
 
 Colour carries meaning, and only two colours carry it.
 
-| Token          | Value     | Means                                                      |
-| -------------- | --------- | ---------------------------------------------------------- |
+| Token          | Value     | Means                                                               |
+| -------------- | --------- | ------------------------------------------------------------------- |
 | `--proof`      | `#0F4A3C` | Proven. Also the brand, the main action and the user's own messages |
-| `--proof-wash` | `#DDEFE6` | Background of a proven tag                                 |
-| `--open`       | `#F0B84A` | Open: no evidence yet, or waiting on the user              |
-| `--open-wash`  | `#FBEBCB` | Background of an open tag, with `#7A4A00` text             |
-| `--canvas`     | `#F1F0EC` | Behind the panes                                           |
-| `--pane`       | `#FFFFFF` | Panes and cards                                            |
-| `--ink`        | `#14211D` | Text                                                       |
-| `--muted`      | `#5F6B66` | Secondary text                                             |
-| `--sunk`       | `#ECEBE6` | Secondary buttons and plain tags                           |
+| `--proof-wash` | `#DDEFE6` | Background of a proven tag                                          |
+| `--open`       | `#F0B84A` | Open: no evidence yet, or waiting on the user                       |
+| `--open-wash`  | `#FBEBCB` | Background of an open tag, with `#7A4A00` text                      |
+| `--canvas`     | `#F1F0EC` | Behind the panes                                                    |
+| `--pane`       | `#FFFFFF` | Panes and cards                                                     |
+| `--ink`        | `#14211D` | Text                                                                |
+| `--muted`      | `#5F6B66` | Secondary text                                                      |
+| `--sunk`       | `#ECEBE6` | Secondary buttons and plain tags                                    |
 
 Grey marks a missing requirement. Red is for destructive actions and errors only. Dark mode uses a charcoal canvas, not
 black, and keeps the same two meanings.

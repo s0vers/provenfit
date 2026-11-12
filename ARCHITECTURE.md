@@ -27,21 +27,21 @@ It is built for any job seeker, and first for tech workers. It works in English.
 
 ## Domain
 
-| Term        | Meaning                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| Fact        | One statement about the user, with its source and collection                                    |
+| Term        | Meaning                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| Fact        | One statement about the user, with its source and collection                                       |
 | Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several |
-| Posting     | One job from one source                                                                         |
-| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement       |
+| Posting     | One job from one source                                                                            |
+| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement          |
 | Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing |
-| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage |
-| Stage       | Reviewed, written, applied, interview, offer or rejected                                        |
-| Question    | A gap question: an open requirement many matches share, asked of the user                       |
-| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                          |
-| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted |
-| Thread      | The conversation between the user and the agent about one match, question, learning or report   |
-| Task        | One run of a skill, with its progress and cost                                                  |
-| Budget      | The daily cap on unattended spending                                                            |
+| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage   |
+| Stage       | Reviewed, written, applied, interview, offer or rejected                                           |
+| Question    | A gap question: an open requirement many matches share, asked of the user                          |
+| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                             |
+| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted    |
+| Thread      | The conversation between the user and the agent about one match, question, learning or report      |
+| Task        | One run of a skill, with its progress and cost                                                     |
+| Budget      | The daily cap on unattended spending                                                               |
 
 ## Behaviour
 
@@ -107,21 +107,21 @@ v1/             reference only
 
 ## Data
 
-| Table          | Holds                                                                                |
-| -------------- | ------------------------------------------------------------------------------------ |
+| Table          | Holds                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------- |
 | `settings`     | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in |
-| `documents`    | Each thing the user gave us: its collection, origin, content hash, time added         |
-| `chunks`       | Facts: collection, text, embedding, full-text vector, and the version they replace    |
-| `searches`     | Named searches: criteria, schedule, resume template                                   |
-| `jobs`         | Postings, one shape for every source, with embedding                                  |
-| `matches`      | A posting judged for one search: rank, review, evidence, stale marker                 |
-| `applications` | Documents for a match, claim check, ATS result, stage, stale marker                   |
-| `questions`    | Gap questions: the requirement, how many matches ask it, the answer                   |
-| `feedback`     | What it was about, the verdict, the reason, when                                      |
-| `learnings`    | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it |
-| `threads`      | What the conversation is about: a match, a question, a learning, a report, or general |
-| `messages`     | Each message in a thread, with any skill result it carries                            |
-| `tasks`        | Long-running work: kind, state, progress, trace, cost                                 |
+| `documents`    | Each thing the user gave us: its collection, origin, content hash, time added                |
+| `chunks`       | Facts: collection, text, embedding, full-text vector, and the version they replace           |
+| `searches`     | Named searches: criteria, schedule, resume template                                          |
+| `jobs`         | Postings, one shape for every source, with embedding                                         |
+| `matches`      | A posting judged for one search: rank, review, evidence, stale marker                        |
+| `applications` | Documents for a match, claim check, ATS result, stage, stale marker                          |
+| `questions`    | Gap questions: the requirement, how many matches ask it, the answer                          |
+| `feedback`     | What it was about, the verdict, the reason, when                                             |
+| `learnings`    | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it    |
+| `threads`      | What the conversation is about: a match, a question, a learning, a report, or general        |
+| `messages`     | Each message in a thread, with any skill result it carries                                   |
+| `tasks`        | Long-running work: kind, state, progress, trace, cost                                        |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 
@@ -139,42 +139,42 @@ API keys are write-only from the browser: settings pages show whether a key is s
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 
-| Tool          | Does                                                                  |
-| ------------- | --------------------------------------------------------------------- |
-| `fetch_page`  | Fetch a URL and return its readable text                              |
-| `render_page` | Fetch a URL that needs JavaScript, through the renderer               |
-| `scrape`      | Extract structured fields from a page (job posting fields, JSON-LD)   |
-| `web_search`  | Search the web through the provider                                   |
-| `search_jobs` | Query the job sources                                                 |
-| `retrieve`    | Search the knowledge collections                                      |
-| `ingest`      | Store a document and its facts in one collection                      |
+| Tool          | Does                                                                   |
+| ------------- | ---------------------------------------------------------------------- |
+| `fetch_page`  | Fetch a URL and return its readable text                               |
+| `render_page` | Fetch a URL that needs JavaScript, through the renderer                |
+| `scrape`      | Extract structured fields from a page (job posting fields, JSON-LD)    |
+| `web_search`  | Search the web through the provider                                    |
+| `search_jobs` | Query the job sources                                                  |
+| `retrieve`    | Search the knowledge collections                                       |
+| `ingest`      | Store a document and its facts in one collection                       |
 | `read_github` | Read a user's repositories, READMEs and commits through the GitHub API |
-| `save_jobs`   | Store postings, skipping ones already seen                            |
-| `make_pdf`    | Render a document to PDF from one of the built-in templates           |
-| `notify`      | Send a push notification through ntfy                                 |
+| `save_jobs`   | Store postings, skipping ones already seen                             |
+| `make_pdf`    | Render a document to PDF from one of the built-in templates            |
+| `notify`      | Send a push notification through ntfy                                  |
 
 ## Skills
 
 A skill is a named workflow with typed input and output that calls tools, domain modules and the model. It holds the
 prompts and the steps for one user-facing job.
 
-| Skill                 | Does                                                                     |
-| --------------------- | ------------------------------------------------------------------------ |
-| `import_document`     | Turn an upload or a chat answer into facts in the right collection        |
-| `import_github`       | Turn the user's repositories into facts in `github`                       |
-| `find_jobs`           | Plan a search, run the sources, store new postings                        |
-| `read_posting`        | Turn a pasted link or pasted text into a structured posting               |
-| `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply           |
-| `review_job`          | Check one posting requirement by requirement, with the evidence for each  |
-| `build_resume`        | Write a resume for one job from the facts                                 |
-| `build_cv`            | Write a full CV from the facts                                            |
-| `write_cover_letter`  | Write a cover letter for one job                                          |
-| `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it |
+| Skill                 | Does                                                                           |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `import_document`     | Turn an upload or a chat answer into facts in the right collection             |
+| `import_github`       | Turn the user's repositories into facts in `github`                            |
+| `find_jobs`           | Plan a search, run the sources, store new postings                             |
+| `read_posting`        | Turn a pasted link or pasted text into a structured posting                    |
+| `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply                |
+| `review_job`          | Check one posting requirement by requirement, with the evidence for each       |
+| `build_resume`        | Write a resume for one job from the facts                                      |
+| `build_cv`            | Write a full CV from the facts                                                 |
+| `write_cover_letter`  | Write a cover letter for one job                                               |
+| `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it  |
 | `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |
-| `interview_prep`      | Likely questions for one job, each with the evidence to answer it         |
-| `ask_gaps`            | Collect the open requirements most matches share into questions           |
-| `learn_from_feedback` | Turn feedback into a proposed learning and a test case                    |
-| `reevaluate`          | Find what is stale and refresh it within the budget                       |
+| `interview_prep`      | Likely questions for one job, each with the evidence to answer it              |
+| `ask_gaps`            | Collect the open requirements most matches share into questions                |
+| `learn_from_feedback` | Turn feedback into a proposed learning and a test case                         |
+| `reevaluate`          | Find what is stale and refresh it within the budget                            |
 
 ## Onboarding
 
