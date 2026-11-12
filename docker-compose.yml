@@ -1,0 +1,10 @@
+name: provenfit
+
+services:
+  app:
+    build: .
+    image: provenfit:local
+    # Provenfit has no accounts, so it listens on this machine only.
+    ports:
+      - "127.0.0.1:7586:7586"
+    restart: unless-stopped

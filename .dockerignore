@@ -1,0 +1,15 @@
+.git
+.claude
+.github
+.next
+node_modules
+.env*
+v1
+site
+design
+test
+userInfo
+teach
+*.md
+Dockerfile
+docker-compose.yml
