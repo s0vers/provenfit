@@ -1,0 +1,60 @@
+# dependencies
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local knowledge base and generated documents
+/data/*
+!/data/ats-boards/
+/data-json-legacy/
+/userInfo/
+
+# Local embedding model weights
+/.cache/
+
+# Eval output, verify reports, decision logs, and run notes
+/.audit/
+/.claude/worktrees/
+
+# Personal Claude Code settings
+/.claude/settings.json
+/.claude/settings.local.json
+
+# Personal study notes, not part of the project
+/teach/
