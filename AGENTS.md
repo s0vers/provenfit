@@ -12,6 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 A ground-up rewrite. [ARCHITECTURE.md](ARCHITECTURE.md) is the design: its rules, layout, tables, tools, skills and build order bind every change. When a change needs something the design lacks, change ARCHITECTURE.md in the same commit.
 
+Before building or changing any screen or component, read [DESIGN.md](DESIGN.md) and open `design/mockup-chat-first.html`.
+
 ## v1 is reference
 
 `v1/` is the previous app, kept to read. Port a behaviour by reading the v1 code and its tests, then writing the v2 version in its v2 home with its own tests. v2 code imports only from v2, and `v1/` stays as it is.
@@ -23,6 +25,8 @@ Before porting, name what the v1 code is for. Port the purpose, and leave behind
 - **Earn every addition.** A new file, export, column, setting or dependency states its one purpose in the commit that adds it, and has a caller in that same commit.
 - **Follow the build order.** Work on the earliest unfinished step in ARCHITECTURE.md. A step is finished when its tests pass and the Docker image builds.
 - **Capabilities are tools; workflows are skills.** Anything the model or a skill can call lives in `lib/tools/` and is reached through the registry. Anything with prompts and steps lives in `lib/skills/`.
+- **One result, one renderer.** A skill returns one typed result, and one component renders it in both the conversation and the pages.
+- **Only domain modules touch the database.** Skills and tools call them.
 - **Settings come from the database.** Read configuration through `lib/settings/` at call time. `process.env` is read only in `lib/db/`, for the database address.
 - **Parse at the edge.** Route handlers and tools validate input with zod, and everything inside trusts the types.
 - **Long work runs as a task**, so it survives leaving the page and can be cancelled.
@@ -34,6 +38,9 @@ Before porting, name what the v1 code is for. Port the purpose, and leave behind
 
 - Make the decision that lifts all three: the user experience, the developer experience and the agent experience.
 - Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout.
+- The conversation is the main surface. Anything a page can do, a reply or a button in the conversation can do.
+- Evergreen means proven and amber means open. Use them for nothing else.
+- The user approves every learning before it is used, and can switch off, edit or delete it afterwards.
 - The user configures everything in the app. A step that sends them to a file or a terminal is a bug.
 - Their data stays on their machine. The only outbound calls are to the AI provider, the job sources they chose, and GitHub when they connect it.
 

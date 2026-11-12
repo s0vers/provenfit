@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provenfit v2 mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #F1F0EC;
+    --pane: #FFFFFF;
+    --ink: #14211D;
+    --muted: #5F6B66;
+    --sunk: #ECEBE6;
+    --proof: #0F4A3C;
+    --proof-wash: #DDEFE6;
+    --open: #F0B84A;
+    --open-ink: #7A4A00;
+    --open-wash: #FBEBCB;
+    --line: rgba(20, 33, 29, .08);
+    --raised: inset 0 1px 0 #fff, 0 0 0 1px rgba(20, 33, 29, .05), 0 8px 16px -6px rgba(20, 33, 29, .12);
+    --card: 0 0 0 1px rgba(20, 33, 29, .07), 0 2px 6px -2px rgba(20, 33, 29, .08);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: #17181A; overflow: hidden; font-family: "Instrument Sans", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #stage { width: 1512px; height: 982px; transform-origin: 0 0; position: absolute; }
+  .app { width: 1512px; height: 982px; background: var(--canvas); padding: 10px; display: flex; gap: 10px; font-size: 14px; line-height: 1.5; }
+  .pane { background: var(--pane); border-radius: 22px; box-shadow: var(--raised); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .strong { font-weight: 500; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  .rail { width: 52px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; }
+  .rail .logo { width: 36px; height: 36px; border-radius: 12px; background: var(--proof); color: #fff; display: grid; place-items: center; margin-bottom: 10px; }
+  .rail .item { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); }
+  .rail .item.on { background: var(--pane); color: var(--proof); box-shadow: var(--card); }
+  .rail .spacer { flex: 1; }
+
+  .chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .chat header { height: 76px; padding: 0 28px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
+  .chat header h1 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .thread { flex: 1; overflow: hidden; padding: 28px 0 0; }
+  .col { width: 760px; margin: 0 auto; }
+  .day { text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 22px; }
+  .agent { display: flex; gap: 14px; margin-bottom: 22px; }
+  .mark { width: 28px; height: 28px; border-radius: 999px; background: var(--proof); color: #fff; display: grid; place-items: center; flex: none; margin-top: -2px; }
+  .mark svg { width: 15px; height: 15px; stroke-width: 2; }
+  .agent .body { flex: 1; min-width: 0; font-size: 15px; }
+  .evidence { margin-top: 14px; border-radius: 16px; box-shadow: var(--card); padding: 6px 16px; }
+  .req { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .req:last-child { border-bottom: 0; }
+  .req .name { flex: 1; font-weight: 500; }
+  .req .tag { min-width: 64px; text-align: center; }
+  .me { display: flex; justify-content: flex-end; margin-bottom: 22px; }
+  .me div { background: var(--proof); color: #fff; border-radius: 20px 20px 6px 20px; padding: 11px 18px; font-size: 15px; max-width: 560px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+
+  .tag { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .tag.ok { background: var(--proof-wash); color: var(--proof); }
+  .tag.open { background: var(--open-wash); color: var(--open-ink); }
+  .tag.plain { background: var(--sunk); color: var(--muted); }
+  .strip { display: flex; gap: 3px; }
+  .strip i { width: 22px; height: 6px; border-radius: 3px; background: var(--proof); display: block; }
+  .strip i.o { background: var(--open); }
+  .strip i.n { background: #D5DBD7; }
+  .strip.lg i { width: 30px; height: 8px; border-radius: 4px; }
+
+  .btn { height: 36px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; background: var(--sunk); color: var(--ink); border: 0; }
+  .btn.primary { background: var(--proof); color: #fff; }
+  .btn.sm { height: 30px; padding: 0 14px; font-size: 13px; }
+
+  .composer { width: 760px; margin: 0 auto 22px; border-radius: 22px; box-shadow: 0 0 0 1px rgba(20, 33, 29, .14), 0 6px 16px -8px rgba(20, 33, 29, .16); padding: 16px 16px 12px 20px; }
+  .composer .placeholder { color: var(--muted); font-size: 15px; }
+  .composer .bar { display: flex; align-items: center; margin-top: 16px; gap: 8px; }
+  .composer .send { margin-left: auto; width: 36px; height: 36px; border-radius: 999px; background: var(--proof); color: #fff; display: grid; place-items: center; }
+
+  .today { width: 392px; padding: 20px; display: flex; flex-direction: column; }
+  .today .top { display: flex; align-items: center; height: 36px; margin-bottom: 14px; }
+  .today h2 { font-size: 18px; font-weight: 600; flex: 1; letter-spacing: -.01em; }
+  .stats { display: flex; gap: 8px; }
+  .stat { flex: 1; border-radius: 16px; box-shadow: var(--card); padding: 12px 14px; }
+  .stat .n { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .label { font-size: 13px; font-weight: 500; color: var(--muted); margin: 22px 2px 10px; }
+  .job { border-radius: 16px; box-shadow: var(--card); padding: 14px 16px; margin-bottom: 8px; }
+  .job.on { box-shadow: 0 0 0 1.5px var(--proof), 0 2px 6px -2px rgba(20, 33, 29, .08); }
+  .job .head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+  .job .head > div { flex: 1; min-width: 0; }
+  .ask { border-radius: 16px; box-shadow: var(--card); padding: 14px 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .ask > div { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+<div class="app">
+
+  <nav class="rail">
+    <div class="logo"><svg class="i" viewBox="0 0 20 20" style="stroke-width:2.2"><path d="M4.5 10.5l3.8 3.8L15.5 6.5"/></svg></div>
+    <div class="item on" title="Chat"><svg class="i" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9.5H9l-3.5 3v-3h-2z"/></svg></div>
+    <div class="item" title="Profile"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.2"/><path d="M3.5 17c1-3.3 3.7-4.5 6.5-4.5s5.500 1.200 6.500 4.500"/></svg></div>
+    <div class="item" title="Searches"><svg class="i" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13.200 13.200l4 4"/></svg></div>
+    <div class="item" title="Applications"><svg class="i" viewBox="0 0 20 20"><rect x="4.500" y="2.500" width="11" height="15" rx="2.500"/><path d="M7.500 7h5M7.500 10h5M7.500 13h3"/></svg></div>
+    <div class="item" title="Memory"><svg class="i" viewBox="0 0 20 20"><path d="M10 2.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2z"/></svg></div>
+    <div class="spacer"></div>
+    <div class="item" title="Settings"><svg class="i" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.700"/><path d="M10 2.500v2.200M10 15.300v2.200M2.500 10h2.200M15.300 10h2.200M4.700 4.700l1.600 1.600M13.700 13.700l1.600 1.600M4.700 15.300l1.600-1.600M13.700 6.300l1.600-1.600"/></svg></div>
+  </nav>
+
+  <main class="pane chat">
+    <header>
+      <div style="flex:1;min-width:0">
+        <h1>Senior Frontend Engineer</h1>
+        <div class="muted small">Quillstack · Remote</div>
+      </div>
+      <div class="strip lg"><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="tag ok">Proven 5 of 5</span>
+      <span class="tag plain">Reviewed</span>
+    </header>
+
+    <div class="thread">
+      <div class="col">
+        <div class="day">Today, 9:27</div>
+
+        <div class="agent">
+          <div class="mark"><svg class="i" viewBox="0 0 20 20"><path d="M4.500 10.500l3.800 3.800L15.500 6.500"/></svg></div>
+          <div class="body">
+            Four of five requirements are proven by your facts. One is open.
+            <div class="evidence">
+              <div class="req"><span class="tag ok">proven</span><span class="name">Design system ownership</span><span class="muted small">Ledgerly · resume</span></div>
+              <div class="req"><span class="tag ok">proven</span><span class="name">Senior frontend experience</span><span class="muted small">Ledgerly · resume</span></div>
+              <div class="req"><span class="tag ok">proven</span><span class="name">Mentoring engineers</span><span class="muted small">Ledgerly · resume</span></div>
+              <div class="req"><span class="tag ok">proven</span><span class="name">React and TypeScript</span><span class="muted small">quill-ui · GitHub</span></div>
+              <div class="req"><span class="tag open">open</span><span class="name">GraphQL</span><span class="muted small">No evidence yet</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="me"><div>I used GraphQL at Ledgerly for two years</div></div>
+
+        <div class="agent">
+          <div class="mark"><svg class="i" viewBox="0 0 20 20"><path d="M4.500 10.500l3.800 3.800L15.500 6.500"/></svg></div>
+          <div class="body">
+            Saved as a fact. This job is now fully proven, and four other matches moved up.
+            <div class="actions">
+              <button class="btn primary">Write resume</button>
+              <button class="btn">Cover letter</button>
+              <button class="btn">Interview prep</button>
+              <button class="btn">Not a fit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="placeholder">Reply or run a skill</div>
+      <div class="bar">
+        <button class="btn sm"><svg class="i" viewBox="0 0 20 20" style="width:15px;height:15px"><path d="M11 2.500L4.500 11.500h5l-1 6 6.500-9h-5z"/></svg>Skills</button>
+        <button class="btn sm"><svg class="i" viewBox="0 0 20 20" style="width:15px;height:15px"><path d="M10 4v12M4 10h12"/></svg>Add a job</button>
+        <div class="send"><svg class="i" viewBox="0 0 20 20" style="width:18px;height:18px"><path d="M10 15.500V4.500M5.500 9L10 4.500 14.500 9"/></svg></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="pane today">
+    <div class="top">
+      <h2>Today</h2>
+      <svg class="i muted" viewBox="0 0 20 20"><rect x="3" y="3.500" width="14" height="13" rx="2.500"/><path d="M12.500 3.500v13"/></svg>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="muted small">Kept rate</div><div class="n">78%</div></div>
+      <div class="stat"><div class="muted small">Responses</div><div class="n">2 of 9</div></div>
+      <div class="stat"><div class="muted small">Spend</div><div class="n">$0.84</div></div>
+    </div>
+
+    <div class="label">New matches · Frontend engineer</div>
+    <div class="job on">
+      <div class="head"><div><div class="strong">Quillstack</div><div class="muted small">Senior Frontend Engineer</div></div><span class="tag ok">5 of 5</span></div>
+      <div class="strip"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="job">
+      <div class="head"><div><div class="strong">Lumen Ledger</div><div class="muted small">Design Systems Engineer</div></div><span class="tag open">4 of 5</span></div>
+      <div class="strip"><i></i><i></i><i></i><i></i><i class="o"></i></div>
+    </div>
+    <div class="job">
+      <div class="head"><div><div class="strong">Ottervale</div><div class="muted small">Full Stack Engineer</div></div><span class="tag open">2 of 5</span></div>
+      <div class="strip"><i></i><i></i><i class="o"></i><i class="o"></i><i class="n"></i></div>
+    </div>
+
+    <div class="label">Needs you</div>
+    <div class="ask">
+      <div><div class="strong">Have you used Kubernetes?</div><div class="muted small">6 jobs ask for it</div></div>
+      <button class="btn primary sm">Yes</button><button class="btn sm">No</button>
+    </div>
+    <div class="ask">
+      <div><div class="strong">Avoid on-call roles?</div><div class="muted small">Learned from Ironbark</div></div>
+      <button class="btn primary sm">Accept</button><button class="btn sm">Decline</button>
+    </div>
+  </aside>
+
+</div>
+</div>
+<script>
+  const stage = document.getElementById("stage")
+  const fit = () => {
+    const s = Math.min(innerWidth / 1512, innerHeight / 982)
+    stage.style.transform = `scale(${s})`
+    stage.style.left = (innerWidth - 1512 * s) / 2 + "px"
+    stage.style.top = (innerHeight - 982 * s) / 2 + "px"
+  }
+  addEventListener("resize", fit)
+  fit()
+</script>
+</body>
+</html>

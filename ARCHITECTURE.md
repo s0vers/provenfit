@@ -1,18 +1,77 @@
 # Provenfit v2 architecture
 
 v1 lives in `v1/` as a reference. Nothing in v2 imports from it. Code is ported by reading v1 and writing the v2
-version in its place, with its tests.
+version in its place, with its tests. The interface is described in [DESIGN.md](DESIGN.md).
+
+## Goal
+
+Provenfit is a private job-search agent that runs on the user's own machine. It knows their background as facts they
+control, searches and reviews jobs every day within a budget they set, proves each fit with evidence from those facts,
+writes applications where every line is traceable, helps them through to the interview, and improves only from
+learnings they approve.
+
+It is built for any job seeker, and first for tech workers. It works in English.
 
 ## Rules
 
-1. Every file, export, table, column, setting and dependency has one named purpose. If you cannot say what breaks when it is
-   removed, remove it.
+1. Every file, export, table, column, setting and dependency has one named purpose. If you cannot say what breaks when
+   it is removed, remove it.
 2. One way to do each thing: one database client, one AI client, one tool registry, one skill registry, one settings
    store.
-3. Dependencies point one way: `app` → `skills` → `tools` → `knowledge`, `jobs`, `ai` → `db`, `settings`. Nothing
-   imports upward.
+3. Dependencies point one way: `app` → `skills` → `tools` → domain modules → `db`, `settings`, `ai`. Nothing imports
+   upward. Only domain modules touch the database.
 4. The user never edits a file. Every input is collected in onboarding or settings and stored in the database.
 5. Types and the schema are written before the logic that uses them.
+6. Every skill result has one typed shape and one component that renders it. Chat and pages both use that component.
+7. Nothing is learned without the user's approval, and everything learned can be switched off, edited or deleted.
+
+## Domain
+
+| Term        | Meaning                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Fact        | One statement about the user, with its source and collection                                    |
+| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several |
+| Posting     | One job from one source                                                                         |
+| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement       |
+| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing |
+| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage |
+| Stage       | Reviewed, written, applied, interview, offer or rejected                                        |
+| Question    | A gap question: an open requirement many matches share, asked of the user                       |
+| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                          |
+| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted |
+| Thread      | The conversation between the user and the agent about one match, question, learning or report   |
+| Task        | One run of a skill, with its progress and cost                                                  |
+| Budget      | The daily cap on unattended spending                                                            |
+
+## Behaviour
+
+- **Unattended, every day:** each search finds postings, ranks them all, and reviews the top few until the budget is
+  reached. It then writes a morning report thread and sends a push notification if the user set one up.
+- **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
+  estimated cost first.
+- **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
+- **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
+  fact is removed and becomes a question.
+- **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
+  call and restored when a document is rendered.
+- **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
+
+## The learning loop
+
+1. **A job doesn't fit.** The verdict and reason are stored as feedback. `learn_from_feedback` proposes a learning,
+   such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
+2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
+   stores a correcting fact. Everything that relied on the wrong thing is marked stale.
+3. **New input.** New facts are checked against existing ones, and conflicts go to the user. Affected matches are
+   marked stale.
+4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. A yes becomes a
+   fact with the user as its source.
+5. **Refresh.** `reevaluate` re-ranks stale matches automatically. A full review re-runs only for the top few or on
+   request, because it costs money.
+6. **Compounding.** Every correction also becomes a test case for the skill that got it wrong.
+
+Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
+rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
 
 ## Stack
 
@@ -28,17 +87,21 @@ version in its place, with its tests.
 
 ```
 app/            routes and route handlers, no logic
-components/     UI
+components/     UI, including the one renderer per skill result
 lib/
   db/           client, schema, migrations
   settings/     typed read and write of everything the user configures
-  ai/           provider and model tiers, built from settings at call time
-  knowledge/    collections, ingest, chunk, embed, retrieve
-  jobs/         job sources, one file per source, one shared posting type
+  ai/           provider, model tiers, budget, contact-detail placeholders
+  knowledge/    facts: collections, ingest, chunk, embed, retrieve
+  jobs/         sources, postings, searches, matches
+  applications/ documents, claim checks, ATS results, stages
+  learning/     feedback, learnings, questions, stale marking
+  threads/      threads and messages
   tools/        one file per tool, plus the registry
   skills/       one file per skill, plus the registry
   worker/       scheduler and task runner
 test/           mirrors lib/
+design/         mockups
 v1/             reference only
 ```
 
@@ -46,22 +109,28 @@ v1/             reference only
 
 | Table          | Holds                                                                                |
 | -------------- | ------------------------------------------------------------------------------------ |
-| `settings`     | One row per key: provider, API keys, models, time zone, notification URL, source keys |
+| `settings`     | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in |
 | `documents`    | Each thing the user gave us: its collection, origin, content hash, time added         |
-| `chunks`       | Pieces of a document: collection, text, embedding, full-text vector                   |
+| `chunks`       | Facts: collection, text, embedding, full-text vector, and the version they replace    |
+| `searches`     | Named searches: criteria, schedule, resume template                                   |
 | `jobs`         | Postings, one shape for every source, with embedding                                  |
-| `matches`      | A job judged against the profile, with the evidence used                              |
-| `applications` | A resume or CV written for a job, with its ATS result                                 |
-| `tasks`        | Long-running work: kind, state, progress, trace                                       |
+| `matches`      | A posting judged for one search: rank, review, evidence, stale marker                 |
+| `applications` | Documents for a match, claim check, ATS result, stage, stale marker                   |
+| `questions`    | Gap questions: the requirement, how many matches ask it, the answer                   |
+| `feedback`     | What it was about, the verdict, the reason, when                                      |
+| `learnings`    | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it |
+| `threads`      | What the conversation is about: a match, a question, a learning, a report, or general |
+| `messages`     | Each message in a thread, with any skill result it carries                            |
+| `tasks`        | Long-running work: kind, state, progress, trace, cost                                 |
 
-Collections are a fixed, typed list. Every chunk belongs to exactly one, and retrieval can filter by any set of them.
+Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 
-| Collection | Contents                                           |
-| ---------- | -------------------------------------------------- |
-| `profile`  | Who the user is: contact, preferences, eligibility |
-| `resume`   | Uploaded resumes and CVs                           |
-| `github`   | Repositories, READMEs, commit history              |
-| `other`    | Anything else the user adds                        |
+| Collection | Contents                                            |
+| ---------- | --------------------------------------------------- |
+| `profile`  | Who the user is: contact, preferences, eligibility  |
+| `resume`   | Uploaded resumes and CVs                            |
+| `github`   | Repositories, READMEs, commit history               |
+| `other`    | Anything else the user adds, including chat answers |
 
 API keys are write-only from the browser: settings pages show whether a key is set, never its value.
 
@@ -70,43 +139,52 @@ API keys are write-only from the browser: settings pages show whether a key is s
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 
-| Tool          | Does                                               |
-| ------------- | -------------------------------------------------- |
-| `fetch_page`  | Fetch a URL and return its readable text           |
-| `render_page` | Fetch a URL that needs JavaScript, through the renderer |
-| `scrape`      | Extract structured fields from a page (job posting fields, JSON-LD) |
-| `web_search`  | Search the web through the provider                |
-| `search_jobs` | Query the job sources                              |
-| `retrieve`    | Search the knowledge collections                   |
-| `ingest`      | Store a document and its chunks in one collection  |
+| Tool          | Does                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| `fetch_page`  | Fetch a URL and return its readable text                              |
+| `render_page` | Fetch a URL that needs JavaScript, through the renderer               |
+| `scrape`      | Extract structured fields from a page (job posting fields, JSON-LD)   |
+| `web_search`  | Search the web through the provider                                   |
+| `search_jobs` | Query the job sources                                                 |
+| `retrieve`    | Search the knowledge collections                                      |
+| `ingest`      | Store a document and its facts in one collection                      |
 | `read_github` | Read a user's repositories, READMEs and commits through the GitHub API |
-| `save_jobs`   | Store postings, skipping ones already seen         |
-| `make_pdf`    | Render a document to PDF                           |
+| `save_jobs`   | Store postings, skipping ones already seen                            |
+| `make_pdf`    | Render a document to PDF from one of the built-in templates           |
+| `notify`      | Send a push notification through ntfy                                 |
 
 ## Skills
 
-A skill is a named workflow with typed input and output that calls tools and the model. It holds the prompts and the
-steps for one user-facing job. Skills never touch the database or the network directly.
+A skill is a named workflow with typed input and output that calls tools, domain modules and the model. It holds the
+prompts and the steps for one user-facing job.
 
-| Skill          | Does                                                   |
-| -------------- | ------------------------------------------------------ |
-| `import_document` | Turn an upload into facts in the right collection   |
-| `import_github` | Turn the user's repositories into facts in `github`   |
-| `find_jobs`    | Plan a search, run the sources, store new postings     |
-| `read_posting` | Turn a pasted link into a structured posting           |
-| `pick_jobs`    | Rank postings against the profile, cheaply, with no deep check |
-| `review_job`   | Check one posting requirement by requirement, with the evidence for each |
-| `build_resume` | Write a resume for one job from the knowledge base     |
-| `build_cv`     | Write a full CV from the knowledge base                |
-| `write_cover_letter` | Write a cover letter for one job                 |
-| `check_claims` | Trace every line of a written document to a fact the user gave; every writing skill runs it |
-| `ats_check`    | Score a document against a posting the way an ATS would |
+| Skill                 | Does                                                                     |
+| --------------------- | ------------------------------------------------------------------------ |
+| `import_document`     | Turn an upload or a chat answer into facts in the right collection        |
+| `import_github`       | Turn the user's repositories into facts in `github`                       |
+| `find_jobs`           | Plan a search, run the sources, store new postings                        |
+| `read_posting`        | Turn a pasted link or pasted text into a structured posting               |
+| `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply           |
+| `review_job`          | Check one posting requirement by requirement, with the evidence for each  |
+| `build_resume`        | Write a resume for one job from the facts                                 |
+| `build_cv`            | Write a full CV from the facts                                            |
+| `write_cover_letter`  | Write a cover letter for one job                                          |
+| `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it |
+| `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |
+| `interview_prep`      | Likely questions for one job, each with the evidence to answer it         |
+| `ask_gaps`            | Collect the open requirements most matches share into questions           |
+| `learn_from_feedback` | Turn feedback into a proposed learning and a test case                    |
+| `reevaluate`          | Find what is stale and refresh it within the budget                       |
 
 ## Onboarding
 
-First run opens onboarding, which collects in order: AI provider and key (tested before saving), time zone, resume
-upload, GitHub account, search preferences. Each step writes to `settings` or ingests into a collection. The app is
-usable when the first step is done; the rest can be skipped and finished in settings.
+First run opens onboarding, which collects in order: AI provider and key (tested before saving), daily budget, time
+zone, resume upload, GitHub sign-in, the first search, push notifications. Each step writes to `settings` or ingests
+into a collection. The app is usable when the first step is done; the rest can be skipped and finished in settings.
+
+GitHub sign-in uses the device flow: onboarding shows a short code and a github.com link, the user approves in their
+browser, and then chooses public repositories only or private too. It needs one GitHub OAuth app whose public client
+ID ships in the code.
 
 ## Docker
 
@@ -117,16 +195,28 @@ usable when the first step is done; the rest can be skipped and finished in sett
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build.
 
+## Success
+
+Two numbers, shown in the Today panel:
+
+- **Kept rate:** of the matches Provenfit reviewed and recommended, the share the user did not reject.
+- **Response rate:** of the applications the user sent, the share that reached an interview.
+
+Tracked without being shown: claim-check pass rate, share of requirements proven, cost per reviewed match, and
+corrected mistakes that came back, which must stay at zero.
+
 ## Build order
 
 1. Scaffold: Next.js app, lint, typecheck, tests, CI, Dockerfile, Compose, image size check.
-2. `db` and `settings`: schema, migrations, typed settings.
-3. `ai`: provider built from settings.
+2. `db` and `settings`: the full schema above, migrations, typed settings.
+3. `ai`: provider built from settings, budget, placeholders.
 4. `knowledge`: collections, ingest, retrieve.
 5. `tools`, then `jobs`.
-6. `skills`.
-7. Onboarding, then the rest of the UI.
-8. Worker and the daily search.
+6. The shell and threads: rail, conversation, Today panel, onboarding.
+7. Skills, each with its result component and an eval: import, find, pick, review, then the writers and checks.
+8. `learning`: feedback, questions, learnings, the Memory page, `reevaluate`.
+9. Worker, the daily search and notifications.
+10. Applications by stage and `interview_prep`.
 
 Each step lands with its tests before the next begins.
 
@@ -134,7 +224,8 @@ Each step lands with its tests before the next begins.
 
 Not part of the build order. Each is added to the tables above when its turn comes.
 
-- Skills: `gap_report` (requirements missed most often across reviewed jobs), `interview_prep`, `answer_questions`
-  (application form answers), `research_company`.
-- An eval beside every skill, a sample profile in onboarding, export and import of all data, cost shown per run.
+- A browser extension that sends the posting on screen to `read_posting`. The endpoint it calls ships in step 7.
+- Skills: `gap_report` (requirements missed most often across reviewed jobs), `answer_questions` (application form
+  answers), `research_company`.
+- A sample profile in onboarding, export and import of all data, other languages.
 - A published image, and the tool registry exposed over MCP.
