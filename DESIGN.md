@@ -72,6 +72,12 @@ black, and keeps the same two meanings.
 "Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines, helper text
 or secondary labels: if a screen needs them to make sense, fix the layout.
 
+## Logo
+
+The logo is the two-piece check from v1, in its own green (`#307c1b`, and `#a6e146` on dark). It is the brand and is
+not a status, so it stays out of the two-colour rule and is never redrawn or recoloured. The round check beside an
+agent message is a separate mark and is not the logo.
+
 ## Where the look comes from
 
 The pane structure, raised shadow, nested corners and compact density follow `adventist-inbox-webapp`. The colours,

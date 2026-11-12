@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { ApplicationsIcon, ChatIcon, CheckIcon, MemoryIcon, SettingsIcon } from "@/components/icons"
+import { ApplicationsIcon, ChatIcon, Logo, MemoryIcon, SettingsIcon } from "@/components/icons"
 
 const item =
   "grid size-10 place-items-center rounded-xl text-muted outline-none transition-colors duration-150 hover:text-ink focus-visible:shadow-focus"
@@ -10,8 +10,8 @@ const active = "bg-pane text-proof shadow-card hover:text-proof"
 export function Rail({ current }: { current: "chat" | "applications" | "memory" | "settings" }) {
   return (
     <nav aria-label="Main" className="flex w-13 flex-none flex-col items-center gap-1.5 py-2">
-      <span className="mb-2.5 grid size-9 place-items-center rounded-xl bg-proof text-white">
-        <CheckIcon />
+      <span className="mb-2.5 grid size-9 place-items-center">
+        <Logo className="size-7" />
       </span>
       <Link
         href="/"

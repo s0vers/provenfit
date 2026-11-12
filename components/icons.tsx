@@ -20,6 +20,20 @@ function Icon({ children, className = "size-5" }: { children: ReactNode; classNa
 
 type Props = { className?: string }
 
+/** The Provenfit logo: a check built from two pieces, the short arm's tenon seated in the long arm. */
+export const Logo = ({ className }: Props) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path
+      d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
+      className="fill-logo"
+    />
+    <path
+      d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
+      className="fill-ink"
+    />
+  </svg>
+)
+
 export const CheckIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M4.5 10.5l3.8 3.8L15.5 6.5" strokeWidth="2.2" />
