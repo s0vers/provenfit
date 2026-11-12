@@ -190,8 +190,8 @@ test("a push goes to the ntfy topic the user set, and nowhere when they set none
   expect(pushes).toEqual([
     {
       url: "https://ntfy.sh/a-name-nobody-would-guess",
-      // A header cannot carry the dash, so it is dropped and the rest arrives.
-      title: "3 new postings  2 reviewed",
+      // A header cannot carry the dash as it is, so the title is sent encoded for ntfy to decode.
+      title: `=?UTF-8?B?${Buffer.from(push.title).toString("base64")}?=`,
       body: "Best: Frontend Engineer.",
     },
   ])

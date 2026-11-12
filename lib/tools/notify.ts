@@ -17,11 +17,16 @@ export const notify = defineTool({
   run: async ({ title, message }) => {
     const topic = await getSetting("pushUrl")
     if (!topic) return { sent: false }
-    // ntfy takes the message as the body and the rest as headers. A header must be plain ASCII.
+    // ntfy takes the message as the body and the rest as headers. A header must be plain ASCII, so a title
+    // with an accent or a dash is sent encoded, which ntfy decodes. A company named Zoë keeps its name.
+    const plain = /^[\x20-\x7e]*$/.test(title)
     const response = await fetch(topic, {
       method: "POST",
       body: message,
-      headers: { Title: title.replace(/[^\x20-\x7e]/g, ""), Click: home },
+      headers: {
+        Title: plain ? title : `=?UTF-8?B?${Buffer.from(title).toString("base64")}?=`,
+        Click: home,
+      },
       signal: AbortSignal.timeout(timeoutMs),
     }).catch(() => null)
     return { sent: response?.ok ?? false }
