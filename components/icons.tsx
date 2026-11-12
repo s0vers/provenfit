@@ -29,7 +29,7 @@ export const Logo = ({ className }: Props) => (
     />
     <path
       d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
-      className="fill-ink"
+      className="fill-foreground"
     />
   </svg>
 )

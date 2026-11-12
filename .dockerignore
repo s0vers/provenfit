@@ -13,3 +13,8 @@ teach
 *.md
 Dockerfile
 docker-compose.yml
+.cache
+e2e
+test-results
+playwright-report
+playwright.config.ts

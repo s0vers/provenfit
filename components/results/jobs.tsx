@@ -11,11 +11,11 @@ export function FindJobsCard({ result }: { result: z.infer<typeof findJobsResult
     <section className="rounded-card px-4 py-3.5 shadow-card">
       <header className="flex items-center gap-2.5">
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{search}</h3>
-        <span className="text-[13px] text-muted tabular-nums">
+        <span className="text-[13px] text-muted-foreground tabular-nums">
           {count(found, "posting", "postings")} · {fresh} new
         </span>
       </header>
-      <p className="mt-1 text-[13px] text-muted">{titles.join(", ")}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">{titles.join(", ")}</p>
       {failed.length > 0 && (
         <ul className="mt-3 rounded-xl bg-open-wash px-3 py-2 text-[13px] text-open-ink">
           {failed.map(({ source, reason }) => (
@@ -36,14 +36,16 @@ export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["mat
   return (
     <Row
       {...(match.url && { href: match.url, target: "_blank", rel: "noreferrer" })}
-      className="-mx-2 flex items-center gap-3 rounded-lg border-b border-line px-2 py-2.5 outline-none last:border-b-0 hover:bg-sunk/50 focus-visible:shadow-focus"
+      className="-mx-2 flex items-center gap-3 rounded-lg border-b border-border px-2 py-2.5 outline-none last:border-b-0 hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{match.title}</span>
-        <span className="block truncate text-[13px] text-muted">
+        <span className="block truncate text-[13px] text-muted-foreground">
           {[match.company, match.location].filter(Boolean).join(" · ")}
         </span>
-        {match.note && <span className="block truncate text-xs text-muted">{match.note}</span>}
+        {match.note && (
+          <span className="block truncate text-xs text-muted-foreground">{match.note}</span>
+        )}
       </span>
       {match.proof?.length ? (
         <>
@@ -51,7 +53,7 @@ export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["mat
           <ProofCount proof={match.proof} />
         </>
       ) : (
-        <span className="text-xs text-muted capitalize">{match.source}</span>
+        <span className="text-xs text-muted-foreground capitalize">{match.source}</span>
       )}
     </Row>
   )
@@ -63,7 +65,7 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
       <header className="flex items-center gap-2.5 pb-1">
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{search}</h3>
-        <span className="text-[13px] text-muted">
+        <span className="text-[13px] text-muted-foreground">
           {matches.length ? `Top ${matches.length}` : "No postings yet"}
         </span>
       </header>
@@ -83,7 +85,7 @@ export function ReadPostingCard({ result }: { result: z.infer<typeof readPosting
       <header className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium">{title}</h3>
-          <p className="truncate text-[13px] text-muted">{details.join(" · ")}</p>
+          <p className="truncate text-[13px] text-muted-foreground">{details.join(" · ")}</p>
         </div>
         {closed && (
           <span className="rounded-full bg-open-wash px-2.5 py-0.5 text-xs font-medium text-open-ink">
@@ -95,7 +97,7 @@ export function ReadPostingCard({ result }: { result: z.infer<typeof readPosting
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium outline-none focus-visible:shadow-focus"
+            className="flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Posting
           </a>

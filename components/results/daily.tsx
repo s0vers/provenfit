@@ -10,18 +10,20 @@ export function DailySearchCard({ result }: { result: z.infer<typeof dailySearch
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
       {searches.length === 0 && <h3 className="pb-2 text-sm font-medium">No saved searches</h3>}
       {searches.map((search) => (
-        <div key={search.name} className="border-line pb-1.5 not-first:border-t not-first:pt-3">
+        <div key={search.name} className="border-border pb-1.5 not-first:border-t not-first:pt-3">
           <header className="flex items-center gap-2.5 pb-1">
             <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{search.name}</h3>
-            <span className="text-[13px] text-muted tabular-nums">
+            <span className="text-[13px] text-muted-foreground tabular-nums">
               {search.found} {search.found === 1 ? "posting" : "postings"} · {search.fresh} new
             </span>
           </header>
           {search.reviewed.map((one, index) => (
-            <div key={index} className="flex items-center gap-3 border-t border-line py-2.5">
+            <div key={index} className="flex items-center gap-3 border-t border-border py-2.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{one.title}</span>
-                <span className="block truncate text-[13px] text-muted">{one.company}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {one.company}
+                </span>
               </span>
               <ProofStrip proof={one.proof} />
               <ProofCount proof={one.proof} />

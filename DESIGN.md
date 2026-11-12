@@ -1,7 +1,8 @@
 # Provenfit v2 design
 
 The reference picture is [design/mockup-chat-first.html](design/mockup-chat-first.html), drawn at 1512 × 982. Open it
-before building any screen. Its values are the starting tokens.
+before building any screen. The tokens live in [app/globals.css](app/globals.css), and the components in
+`components/ui/`.
 
 ## The idea
 
@@ -11,72 +12,109 @@ same components the conversation does.
 
 ## Shell
 
-Three zones on a tinted canvas with a 10px gutter:
+Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
+`components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
 | Zone        | Width | Holds                                                                            |
 | ----------- | ----- | -------------------------------------------------------------------------------- |
 | Rail        | 52px  | Logo, then Chat, Profile, Searches, Applications, Memory; Settings at the bottom |
 | Main        | fills | The conversation by default. A page from the rail replaces it                    |
-| Today panel | 392px | Kept rate, responses and spend; new matches by search; Needs you                 |
+| Today panel | 392px | Kept rate, responses and spend; Needs you; the best matches of each search       |
 
-- The conversation is about whatever is selected in the Today panel, and its header names it. With nothing selected it
-  is the general thread.
-- The Today panel collapses, which leaves chat alone.
 - The conversation reads in a 760px column with the composer aligned under it.
-- On a narrow window the Today panel becomes a slide-over sheet. On a phone one zone shows at a time and the rail
-  becomes a bottom bar.
+- A page's content sits in a centred column: 560px, or 640px with `wide`.
+- The Today panel shows from 1280px up. Narrower layouts and a phone layout are not built yet.
 
 ## Colour
 
-Colour carries meaning, and only two colours carry it.
+Colour carries meaning, and only two colours carry it. Each token is set once for light and once for dark.
 
-| Token          | Value     | Means                                                               |
-| -------------- | --------- | ------------------------------------------------------------------- |
-| `--proof`      | `#0F4A3C` | Proven. Also the brand, the main action and the user's own messages |
-| `--proof-wash` | `#DDEFE6` | Background of a proven tag                                          |
-| `--open`       | `#F0B84A` | Open: no evidence yet, or waiting on the user                       |
-| `--open-wash`  | `#FBEBCB` | Background of an open tag, with `#7A4A00` text                      |
-| `--canvas`     | `#F1F0EC` | Behind the panes                                                    |
-| `--pane`       | `#FFFFFF` | Panes and cards                                                     |
-| `--ink`        | `#14211D` | Text                                                                |
-| `--muted`      | `#5F6B66` | Secondary text                                                      |
-| `--sunk`       | `#ECEBE6` | Secondary buttons and plain tags                                    |
+| Class                           | Light     | Dark      | Means                                         |
+| ------------------------------- | --------- | --------- | --------------------------------------------- |
+| `bg-primary`, `text-proof`      | `#0F4A3C` | `#5CC2A0` | Proven. Also the main action                  |
+| `bg-proof-wash`                 | `#DDEFE6` | `#17362D` | Background of a proven tag                    |
+| `bg-open`                       | `#F0B84A` | `#F0B84A` | Open: no evidence yet, or waiting on the user |
+| `bg-open-wash`, `text-open-ink` | `#FBEBCB` | `#3A2C0E` | An open tag or a warning, with its text       |
+| `bg-bubble`                     | `#0F4A3C` | `#1F5A49` | The user's own messages                       |
+| `bg-background`                 | `#F1F0EC` | `#121614` | The canvas behind the panes                   |
+| `bg-card`                       | `#FFFFFF` | `#1A1F1C` | Panes and cards                               |
+| `text-foreground`               | `#14211D` | `#E8ECE9` | Text                                          |
+| `text-muted-foreground`         | `#5F6B66` | `#9AA6A0` | Secondary text                                |
+| `bg-secondary`, `bg-muted`      | `#ECEBE6` | `#262C29` | Secondary buttons and plain tags              |
+| `border-border`                 | 8% ink    | 9% white  | Dividers inside a pane                        |
+| `text-destructive`              | `#B3261E` | `#F2857C` | Destructive actions and errors only           |
 
-Grey marks a missing requirement. Red is for destructive actions and errors only. Dark mode uses a charcoal canvas, not
-black, and keeps the same two meanings.
+Rules, checked by `test/design.test.ts`:
+
+- Use the classes above. No hex value, no Tailwind palette class (`bg-red-700`), no `bg-white` or `text-black`.
+- No `dark:` class in `app/` or `components/` outside `components/ui/`. Dark mode flips the tokens.
+- Grey marks a missing requirement. Amber is never decoration.
+- The focus ring is the text colour, so it never competes with the two colours that carry meaning.
+
+The theme follows the computer until the user picks Light or Dark under Settings → Appearance.
+
+## Components
+
+Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add one with
+`pnpm dlx shadcn@latest add <name>`, then fit it to the tokens.
+
+| Need                            | Use                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| An action                       | `Button`. `default` for the one main action, `secondary` for the rest           |
+| A form's save button            | `Submit` from `components/submit.tsx`, which shows that it is saving            |
+| A destructive action            | `AlertDialog` to confirm, with a `destructive` button                           |
+| A form                          | `FieldGroup`, `Field`, `FieldLabel` with `Input`, `Textarea`, `NativeSelect`    |
+| A group of settings or a form   | `Card` with `CardHeader`, `CardTitle`, `CardContent`                            |
+| A tag or a count                | `Badge`. A requirement's status uses `StatusTag` from `components/proof.tsx`    |
+| Nothing to show yet             | `Empty` with a title and one line saying what will appear and how               |
+| A name for an icon-only control | `Tooltip`, and an `aria-label` on the control                                   |
+| The conversation                | `MessageScroller`, `Message`, `Bubble`, `Marker`                                |
+| Icons                           | `lucide-react`. The rail's own icons and the logo are in `components/icons.tsx` |
+
+A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 
 ## Signature components
 
 - **Proof strip.** One segment per requirement: evergreen when proven, amber when open, grey when missing. It appears on
-  every match card, in the conversation header and on written documents, beside the count ("5 of 5"). It replaces a
-  bare score.
+  every match card and on written documents, beside the count ("3 of 5"). It replaces a bare score.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
-- **Agent message.** Plain text beside the round proof mark, with no bubble. Skill results sit inside it as cards, and
-  the skills that make sense next appear as buttons under it.
+- **Agent message.** Plain text beside the round proof mark, with no bubble, drawn as markdown. Skill results sit
+  inside it as cards. A copy button appears on hover or focus.
+- **Working row.** While the agent works: the reply as it is written, and under it what it is doing
+  ("Reviewing the job"). Send becomes Stop.
 - **User message.** A solid evergreen bubble, right-aligned.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form.
-- **Composer.** A rounded field with a Skills button, an Add a job button and a round send button.
+- **Composer.** A rounded field with a paperclip to add a document and a round send button.
 
 ## Shape, depth and type
 
-- Panes float on one raised shadow (an inset highlight, a hairline ring and a soft drop). Cards use a lighter one.
-  Lines appear only as dividers inside a pane.
-- Corners nest: 22px panes, 16px cards, 12px rail items. Buttons and tags are pills.
+- Depth comes from shadows, not borders. Panes use `shadow-raised` and cards use `shadow-card`. In dark mode each
+  becomes a single faint ring, because a drop shadow cannot be seen there. Lines appear only as dividers inside a pane.
+- Corners nest: 22px panes (`rounded-pane`), 16px cards (`rounded-card`), 12px fields and rail items. Buttons and
+  tags are pills.
+- Buttons are 36px tall, small ones 32px, and fields 40px, so each is easy to hit.
 - Type is Instrument Sans at 14px, 15px in the conversation, 18px semibold for pane titles, 13px for secondary text.
-  Numbers use tabular figures. Two weights in running text: 400 and 500.
-- Motion is short and decelerating: about 150ms for presses, 200 to 250ms for panels. List rows stay still on hover.
-  Every animation respects reduced motion.
+  Numbers that change use `tabular-nums`. Two weights in running text: 400 and 500. Weight never changes on hover.
+- Motion is short and decelerating: 150ms for presses and hovers, with `ease-out-soft`. A press scales to 0.96.
+  A transition names what moves; `transition-all` is not used. Every animation respects reduced motion.
 
 ## Words
 
-"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines, helper text
-or secondary labels: if a screen needs them to make sense, fix the layout.
+"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines or
+secondary labels. An empty screen says in one line what will appear there and what makes it appear.
 
 ## Logo
 
 The logo is the two-piece check from v1, in its own green (`#307c1b`, and `#a6e146` on dark). It is the brand and is
 not a status, so it stays out of the two-colour rule and is never redrawn or recoloured. The round check beside an
 agent message is a separate mark and is not the logo.
+
+## Checks
+
+- `pnpm test` includes `test/design.test.ts`: the colour, dark-mode and transition rules above.
+- `pnpm e2e` opens every screen in a browser, in light and in dark, and fails on any WCAG A or AA violation that axe
+  can detect, including text contrast. It needs the app running with the rows in `e2e/seed.sql`, and saves a picture
+  of each screen to `e2e/shots/`. Look at those pictures after changing a screen.
 
 ## Where the look comes from
 

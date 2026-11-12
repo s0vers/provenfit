@@ -1,41 +1,186 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 /* v1 and site are separate projects; their class names must not reach this stylesheet. */
 @source not "../v1";
 @source not "../site";
 
-/* The tokens in DESIGN.md. Evergreen means proven and amber means open; nothing else is coloured. */
-@theme {
-  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+/*
+ * The tokens in DESIGN.md. Every colour is a variable set once for light and once for dark, so a component
+ * names what a colour means and never carries a dark: override of its own.
+ */
+:root {
+  /* Surfaces and text */
+  --background: #f1f0ec;
+  --foreground: #14211d;
+  --card: #ffffff;
+  --card-foreground: #14211d;
+  --popover: #ffffff;
+  --popover-foreground: #14211d;
+  --secondary: #ecebe6;
+  --secondary-foreground: #14211d;
+  --muted: #ecebe6;
+  --muted-foreground: #5f6b66;
+  --accent: #ecebe6;
+  --accent-foreground: #14211d;
+  --border: rgb(20 33 29 / 0.08);
+  --input: rgb(20 33 29 / 0.16);
+  /* Focus is the text colour, so it never competes with the two colours that carry meaning. */
+  --ring: #14211d;
+  --destructive: #b3261e;
 
-  --color-canvas: #f1f0ec;
-  --color-pane: #ffffff;
-  --color-ink: #14211d;
-  --color-muted: #5f6b66;
-  --color-sunk: #ecebe6;
-  --color-line: rgb(20 33 29 / 0.08);
+  /* Evergreen means proven, and is the main action. Amber means open. Nothing else is coloured. */
+  --primary: #0f4a3c;
+  --primary-foreground: #ffffff;
+  --proof: #0f4a3c;
+  --proof-wash: #ddefe6;
+  --open: #f0b84a;
+  --open-wash: #fbebcb;
+  --open-ink: #7a4a00;
+  /* The user's own messages. */
+  --bubble: #0f4a3c;
+  --bubble-foreground: #ffffff;
   /* The logo keeps its own green. It is the brand, not a status. */
-  --color-logo: #307c1b;
-  --color-proof: #0f4a3c;
-  --color-proof-wash: #ddefe6;
-  --color-open: #f0b84a;
-  --color-open-wash: #fbebcb;
-  --color-open-ink: #7a4a00;
+  --logo: #307c1b;
 
+  --radius: 0.75rem;
+
+  /* Depth comes from shadows, not borders: a ring that stands in for the edge, and a soft drop under it. */
+  --elevation-raised:
+    inset 0 1px 0 #fff, 0 0 0 1px rgb(20 33 29 / 0.05), 0 8px 16px -6px rgb(20 33 29 / 0.12);
+  --elevation-card: 0 0 0 1px rgb(20 33 29 / 0.07), 0 2px 6px -2px rgb(20 33 29 / 0.08);
+  --elevation-card-hover: 0 0 0 1px rgb(20 33 29 / 0.1), 0 4px 10px -3px rgb(20 33 29 / 0.12);
+
+  color-scheme: light;
+}
+
+/* A charcoal canvas, not black. The two meanings keep their hues and are lightened to read on it. */
+.dark {
+  --background: #121614;
+  --foreground: #e8ece9;
+  --card: #1a1f1c;
+  --card-foreground: #e8ece9;
+  --popover: #1f2522;
+  --popover-foreground: #e8ece9;
+  --secondary: #262c29;
+  --secondary-foreground: #e8ece9;
+  --muted: #262c29;
+  --muted-foreground: #9aa6a0;
+  --accent: #262c29;
+  --accent-foreground: #e8ece9;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #e8ece9;
+  --destructive: #f2857c;
+
+  --primary: #5cc2a0;
+  --primary-foreground: #06231b;
+  --proof: #5cc2a0;
+  --proof-wash: #17362d;
+  --open: #f0b84a;
+  --open-wash: #3a2c0e;
+  --open-ink: #f3cd7c;
+  --bubble: #1f5a49;
+  --bubble-foreground: #e8f5ef;
+  --logo: #a6e146;
+
+  /* A drop shadow cannot be seen on a dark surface, so each one becomes a single faint ring. */
+  --elevation-raised: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --elevation-card: 0 0 0 1px rgb(255 255 255 / 0.09);
+  --elevation-card-hover: 0 0 0 1px rgb(255 255 255 / 0.15);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-proof: var(--proof);
+  --color-proof-wash: var(--proof-wash);
+  --color-open: var(--open);
+  --color-open-wash: var(--open-wash);
+  --color-open-ink: var(--open-ink);
+  --color-bubble: var(--bubble);
+  --color-bubble-foreground: var(--bubble-foreground);
+  --color-logo: var(--logo);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.34);
+  --radius-2xl: calc(var(--radius) * 1.84);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Corners nest: a pane holds cards, and a card holds rows. */
   --radius-pane: 22px;
   --radius-card: 16px;
 
-  --shadow-raised:
-    inset 0 1px 0 #fff, 0 0 0 1px rgb(20 33 29 / 0.05), 0 8px 16px -6px rgb(20 33 29 / 0.12);
-  --shadow-card: 0 0 0 1px rgb(20 33 29 / 0.07), 0 2px 6px -2px rgb(20 33 29 / 0.08);
-  --shadow-field: 0 0 0 1px rgb(20 33 29 / 0.14);
-  --shadow-focus: 0 0 0 2px var(--color-proof);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-card: var(--elevation-card);
+  --shadow-card-hover: var(--elevation-card-hover);
+
+  /* Presses and hovers are quick and slow down as they land. */
+  --ease-out-soft: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
   /* Tailwind resets the pointer on buttons; a control that acts should look like it. */
   button:not(:disabled),
+  summary,
   select {
     cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

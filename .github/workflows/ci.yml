@@ -36,6 +36,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
+      # The interface checks open every screen in a browser, in light and in dark, on the rows in e2e/seed.sql.
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Start the app and give it something to show
+        run: |
+          pnpm dev > app.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fs http://127.0.0.1:7586/api/health > /dev/null && break
+            sleep 1
+          done
+          PGPASSWORD=provenfit psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 7587 -U provenfit -d provenfit -f e2e/seed.sql
+      - run: pnpm e2e
+      - run: cat app.log
+        if: failure()
 
   docker:
     runs-on: ubuntu-latest

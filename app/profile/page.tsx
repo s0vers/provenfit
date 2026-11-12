@@ -1,18 +1,18 @@
 import { connection } from "next/server"
 
 import { addProfileFact, changeProfileFact, removeProfileFact, saveContact } from "@/app/actions"
-import { Rail } from "@/components/shell/rail"
+import { Group, Page } from "@/components/shell/page"
 import { Submit } from "@/components/submit"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { listFacts, type StoredFact } from "@/lib/knowledge/facts"
 import { getSetting } from "@/lib/settings"
 
 export const metadata = { title: "Profile · Provenfit" }
-
-const button =
-  "h-7.5 rounded-full px-3.5 text-[13px] font-medium outline-none focus-visible:shadow-focus"
-const field =
-  "shadow-field focus-visible:shadow-focus h-9 w-full rounded-xl bg-pane px-3 text-sm outline-none"
-const label = "mb-1.5 block text-[13px] font-medium"
 
 // Facts the user typed or confirmed each have a document of their own, so they are shown as one group.
 const fromUser = new Set(["you", "question"])
@@ -31,34 +31,35 @@ function groups(facts: StoredFact[]) {
 
 function FactRow({ fact }: { fact: StoredFact }) {
   return (
-    <li className="border-line not-first:border-t">
+    <li className="border-b last:border-b-0">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-start gap-4 rounded-xl px-4 py-3 outline-none group-open:hidden focus-visible:shadow-focus">
+        <summary className="flex list-none items-start gap-4 px-5 py-3 outline-none group-open:hidden hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <span className="min-w-0 flex-1">{fact.text}</span>
-          <span className="text-[13px] font-medium text-muted">Edit</span>
+          <span className="text-[13px] font-medium text-muted-foreground">Edit</span>
         </summary>
         <form
           action={changeProfileFact.bind(null, fact.id)}
-          className="flex flex-col gap-2 px-4 py-3"
+          className="flex flex-col gap-2.5 px-5 py-3"
         >
-          <textarea
+          <Textarea
             name="text"
             defaultValue={fact.text}
             required
             maxLength={600}
-            rows={3}
             aria-label="Fact"
-            className={`${field} h-auto resize-none py-2`}
+            className="min-h-0 resize-none"
           />
           <div className="flex gap-2">
-            <Submit className={`${button} bg-proof text-white`}>Save</Submit>
-            <button
+            <Submit size="sm">Save</Submit>
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
               formAction={removeProfileFact.bind(null, fact.id)}
               formNoValidate
-              className={`${button} bg-sunk`}
             >
               Remove
-            </button>
+            </Button>
           </div>
         </form>
       </details>
@@ -72,113 +73,103 @@ export default async function Profile() {
   const [facts, contact] = await Promise.all([listFacts(), getSetting("contact")])
 
   return (
-    <div className="flex h-dvh gap-2.5 p-2.5 text-sm">
-      <Rail current="profile" />
-      <main className="flex min-w-0 flex-1 flex-col rounded-pane bg-pane shadow-raised">
-        <header className="flex h-19 flex-none items-center gap-3 border-b border-line px-7">
-          <h1 className="text-lg font-semibold tracking-tight">Profile</h1>
-          <span className="text-[13px] text-muted tabular-nums">
-            {facts.length} {facts.length === 1 ? "fact" : "facts"}
-          </span>
-        </header>
-        <div className="flex-1 overflow-y-auto px-6 py-7">
-          <div className="mx-auto flex max-w-160 flex-col gap-6">
-            <section className="rounded-card p-5 shadow-card">
-              <h2 className="mb-4 text-base font-semibold">Contact</h2>
-              <form action={saveContact} className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="name" className={label}>
-                    Name
-                  </label>
-                  <input
+    <Page
+      current="profile"
+      title="Profile"
+      detail={`${facts.length} ${facts.length === 1 ? "fact" : "facts"}`}
+      wide
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>Contact</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={saveContact}>
+            <FieldGroup>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="name">Name</FieldLabel>
+                  <Input
                     id="name"
                     name="name"
                     autoComplete="name"
                     defaultValue={contact?.name ?? ""}
-                    className={field}
                   />
-                </div>
-                <div>
-                  <label htmlFor="email" className={label}>
-                    Email
-                  </label>
-                  <input
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="email">Email</FieldLabel>
+                  <Input
                     id="email"
                     name="email"
                     type="email"
                     autoComplete="email"
+                    spellCheck={false}
                     defaultValue={contact?.email ?? ""}
-                    className={field}
                   />
-                </div>
-                <div>
-                  <label htmlFor="phone" className={label}>
-                    Phone
-                  </label>
-                  <input
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="phone">Phone</FieldLabel>
+                  <Input
                     id="phone"
                     name="phone"
                     type="tel"
                     autoComplete="tel"
                     defaultValue={contact?.phone ?? ""}
-                    className={field}
                   />
-                </div>
-                <div>
-                  <label htmlFor="address" className={label}>
-                    Location
-                  </label>
-                  <input
-                    id="address"
-                    name="address"
-                    defaultValue={contact?.address ?? ""}
-                    className={field}
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label htmlFor="links" className={label}>
-                    Links, separated by commas
-                  </label>
-                  <input
-                    id="links"
-                    name="links"
-                    defaultValue={contact?.links?.join(", ") ?? ""}
-                    className={field}
-                  />
-                </div>
-                <button className="col-span-2 h-9 justify-self-start rounded-full bg-proof px-4.5 text-sm font-medium text-white outline-none focus-visible:shadow-focus">
-                  Save
-                </button>
-              </form>
-            </section>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="address">Location</FieldLabel>
+                  <Input id="address" name="address" defaultValue={contact?.address ?? ""} />
+                </Field>
+              </div>
+              <Field>
+                <FieldLabel htmlFor="links">Links, separated by commas</FieldLabel>
+                <Input
+                  id="links"
+                  name="links"
+                  spellCheck={false}
+                  defaultValue={contact?.links?.join(", ") ?? ""}
+                />
+              </Field>
+              <Submit className="self-start">Save</Submit>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
 
-            <form action={addProfileFact} className="flex gap-2">
-              <input
-                name="text"
-                required
-                maxLength={600}
-                aria-label="Add a fact about yourself"
-                placeholder="Add a fact about yourself"
-                className={`${field} h-10 rounded-full px-4`}
-              />
-              <Submit className="h-10 flex-none rounded-full bg-proof px-4.5 text-sm font-medium text-white outline-none focus-visible:shadow-focus">
-                Add
-              </Submit>
-            </form>
+      <form action={addProfileFact} className="flex gap-2">
+        <Input
+          name="text"
+          required
+          maxLength={600}
+          aria-label="Add a fact about yourself"
+          placeholder="Add a fact about yourself"
+          className="rounded-full px-4.5"
+        />
+        <Submit size="lg">Add</Submit>
+      </form>
 
-            {groups(facts).map((group) => (
-              <section key={group.facts[0].id}>
-                <h2 className="mb-2.5 px-0.5 text-[13px] font-medium text-muted">{group.name}</h2>
-                <ul className="rounded-card shadow-card">
-                  {group.facts.map((fact) => (
-                    <FactRow key={fact.id} fact={fact} />
-                  ))}
-                </ul>
-              </section>
+      {facts.length === 0 && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No facts yet</EmptyTitle>
+            <EmptyDescription>
+              Upload a resume in Chat, or add a fact above. Every review and document is built only
+              from what is here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
+      {groups(facts).map((group) => (
+        <Group key={group.facts[0].id} title={group.name}>
+          <ul className="overflow-hidden rounded-card bg-card shadow-card">
+            {group.facts.map((fact) => (
+              <FactRow key={fact.id} fact={fact} />
             ))}
-          </div>
-        </div>
-      </main>
-    </div>
+          </ul>
+        </Group>
+      ))}
+    </Page>
   )
 }

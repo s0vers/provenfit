@@ -12,9 +12,9 @@ export function TrackApplicationCard({
     <section className="flex items-center gap-2.5 rounded-card px-4 py-3.5 shadow-card">
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-sm font-medium">{result.title}</h3>
-        <p className="truncate text-[13px] text-muted">{result.company}</p>
+        <p className="truncate text-[13px] text-muted-foreground">{result.company}</p>
       </div>
-      <span className="rounded-full bg-sunk px-2.5 py-0.5 text-xs font-medium">
+      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
         {stageNames[result.stage]}
       </span>
     </section>
@@ -28,13 +28,13 @@ export function InterviewPrepCard({ result }: { result: z.infer<typeof interview
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
       <header className="pb-1.5">
         <h3 className="truncate text-sm font-medium">Interview prep</h3>
-        <p className="truncate text-[13px] text-muted">
+        <p className="truncate text-[13px] text-muted-foreground">
           {title} · {company}
         </p>
       </header>
       <ol>
         {questions.map((one, index) => (
-          <li key={index} className="border-t border-line py-3">
+          <li key={index} className="border-t border-border py-3">
             <div className="flex items-start gap-3">
               <p className="min-w-0 flex-1 text-sm font-medium">{one.question}</p>
               {one.points.length === 0 && (
@@ -44,7 +44,7 @@ export function InterviewPrepCard({ result }: { result: z.infer<typeof interview
                 </span>
               )}
             </div>
-            {one.about && <p className="text-[13px] text-muted">{one.about}</p>}
+            {one.about && <p className="text-[13px] text-muted-foreground">{one.about}</p>}
             {one.points.length > 0 && (
               <ul className="mt-1.5 flex flex-col gap-1">
                 {one.points.map((point, position) => (

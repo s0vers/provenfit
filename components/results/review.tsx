@@ -14,10 +14,10 @@ export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResu
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="min-w-0 flex-1 rounded outline-none hover:underline focus-visible:shadow-focus"
+          className="min-w-0 flex-1 rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           <h3 className="truncate text-sm font-medium">{title}</h3>
-          <p className="truncate text-[13px] text-muted">
+          <p className="truncate text-[13px] text-muted-foreground">
             {[company, location].filter(Boolean).join(" · ")}
           </p>
         </a>
@@ -31,18 +31,18 @@ export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResu
       <p className="py-2 text-sm">{summary}</p>
       <ul>
         {requirements.map((one, index) => (
-          <li key={index} className="flex items-start gap-3 border-t border-line py-2.5">
+          <li key={index} className="flex items-start gap-3 border-t border-border py-2.5">
             <StatusTag status={one.status} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{one.text}</p>
               {one.evidence.length ? (
                 one.evidence.map((fact) => (
-                  <p key={fact.factId} className="text-[13px] text-muted">
+                  <p key={fact.factId} className="text-[13px] text-muted-foreground">
                     {fact.text} <span className="whitespace-nowrap">· {fact.source.name}</span>
                   </p>
                 ))
               ) : (
-                <p className="text-[13px] text-muted">{one.reason}</p>
+                <p className="text-[13px] text-muted-foreground">{one.reason}</p>
               )}
             </div>
           </li>

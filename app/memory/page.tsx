@@ -1,74 +1,69 @@
 import { connection } from "next/server"
 
 import { changeLearning, decideProposal, removeLearning, switchLearning } from "@/app/actions"
-import { Rail } from "@/components/shell/rail"
+import { Group, Page } from "@/components/shell/page"
+import { Submit } from "@/components/submit"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
 
 export const metadata = { title: "Memory · Provenfit" }
-
-const button =
-  "h-7.5 rounded-full px-3.5 text-[13px] font-medium outline-none focus-visible:shadow-focus"
-const field =
-  "shadow-field focus-visible:shadow-focus h-9 w-full rounded-xl bg-pane px-3 text-sm outline-none"
 
 const directions = { avoid: "Ranks lower", prefer: "Ranks higher" }
 
 function LearningCard({ learning }: { learning: Learning }) {
   const { id, statement, direction, terms, state, enabled, reason } = learning
   return (
-    <li className="rounded-card p-4 shadow-card">
+    <li className="rounded-card bg-card p-5 shadow-card">
       <div className="flex items-center gap-2.5">
         <h3 className="min-w-0 flex-1 text-sm font-medium">{statement}</h3>
-        <span className="rounded-full bg-sunk px-2.5 py-0.5 text-xs font-medium text-muted">
-          {directions[direction]}
-        </span>
+        <Badge variant="secondary">{directions[direction]}</Badge>
       </div>
-      <p className="mt-0.5 text-[13px] text-muted">{terms.join(", ")}</p>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">{terms.join(", ")}</p>
       {reason && <p className="mt-2 text-[13px]">You said: {reason}</p>}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {state === "proposed" && (
           <>
             <form action={decideProposal.bind(null, id, true)}>
-              <button className={`${button} bg-proof text-white`}>Accept</button>
+              <Submit size="sm">Accept</Submit>
             </form>
             <form action={decideProposal.bind(null, id, false)}>
-              <button className={`${button} bg-sunk`}>Decline</button>
+              <Button type="submit" size="sm" variant="secondary">
+                Decline
+              </Button>
             </form>
           </>
         )}
         {state === "approved" && (
           <form action={switchLearning.bind(null, id, !enabled)}>
-            <button className={`${button} bg-sunk`} aria-pressed={enabled}>
+            <Button type="submit" size="sm" variant="secondary">
               {enabled ? "Switch off" : "Switch on"}
-            </button>
+            </Button>
           </form>
         )}
         <form action={removeLearning.bind(null, id)}>
-          <button className={`${button} bg-sunk`}>Delete</button>
+          <Button type="submit" size="sm" variant="secondary">
+            Delete
+          </Button>
         </form>
-        <details className="group min-w-full">
-          <summary
-            className={`${button} inline-flex cursor-pointer list-none items-center bg-sunk group-open:hidden`}
-          >
+        <details className="group open:min-w-full">
+          <summary className="inline-flex h-8 list-none items-center rounded-full bg-secondary px-3.5 text-[0.8125rem] font-medium outline-none group-open:hidden hover:bg-secondary/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
             Edit
           </summary>
-          <form action={changeLearning.bind(null, id)} className="mt-1 flex flex-col gap-2">
-            <input
-              name="statement"
-              defaultValue={statement}
-              required
-              aria-label="Learning"
-              className={field}
-            />
-            <input
+          <form action={changeLearning.bind(null, id)} className="mt-1 flex flex-col gap-2.5">
+            <Input name="statement" defaultValue={statement} required aria-label="Learning" />
+            <Input
               name="terms"
               defaultValue={terms.join(", ")}
               required
               aria-label="Words to look for, separated by commas"
-              className={field}
             />
-            <button className={`${button} self-start bg-proof text-white`}>Save</button>
+            <Submit size="sm" className="self-start">
+              Save
+            </Submit>
           </form>
         </details>
       </div>
@@ -76,17 +71,16 @@ function LearningCard({ learning }: { learning: Learning }) {
   )
 }
 
-function Group({ title, learnings }: { title: string; learnings: Learning[] }) {
+function Learnings({ title, learnings }: { title: string; learnings: Learning[] }) {
   if (!learnings.length) return null
   return (
-    <section>
-      <h2 className="mb-2.5 px-0.5 text-[13px] font-medium text-muted">{title}</h2>
-      <ul className="flex flex-col gap-2">
+    <Group title={title}>
+      <ul className="flex flex-col gap-2.5">
         {learnings.map((learning) => (
           <LearningCard key={learning.id} learning={learning} />
         ))}
       </ul>
-    </section>
+    </Group>
   )
 }
 
@@ -97,28 +91,25 @@ export default async function Memory() {
   const of = (wanted: (learning: Learning) => boolean) => learnings.filter(wanted)
 
   return (
-    <div className="flex h-dvh gap-2.5 p-2.5 text-sm">
-      <Rail current="memory" />
-      <main className="flex min-w-0 flex-1 flex-col rounded-pane bg-pane shadow-raised">
-        <header className="flex h-19 flex-none items-center border-b border-line px-7">
-          <h1 className="text-lg font-semibold tracking-tight">Memory</h1>
-        </header>
-        <div className="flex-1 overflow-y-auto px-6 py-7">
-          <div className="mx-auto flex max-w-140 flex-col gap-6">
-            {learnings.length === 0 && <p className="text-muted">Nothing learned yet</p>}
-            <Group title="Waiting for you" learnings={of((one) => one.state === "proposed")} />
-            <Group
-              title="In use"
-              learnings={of((one) => one.state === "approved" && one.enabled)}
-            />
-            <Group
-              title="Switched off"
-              learnings={of((one) => one.state === "approved" && !one.enabled)}
-            />
-            <Group title="Declined" learnings={of((one) => one.state === "declined")} />
-          </div>
-        </div>
-      </main>
-    </div>
+    <Page current="memory" title="Memory">
+      {learnings.length === 0 && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Nothing learned yet</EmptyTitle>
+            <EmptyDescription>
+              When you say why a job is not a fit, Provenfit proposes what to learn from it here.
+              Nothing is used until you accept it.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      <Learnings title="Waiting for you" learnings={of((one) => one.state === "proposed")} />
+      <Learnings title="In use" learnings={of((one) => one.state === "approved" && one.enabled)} />
+      <Learnings
+        title="Switched off"
+        learnings={of((one) => one.state === "approved" && !one.enabled)}
+      />
+      <Learnings title="Declined" learnings={of((one) => one.state === "declined")} />
+    </Page>
   )
 }

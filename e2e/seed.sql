@@ -1,0 +1,81 @@
+-- Rows that give every screen something to show, for the interface checks in e2e/. Apply it to an empty
+-- database only: it is meant for CI and for a throwaway local database, never for one holding real data.
+insert into settings (key, value) values
+  -- A model server that is not there: a reply fails at once on this machine, and nothing leaves it.
+  ('provider', '"openai-compatible"'), ('baseUrl', '"http://127.0.0.1:9/v1"'),
+  ('models', '{"smart":"none","mid":"none","fast":"none"}'),
+  ('dailyBudgetUsd', '2'), ('timeZone', '"Asia/Dhaka"');
+
+with doc as (
+  insert into documents (collection, origin, name, content_hash) values ('resume', 'upload', 'resume.pdf', 'demo-seed') returning id
+)
+insert into chunks (document_id, collection, text, embedding)
+select doc.id, 'resume', fact, ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
+from doc, unnest(array[
+  'Led the design system at Ledgerly used by six product teams, built in React and TypeScript.',
+  'Cut the main bundle size by 38% at Ledgerly by splitting routes.',
+  'Mentored three mid-level engineers at Ledgerly, two of whom were promoted.',
+  'Built GraphQL data layers for the invoicing and payouts products at Ledgerly.'
+]) as fact;
+
+insert into searches (id, name, criteria, template) values
+  ('11111111-1111-4111-8111-111111111111', 'Frontend', '{"titles":["Frontend Engineer","React Developer"],"sources":["remotive","himalayas","companies"]}', 'classic');
+
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding)
+select id::uuid, 'remotive', id, 'https://example.com/jobs/' || n, title, company, 'Remote, EU',
+       jsonb_build_object('description', 'Own our design system.'),
+       ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
+from (values
+  ('22222222-2222-4222-8222-222222222201', 1, 'Senior Frontend Engineer', 'Quillstack'),
+  ('22222222-2222-4222-8222-222222222202', 2, 'Design Systems Engineer', 'Lumen Ledger'),
+  ('22222222-2222-4222-8222-222222222203', 3, 'React Developer', 'Ottervale'),
+  ('22222222-2222-4222-8222-222222222204', 4, 'Frontend Engineer, Payments', 'Northwind Atlas')
+) as job(id, n, title, company);
+
+insert into matches (search_id, job_id, rank, review, reviewed_at, note) values
+  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', 0.91,
+   '{"summary":"Strong on design systems and mentoring; Kubernetes is not shown.","requirements":[
+     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"f1","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"f2","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"f3","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Kubernetes","must":false,"status":"open","reason":"No fact mentions it.","evidence":[]},
+     {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}', now(), null),
+  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222202', 0.84, null, null, null),
+  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222203', 0.62, null, null, 'Ranked lower: mentions on-call'),
+  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222204', 0.58, null, null, null);
+
+insert into applications (match_id, stage)
+select id, 'applied' from matches where job_id = '22222222-2222-4222-8222-222222222201';
+
+insert into learnings (statement, state, direction, terms) values
+  ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
+  ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
+insert into questions (requirement, asked_by) values ('Kubernetes', 3);
+
+insert into threads (kind, title) values ('general', 'Chat')
+on conflict (kind) where kind = 'general' do nothing;
+
+with thread as (select id from threads where kind = 'general')
+insert into messages (thread_id, role, text, result, created_at)
+select thread.id, role, body, result::jsonb, now() + (n || ' seconds')::interval
+from thread, (values
+  (1, 'user', 'Uploaded resume.pdf', null),
+  (2, 'agent', '', '{"kind":"import_document","name":"resume.pdf","collection":"resume","facts":["Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","Cut the main bundle size by 38% at Ledgerly by splitting routes.","Mentored three mid-level engineers at Ledgerly, two of whom were promoted."],"added":4,"duplicate":false,"leftOut":[{"text":"Ran Kubernetes clusters at Ledgerly for 9 years.","missing":["Kubernetes","9"]}]}'),
+  (3, 'user', 'Find frontend jobs and review the best one', null),
+  (4, 'agent', '', '{"kind":"pick_jobs","search":"Frontend","ranked":true,"matches":[
+     {"jobId":"22222222-2222-4222-8222-222222222201","title":"Senior Frontend Engineer","company":"Quillstack","location":"Remote, EU","url":"https://example.com/jobs/1","source":"remotive","rank":0.91,"note":null,"proof":["proven","proven","proven","open","missing"]},
+     {"jobId":"22222222-2222-4222-8222-222222222202","title":"Design Systems Engineer","company":"Lumen Ledger","location":"Remote, EU","url":"https://example.com/jobs/2","source":"remotive","rank":0.84,"note":null,"proof":null},
+     {"jobId":"22222222-2222-4222-8222-222222222203","title":"React Developer","company":"Ottervale","location":"Remote, EU","url":"https://example.com/jobs/3","source":"remotive","rank":0.62,"note":"Ranked lower: mentions on-call","proof":null}]}'),
+  (5, 'agent', '', '{"kind":"review_job","jobId":"22222222-2222-4222-8222-222222222201","title":"Senior Frontend Engineer","company":"Quillstack","location":"Remote, EU","url":"https://example.com/jobs/1","summary":"Strong on design systems and mentoring; Kubernetes is not shown.","requirements":[
+     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"f1","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"f2","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"f3","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Kubernetes","must":false,"status":"open","reason":"No fact mentions it.","evidence":[]},
+     {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}'),
+  (6, 'agent', 'I found three postings and reviewed the best one. **Quillstack** proves three of five requirements:
+
+- Kubernetes is open, so tell me if you have used it.
+- Native mobile is missing.
+
+Want a resume for it?', null)
+) as message(n, role, body, result);

@@ -7,11 +7,11 @@ const documentNames = { resume: "Resume", cv: "CV" }
 function Terms({ label, terms }: { label: string; terms: string[] }) {
   if (!terms.length) return null
   return (
-    <div className="border-t border-line py-2.5">
-      <h4 className="mb-1.5 text-xs font-medium text-muted">{label}</h4>
+    <div className="border-t border-border py-2.5">
+      <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</h4>
       <ul className="flex flex-wrap gap-1.5">
         {terms.map((term) => (
-          <li key={term} className="rounded-full bg-sunk px-2.5 py-0.5 text-[13px]">
+          <li key={term} className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px]">
             {term}
           </li>
         ))}
@@ -30,11 +30,11 @@ export function AtsCheckCard({ result }: { result: z.infer<typeof atsCheckResult
       <header className="flex items-center gap-2.5 pb-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium">ATS check · {documentNames[document]}</h3>
-          <p className="truncate text-[13px] text-muted">
+          <p className="truncate text-[13px] text-muted-foreground">
             {title} · {company}
           </p>
         </div>
-        <span className="rounded-full bg-sunk px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums">
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums">
           {found} of {total} terms
         </span>
       </header>

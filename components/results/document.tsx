@@ -22,7 +22,7 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
       <header className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium">{names[kind]}</h3>
-          <p className="truncate text-[13px] text-muted">
+          <p className="truncate text-[13px] text-muted-foreground">
             {title} · {company}
           </p>
         </div>
@@ -30,7 +30,7 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           href={pdf}
           target="_blank"
           rel="noreferrer"
-          className="flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium outline-none focus-visible:shadow-focus"
+          className="flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           PDF
         </a>
@@ -38,11 +38,11 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           {proven} {proven === 1 ? "line" : "lines"} proven
         </span>
       </header>
-      <div className="mt-3 flex flex-col gap-3.5 border-t border-line pt-3.5">
+      <div className="mt-3 flex flex-col gap-3.5 border-t border-border pt-3.5">
         {document.sections.map((section, index) => (
           <div key={index}>
             {section.heading && (
-              <h4 className="mb-1 text-xs font-medium text-muted">{section.heading}</h4>
+              <h4 className="mb-1 text-xs font-medium text-muted-foreground">{section.heading}</h4>
             )}
             {section.lines.map((one, position) => (
               <p

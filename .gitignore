@@ -16,3 +16,8 @@ next-env.d.ts
 /.claude/settings.json
 /.claude/settings.local.json
 /.claude/worktrees/
+
+# Playwright
+/e2e/shots/
+/test-results/
+/playwright-report/

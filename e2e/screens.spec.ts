@@ -1,0 +1,74 @@
+import AxeBuilder from "@axe-core/playwright"
+import { expect, test } from "@playwright/test"
+
+const screens = [
+  { path: "/", title: "Chat" },
+  { path: "/profile", title: "Profile" },
+  { path: "/searches", title: "Searches" },
+  { path: "/applications", title: "Applications" },
+  { path: "/memory", title: "Memory" },
+  { path: "/settings", title: "Settings" },
+]
+
+for (const { path, title } of screens) {
+  test(`${title} has no accessibility violations`, async ({ page }, info) => {
+    await page.goto(path)
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
+    // A picture of each screen in each theme, to look at when a change touches the design.
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-${title.toLowerCase()}.png` })
+
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze()
+    expect(
+      violations.map(({ id, help, nodes }) => ({
+        id,
+        help,
+        where: nodes.map((node) => node.target.join(" ")),
+      })),
+    ).toEqual([])
+  })
+}
+
+test("the theme follows the choice in Settings and is remembered", async ({ page }) => {
+  await page.goto("/settings")
+  await page.getByRole("button", { name: "Dark" }).click()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await page.reload()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+
+  await page.getByRole("button", { name: "Light" }).click()
+  await expect(page.locator("html")).not.toHaveClass(/dark/)
+})
+
+test("every destination in the rail is reachable by keyboard and named", async ({ page }) => {
+  await page.goto("/profile")
+  const rail = page.getByRole("navigation", { name: "Main" })
+  for (const name of ["Chat", "Profile", "Searches", "Applications", "Memory", "Settings"])
+    await expect(rail.getByRole("link", { name })).toBeVisible()
+  await expect(rail.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page")
+  await rail.getByRole("link", { name: "Searches" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/searches$/)
+})
+
+test("a message is shown at once, and a reply that fails says why and offers another try", async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  // It writes to the one conversation, and only one reply runs there at a time, so one theme sends it.
+  test.skip(test.info().project.name !== "light", "sent once")
+  await page.goto("/")
+  const field = page.getByRole("textbox", { name: "Message" })
+  await field.fill("Is anyone there?")
+  await field.press("Enter")
+
+  await expect(page.getByText("Is anyone there?").last()).toBeVisible()
+  // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
+  // The first reply after a start also loads the embedding model, which can take a while.
+  const failure = page.getByRole("alert").filter({ hasText: "provider" })
+  await expect(failure).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+  await expect(field).toBeFocused()
+})

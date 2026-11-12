@@ -15,9 +15,9 @@ export function LearnFromFeedbackCard({
       <header className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium">{title}</h3>
-          <p className="truncate text-[13px] text-muted">{company}</p>
+          <p className="truncate text-[13px] text-muted-foreground">{company}</p>
         </div>
-        <span className="rounded-full bg-sunk px-2.5 py-0.5 text-xs font-medium text-muted">
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
           Not a fit
         </span>
       </header>
@@ -42,10 +42,10 @@ export function AskGapsCard({ result }: { result: z.infer<typeof askGapsResult> 
       {result.questions.map((question) => (
         <div
           key={question.id}
-          className="flex items-center gap-3 border-t border-line py-2.5 text-sm"
+          className="flex items-center gap-3 border-t border-border py-2.5 text-sm"
         >
           <span className="min-w-0 flex-1">{question.requirement}</span>
-          <span className="text-[13px] text-muted tabular-nums">
+          <span className="text-[13px] text-muted-foreground tabular-nums">
             {question.askedBy} {question.askedBy === 1 ? "job" : "jobs"}
           </span>
         </div>
@@ -69,10 +69,10 @@ export function ReevaluateCard({ result }: { result: z.infer<typeof reevaluateRe
         )}
       </header>
       {reviewed.map((one, index) => (
-        <div key={index} className="flex items-center gap-3 border-t border-line py-2.5">
+        <div key={index} className="flex items-center gap-3 border-t border-border py-2.5">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{one.title}</span>
-            <span className="block truncate text-[13px] text-muted">{one.company}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{one.company}</span>
           </span>
           <ProofStrip proof={one.proof} />
           <ProofCount proof={one.proof} />

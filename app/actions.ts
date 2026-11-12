@@ -111,6 +111,14 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
   return { taskId }
 }
 
+/** Answers the conversation as it stands again, after a reply failed. Nothing new is added to it first. */
+export async function retryReply(): Promise<Sent> {
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  return { taskId }
+}
+
 /** Reads an uploaded document and starts a task that saves its facts and shows them in the conversation. */
 export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   const file = form.get("file")

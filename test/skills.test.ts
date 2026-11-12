@@ -182,7 +182,13 @@ test("in a conversation the agent saves what the user says and shows the result 
   })
 
   // The card is stored, and the page told, while the skill's step is still the one running.
-  expect(reported).toEqual(["step import_document", "saved", "step null"])
+  expect(reported).toEqual([
+    "step retrieve",
+    "step null",
+    "step import_document",
+    "saved",
+    "step null",
+  ])
 
   const messages = await messagesIn(thread)
   expect(

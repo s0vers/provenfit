@@ -1,16 +1,13 @@
 import { answerGap, decideProposal } from "@/app/actions"
+import { Submit } from "@/components/submit"
+import { Button } from "@/components/ui/button"
 import { listLearnings } from "@/lib/learning/learnings"
 import { openQuestions } from "@/lib/learning/questions"
 
 // A few a day, so answering stays a small thing to do.
 const questionsShown = 3
 
-const button =
-  "h-7.5 rounded-full px-3.5 text-[13px] font-medium outline-none transition-transform duration-150 focus-visible:shadow-focus active:scale-[0.97]"
-const primary = `${button} bg-proof text-white`
-const secondary = `${button} bg-sunk`
-
-function Item({
+function Ask({
   title,
   detail,
   yes,
@@ -26,18 +23,20 @@ function Item({
   onNo: () => Promise<void>
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-card px-4 py-3.5 shadow-card">
+    <li className="flex items-center gap-2 rounded-card bg-card px-4 py-3.5 shadow-card">
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{title}</div>
-        <div className="truncate text-[13px] text-muted">{detail}</div>
+        <div className="truncate text-[13px] text-muted-foreground">{detail}</div>
       </div>
       <form action={onYes}>
-        <button className={primary}>{yes}</button>
+        <Submit size="sm">{yes}</Submit>
       </form>
       <form action={onNo}>
-        <button className={secondary}>{no}</button>
+        <Button type="submit" size="sm" variant="secondary">
+          {no}
+        </Button>
       </form>
-    </div>
+    </li>
   )
 }
 
@@ -51,10 +50,13 @@ export async function NeedsYou() {
   if (!proposed.length && !questions.length) return null
   return (
     <section>
-      <h3 className="mt-5.5 mb-2.5 px-0.5 text-[13px] font-medium text-muted">Needs you</h3>
-      <div className="flex flex-col gap-2">
+      <h3 className="mt-5.5 mb-2.5 flex items-center gap-2 px-0.5 text-[13px] font-medium text-muted-foreground">
+        <span className="size-1.5 rounded-full bg-open" aria-hidden="true" />
+        Needs you
+      </h3>
+      <ul className="flex flex-col gap-2">
         {proposed.map((learning) => (
-          <Item
+          <Ask
             key={learning.id}
             title={`${learning.statement}?`}
             detail={learning.terms.join(", ")}
@@ -65,7 +67,7 @@ export async function NeedsYou() {
           />
         ))}
         {questions.map((question) => (
-          <Item
+          <Ask
             key={question.id}
             title={`${question.requirement}?`}
             detail={`${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`}
@@ -75,7 +77,7 @@ export async function NeedsYou() {
             onNo={answerGap.bind(null, question.id, false)}
           />
         ))}
-      </div>
+      </ul>
     </section>
   )
 }

@@ -1,15 +1,40 @@
 "use client"
 
+import { CheckIcon, CopyIcon, PaperclipIcon, ArrowUpIcon, SquareIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useActionState, useEffect, useOptimistic, useRef, useState } from "react"
+import {
+  useActionState,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react"
 
-import { sendMessage, stopWork, uploadDocument, type Sent } from "@/app/actions"
-import { AttachIcon, CheckIcon, SendIcon, StopIcon } from "@/components/icons"
+import { retryReply, sendMessage, stopWork, uploadDocument, type Sent } from "@/app/actions"
+import { CheckIcon as ProofMark } from "@/components/icons"
 import { ResultCard } from "@/components/results"
-import type { Message } from "@/lib/threads"
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
+import { Button } from "@/components/ui/button"
+import { Marker, MarkerContent } from "@/components/ui/marker"
+import { Message, MessageContent } from "@/components/ui/message"
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import type { Message as Stored } from "@/lib/threads"
 import type { TaskEvent } from "@/lib/worker/tasks"
 
-type Shown = Pick<Message, "id" | "role" | "text" | "result">
+import { Markdown } from "./markdown"
+
+type Shown = Pick<Stored, "id" | "role" | "text" | "result">
 
 // What the agent is doing, by the name of the tool or skill it is running.
 const steps: Record<string, string> = {
@@ -37,11 +62,58 @@ const steps: Record<string, string> = {
   write_cover_letter: "Writing the cover letter",
 }
 
+// Ways in for someone looking at an empty conversation. Each is sent as if typed.
+const starters = [
+  "What do you know about me?",
+  "Find jobs for me",
+  "Review a job I found",
+  "What can you do?",
+]
+
+/** The round check beside everything the agent says. It is the agent's mark, not the logo. */
 function AgentMark() {
   return (
-    <span className="-mt-0.5 grid size-7 flex-none place-items-center rounded-full bg-proof text-white">
-      <CheckIcon className="size-4" />
+    <span
+      aria-hidden="true"
+      className="mt-px grid size-7 flex-none place-items-center rounded-full bg-primary text-primary-foreground"
+    >
+      <ProofMark className="size-4" />
     </span>
+  )
+}
+
+function AgentRow({ children }: { children: ReactNode }) {
+  return (
+    <Message className="gap-3.5">
+      <AgentMark />
+      <MessageContent className="gap-3">{children}</MessageContent>
+    </Message>
+  )
+}
+
+function Copy({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={copied ? "Copied" : "Copy"}
+            className="-ml-2 text-muted-foreground opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 pointer-coarse:opacity-100"
+            onClick={async () => {
+              await navigator.clipboard.writeText(text)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            }}
+          />
+        }
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{copied ? "Copied" : "Copy"}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -49,51 +121,72 @@ function AgentMark() {
 function MessageRow({ message }: { message: Shown }) {
   if (message.role === "user")
     return (
-      <div className="flex justify-end">
-        <p className="max-w-140 rounded-[20px_20px_6px_20px] bg-proof px-4.5 py-2.5 text-[15px] whitespace-pre-wrap text-white">
-          {message.text}
-        </p>
-      </div>
+      <Message align="end">
+        <Bubble align="end" className="max-w-140">
+          <BubbleContent className="rounded-br-md whitespace-pre-wrap">
+            {message.text}
+          </BubbleContent>
+        </Bubble>
+      </Message>
     )
   return (
-    <div className="flex gap-3.5">
-      <AgentMark />
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {message.result && <ResultCard result={message.result} />}
-        {message.text && <p className="text-[15px] whitespace-pre-wrap">{message.text}</p>}
-      </div>
-    </div>
+    <AgentRow>
+      {message.result && <ResultCard result={message.result} />}
+      {message.text && (
+        <div className="flex flex-col gap-1">
+          <Markdown>{message.text}</Markdown>
+          <Copy text={message.text} />
+        </div>
+      )}
+    </AgentRow>
   )
 }
 
 /** The reply as it is being written, and under it what the agent is doing when it is not writing. */
 function Working({ text, step }: { text: string; step: string | null }) {
   return (
-    <div className="flex gap-3.5">
-      <AgentMark />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {text && <p className="text-[15px] whitespace-pre-wrap">{text}</p>}
-        {(step || !text) && (
-          <p role="status" className="flex items-center gap-2.5 py-0.5 text-[13px] text-muted">
-            <span className="flex items-center gap-1.5" aria-hidden="true">
-              {[0, 160, 320].map((delay) => (
-                <span
-                  key={delay}
-                  className="size-1.5 rounded-full bg-muted motion-safe:animate-pulse"
-                  style={{ animationDelay: `${delay}ms` }}
-                />
-              ))}
-            </span>
-            {step ? (steps[step] ?? "Working") : <span className="sr-only">Working</span>}
-          </p>
-        )}
+    <AgentRow>
+      {text && <Markdown>{text}</Markdown>}
+      {(step || !text) && (
+        <p
+          role="status"
+          className="flex h-7 items-center gap-2.5 text-[13px] text-muted-foreground"
+        >
+          <span className="flex items-center gap-1" aria-hidden="true">
+            {[0, 160, 320].map((delay) => (
+              <span
+                key={delay}
+                className="size-1.5 rounded-full bg-muted-foreground/70 motion-safe:animate-pulse"
+                style={{ animationDelay: `${delay}ms` }}
+              />
+            ))}
+          </span>
+          {step ? (steps[step] ?? "Working") : <span className="sr-only">Working</span>}
+        </p>
+      )}
+    </AgentRow>
+  )
+}
+
+function Welcome({ onPick, disabled }: { onPick: (text: string) => void; disabled: boolean }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 pb-10 text-center">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="text-xl font-semibold tracking-tight">What are you looking for?</h2>
+        <p className="mx-auto max-w-sm text-[15px] text-muted-foreground">
+          Add your resume with the paperclip, or start with one of these.
+        </p>
+      </div>
+      <div className="flex max-w-lg flex-wrap justify-center gap-2">
+        {starters.map((text) => (
+          <Button key={text} variant="secondary" disabled={disabled} onClick={() => onPick(text)}>
+            {text}
+          </Button>
+        ))}
       </div>
     </div>
   )
 }
-
-const roundButton =
-  "grid size-9 flex-none place-items-center rounded-full outline-none transition-transform duration-150 focus-visible:shadow-focus active:scale-95"
 
 const idle = { text: "", step: null as string | null }
 
@@ -101,12 +194,14 @@ export function Conversation({
   messages,
   running,
 }: {
-  messages: Message[]
+  messages: Stored[]
   running: string | null
 }) {
   const router = useRouter()
   const [sent, send, sending] = useActionState<Sent, FormData>(sendMessage, {})
   const [uploaded, upload, uploading] = useActionState<Sent, FormData>(uploadDocument, {})
+  const [retried, retry, retrying] = useActionState<Sent, FormData>(retryReply, {})
+  const [, startTransition] = useTransition()
   const [shown, showAtOnce] = useOptimistic(messages, (current: Shown[], text: string) => [
     ...current,
     { id: "sending", role: "user" as const, text, result: null },
@@ -114,13 +209,16 @@ export function Conversation({
   // Tasks this page has seen end. The actions keep answering with their last task, which must not start again.
   const [ended, setEnded] = useState<string[]>([])
   const [progress, setProgress] = useState(idle)
-  const [failure, setFailure] = useState<string>()
-  const end = useRef<HTMLDivElement>(null)
+  const [outcome, setOutcome] = useState<{ error?: string; stopped?: boolean }>({})
+  const field = useRef<HTMLTextAreaElement>(null)
+  const form = useRef<HTMLFormElement>(null)
 
   // `running` is the task the server found when the page was opened; the others started from this page.
-  const task = [sent.taskId, uploaded.taskId, running].find((id) => id && !ended.includes(id))
-  const pending = sending || uploading || Boolean(task)
-  const error = failure ?? sent.error ?? uploaded.error
+  const task = [sent.taskId, uploaded.taskId, retried.taskId, running].find(
+    (id) => id && !ended.includes(id),
+  )
+  const pending = sending || uploading || retrying || Boolean(task)
+  const error = outcome.error ?? sent.error ?? uploaded.error ?? retried.error
 
   useEffect(() => {
     if (!task) return
@@ -133,75 +231,127 @@ export function Conversation({
       else {
         // Closed here, or the browser would connect again and be told the same ending.
         events.close()
-        setFailure(event.error)
+        setOutcome({ error: event.error, stopped: event.state === "cancelled" })
         setEnded((before) => [...before, task])
         setProgress(idle)
         router.refresh()
+        // Back to the field, so the next message can be typed without reaching for the mouse.
+        requestAnimationFrame(() => field.current?.focus())
       }
     }
     return () => events.close()
   }, [task, router])
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" })
-  }, [shown.length, pending, progress])
+  const say = (text: string) => {
+    const data = new FormData()
+    data.set("text", text)
+    setOutcome({})
+    startTransition(() => {
+      showAtOnce(text)
+      send(data)
+    })
+  }
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-6 pt-7">
-        <div className="mx-auto flex max-w-190 flex-col gap-5.5 pb-6">
-          {shown.map((message) => (
-            <MessageRow key={message.id} message={message} />
-          ))}
-          {pending && <Working {...progress} />}
-          {error && !pending && (
-            <p role="alert" className="rounded-card bg-open-wash px-4 py-3 text-sm text-open-ink">
-              {error}
-            </p>
-          )}
-          <div ref={end} />
-        </div>
-      </div>
+      <MessageScrollerProvider autoScroll>
+        <MessageScroller className="flex-1">
+          <MessageScrollerViewport>
+            <MessageScrollerContent className="mx-auto w-full max-w-190 gap-5.5 px-6 pt-7 pb-6">
+              {shown.length === 0 && !pending && <Welcome onPick={say} disabled={pending} />}
+              {shown.map((message) => (
+                <MessageScrollerItem
+                  key={message.id}
+                  messageId={message.id}
+                  scrollAnchor={message.role === "user"}
+                >
+                  <MessageRow message={message} />
+                </MessageScrollerItem>
+              ))}
+              {pending && (
+                <MessageScrollerItem messageId="working">
+                  <Working {...progress} />
+                </MessageScrollerItem>
+              )}
+              {outcome.stopped && !pending && (
+                <MessageScrollerItem messageId="stopped">
+                  <Marker variant="separator">
+                    <MarkerContent>Stopped</MarkerContent>
+                  </Marker>
+                </MessageScrollerItem>
+              )}
+              {error && !pending && (
+                <MessageScrollerItem messageId="error">
+                  <Alert className="rounded-card border-transparent bg-open-wash text-open-ink">
+                    <AlertDescription className="text-open-ink">{error}</AlertDescription>
+                    <AlertAction>
+                      <form
+                        action={(data) => {
+                          setOutcome({})
+                          retry(data)
+                        }}
+                      >
+                        <Button type="submit" size="xs" variant="secondary">
+                          Try again
+                        </Button>
+                      </form>
+                    </AlertAction>
+                  </Alert>
+                </MessageScrollerItem>
+              )}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+      </MessageScrollerProvider>
 
-      <div className="mx-auto mb-5.5 flex w-[calc(100%-3rem)] max-w-190 items-end gap-1 rounded-pane py-3 pr-3 pl-3 shadow-field transition-shadow duration-150 focus-within:shadow-focus">
+      <div className="mx-auto mb-5.5 flex w-[calc(100%-3rem)] max-w-190 items-end gap-1 rounded-[26px] bg-card p-2 shadow-card ring-1 ring-input transition-shadow duration-150 focus-within:ring-foreground/40">
         <form
-          action={(form) => {
-            const file = form.get("file")
+          action={(data) => {
+            const file = data.get("file")
             if (!(file instanceof File) || !file.size) return
-            setFailure(undefined)
+            setOutcome({})
             showAtOnce(`Uploaded ${file.name}`)
-            upload(form)
+            upload(data)
           }}
         >
-          <label
-            className={`${roundButton} cursor-pointer text-muted hover:text-ink has-focus-visible:shadow-focus has-disabled:opacity-50`}
-          >
-            <AttachIcon />
-            <input
-              type="file"
-              name="file"
-              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
-              aria-label="Add a document"
-              disabled={pending}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="sr-only"
-            />
-          </label>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <label className="grid size-9 flex-none cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:pointer-events-none has-disabled:opacity-50" />
+              }
+            >
+              <PaperclipIcon className="size-4.5" />
+              <input
+                type="file"
+                name="file"
+                accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                aria-label="Add a document"
+                disabled={pending}
+                onChange={(event) => event.currentTarget.form?.requestSubmit()}
+                className="sr-only"
+              />
+            </TooltipTrigger>
+            <TooltipContent>Add a resume or document</TooltipContent>
+          </Tooltip>
         </form>
         <form
-          action={(form) => {
-            const text = String(form.get("text") ?? "").trim()
+          ref={form}
+          action={(data) => {
+            const text = String(data.get("text") ?? "").trim()
             if (!text) return
-            setFailure(undefined)
+            setOutcome({})
             showAtOnce(text)
-            send(form)
+            send(data)
           }}
           className="flex min-w-0 flex-1 items-end gap-2"
         >
           <textarea
+            ref={field}
             name="text"
             rows={1}
             required
+            autoFocus
             aria-label="Message"
             placeholder="Message Provenfit"
             disabled={pending}
@@ -209,28 +359,24 @@ export function Conversation({
               // Enter sends, as in any chat; Shift+Enter starts a new line.
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
               event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
+              form.current?.requestSubmit()
             }}
-            className="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] outline-none placeholder:text-muted"
+            className="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] outline-none placeholder:text-muted-foreground disabled:opacity-60"
           />
           {task ? (
-            <button
+            <Button
               type="button"
-              onClick={() => stopWork(task)}
+              size="icon"
+              variant="secondary"
               aria-label="Stop"
-              className={`${roundButton} bg-ink text-white`}
+              onClick={() => stopWork(task)}
             >
-              <StopIcon className="size-4.5" />
-            </button>
+              <SquareIcon className="fill-current" />
+            </Button>
           ) : (
-            <button
-              type="submit"
-              disabled={pending}
-              aria-label="Send"
-              className={`${roundButton} bg-proof text-white disabled:opacity-50`}
-            >
-              <SendIcon className="size-4.5" />
-            </button>
+            <Button type="submit" size="icon" aria-label="Send" disabled={pending}>
+              <ArrowUpIcon />
+            </Button>
           )}
         </form>
       </div>

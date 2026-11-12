@@ -1,15 +1,17 @@
+import { Badge } from "@/components/ui/badge"
 import type { Status } from "@/lib/jobs/requirement"
+import { cn } from "@/lib/utils"
 
 // The only place a status gets its colour: evergreen is proven, amber is open, grey is missing.
 const segment: Record<Status, string> = {
   proven: "bg-proof",
   open: "bg-open",
-  missing: "bg-[#d5dbd7]",
+  missing: "bg-muted-foreground/30",
 }
 const tag: Record<Status, string> = {
   proven: "bg-proof-wash text-proof",
   open: "bg-open-wash text-open-ink",
-  missing: "bg-sunk text-muted",
+  missing: "bg-secondary text-muted-foreground",
 }
 
 const count = (proof: Status[]) => proof.filter((status) => status === "proven").length
@@ -25,7 +27,7 @@ export function ProofStrip({ proof, large }: { proof: Status[]; large?: boolean 
       {proof.map((status, index) => (
         <span
           key={index}
-          className={`${segment[status]} ${large ? "h-2 w-7.5 rounded" : "h-1.5 w-5.5 rounded-sm"}`}
+          className={cn(segment[status], large ? "h-2 w-7.5 rounded" : "h-1.5 w-5.5 rounded-sm")}
         />
       ))}
     </span>
@@ -33,23 +35,15 @@ export function ProofStrip({ proof, large }: { proof: Status[]; large?: boolean 
 }
 
 export function StatusTag({ status }: { status: Status }) {
-  return (
-    <span
-      className={`${tag[status]} inline-block min-w-16 rounded-full px-2.5 py-0.5 text-center text-xs font-medium`}
-    >
-      {status}
-    </span>
-  )
+  return <Badge className={cn(tag[status], "min-w-16 capitalize")}>{status}</Badge>
 }
 
 /** "4 of 5", coloured by whether everything is proven. */
 export function ProofCount({ proof }: { proof: Status[] }) {
   const all = count(proof) === proof.length
   return (
-    <span
-      className={`${all ? tag.proven : tag.open} rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums`}
-    >
+    <Badge className={cn(all ? tag.proven : tag.open, "tabular-nums")}>
       {count(proof)} of {proof.length}
-    </span>
+    </Badge>
   )
 }

@@ -85,10 +85,18 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     .join("\n\n")
   const asked = messages.findLast((message) => message.role === "user")?.text ?? ""
   // Found on this machine, so it costs nothing, and it saves the model a round spent asking for the same.
-  const known = asked.trim() ? await retrieve(asked.slice(0, 2000), { limit: factsGiven }) : []
-  const facts = known.length
-    ? `Known facts:\n${known.map((fact) => `- ${fact.text}`).join("\n")}`
-    : "Known facts: none stored yet."
+  // The first lookup after a start loads the embedding model, which takes seconds, so the user is told what is
+  // happening. If the lookup fails the reply still goes ahead: the model can ask for facts itself.
+  run.step?.("retrieve")
+  const known = asked.trim()
+    ? await retrieve(asked.slice(0, 2000), { limit: factsGiven }).catch(() => null)
+    : []
+  run.step?.(null)
+  const facts = !known
+    ? "Known facts: not looked up. Call retrieve before saying anything about the user."
+    : known.length
+      ? `Known facts:\n${known.map((fact) => `- ${fact.text}`).join("\n")}`
+      : "Known facts: none stored yet."
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
   // A model that loses its place asks for the same thing again. The first answer is given back, not paid for

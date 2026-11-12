@@ -7,7 +7,7 @@ import { listSearches } from "@/lib/jobs/searches"
 import { keptRate } from "@/lib/learning/feedback"
 import { getSetting } from "@/lib/settings"
 
-// A glance, not a list: the Searches page will hold the rest.
+// A glance, not a list: the Searches page holds the rest.
 const matchesPerSearch = 5
 
 const dollars = (amount: number) =>
@@ -15,9 +15,9 @@ const dollars = (amount: number) =>
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex-1 rounded-card px-3.5 py-3 shadow-card">
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className="text-xl font-semibold tracking-tight tabular-nums">{children}</div>
+    <div className="min-w-0 flex-1 rounded-card bg-card px-3.5 py-3 shadow-card">
+      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dd className="truncate text-xl font-semibold tracking-tight tabular-nums">{children}</dd>
     </div>
   )
 }
@@ -31,40 +31,48 @@ export async function Today() {
     keptRate(),
     responseRate(),
   ])
-  const found = await Promise.all(
-    searches.map(async (search) => ({
-      search,
-      matches: await topMatches(search.id, matchesPerSearch),
-    })),
-  )
+  const found = (
+    await Promise.all(
+      searches.map(async (search) => ({
+        search,
+        matches: await topMatches(search.id, matchesPerSearch),
+      })),
+    )
+  ).filter(({ matches }) => matches.length)
+
   return (
-    <aside className="hidden w-98 flex-none flex-col overflow-y-auto rounded-pane bg-pane p-5 shadow-raised xl:flex">
+    <aside
+      aria-label="Today"
+      className="hidden w-98 flex-none flex-col overflow-y-auto rounded-pane bg-card p-5 shadow-raised xl:flex"
+    >
       <h2 className="mb-3.5 flex h-9 flex-none items-center text-lg font-semibold tracking-tight">
         Today
       </h2>
-      <div className="flex gap-2">
+      <dl className="flex gap-2">
         <Stat label="Kept rate">{kept === null ? "–" : `${Math.round(kept * 100)}%`}</Stat>
         <Stat label="Responses">
           {responses ? `${responses.responded} of ${responses.sent}` : "–"}
         </Stat>
-        <Stat label="Spend">
+        <Stat label={budget === null ? "Spend" : `Spend of ${dollars(budget)}`}>
           {dollars(spent)}
-          {budget !== null && (
-            <span className="text-[13px] font-normal text-muted"> / {dollars(budget)}</span>
-          )}
         </Stat>
-      </div>
+      </dl>
       <NeedsYou />
-      {found
-        .filter(({ matches }) => matches.length)
-        .map(({ search, matches }) => (
-          <section key={search.id}>
-            <h3 className="mt-5.5 mb-1 px-0.5 text-[13px] font-medium text-muted">{search.name}</h3>
-            {matches.map((match) => (
-              <MatchRow key={match.jobId} match={match} />
-            ))}
-          </section>
-        ))}
+      {found.map(({ search, matches }) => (
+        <section key={search.id}>
+          <h3 className="mt-5.5 mb-1 px-0.5 text-[13px] font-medium text-muted-foreground">
+            {search.name}
+          </h3>
+          {matches.map((match) => (
+            <MatchRow key={match.jobId} match={match} />
+          ))}
+        </section>
+      ))}
+      {found.length === 0 && (
+        <p className="mt-6 px-0.5 text-[13px] text-muted-foreground">
+          The best matches of each search appear here once a search has run.
+        </p>
+      )}
     </aside>
   )
 }
