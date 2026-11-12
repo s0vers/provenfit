@@ -102,6 +102,20 @@ export const readPostingResult = z.object({
   closed: z.boolean(),
 })
 
+export const importGithubResult = z.object({
+  kind: z.literal("import_github"),
+  username: z.string(),
+  repos: z.array(
+    z.object({
+      fullName: z.string(),
+      url: z.string(),
+      facts: z.array(z.string()),
+      added: z.number(),
+      duplicate: z.boolean(),
+    }),
+  ),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -111,5 +125,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   documentResult,
   atsCheckResult,
   readPostingResult,
+  importGithubResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

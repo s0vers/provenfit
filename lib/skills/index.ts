@@ -1,6 +1,7 @@
 import type { SkillContext } from "./define"
 import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
+import { importGithub } from "./import-github"
 import { pickJobs } from "./pick-jobs"
 import { readPosting } from "./read-posting"
 import { reviewJob } from "./review-job"
@@ -15,6 +16,7 @@ export const skills = {
   build_resume: buildResume,
   find_jobs: findJobs,
   import_document: importDocument,
+  import_github: importGithub,
   pick_jobs: pickJobs,
   read_posting: readPosting,
   review_job: reviewJob,

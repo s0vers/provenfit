@@ -1,0 +1,81 @@
+export type Repo = {
+  /** Owner and name, such as "jordanrivera/quill-ui". */
+  fullName: string
+  description: string
+  language: string
+  topics: string[]
+  stars: number
+  url: string
+  readme: string
+}
+
+const api = "https://api.github.com"
+const headers = { "User-Agent": "Provenfit/2.0 (personal job search)" }
+const timeoutMs = 20_000
+// The repositories a person pushed to most recently say the most about what they do now.
+const reposRead = 12
+// The top of a README says what the project is; the rest is usually setup instructions.
+const readmeChars = 4000
+
+export class GitHubError extends Error {}
+
+const usernameShape = /^[a-z\d](?:[a-z\d-]{0,38})$/i
+
+async function ask(path: string, accept: string) {
+  const response = await fetch(`${api}${path}`, {
+    headers: { ...headers, Accept: accept },
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  // Without a sign-in GitHub allows 60 requests an hour from one address.
+  if (response.status === 403 || response.status === 429)
+    throw new GitHubError(
+      "GitHub's hourly limit for this computer is used up. Try again in an hour.",
+    )
+  return response
+}
+
+type ListedRepo = {
+  full_name: string
+  description: string | null
+  language: string | null
+  topics?: string[]
+  stargazers_count: number
+  html_url: string
+  fork: boolean
+  archived: boolean
+}
+
+/**
+ * A person's own public repositories, most recently pushed first, each with the top of its README. Forks and
+ * archived repositories are left out: a fork is mostly someone else's work.
+ */
+export async function readRepos(username: string): Promise<Repo[]> {
+  const name = username.trim().replace(/^@/, "")
+  if (!usernameShape.test(name)) throw new GitHubError("That is not a GitHub username.")
+
+  const listed = await ask(
+    `/users/${name}/repos?type=owner&sort=pushed&per_page=100`,
+    "application/vnd.github+json",
+  )
+  if (listed.status === 404) throw new GitHubError(`There is no GitHub user called "${name}".`)
+  if (!listed.ok) throw new GitHubError(`GitHub answered ${listed.status}.`)
+  const own = ((await listed.json()) as ListedRepo[])
+    .filter((repo) => !repo.fork && !repo.archived)
+    .slice(0, reposRead)
+
+  return Promise.all(
+    own.map(async (repo) => {
+      const readme = await ask(`/repos/${repo.full_name}/readme`, "application/vnd.github.raw")
+      return {
+        fullName: repo.full_name,
+        description: repo.description ?? "",
+        language: repo.language ?? "",
+        topics: repo.topics ?? [],
+        stars: repo.stargazers_count,
+        url: repo.html_url,
+        // A repository with no README is still worth its description and language.
+        readme: readme.ok ? (await readme.text()).slice(0, readmeChars) : "",
+      }
+    }),
+  )
+}

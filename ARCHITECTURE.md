@@ -101,6 +101,7 @@ lib/
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve
   web/          safe fetching of pages we did not choose, HTML to text
+  github/       reading a user's public repositories
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
   learning/     feedback, learnings, questions, stale marking
@@ -152,20 +153,20 @@ A tool is one typed function with a name, a description, an input schema and an 
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 A tool is built in the step that first uses it, so the registry grows with the build order.
 
-| Tool            | Does                                                                   |
-| --------------- | ---------------------------------------------------------------------- |
-| `fetch_page`    | Fetch a URL and return its readable text                               |
-| `render_page`   | Fetch a URL that needs JavaScript, through the renderer                |
-| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)    |
-| `web_search`    | Search the web through the provider                                    |
-| `search_jobs`   | Query the job sources                                                  |
-| `retrieve`      | Search the knowledge collections                                       |
-| `ingest`        | Store a document and its facts in one collection                       |
-| `read_github`   | Read a user's repositories, READMEs and commits through the GitHub API |
-| `save_jobs`     | Store postings, skipping ones already seen                             |
-| `connect_board` | Connect a company job board from a link to it and read it at once      |
-| `make_pdf`      | Render a document to PDF from one of the built-in templates            |
-| `notify`        | Send a push notification through ntfy                                  |
+| Tool            | Does                                                                |
+| --------------- | ------------------------------------------------------------------- |
+| `fetch_page`    | Fetch a URL and return its readable text                            |
+| `render_page`   | Fetch a URL that needs JavaScript, through the renderer             |
+| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD) |
+| `web_search`    | Search the web through the provider                                 |
+| `search_jobs`   | Query the job sources                                               |
+| `retrieve`      | Search the knowledge collections                                    |
+| `ingest`        | Store a document and its facts in one collection                    |
+| `read_github`   | Read a user's own public repositories and the top of each README    |
+| `save_jobs`     | Store postings, skipping ones already seen                          |
+| `connect_board` | Connect a company job board from a link to it and read it at once   |
+| `make_pdf`      | Render a document to PDF from one of the built-in templates         |
+| `notify`        | Send a push notification through ntfy                               |
 
 ## Skills
 

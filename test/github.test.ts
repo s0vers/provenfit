@@ -1,0 +1,166 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import { GitHubError } from "@/lib/github/read"
+import { runSkill } from "@/lib/skills"
+import { callTool } from "@/lib/tools"
+
+vi.mock("@/lib/knowledge/embed", () => ({
+  dimensions: 768,
+  embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
+}))
+
+const listed = [
+  {
+    full_name: "jordanrivera/quill-ui",
+    description: "A React component library",
+    language: "TypeScript",
+    topics: ["react", "design-system"],
+    stargazers_count: 120,
+    html_url: "https://github.com/jordanrivera/quill-ui",
+    fork: false,
+    archived: false,
+  },
+  {
+    full_name: "jordanrivera/react",
+    html_url: "x",
+    stargazers_count: 0,
+    fork: true,
+    archived: false,
+  },
+  {
+    full_name: "jordanrivera/old",
+    html_url: "x",
+    stargazers_count: 0,
+    fork: false,
+    archived: true,
+  },
+  {
+    full_name: "jordanrivera/dotfiles",
+    description: null,
+    language: null,
+    stargazers_count: 0,
+    html_url: "https://github.com/jordanrivera/dotfiles",
+    fork: false,
+    archived: false,
+  },
+]
+
+/** GitHub as it answers for one user, with the addresses that were asked recorded. */
+function answerGitHub(status = 200) {
+  const asked: string[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input)
+    asked.push(url.replace("https://api.github.com", ""))
+    if (status !== 200) return new Response("{}", { status })
+    if (url.includes("/users/jordanrivera/repos")) return Response.json(listed)
+    if (url.endsWith("/repos/jordanrivera/quill-ui/readme"))
+      return new Response("# quill-ui\nAccessible React components, tested with Playwright.")
+    return new Response("Not Found", { status: 404 })
+  })
+  return asked
+}
+
+function answerModel(value: unknown) {
+  const model = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text" as const, text: JSON.stringify(value) }],
+      finishReason: { unified: "stop" as const, raw: undefined },
+      usage: {
+        inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 50, text: 50, reasoning: 0 },
+      },
+      warnings: [],
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  return model
+}
+
+const facts = {
+  repos: [
+    {
+      fullName: "jordanrivera/quill-ui",
+      facts: ["Built quill-ui, a React component library written in TypeScript."],
+    },
+  ],
+}
+const context = { unattended: false }
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate documents, model_calls cascade")
+})
+
+test("a user's own active repositories are read with their READMEs, leaving out forks and archives", async () => {
+  const asked = answerGitHub()
+  const { repos } = await callTool("read_github", { username: "@jordanrivera" })
+  expect(repos.map((repo) => repo.fullName)).toEqual([
+    "jordanrivera/quill-ui",
+    "jordanrivera/dotfiles",
+  ])
+  expect(repos[0]).toMatchObject({
+    language: "TypeScript",
+    topics: ["react", "design-system"],
+    stars: 120,
+    readme: "# quill-ui\nAccessible React components, tested with Playwright.",
+  })
+  // A repository with no README still comes back, with what GitHub lists for it.
+  expect(repos[1]).toMatchObject({ description: "", language: "", readme: "" })
+  expect(asked.filter((path) => path.includes("/readme"))).toHaveLength(2)
+})
+
+test("what GitHub refuses is explained", async () => {
+  answerGitHub(404)
+  await expect(callTool("read_github", { username: "nobody-here" })).rejects.toThrow(
+    'There is no GitHub user called "nobody-here".',
+  )
+  answerGitHub(403)
+  await expect(callTool("read_github", { username: "jordanrivera" })).rejects.toThrow(
+    "Try again in an hour.",
+  )
+  const never = vi.spyOn(globalThis, "fetch")
+  never.mockClear()
+  await expect(callTool("read_github", { username: "../etc/passwd" })).rejects.toThrow(GitHubError)
+  expect(never).not.toHaveBeenCalled()
+})
+
+test("importing GitHub saves each repository's facts in the github collection, once", async () => {
+  answerGitHub()
+  const model = answerModel(facts)
+
+  const result = await runSkill("import_github", { username: "jordanrivera" }, context)
+
+  expect(result).toEqual({
+    kind: "import_github",
+    username: "jordanrivera",
+    repos: [
+      {
+        fullName: "jordanrivera/quill-ui",
+        url: "https://github.com/jordanrivera/quill-ui",
+        facts: facts.repos[0].facts,
+        added: 1,
+        duplicate: false,
+      },
+    ],
+  })
+  // The model is given what GitHub states, including the stars it may repeat.
+  const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(sent).toContain("Repository: jordanrivera/quill-ui")
+  expect(sent).toContain("Stars: 120")
+  expect(sent).toContain("tested with Playwright")
+  const rows = await query(
+    "select c.collection, d.name, d.origin from chunks c join documents d on d.id = c.document_id",
+  )
+  expect(rows).toEqual([{ collection: "github", name: "jordanrivera/quill-ui", origin: "github" }])
+
+  // A second import of a repository that has not changed stores nothing new.
+  answerModel(facts)
+  const again = await runSkill("import_github", { username: "jordanrivera" }, context)
+  expect(again.kind === "import_github" && again.repos[0]).toMatchObject({
+    added: 0,
+    duplicate: true,
+  })
+})
