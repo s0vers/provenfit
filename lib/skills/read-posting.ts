@@ -10,7 +10,7 @@ import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posti
 import { savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
 import { pageText } from "@/lib/web/html"
-import { fetchHtml } from "@/lib/web/page"
+import { readPage } from "@/lib/web/read"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { readPostingResult } from "./results"
@@ -64,7 +64,14 @@ export class UnreadablePosting extends Error {}
 type Read = { fields: PostingFields; url: string; externalId: string; closed: boolean }
 
 async function fromLink(link: string, context: SkillContext): Promise<Read> {
-  const page = await fetchHtml(link)
+  // A page that neither declares its posting nor has text to read builds itself with JavaScript, or refused
+  // the download, so it is loaded in the browser engine before giving up on it.
+  const page = await readPage(link, {
+    enough: (html, at) => {
+      const stated = jobPostingFromJsonLd(html, at)
+      return Boolean(stated && isComplete(stated.posting)) || pageText(html, 400).length >= 300
+    },
+  })
   const url = page.url.href.replace(/#.*$/, "")
   // Many career pages state the posting as structured data, which needs no model and cannot be misread.
   const declared = jobPostingFromJsonLd(page.html, page.url)
@@ -74,7 +81,7 @@ async function fromLink(link: string, context: SkillContext): Promise<Read> {
   const text = pageText(page.html, textChars)
   if (text.length < 300)
     throw new UnreadablePosting(
-      "That page shows no posting without JavaScript. Paste the posting's text instead.",
+      "No posting could be read from that page, even in a browser. Paste the posting's text instead.",
     )
   const read = await readHeader(text, context)
   return {

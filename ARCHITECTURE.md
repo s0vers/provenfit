@@ -53,6 +53,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
   Stop ends it and keeps what was written and stored so far. One task runs per thread at a time.
+- **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the
+  download, or serves a shell with nothing to read, the page is loaded in the renderer and read from there. The
+  renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
+  nothing to switch. A page that is gone, or a link to this machine, is never tried there. A site that puts a
+  challenge in front of every visitor still cannot be read, and the user is asked to paste the posting.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by pasting its careers link.
@@ -107,7 +112,7 @@ rejection is not a rule: a learning is proposed when the user gives a reason or 
 - Local embedding model. Anthropic has no embeddings API and an OpenAI-compatible server may not serve one, so
   provider embeddings would break for some users, and switching provider would force a full re-embed. The Linux
   runtime is about 45 MB; the model weights download into a volume, not the image.
-- Docker Compose, local only. Services: `db`, `app`, `worker`, and the optional page renderer.
+- Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
 
 ## Layout
 
@@ -119,7 +124,7 @@ lib/
   settings/     typed read and write of everything the user configures
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve
-  web/          safe fetching of pages we did not choose, HTML to text
+  web/          safe fetching of pages we did not choose, the browser renderer, HTML to text
   github/       reading a user's public repositories
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
@@ -174,8 +179,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 
 | Tool            | Does                                                                |
 | --------------- | ------------------------------------------------------------------- |
-| `fetch_page`    | Fetch a URL and return its readable text                            |
-| `render_page`   | Fetch a URL that needs JavaScript, through the renderer             |
+| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed  |
 | `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD) |
 | `web_search`    | Search the web through the provider                                 |
 | `search_jobs`   | Query the job sources                                               |

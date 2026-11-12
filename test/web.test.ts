@@ -5,6 +5,8 @@ import { expect, test } from "vitest"
 
 import { htmlToText, pageText } from "@/lib/web/html"
 import { fetchHtml, PageError } from "@/lib/web/page"
+import { readPage } from "@/lib/web/read"
+import { RenderError } from "@/lib/web/render"
 import { PrivateAddressError, publicFetch } from "@/lib/web/public-fetch"
 
 // A server on this machine stands in for anything a pasted link must not reach: the app itself, the database,
@@ -65,4 +67,68 @@ test("a page of unclosed tags is read in well under a second", () => {
   pageText("<".repeat(200_000), 1000)
   htmlToText("<script".repeat(50_000))
   expect(performance.now() - started).toBeLessThan(1000)
+})
+
+const shell = "<html><body><div id=root></div><script src=app.js></script></body></html>"
+const posting = `<html><body><h1>Frontend Engineer</h1><p>${"Build our design system. ".repeat(20)}</p></body></html>`
+const at = "https://jobs.example.com/frontend"
+const refusedWith = (status: number) => async () => {
+  const refused = new PageError(`The page answered ${status}.`)
+  refused.status = status
+  throw refused
+}
+
+test("a page with text to read is not loaded in the browser", async () => {
+  let renders = 0
+  const read = await readPage(at, {
+    download: async () => ({ url: new URL(at), html: posting }),
+    render: async () => (renders++, posting),
+  })
+  expect(read).toMatchObject({ rendered: false, html: posting })
+  expect(renders).toBe(0)
+})
+
+test("a shell that builds itself with JavaScript, and a site that refuses the download, are read in the browser", async () => {
+  const fromShell = await readPage(at, {
+    download: async () => ({ url: new URL(`${at}?ref=1`), html: shell }),
+    render: async (url) => {
+      // The browser is sent where the download ended up, after its redirects.
+      expect(url.href).toBe(`${at}?ref=1`)
+      return posting
+    },
+  })
+  expect(fromShell).toMatchObject({ rendered: true, html: posting })
+
+  const refused = await readPage(at, { download: refusedWith(403), render: async () => posting })
+  expect(refused).toMatchObject({ rendered: true, html: posting })
+  expect(refused.url.href).toBe(at)
+})
+
+test("when the browser does no better, the download or its refusal is the answer", async () => {
+  const broken = async () => {
+    throw new RenderError("The page renderer did not answer.")
+  }
+  // A shell is still returned, so the caller can say the page had nothing to read.
+  expect(
+    await readPage(at, {
+      download: async () => ({ url: new URL(at), html: shell }),
+      render: broken,
+    }),
+  ).toMatchObject({ rendered: false, html: shell })
+  await expect(readPage(at, { download: refusedWith(403), render: broken })).rejects.toThrow(
+    "The page renderer did not answer.",
+  )
+  // With no renderer running, a refusal is reported as it was.
+  await expect(readPage(at, { download: refusedWith(403), render: null })).rejects.toThrow(
+    "The page answered 403.",
+  )
+})
+
+test("a page that is gone, and a link to this machine, are never tried in the browser", async () => {
+  let renders = 0
+  const render = async () => (renders++, posting)
+  await expect(readPage(at, { download: refusedWith(404), render })).rejects.toThrow("404")
+  await expect(readPage("http://127.0.0.1:7587/", { render })).rejects.toThrow(PrivateAddressError)
+  await expect(readPage("file:///etc/passwd", { render })).rejects.toThrow(PageError)
+  expect(renders).toBe(0)
 })

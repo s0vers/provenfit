@@ -27,7 +27,7 @@ Before porting, name what the v1 code is for. Port the purpose, and leave behind
 - **Capabilities are tools; workflows are skills.** Anything the model or a skill can call lives in `lib/tools/` and is reached through the registry. Anything with prompts and steps lives in `lib/skills/`.
 - **One result, one renderer.** A skill returns one typed result, and one component renders it in both the conversation and the pages.
 - **Only domain modules touch the database.** Skills and tools call them.
-- **Settings come from the database.** Read configuration through `lib/settings/` at call time. `process.env` is read only in `lib/db/`, for the database address.
+- **Settings come from the database.** Read configuration through `lib/settings/` at call time. `process.env` is read only for where Compose put a service: the database address in `lib/db/` and the renderer address in `lib/web/render.ts`.
 - **Parse at the edge.** Route handlers and tools validate input with zod, and everything inside trusts the types.
 - **Long work runs as a task**, so it survives leaving the page and can be cancelled.
 - **Every model call is named**, with a tier and a timeout, and is recorded with its cost.

@@ -25,6 +25,7 @@ services:
     image: provenfit:local
     environment:
       DATABASE_URL: postgres://provenfit:provenfit@db:5432/provenfit
+      RENDERER_WS: ws://renderer:9222
     # Provenfit has no accounts, so it listens on this machine only.
     ports:
       - "127.0.0.1:7586:7586"
@@ -34,6 +35,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks: [default, render]
     restart: unless-stopped
 
   # The same image, told to run the schedule: the daily search and reading the company job boards. It is its
@@ -43,6 +45,7 @@ services:
     pull_policy: never
     environment:
       DATABASE_URL: postgres://provenfit:provenfit@db:5432/provenfit
+      RENDERER_WS: ws://renderer:9222
       ROLE: worker
     volumes:
       - models:/app/.cache
@@ -52,7 +55,29 @@ services:
       # Built with the app's image.
       app:
         condition: service_started
+    networks: [default, render]
     restart: unless-stopped
+
+  # A headless browser engine. Pages that build themselves with JavaScript, or that refuse a plain download, are
+  # loaded here. Lightpanda is AGPL-3.0 and runs from its official image, unmodified, as a separate service.
+  renderer:
+    image: lightpanda/browser:1.0.2
+    # The pages it loads are not Provenfit's to choose, so they must not reach this machine or a private network.
+    # The CIDRs cover Docker's address pools, which hold the Compose networks, and 100.64.0.0/10.
+    command: >-
+      /bin/lightpanda serve --host 0.0.0.0 --advertise-host renderer --load-resources none
+      --block-private-networks --block-cidrs 10.0.0.0/8 --block-cidrs 172.16.0.0/12 --block-cidrs 192.168.0.0/16
+      --block-cidrs 100.64.0.0/10
+    environment:
+      LIGHTPANDA_DISABLE_TELEMETRY: "true"
+    # Not published: its control port has no login. It is on its own network, without db, so a page cannot find
+    # the database by name.
+    networks: [render]
+    restart: unless-stopped
+
+networks:
+  default:
+  render:
 
 volumes:
   data:
