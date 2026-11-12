@@ -41,7 +41,7 @@ export function CopyButton({
     <button
       type="button"
       onClick={copy}
-      className={`min-h-11 min-w-16 cursor-pointer rounded px-3 transition-colors duration-150 active:translate-y-px ${className}`}
+      className={`min-h-11 min-w-16 cursor-pointer rounded-full px-3 transition-colors duration-150 active:scale-[0.97] ${className}`}
     >
       <span aria-live="polite">{state === "idle" ? label : labels[state]}</span>
     </button>

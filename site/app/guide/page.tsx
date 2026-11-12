@@ -22,13 +22,13 @@ export default function Guide() {
       <SiteHeader page="guide" />
       <main id="main" className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-10 sm:pt-14 lg:pt-20">
-          <h1 className="display text-[2.625rem] sm:text-6xl">
-            how to use <span className="mark">provenfit.</span>
+          <h1 className="text-[2.625rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
+            How to use Provenfit.
           </h1>
           <CopyButton
             href="/guide.md"
             label="Copy as Markdown"
-            className="border-rule hover:bg-wash border font-mono text-xs"
+            className="bg-sunk text-sm font-medium"
           />
         </div>
         <ol className="mt-12 sm:mt-16">
@@ -36,12 +36,12 @@ export default function Guide() {
             <li
               key={step.id}
               id={step.id}
-              className="border-rule grid grid-cols-1 gap-6 border-t py-10 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+              className="border-line grid grid-cols-1 gap-6 border-t py-10 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
             >
               <div>
                 <p
                   aria-hidden="true"
-                  className="font-mono text-sm font-medium text-signal-ink tabular-nums"
+                  className="text-sm font-medium text-muted tabular-nums"
                 >
                   {String(i + 1).padStart(2, "0")}
                 </p>
@@ -78,7 +78,7 @@ export default function Guide() {
             </li>
           ))}
         </ol>
-        <p className="border-rule border-t pt-10 text-pretty">
+        <p className="border-line border-t pt-10 text-pretty">
           Not installed yet?{" "}
           <PageLink href="/#install" className={link}>
             Install it

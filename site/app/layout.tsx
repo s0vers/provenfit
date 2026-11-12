@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from "next"
-import { Archivo, JetBrains_Mono } from "next/font/google"
+import { Instrument_Sans, JetBrains_Mono } from "next/font/google"
 import { description, siteUrl, title } from "./site"
 import "./globals.css"
 
-// The app's own faces: Archivo for reading, JetBrains Mono for the lowercase display headlines.
-const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo" })
+// The app's own face, Instrument Sans, and JetBrains Mono for commands and file names only.
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument-sans",
+})
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "800"],
+  weight: ["400", "500"],
   variable: "--font-jetbrains",
 })
 
@@ -44,8 +47,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#121418" },
+    { media: "(prefers-color-scheme: light)", color: "#f1f0ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#171a19" },
   ],
 }
 
@@ -55,7 +58,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${instrumentSans.variable} ${jetbrains.variable}`}>
       <body className="text-[1.0625rem] leading-relaxed">{children}</body>
     </html>
   )

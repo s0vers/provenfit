@@ -6,11 +6,26 @@ import { CopyButton } from "./copy-button"
 import { repoUrl } from "./site"
 
 export const link =
-  "underline decoration-rule underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-current"
+  "underline decoration-line underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-current"
 
-export const h2 = "display text-[2.25rem] sm:text-5xl"
+// Headlines are plain sentences in the app's own face: semibold, tight, and balanced across lines.
+export const h2 = "text-3xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-[2.5rem]"
 
-export const code = "rounded bg-wash px-1 py-px font-mono text-[0.875em]"
+/** A floating pane, as every surface in the app is: white on the canvas, with one soft raised shadow. */
+export const pane = "bg-pane rounded-pane shadow-raised"
+
+/** A card inside a pane or on the canvas. */
+export const card = "bg-pane rounded-card shadow-card"
+
+/** The label of a row in a list of terms. */
+export const term = "text-sm font-medium text-muted"
+
+const button =
+  "inline-flex h-12 items-center rounded-full px-6 font-medium transition-transform duration-150 active:scale-[0.97]"
+export const primaryButton = `${button} bg-proof text-white`
+export const secondaryButton = `${button} bg-sunk`
+
+export const code = "rounded-md bg-sunk px-1.5 py-px font-mono text-[0.875em]"
 
 /** Guide text: **bold** for the app's own labels, `code` for commands and file names. */
 export function Rich({ text }: { text: string }) {
@@ -38,7 +53,7 @@ export function Snippet({
   title?: string
 }) {
   return (
-    <div className="bg-code text-code-ink ring-rule overflow-hidden rounded-xl ring-1">
+    <div className="bg-code text-code-ink rounded-card overflow-hidden shadow-card">
       <div className="border-code-ink/10 flex items-center justify-between border-b pl-4">
         <p className="text-code-ink/70 font-mono text-xs">{title}</p>
         <CopyButton text={lines.join("\n")} />
@@ -158,23 +173,24 @@ export function Shot({
       <img
         {...light}
         alt={alt}
-        className="shot block h-auto w-full rounded-xl"
+        className="shot rounded-card block h-auto w-full"
       />
     </picture>
   )
 }
 
-// The Provenfit mark: a check built from two pieces, the short arm's tenon seated in the long arm.
+// The Provenfit mark, as in the app: the proof check on an evergreen tile.
 export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <rect width="24" height="24" rx="7" className="fill-proof" />
       <path
-        d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
-        className="fill-signal-ink"
-      />
-      <path
-        d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
-        fill="currentColor"
+        d="M6.5 12.5l3.7 3.7L17.5 8.5"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )
@@ -193,9 +209,9 @@ export function PageLink({
 }
 
 const navLink =
-  "flex min-h-11 min-w-11 shrink-0 items-center justify-center px-1.5 sm:px-3"
+  "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 transition-colors duration-150 hover:bg-sunk sm:px-3.5"
 
-/** The sticky site header. On the homepage its links jump to sections; elsewhere they lead back to them. */
+/** The site header, floating on the canvas like a pane. On the homepage its links jump to sections; elsewhere they lead back to them. */
 export function SiteHeader({ page }: { page: "home" | "guide" }) {
   const home = page === "home" ? "" : "/"
   const nav = [
@@ -208,34 +224,36 @@ export function SiteHeader({ page }: { page: "home" | "guide" }) {
     <>
       <a
         href="#main"
-        className="sr-only z-30 rounded-md bg-signal px-4 py-2 font-medium text-signal-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-30 rounded-full bg-proof px-4 py-2 font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
-      <header className="bg-paper border-rule sticky top-0 z-20 border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
+      <header className="sticky top-0 z-20 px-2.5 pt-2.5">
+        <div
+          className={`${pane} mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:px-4`}
+        >
           <PageLink
             href={page === "home" ? "#top" : "/"}
-            className="-ml-1 flex min-h-11 shrink-0 items-center gap-2 px-1 text-lg font-semibold"
+            className="flex min-h-11 shrink-0 items-center gap-2.5 px-1 text-lg font-semibold tracking-tight"
           >
-            <Mark className="size-6" />
+            <Mark className="size-8" />
             <span className="max-sm:sr-only">Provenfit</span>
           </PageLink>
           <nav
             aria-label="Site"
-            className="-mr-1.5 flex min-w-0 [scrollbar-width:none] items-center overflow-x-auto text-sm sm:-mr-3 sm:text-[0.9375rem]"
+            className="flex min-w-0 [scrollbar-width:none] items-center overflow-x-auto text-sm font-medium sm:text-[0.9375rem]"
           >
             {nav.map((item) => (
               <PageLink
                 key={item.href}
                 href={item.href}
                 aria-current={item.href === "/guide" ? "page" : undefined}
-                className={`${navLink} ${link} aria-[current=page]:decoration-current`}
+                className={`${navLink} aria-[current=page]:bg-sunk`}
               >
                 {item.label}
               </PageLink>
             ))}
-            <a href={repoUrl} className={`${navLink} ${link}`}>
+            <a href={repoUrl} className={navLink}>
               GitHub
             </a>
           </nav>
@@ -247,9 +265,9 @@ export function SiteHeader({ page }: { page: "home" | "guide" }) {
 
 export function SiteFooter() {
   return (
-    <footer className="border-rule mx-auto mt-24 flex max-w-6xl flex-col gap-3 border-t px-4 py-8 text-[0.9375rem] text-muted sm:mt-32 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <p className="flex items-center gap-2">
-        <Mark className="text-ink size-4" />
+    <footer className="mx-auto mt-24 flex max-w-6xl flex-col gap-3 px-4 py-8 text-[0.9375rem] text-muted sm:mt-32 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <p className="flex items-center gap-2.5">
+        <Mark className="size-5" />
         Free and open source under the MIT license.
       </p>
       <a href={repoUrl} className={link}>

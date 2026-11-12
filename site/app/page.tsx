@@ -11,16 +11,21 @@ import {
   siteUrl,
   update,
 } from "./site"
+import { DocumentPreview, ReviewPreview, ShellPreview } from "./preview"
 import {
+  card,
   code,
   h2,
   link,
   PageLink,
+  pane,
+  primaryButton,
   Rich,
-  Shot,
+  secondaryButton,
   SiteFooter,
   SiteHeader,
   Snippet,
+  term,
 } from "./ui"
 
 const jsonLd = {
@@ -179,6 +184,28 @@ const faq: { q: string; a: React.ReactNode }[] = [
   },
 ]
 
+const section = "later mt-20 sm:mt-28"
+const columns = "grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+const prose = "mt-5 max-w-[34rem] space-y-4 text-pretty"
+const caption = "mt-3 text-[0.9375rem] text-muted"
+
+/** A list of terms as rows in a floating pane, the way the app lists anything. */
+function Terms({ items }: { items: { name: string; text: React.ReactNode }[] }) {
+  return (
+    <dl className={`${pane} divide-line divide-y px-5 sm:px-6`}>
+      {items.map((item) => (
+        <div
+          key={item.name}
+          className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
+        >
+          <dt className={term}>{item.name}</dt>
+          <dd className="text-pretty">{item.text}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export default function Home() {
   return (
     <>
@@ -191,284 +218,196 @@ export default function Home() {
       <SiteHeader page="home" />
 
       <main id="main" className="mx-auto max-w-6xl px-4 sm:px-6">
-        <section
-          id="top"
-          aria-labelledby="hero-title"
-          className="pt-10 sm:pt-14 lg:pt-20"
-        >
+        <section id="top" aria-labelledby="hero-title" className="pt-12 sm:pt-16 lg:pt-24">
           <h1
             id="hero-title"
-            className="display max-w-[15ch] text-[2.625rem] sm:text-6xl lg:text-[5.25rem]"
+            className="max-w-[16ch] text-[2.75rem] leading-[1.03] font-semibold tracking-tight text-balance sm:text-6xl lg:text-[4.75rem]"
           >
-            jobs you actually fit, <span className="mark">with receipts.</span>
+            Jobs you actually fit, with the proof.
           </h1>
-          <p className="mt-6 max-w-[36rem] text-lg leading-normal text-pretty sm:mt-8 sm:text-xl">
-            Provenfit is a free, open-source job search assistant that runs on
-            your computer. It finds postings you could take, checks the best
-            ones against your own experience, and writes a resume and cover
-            letter where every claim traces back to something you told it.
+          <p className="mt-6 max-w-[36rem] text-lg leading-normal text-pretty text-muted sm:mt-7 sm:text-xl">
+            Provenfit is a free, open-source job search assistant that runs on your computer. It
+            finds postings you could take, checks the best ones against your own experience, and
+            writes a resume and cover letter where every claim traces back to something you told
+            it.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <a
-              href="#install"
-              className="inline-flex h-12 items-center rounded-lg bg-signal px-6 font-semibold text-signal-foreground shadow-[inset_0_-2px_0_oklch(0_0_0/12%)] transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_oklch,var(--signal)_88%,var(--ink))] active:translate-y-px"
-            >
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#install" className={primaryButton}>
               Install Provenfit
             </a>
-            <a href="#guide" className={`font-medium ${link}`}>
+            <a href="#guide" className={secondaryButton}>
               See how to use it
             </a>
           </div>
         </section>
 
-        <figure className="mt-12 sm:mt-16">
-          <Shot
-            name="run"
-            alt="Provenfit's Find jobs page for a fictional frontend engineer: a finished search listing every eligible posting, the reviewed ones with a fit score and the reasons behind it."
-            size={{ width: 2880, height: 2120 }}
-            phone={{ width: 780, height: 1500 }}
-            sizes="(min-width: 1152px) 1104px, calc(100vw - 2rem)"
-            eager
-          />
-          <figcaption className="mt-3 text-[0.9375rem] text-muted">
-            A search for Jordan Rivera, a made-up frontend engineer from the
-            project&apos;s test fixture.
-          </figcaption>
-        </figure>
+        <div className="mt-12 sm:mt-16">
+          <ShellPreview />
+          <p className={caption}>
+            A review for Jordan Rivera, a made-up frontend engineer from the project&apos;s test
+            data. Each segment of the strip is one requirement: green when a fact proves it,
+            amber when nothing does yet.
+          </p>
+        </div>
 
-        <section
-          id="how"
-          aria-labelledby="find-title"
-          className="later mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
-        >
+        <section id="how" aria-labelledby="find-title" className={`${section} ${columns}`}>
           <div>
             <h2 id="find-title" className={h2}>
-              it reads every posting you{" "}
-              <span className="mark">could take.</span>
+              It reads every posting you could take.
             </h2>
-            <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+            <div className={prose}>
               <p>
-                A search pulls from thousands of company boards and a handful of
-                public ones, then leaves out postings that can&apos;t hire where
-                you live and links that have closed.
+                A search pulls from thousands of company boards and a handful of public ones, then
+                leaves out postings that can&apos;t hire where you live and links that have
+                closed.
               </p>
               <p>
-                You see every posting that&apos;s left, ranked. The top ones get
-                a full review. Reviews are remembered, so the next search spends
-                its reviews further down the list.
+                You see every posting that&apos;s left, ranked. The top ones get a full review.
+                Reviews are remembered, so the next search spends its reviews further down the
+                list.
               </p>
             </div>
           </div>
-          <dl className="divide-rule border-rule divide-y self-start border-y">
-            {sources.map((s) => (
-              <div
-                key={s.name}
-                className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <dt className="font-mono text-sm font-medium text-signal-ink">
-                  {s.name}
-                </dt>
-                <dd className="text-pretty">{s.text}</dd>
-              </div>
-            ))}
-          </dl>
+          <Terms items={sources} />
         </section>
 
         <section
           aria-labelledby="review-title"
-          className="later mt-24 grid grid-cols-1 items-start gap-10 sm:mt-32 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-20"
+          className={`${section} grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16`}
         >
           <div className="lg:sticky lg:top-28">
             <h2 id="review-title" className={h2}>
-              it <span className="mark">shows its work.</span>
+              It shows its work.
             </h2>
-            <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+            <div className={prose}>
               <p>
-                A review breaks the posting into the four to eight things it
-                actually asks for, and searches your experience for each one on
-                its own.
+                A review breaks the posting into the four to eight things it actually asks for,
+                and searches your experience for each one on its own.
               </p>
               <p>
-                Each requirement comes back met, partly met or missing, with the
-                line from your resume or notes behind the answer. A gap stays a
-                gap.
+                Each requirement comes back proven, open or missing, with the line from your
+                resume or notes behind the answer. A gap stays a gap.
               </p>
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[24rem]">
-            <Shot
-              name="review"
-              alt="A posting's review: each requirement marked met or partly met, with the facts from the candidate's experience that back it."
-              size={{ width: 766, height: 1600 }}
-              sizes="(min-width: 416px) 384px, calc(100vw - 2rem)"
-            />
-          </div>
+          <ReviewPreview />
         </section>
 
         <section
           aria-labelledby="write-title"
-          className="later mt-24 grid grid-cols-1 gap-10 sm:mt-32 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
+          className={`${section} grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16`}
         >
           <div className="lg:order-2">
             <h2 id="write-title" className={h2}>
-              it writes when you <span className="mark">press write.</span>
+              It writes when you ask.
             </h2>
-            <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
+            <div className={prose}>
               <p>
-                A search never writes anything. On a match you like, Write
-                drafts a cover letter and a one-page resume for that job, built
-                around the posting&apos;s keywords that your experience actually
-                shows.
+                A search never writes anything. On a match you like, ask for a cover letter and a
+                resume for that job, built around the posting&apos;s keywords that your experience
+                actually shows.
               </p>
               <p>
-                Then every claim is checked against your facts. Anything
-                unsupported is rewritten, or flagged with the reason. Searches,
-                uploads and writing all run in the background, so you can leave
-                the page while they work.
+                Then every claim is checked against your facts. Anything unsupported is taken out
+                and shown with the reason. Searches, uploads and writing all run on your own
+                computer.
               </p>
             </div>
           </div>
           <div className="lg:order-1">
-            <Shot
-              name="letter"
-              alt="An application page: the drafted cover letter beside its claim check and the keywords it addresses."
-              size={{ width: 2368, height: 1520 }}
-              sizes="(min-width: 1152px) 640px, (min-width: 1024px) 56vw, calc(100vw - 2rem)"
-            />
+            <DocumentPreview />
           </div>
         </section>
 
-        <section
-          id="guide"
-          aria-labelledby="guide-title"
-          className="later border-rule mt-24 border-t pt-16 sm:mt-32 sm:pt-20"
-        >
+        <section id="guide" aria-labelledby="guide-title" className={section}>
           <h2 id="guide-title" className={h2}>
-            how to use it, <span className="mark">step by step.</span>
+            How to use it, step by step.
           </h2>
-          <ol className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="mt-8 grid grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
             {guide.map((step, i) => (
-              <li key={step.title}>
-                <p
-                  aria-hidden="true"
-                  className="font-mono text-sm font-medium text-signal-ink tabular-nums"
-                >
+              <li key={step.title} className={`${card} p-5`}>
+                <p aria-hidden="true" className="text-sm font-medium text-muted tabular-nums">
                   {String(i + 1).padStart(2, "0")}
                 </p>
-                <h3 className="mt-1 text-lg leading-snug font-semibold text-balance">
-                  <PageLink
-                    href={`/guide#${step.id}`}
-                    className="hover:underline"
-                  >
+                <h3 className="mt-1 text-lg leading-snug font-semibold tracking-tight text-balance">
+                  <PageLink href={`/guide#${step.id}`} className="hover:underline">
                     {step.title}
                   </PageLink>
                 </h3>
-                <p className="mt-1 text-pretty text-muted">
+                <p className="mt-1.5 text-[0.9375rem] text-pretty text-muted">
                   <Rich text={step.summary} />
                 </p>
               </li>
             ))}
           </ol>
-          <Link
-            href="/guide"
-            className="border-rule hover:bg-wash mt-10 inline-flex h-12 items-center rounded-lg border px-6 font-semibold transition-[background-color,transform] duration-150 active:translate-y-px sm:mt-14"
-          >
+          <Link href="/guide" className={`${secondaryButton} mt-8`}>
             Read the full guide
           </Link>
         </section>
 
-        <section
-          id="needs"
-          aria-labelledby="needs-title"
-          className="later border-rule mt-24 grid grid-cols-1 gap-10 border-t pt-16 sm:mt-32 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
-        >
+        <section id="needs" aria-labelledby="needs-title" className={`${section} ${columns}`}>
           <h2 id="needs-title" className={h2}>
-            what you <span className="mark">need.</span>
+            What you need.
           </h2>
-          <dl className="divide-rule border-rule divide-y self-start border-y">
-            {needs.map((n) => (
-              <div
-                key={n.name}
-                className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <dt className="font-mono text-sm font-medium text-signal-ink">
-                  {n.name}
-                </dt>
-                <dd className="text-pretty">{n.text}</dd>
-              </div>
-            ))}
-          </dl>
+          <Terms items={needs} />
         </section>
 
-        <section
-          id="install"
-          aria-labelledby="install-title"
-          className="later mt-24 sm:mt-32"
-        >
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-            <div>
-              <h2 id="install-title" className={h2}>
-                <span className="mark">install it</span> in a few minutes.
-              </h2>
-              <div className="mt-6 max-w-[34rem] space-y-4 text-pretty">
-                <p>
-                  Open Docker Desktop, then run these in a terminal: Terminal on
-                  a Mac, PowerShell on Windows.
-                </p>
-                <p className="text-muted">
-                  The first start takes a while: Docker builds Provenfit and
-                  downloads a 130 MB model that reads text on your machine.
-                </p>
-              </div>
+        <section id="install" aria-labelledby="install-title" className={`${section} ${columns}`}>
+          <div>
+            <h2 id="install-title" className={h2}>
+              Install it in a few minutes.
+            </h2>
+            <div className={prose}>
+              <p>
+                Open Docker Desktop, then run these in a terminal: Terminal on a Mac, PowerShell
+                on Windows.
+              </p>
+              <p className="text-muted">
+                The first start takes a while: Docker builds Provenfit and downloads a 130 MB
+                model that reads text on your machine.
+              </p>
             </div>
-            <div className="min-w-0">
-              <Snippet lines={quickstart} />
-              <div className="mt-4 space-y-3 text-pretty">
-                <p>No key yet? The app tells you what to add.</p>
-                <p>
-                  Then open{" "}
-                  <a
-                    href="http://localhost:7586"
-                    className={`font-mono ${link}`}
-                  >
-                    localhost:7586
-                  </a>{" "}
-                  and follow the{" "}
-                  <a href="#guide" className={link}>
-                    steps above
-                  </a>
-                  . The{" "}
-                  <a href={readme("set-it-up")} className={link}>
-                    setup guide
-                  </a>{" "}
-                  covers what to do without git, and{" "}
-                  <a href={contributing} className={link}>
-                    CONTRIBUTING.md
-                  </a>{" "}
-                  how to run it from source with npm.
-                </p>
-              </div>
+          </div>
+          <div className="min-w-0">
+            <Snippet lines={quickstart} />
+            <div className="mt-4 space-y-3 text-pretty">
+              <p>No key yet? The app tells you what to add.</p>
+              <p>
+                Then open{" "}
+                <a href="http://localhost:7586" className={`font-mono ${link}`}>
+                  localhost:7586
+                </a>{" "}
+                and follow the{" "}
+                <a href="#guide" className={link}>
+                  steps above
+                </a>
+                . The{" "}
+                <a href={readme("set-it-up")} className={link}>
+                  setup guide
+                </a>{" "}
+                covers what to do without git, and{" "}
+                <a href={contributing} className={link}>
+                  CONTRIBUTING.md
+                </a>{" "}
+                how to run it from source with npm.
+              </p>
             </div>
           </div>
         </section>
 
-        <section
-          id="faq"
-          aria-labelledby="faq-title"
-          className="later mt-24 grid grid-cols-1 gap-8 sm:mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
-        >
+        <section id="faq" aria-labelledby="faq-title" className={`${section} ${columns}`}>
           <h2 id="faq-title" className={h2}>
-            questions.
+            Questions.
           </h2>
           <div className="min-w-0">
-            <div className="divide-rule border-rule divide-y border-y">
+            <div className={`${pane} divide-line divide-y px-5 sm:px-6`}>
               {faq.map((item) => (
                 <details key={item.q} className="group">
                   <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 py-3 font-medium">
                     {item.q}
                     <span
                       aria-hidden="true"
-                      className="faq-mark inline-block font-mono text-lg leading-none text-muted transition-transform duration-150"
+                      className="faq-mark inline-block text-xl leading-none text-muted transition-transform duration-150"
                     >
                       +
                     </span>
@@ -477,12 +416,9 @@ export default function Home() {
                 </details>
               ))}
             </div>
-            <p className="mt-6 text-[0.9375rem] text-muted">
+            <p className="mt-5 text-[0.9375rem] text-muted">
               The{" "}
-              <a
-                href={doc("how-it-works.md", "how-provenfit-works")}
-                className={link}
-              >
+              <a href={doc("how-it-works.md", "how-provenfit-works")} className={link}>
                 technical notes
               </a>{" "}
               cover the search, the checks and the numbers behind them.

@@ -5,7 +5,7 @@ export const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
   (vercelHost ? `https://${vercelHost}` : "http://localhost:3001")
 
-export const title = "Provenfit: jobs you actually fit, with receipts"
+export const title = "Provenfit: jobs you actually fit, with the proof"
 export const description =
   "A free, open-source job search assistant that runs on your computer. Provenfit finds postings you could take, shows the proof behind every match, and writes resumes and cover letters it checks against your own facts."
 
