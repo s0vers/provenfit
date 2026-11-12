@@ -1,23 +1,29 @@
-export default function Home() {
+import { redirect } from "next/navigation"
+import { connection } from "next/server"
+
+import { Conversation } from "@/components/conversation/conversation"
+import { Rail } from "@/components/shell/rail"
+import { Today } from "@/components/shell/today"
+import { getSetting } from "@/lib/settings"
+import { generalThread, messagesIn } from "@/lib/threads"
+
+export default async function Home() {
+  // Everything here reads the database, so nothing can be rendered when the image is built.
+  await connection()
+  // Nothing works without a provider, so a first visit starts in settings.
+  if (!(await getSetting("provider"))) redirect("/settings")
+  const messages = await messagesIn(await generalThread())
+
   return (
-    <main className="grid min-h-dvh place-items-center p-2.5">
-      <div className="flex items-center gap-3 rounded-pane bg-pane px-6 py-5 shadow-raised">
-        <span className="grid size-9 place-items-center rounded-xl bg-proof text-white">
-          <svg
-            viewBox="0 0 20 20"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4.5 10.5l3.8 3.8L15.5 6.5" />
-          </svg>
-        </span>
-        <h1 className="text-lg font-semibold tracking-tight">Provenfit</h1>
-      </div>
-    </main>
+    <div className="flex h-dvh gap-2.5 p-2.5 text-sm">
+      <Rail current="chat" />
+      <main className="flex min-w-0 flex-1 flex-col rounded-pane bg-pane shadow-raised">
+        <header className="flex h-19 flex-none items-center border-b border-line px-7">
+          <h1 className="text-lg font-semibold tracking-tight">Chat</h1>
+        </header>
+        <Conversation messages={messages} />
+      </main>
+      <Today />
+    </div>
   )
 }

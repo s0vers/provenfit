@@ -4,9 +4,17 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import type { LanguageModel } from "ai"
 
-import { getSetting } from "@/lib/settings"
+import { getSetting, type SettingValue } from "@/lib/settings"
 
 export type Tier = "smart" | "mid" | "fast"
+
+/** What the user chose in settings. It is passed in whole when a choice is tested before it is saved. */
+export type ProviderChoice = {
+  provider: SettingValue<"provider"> | null
+  apiKey: string | null
+  baseUrl: string | null
+  models: SettingValue<"models"> | null
+}
 
 // Reviews and chat use smart, writing and checking use mid, everything else fast.
 const defaults: Record<"anthropic" | "openai" | "google", Record<Tier, string>> = {
@@ -18,15 +26,13 @@ const defaults: Record<"anthropic" | "openai" | "google", Record<Tier, string>> 
 /** The user has not finished the provider step of onboarding. The message says what is missing. */
 export class NotConfigured extends Error {}
 
-/** The model for a tier, built from the settings as they are now, so a change applies to the next call. */
-export async function modelFor(tier: Tier): Promise<{ model: LanguageModel; id: string }> {
-  const provider = await getSetting("provider")
+/** The model a choice gives for a tier, or NotConfigured naming the piece that is missing. */
+export function buildModel(
+  choice: ProviderChoice,
+  tier: Tier,
+): { model: LanguageModel; id: string } {
+  const { provider, apiKey, baseUrl, models } = choice
   if (!provider) throw new NotConfigured("No AI provider is chosen.")
-  const [apiKey, baseUrl, models] = await Promise.all([
-    getSetting("apiKey"),
-    getSetting("baseUrl"),
-    getSetting("models"),
-  ])
 
   if (provider === "openai-compatible") {
     // A local server has no fixed model names, and many need no key.
@@ -48,4 +54,15 @@ export async function modelFor(tier: Tier): Promise<{ model: LanguageModel; id: 
     google: createGoogleGenerativeAI,
   }
   return { model: create[provider]({ apiKey })(id), id }
+}
+
+/** The model for a tier, built from the settings as they are now, so a change applies to the next call. */
+export async function modelFor(tier: Tier) {
+  const [provider, apiKey, baseUrl, models] = await Promise.all([
+    getSetting("provider"),
+    getSetting("apiKey"),
+    getSetting("baseUrl"),
+    getSetting("models"),
+  ])
+  return buildModel({ provider, apiKey, baseUrl, models }, tier)
 }

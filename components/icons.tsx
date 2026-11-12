@@ -1,0 +1,46 @@
+import type { ReactNode } from "react"
+
+// One stroke style for every icon, drawn on a 20-unit grid as in the mockup.
+function Icon({ children, className = "size-5" }: { children: ReactNode; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
+
+type Props = { className?: string }
+
+export const CheckIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4.5 10.5l3.8 3.8L15.5 6.5" strokeWidth="2.2" />
+  </Icon>
+)
+
+export const ChatIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M3.5 4.5h13v9.5H9l-3.5 3v-3h-2z" />
+  </Icon>
+)
+
+export const SettingsIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="10" cy="10" r="2.7" />
+    <path d="M10 2.5v2.200M10 15.300v2.200M2.5 10h2.200M15.300 10h2.200M4.700 4.700l1.600 1.600M13.700 13.700l1.600 1.600M4.700 15.300l1.600-1.600M13.700 6.300l1.600-1.600" />
+  </Icon>
+)
+
+export const SendIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M10 15.500V4.500M5.500 9L10 4.500 14.500 9" />
+  </Icon>
+)

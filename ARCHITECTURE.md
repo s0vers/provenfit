@@ -191,9 +191,10 @@ prompts and the steps for one user-facing job.
 
 ## Onboarding
 
-First run opens onboarding, which collects in order: AI provider and key (tested before saving), daily budget, time
-zone, resume upload, GitHub sign-in, the first search, push notifications. Each step writes to `settings` or ingests
-into a collection. The app is usable when the first step is done; the rest can be skipped and finished in settings.
+A first visit opens Settings, because nothing works without a provider. Settings collects the AI provider and key,
+which are tested with one real call before they are saved, then the daily budget and time zone. The app is usable
+once the provider is saved. The resume upload, GitHub sign-in, first search and push notifications join Settings
+as their features are built, and each writes to `settings` or ingests into a collection.
 
 GitHub sign-in uses the device flow: onboarding shows a short code and a github.com link, the user approves in their
 browser, and then chooses public repositories only or private too. It needs one GitHub OAuth app whose public client

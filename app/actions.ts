@@ -1,0 +1,90 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+
+import { checkProvider, reasonFor } from "@/lib/ai/check"
+import { clearSetting, getSetting, setSetting } from "@/lib/settings"
+import { generalThread } from "@/lib/threads"
+import { reply } from "@/lib/threads/reply"
+
+export type FormState = { error?: string; saved?: boolean }
+
+const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
+
+const providerForm = z.object({
+  provider: z.enum(["anthropic", "openai", "google", "openai-compatible"]),
+  apiKey: z.string(),
+  baseUrl: z.union([z.literal(""), z.url()]),
+  model: z.string(),
+})
+
+/** Checks the provider with one real call, and saves it only when that call is answered. */
+export async function saveProvider(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = providerForm.safeParse({
+    provider: text(form, "provider"),
+    apiKey: text(form, "apiKey"),
+    baseUrl: text(form, "baseUrl"),
+    model: text(form, "model"),
+  })
+  if (!parsed.success) return { error: "The server address is not a link." }
+  const { provider, baseUrl, model } = parsed.data
+  const local = provider === "openai-compatible"
+  // A key left blank keeps the one already saved, since the browser is never sent it to fill the field.
+  const apiKey = parsed.data.apiKey || (await getSetting("apiKey"))
+  // A local server serves one model, so it stands in for all three tiers.
+  const models = local && model ? { smart: model, mid: model, fast: model } : null
+
+  const checked = await checkProvider({
+    provider,
+    apiKey,
+    baseUrl: local ? baseUrl || null : null,
+    models,
+  })
+  if (!checked.ok) return { error: checked.reason }
+
+  await setSetting("provider", provider)
+  if (apiKey) await setSetting("apiKey", apiKey)
+  else await clearSetting("apiKey")
+  if (local && baseUrl) await setSetting("baseUrl", baseUrl)
+  else await clearSetting("baseUrl")
+  if (models) await setSetting("models", models)
+  else await clearSetting("models")
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+const budgetForm = z.object({
+  dailyBudgetUsd: z.coerce.number().positive(),
+  timeZone: z.string().min(1),
+})
+
+export async function saveBudget(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = budgetForm.safeParse({
+    dailyBudgetUsd: text(form, "dailyBudgetUsd"),
+    timeZone: text(form, "timeZone"),
+  })
+  if (!parsed.success) return { error: "The budget must be more than zero." }
+  try {
+    await setSetting("dailyBudgetUsd", parsed.data.dailyBudgetUsd)
+    await setSetting("timeZone", parsed.data.timeZone)
+  } catch {
+    return { error: "That time zone is not known." }
+  }
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+/** Adds the user's message to the general conversation and the agent's answer after it. */
+export async function sendMessage(_: { error?: string }, form: FormData) {
+  const message = text(form, "text")
+  if (!message) return {}
+  try {
+    await reply(await generalThread(), message)
+    return {}
+  } catch (error) {
+    return { error: reasonFor(error) }
+  } finally {
+    revalidatePath("/")
+  }
+}

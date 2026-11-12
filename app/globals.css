@@ -4,15 +4,36 @@
 @source not "../v1";
 @source not "../site";
 
+/* The tokens in DESIGN.md. Evergreen means proven and amber means open; nothing else is coloured. */
 @theme {
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
 
   --color-canvas: #f1f0ec;
   --color-pane: #ffffff;
   --color-ink: #14211d;
+  --color-muted: #5f6b66;
+  --color-sunk: #ecebe6;
+  --color-line: rgb(20 33 29 / 0.08);
   --color-proof: #0f4a3c;
+  --color-proof-wash: #ddefe6;
+  --color-open: #f0b84a;
+  --color-open-wash: #fbebcb;
+  --color-open-ink: #7a4a00;
 
   --radius-pane: 22px;
+  --radius-card: 16px;
+
   --shadow-raised:
     inset 0 1px 0 #fff, 0 0 0 1px rgb(20 33 29 / 0.05), 0 8px 16px -6px rgb(20 33 29 / 0.12);
+  --shadow-card: 0 0 0 1px rgb(20 33 29 / 0.07), 0 2px 6px -2px rgb(20 33 29 / 0.08);
+  --shadow-field: 0 0 0 1px rgb(20 33 29 / 0.14);
+  --shadow-focus: 0 0 0 2px var(--color-proof);
+}
+
+@layer base {
+  /* Tailwind resets the pointer on buttons; a control that acts should look like it. */
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
 }
