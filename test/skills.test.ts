@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs"
+
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
+import { getSetting } from "@/lib/settings"
+import { runSkill, UnknownSkill } from "@/lib/skills"
+import { generalThread, messagesIn } from "@/lib/threads"
+import { reply } from "@/lib/threads/reply"
+
+vi.mock("@/lib/knowledge/embed", () => ({
+  dimensions: 768,
+  embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
+}))
+
+const usage = {
+  inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 50, text: 50, reasoning: 0 },
+}
+const says = (text: string) => ({
+  content: [{ type: "text" as const, text }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage,
+  warnings: [],
+})
+const calls = (toolName: string, input: unknown) => ({
+  content: [
+    { type: "tool-call" as const, toolCallId: "call-1", toolName, input: JSON.stringify(input) },
+  ],
+  finishReason: { unified: "tool-calls" as const, raw: undefined },
+  usage,
+  warnings: [],
+})
+
+function answerWith(...answers: ReturnType<typeof says | typeof calls>[]) {
+  const model = new MockLanguageModelV4({ doGenerate: answers })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  return model
+}
+
+const resume = readFileSync("test/fixtures/resume.txt", "utf8")
+const extracted = {
+  collection: "resume",
+  facts: [
+    "Led the design system at Ledgerly used by six product teams, built in React and TypeScript.",
+    "Mentored three mid-level engineers at Ledgerly, two of whom were promoted.",
+  ],
+  contact: { name: "Jordan Rivera", address: "Oakland, California" },
+}
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate documents, threads, settings, model_calls cascade")
+})
+
+test("importing a resume saves its facts and hides contact details from the model", async () => {
+  const model = answerWith(says(JSON.stringify(extracted)))
+
+  const result = await runSkill(
+    "import_document",
+    { name: "resume.txt", text: resume, origin: "upload" },
+    { unattended: false },
+  )
+
+  expect(result).toEqual({
+    kind: "import_document",
+    name: "resume.txt",
+    collection: "resume",
+    facts: extracted.facts,
+    added: 2,
+    duplicate: false,
+  })
+  // The email, phone and link were found on this machine first, so the provider never saw them.
+  const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(sent).toContain("[EMAIL]")
+  expect(sent).not.toContain("jordan.rivera@example.com")
+  expect(sent).not.toContain("555-0134")
+  expect(sent).not.toContain("github.com/jordanrivera")
+  expect(await getSetting("contact")).toEqual({
+    name: "Jordan Rivera",
+    email: "jordan.rivera@example.com",
+    phone: "+1 (415) 555-0134",
+    address: "Oakland, California",
+    links: ["https://github.com/jordanrivera"],
+  })
+  const rows = await query("select collection, text from chunks order by text")
+  expect(rows).toEqual(extracted.facts.map((text) => ({ collection: "resume", text })))
+})
+
+test("importing the same document again saves nothing new", async () => {
+  answerWith(says(JSON.stringify(extracted)), says(JSON.stringify(extracted)))
+  const input = { name: "resume.txt", text: resume, origin: "upload" }
+  await runSkill("import_document", input, { unattended: false })
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    added: 0,
+    duplicate: true,
+  })
+})
+
+test("an unknown skill and a wrong input are refused", async () => {
+  await expect(runSkill("apply_everywhere", {}, { unattended: false })).rejects.toThrow(
+    UnknownSkill,
+  )
+  await expect(
+    runSkill("import_document", { name: "x", text: "", origin: "upload" }, { unattended: false }),
+  ).rejects.toThrow()
+})
+
+test("in a conversation the agent saves what the user says and shows the result as a card", async () => {
+  answerWith(
+    calls("import_document", {
+      name: "Chat",
+      text: "I used GraphQL at Ledgerly for two years",
+      origin: "chat",
+    }),
+    says(
+      JSON.stringify({
+        collection: "other",
+        facts: ["Used GraphQL at Ledgerly for two years."],
+        contact: { name: "", address: "" },
+      }),
+    ),
+    says("Saved. I now know you used GraphQL at Ledgerly for two years."),
+  )
+  const thread = await generalThread()
+
+  await reply(thread, "I used GraphQL at Ledgerly for two years")
+
+  const messages = await messagesIn(thread)
+  expect(
+    messages.map((message) => [message.role, message.text, message.result?.kind ?? null]),
+  ).toEqual([
+    ["user", "I used GraphQL at Ledgerly for two years", null],
+    ["agent", "", "import_document"],
+    ["agent", "Saved. I now know you used GraphQL at Ledgerly for two years.", null],
+  ])
+  expect(messages[1].result).toMatchObject({ collection: "other", added: 1 })
+  const [{ count }] = await query<{ count: string }>("select count(*) from chunks")
+  expect(count).toBe("1")
+})
+
+test("an uploaded text file is read, and an empty one is refused", async () => {
+  expect(await documentText(new File([resume], "resume.txt", { type: "text/plain" }))).toContain(
+    "Ledgerly",
+  )
+  await expect(documentText(new File(["  "], "empty.md"))).rejects.toThrow(UnreadableDocument)
+})

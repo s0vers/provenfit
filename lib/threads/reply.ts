@@ -1,6 +1,7 @@
-import { z } from "zod"
-
-import { generate } from "@/lib/ai/generate"
+import { converse, type Callable } from "@/lib/ai/generate"
+import { runSkill, skills } from "@/lib/skills"
+import type { SkillResult } from "@/lib/skills/results"
+import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { addMessage, messagesIn } from "./index"
 
@@ -8,27 +9,61 @@ import { addMessage, messagesIn } from "./index"
 const remembered = 20
 
 const system = `You are Provenfit, a job-search agent that runs on the user's own computer.
-You speak plainly and briefly, in the first person. You state only what you know from this conversation.
-When you do not know something about the user, say so and ask for it. Never invent experience, skills or jobs.
+You speak plainly and briefly, in the first person.
+
+What you know about the user is stored as facts. Before you say anything about their background, call retrieve
+and use only what it returns. When the user tells you something about their work, skills or what they want, call
+import_document with their words so it is saved, then tell them what you saved.
+Never invent experience, skills or jobs. When you do not know, say so and ask.
+
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
+// The tools a conversation may use. ingest and save_jobs are left out: skills call those after checking the input.
+const chatTools: ToolName[] = ["retrieve", "fetch_page", "scrape", "search_jobs", "connect_board"]
+
+const messageLine = (message: { role: string; text: string; result: SkillResult | null }) => {
+  const speaker = message.role === "user" ? "User" : "Provenfit"
+  const ran = message.result ? ` [ran ${message.result.kind}]` : ""
+  return `${speaker}:${ran} ${message.text}`.trim()
+}
+
 /**
- * Stores what the user said, asks the model for the agent's answer to the conversation so far, and stores that.
- * The user's message is kept even when the model fails, so nothing they typed is lost.
+ * Stores what the user said, asks the model for the agent's answer with the tools and skills it may call, and
+ * stores that. A skill's result is stored as its own message, so its card shows where it happened. The user's
+ * message is kept even when the model fails, so nothing they typed is lost.
  */
 export async function reply(threadId: string, text: string) {
   await addMessage(threadId, "user", text)
-  const transcript = (await messagesIn(threadId, remembered))
-    .map((message) => `${message.role === "user" ? "User" : "Provenfit"}: ${message.text}`)
-    .join("\n\n")
-  const answer = await generate({
+  const transcript = (await messagesIn(threadId, remembered)).map(messageLine).join("\n\n")
+
+  const results: SkillResult[] = []
+  const callables: Record<string, Callable> = {}
+  for (const name of chatTools)
+    callables[name] = {
+      description: tools[name].description,
+      input: tools[name].input,
+      run: (input) => callTool(name, input),
+    }
+  for (const [name, skill] of Object.entries(skills))
+    callables[name] = {
+      description: skill.description,
+      input: skill.input,
+      run: async (input) => {
+        const result = await runSkill(name, input, { unattended: false })
+        results.push(result)
+        return result
+      },
+    }
+
+  const answer = await converse({
     name: "chat",
     tier: "smart",
-    schema: z.object({ reply: z.string().min(1) }),
     system,
     prompt: `${transcript}\n\nWrite Provenfit's next message.`,
-    timeoutMs: 60_000,
+    callables,
+    timeoutMs: 120_000,
     unattended: false,
   })
-  await addMessage(threadId, "agent", answer.reply)
+  for (const result of results) await addMessage(threadId, "agent", "", result)
+  if (answer.trim()) await addMessage(threadId, "agent", answer.trim())
 }

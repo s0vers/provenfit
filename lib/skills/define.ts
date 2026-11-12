@@ -1,0 +1,25 @@
+import type { z } from "zod"
+
+import type { skillResult } from "./results"
+
+/** Who a skill is running for. Unattended runs are held to the daily budget. */
+export type SkillContext = { unattended: boolean; taskId?: string }
+
+/**
+ * A named workflow: the prompts and steps for one user-facing job. Its result has one shape with a `kind`, and
+ * one component renders that kind wherever it appears.
+ */
+export type Skill<
+  I extends z.ZodType = z.ZodType,
+  R extends z.infer<typeof skillResult> = never,
+> = {
+  name: R["kind"]
+  description: string
+  input: I
+  run: (input: z.infer<I>, context: SkillContext) => Promise<R>
+}
+
+// Only here to infer a skill's types where it is written.
+export const defineSkill = <I extends z.ZodType, R extends z.infer<typeof skillResult>>(
+  skill: Skill<I, R>,
+) => skill

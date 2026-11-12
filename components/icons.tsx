@@ -39,6 +39,12 @@ export const SettingsIcon = (props: Props) => (
   </Icon>
 )
 
+export const AttachIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M13.5 9.500l-4.200 4.200a2.300 2.300 0 01-3.300-3.300l5.300-5.300a3.500 3.500 0 015 5l-5.500 5.500" />
+  </Icon>
+)
+
 export const SendIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M10 15.500V4.500M5.500 9L10 4.500 14.500 9" />

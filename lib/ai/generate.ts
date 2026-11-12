@@ -1,4 +1,12 @@
-import { APICallError, generateText, Output, type LanguageModelUsage } from "ai"
+import {
+  APICallError,
+  generateText,
+  Output,
+  stepCountIs,
+  tool,
+  type LanguageModelUsage,
+  type ToolSet,
+} from "ai"
 import type { z } from "zod"
 
 import { query } from "@/lib/db/client"
@@ -9,11 +17,10 @@ import { mapStrings, placeholders } from "./placeholders"
 import { costUsd, type Usage } from "./prices"
 import { modelFor, type Tier } from "./provider"
 
-type Request<S extends z.ZodType> = {
+type Call = {
   /** What the call is for, such as "review-job". It names the call in the record of what was spent. */
   name: string
   tier: Tier
-  schema: S
   system?: string
   prompt: string
   timeoutMs: number
@@ -33,23 +40,18 @@ const worthRetrying = (error: unknown) =>
   (error instanceof Error && error.name === "TimeoutError") ||
   (APICallError.isInstance(error) && error.isRetryable === true)
 
-async function record(
-  request: Request<z.ZodType>,
-  model: string,
-  usage: Usage | null,
-  error?: unknown,
-) {
+async function record(call: Call, model: string, usage: Usage | null, error?: unknown) {
   await query(
     `insert into model_calls
        (name, tier, model, task_id, unattended, input_tokens, output_tokens,
         cache_read_tokens, cache_write_tokens, cost_usd, error)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
-      request.name,
-      request.tier,
+      call.name,
+      call.tier,
       model,
-      request.taskId ?? null,
-      request.unattended,
+      call.taskId ?? null,
+      call.unattended,
       usage?.inputTokens ?? 0,
       usage?.outputTokens ?? 0,
       usage?.cacheReadTokens ?? 0,
@@ -60,31 +62,82 @@ async function record(
   )
 }
 
-/**
- * The one way to call a model. It holds unattended work to the budget, hides the user's contact details from the
- * provider, tries once more after a timeout or a busy provider, and records every try with its cost.
- */
-export async function generate<S extends z.ZodType>(request: Request<S>): Promise<z.infer<S>> {
-  if (request.unattended) await assertWithinBudget()
-  const { model, id } = await modelFor(request.tier)
-  const { hide, restore } = placeholders((await getSetting("contact")) ?? {})
+/** What every model call starts with: the budget check, the model, and the user's contact details to hide. */
+async function prepare(call: Call) {
+  if (call.unattended) await assertWithinBudget()
+  const { model, id } = await modelFor(call.tier)
+  return { model, id, ...placeholders((await getSetting("contact")) ?? {}) }
+}
 
+/**
+ * Asks a model for one value of a given shape. It holds unattended work to the budget, hides the user's contact
+ * details from the provider, tries once more after a timeout or a busy provider, and records every try.
+ */
+export async function generate<S extends z.ZodType>(
+  call: Call & { schema: S },
+): Promise<z.infer<S>> {
+  const { model, id, hide, restore } = await prepare(call)
   for (let attempt = 1; ; attempt++) {
     try {
       const result = await generateText({
         model,
-        system: request.system && hide(request.system),
-        prompt: hide(request.prompt),
-        output: Output.object({ schema: request.schema }),
+        system: call.system && hide(call.system),
+        prompt: hide(call.prompt),
+        output: Output.object({ schema: call.schema }),
         // Retries happen here, where each try is recorded.
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(request.timeoutMs),
+        abortSignal: AbortSignal.timeout(call.timeoutMs),
       })
-      await record(request, id, usageOf(result.usage))
+      await record(call, id, usageOf(result.usage))
       return mapStrings(result.output, restore) as z.infer<S>
     } catch (error) {
-      await record(request, id, null, error)
+      await record(call, id, null, error)
       if (attempt === 2 || !worthRetrying(error)) throw error
     }
+  }
+}
+
+/** Something the model may call during a conversation: a tool or a skill, by the name the model uses. */
+export type Callable = {
+  description: string
+  input: z.ZodType
+  run: (input: unknown) => Promise<unknown>
+}
+
+// A turn that needs more rounds than this is going in circles.
+const maxRounds = 6
+
+/**
+ * Asks a model for a reply, letting it call the given tools and skills on the way. Contact details are hidden in
+ * what the model reads, including what a tool returns, and restored in what a tool is given. There is no second
+ * try: a tool that already ran may have changed something.
+ */
+export async function converse(call: Call & { callables: Record<string, Callable> }) {
+  const { model, id, hide, restore } = await prepare(call)
+  const tools: ToolSet = Object.fromEntries(
+    Object.entries(call.callables).map(([name, callable]) => [
+      name,
+      tool({
+        description: callable.description,
+        inputSchema: callable.input,
+        execute: async (input) => mapStrings(await callable.run(mapStrings(input, restore)), hide),
+      }),
+    ]),
+  )
+  try {
+    const result = await generateText({
+      model,
+      system: call.system && hide(call.system),
+      prompt: hide(call.prompt),
+      tools,
+      stopWhen: stepCountIs(maxRounds),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(call.timeoutMs),
+    })
+    await record(call, id, usageOf(result.totalUsage))
+    return restore(result.text)
+  } catch (error) {
+    await record(call, id, null, error)
+    throw error
   }
 }

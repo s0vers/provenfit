@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { checkProvider, reasonFor } from "@/lib/ai/check"
+import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
-import { generalThread } from "@/lib/threads"
+import { runSkill } from "@/lib/skills"
+import { addMessage, generalThread } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 
 export type FormState = { error?: string; saved?: boolean }
@@ -84,6 +86,28 @@ export async function sendMessage(_: { error?: string }, form: FormData) {
     return {}
   } catch (error) {
     return { error: reasonFor(error) }
+  } finally {
+    revalidatePath("/")
+  }
+}
+
+/** Reads an uploaded document, saves its facts, and shows what was saved in the general conversation. */
+export async function uploadDocument(_: { error?: string }, form: FormData) {
+  const file = form.get("file")
+  if (!(file instanceof File) || !file.size) return {}
+  const thread = await generalThread()
+  await addMessage(thread, "user", `Uploaded ${file.name}`)
+  try {
+    const content = await documentText(file)
+    const result = await runSkill(
+      "import_document",
+      { name: file.name, text: content, origin: "upload" },
+      { unattended: false },
+    )
+    await addMessage(thread, "agent", "", result)
+    return {}
+  } catch (error) {
+    return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
   } finally {
     revalidatePath("/")
   }

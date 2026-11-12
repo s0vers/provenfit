@@ -1,0 +1,25 @@
+Jordan Rivera
+jordan.rivera@example.com | +1 (415) 555-0134 | https://github.com/jordanrivera
+Oakland, California
+
+Senior Frontend Engineer
+
+EXPERIENCE
+
+Ledgerly — Senior Frontend Engineer, 2021 to 2024
+- Led the design system used by six product teams, built in React and TypeScript.
+- Cut the main bundle size by 38% by splitting routes and removing two charting libraries.
+- Mentored three mid-level engineers, two of whom were promoted.
+- Built GraphQL data layers for the invoicing and payouts products.
+
+Northwind Atlas — Frontend Engineer, 2018 to 2021
+- Built the booking flow in React, used by 40,000 customers a month.
+- Introduced end-to-end tests with Playwright, which caught 12 release blockers in the first year.
+
+EDUCATION
+
+BSc Computer Science, University of California, Davis, 2018
+
+SKILLS
+
+React, TypeScript, GraphQL, Playwright, CSS, accessibility (WCAG 2.2)

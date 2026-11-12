@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: import.meta.dirname,
   // The embedding model runs on native bindings, which must load from node_modules, not from a bundle.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
+  // An uploaded resume is often over the 1 MB default. lib/knowledge/document.ts refuses anything over 10 MB.
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
 }
 
 export default nextConfig

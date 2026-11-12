@@ -109,6 +109,7 @@ lib/
   skills/       one file per skill, plus the registry
   worker/       scheduler and task runner
 test/           mirrors lib/
+evals/          one file per skill, run against the real provider with `pnpm eval`
 design/         mockups
 v1/             reference only
 ```

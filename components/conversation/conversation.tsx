@@ -2,9 +2,12 @@
 
 import { useActionState, useEffect, useOptimistic, useRef } from "react"
 
-import { sendMessage } from "@/app/actions"
-import { CheckIcon, SendIcon } from "@/components/icons"
+import { sendMessage, uploadDocument } from "@/app/actions"
+import { AttachIcon, CheckIcon, SendIcon } from "@/components/icons"
+import { ResultCard } from "@/components/results"
 import type { Message } from "@/lib/threads"
+
+type Shown = Pick<Message, "id" | "role" | "text" | "result">
 
 function AgentMark() {
   return (
@@ -15,7 +18,7 @@ function AgentMark() {
 }
 
 /** The agent speaks in plain text beside its mark; only the user's words are in a bubble. */
-function MessageRow({ message }: { message: Pick<Message, "role" | "text"> }) {
+function MessageRow({ message }: { message: Shown }) {
   if (message.role === "user")
     return (
       <div className="flex justify-end">
@@ -27,14 +30,17 @@ function MessageRow({ message }: { message: Pick<Message, "role" | "text"> }) {
   return (
     <div className="flex gap-3.5">
       <AgentMark />
-      <p className="min-w-0 flex-1 text-[15px] whitespace-pre-wrap">{message.text}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {message.result && <ResultCard result={message.result} />}
+        {message.text && <p className="text-[15px] whitespace-pre-wrap">{message.text}</p>}
+      </div>
     </div>
   )
 }
 
 function Thinking() {
   return (
-    <div className="flex gap-3.5" role="status" aria-label="Provenfit is writing">
+    <div className="flex gap-3.5" role="status" aria-label="Provenfit is working">
       <AgentMark />
       <span className="flex items-center gap-1.5 py-2">
         {[0, 160, 320].map((delay) => (
@@ -49,16 +55,19 @@ function Thinking() {
   )
 }
 
+const roundButton =
+  "grid size-9 flex-none place-items-center rounded-full outline-none transition-transform duration-150 focus-visible:shadow-focus active:scale-95"
+
 export function Conversation({ messages }: { messages: Message[] }) {
-  const [state, send, pending] = useActionState(sendMessage, {})
-  const [shown, showAtOnce] = useOptimistic(
-    messages,
-    (current: Pick<Message, "id" | "role" | "text">[], text: string) => [
-      ...current,
-      { id: "sending", role: "user" as const, text },
-    ],
-  )
+  const [sent, send, sending] = useActionState(sendMessage, {})
+  const [uploaded, upload, uploading] = useActionState(uploadDocument, {})
+  const [shown, showAtOnce] = useOptimistic(messages, (current: Shown[], text: string) => [
+    ...current,
+    { id: "sending", role: "user" as const, text, result: null },
+  ])
   const end = useRef<HTMLDivElement>(null)
+  const pending = sending || uploading
+  const error = sent.error ?? uploaded.error
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" })
@@ -72,48 +81,73 @@ export function Conversation({ messages }: { messages: Message[] }) {
             <MessageRow key={message.id} message={message} />
           ))}
           {pending && <Thinking />}
-          {state.error && !pending && (
+          {error && !pending && (
             <p role="alert" className="rounded-card bg-open-wash px-4 py-3 text-sm text-open-ink">
-              {state.error}
+              {error}
             </p>
           )}
           <div ref={end} />
         </div>
       </div>
 
-      <form
-        action={(form) => {
-          const text = String(form.get("text") ?? "").trim()
-          if (!text) return
-          showAtOnce(text)
-          send(form)
-        }}
-        className="mx-auto mb-5.5 flex w-[calc(100%-3rem)] max-w-190 items-end gap-2 rounded-pane py-3 pr-3 pl-5 shadow-field transition-shadow duration-150 focus-within:shadow-focus"
-      >
-        <textarea
-          name="text"
-          rows={1}
-          required
-          aria-label="Message"
-          placeholder="Message Provenfit"
-          disabled={pending}
-          onKeyDown={(event) => {
-            // Enter sends, as in any chat; Shift+Enter starts a new line.
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
-            event.preventDefault()
-            event.currentTarget.form?.requestSubmit()
+      <div className="mx-auto mb-5.5 flex w-[calc(100%-3rem)] max-w-190 items-end gap-1 rounded-pane py-3 pr-3 pl-3 shadow-field transition-shadow duration-150 focus-within:shadow-focus">
+        <form
+          action={(form) => {
+            const file = form.get("file")
+            if (!(file instanceof File) || !file.size) return
+            showAtOnce(`Uploaded ${file.name}`)
+            upload(form)
           }}
-          className="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-muted"
-        />
-        <button
-          type="submit"
-          disabled={pending}
-          aria-label="Send"
-          className="grid size-9 flex-none place-items-center rounded-full bg-proof text-white transition-transform duration-150 active:scale-95 disabled:opacity-50"
         >
-          <SendIcon className="size-4.5" />
-        </button>
-      </form>
+          <label
+            className={`${roundButton} cursor-pointer text-muted hover:text-ink has-focus-visible:shadow-focus has-disabled:opacity-50`}
+          >
+            <AttachIcon />
+            <input
+              type="file"
+              name="file"
+              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              aria-label="Add a document"
+              disabled={pending}
+              onChange={(event) => event.currentTarget.form?.requestSubmit()}
+              className="sr-only"
+            />
+          </label>
+        </form>
+        <form
+          action={(form) => {
+            const text = String(form.get("text") ?? "").trim()
+            if (!text) return
+            showAtOnce(text)
+            send(form)
+          }}
+          className="flex min-w-0 flex-1 items-end gap-2"
+        >
+          <textarea
+            name="text"
+            rows={1}
+            required
+            aria-label="Message"
+            placeholder="Message Provenfit"
+            disabled={pending}
+            onKeyDown={(event) => {
+              // Enter sends, as in any chat; Shift+Enter starts a new line.
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }}
+            className="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] outline-none placeholder:text-muted"
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            aria-label="Send"
+            className={`${roundButton} bg-proof text-white disabled:opacity-50`}
+          >
+            <SendIcon className="size-4.5" />
+          </button>
+        </form>
+      </div>
     </>
   )
 }

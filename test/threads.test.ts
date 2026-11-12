@@ -38,7 +38,7 @@ test("there is one general conversation, and its messages come back oldest first
 
 test("a reply stores both messages and sends the model the conversation so far", async () => {
   const model = new MockLanguageModelV4({
-    doGenerate: answer('{"reply":"Tell me about your last role."}'),
+    doGenerate: answer("Tell me about your last role."),
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
   const thread = await generalThread()

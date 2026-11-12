@@ -5,6 +5,9 @@ node_modules/
 next-env.d.ts
 .DS_Store
 
+# The embedding model weights, downloaded on first use
+/.cache/
+
 # Personal documents and notes
 /userInfo/
 /teach/

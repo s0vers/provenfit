@@ -1,0 +1,88 @@
+import { z } from "zod"
+
+import { generate } from "@/lib/ai/generate"
+import { ingest } from "@/lib/knowledge/ingest"
+import { getSetting, setSetting } from "@/lib/settings"
+
+import { defineSkill, type SkillContext } from "./define"
+import type { importDocumentResult } from "./results"
+
+// A long CV fits well inside this; anything longer is cut so one upload cannot fill the model's context.
+const maxChars = 40_000
+
+const system = `You turn a document about one person into facts for their job search.
+
+Write each fact as one statement that stands on its own, in the third person without the person's name:
+"Led the design system at Ledgerly from 2021 to 2024." Keep employers, titles, dates, numbers, tools and
+outcomes exactly as the document gives them. One role with several achievements becomes several facts, and each
+repeats the employer so it can be read alone.
+
+State only what the document says. Do not infer a skill from a job title, add up years, or improve a claim.
+Leave out contact details: name, email, phone, address and links are returned separately in "contact".
+Some of them may already appear as placeholders such as [EMAIL]; copy a placeholder exactly as written.
+
+Choose the collection: "resume" for a resume or CV, "profile" for what the person wants or where they can work,
+"other" for anything else.`
+
+const extraction = z.object({
+  collection: z.enum(["profile", "resume", "other"]),
+  facts: z.array(z.string().min(1)),
+  contact: z.object({ name: z.string(), address: z.string() }),
+})
+
+const emails = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
+const links = /\b(?:https?:\/\/|www\.)[^\s<>()]+|\b(?:linkedin\.com|github\.com)\/[^\s<>()]+/gi
+const phones = /(?:\+|\(\d)[\d\s().-]{7,}\d|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/g
+
+/**
+ * The email, phone and links in a document, found on this machine. They are saved as the user's contact details
+ * before the model is asked anything, so the model call that follows already hides them.
+ */
+async function rememberContact(text: string) {
+  const contact = (await getSetting("contact")) ?? {}
+  const found = {
+    email: contact.email ?? text.match(emails)?.[0],
+    phone: contact.phone ?? text.match(phones)?.[0]?.trim(),
+    links: [...new Set([...(contact.links ?? []), ...(text.match(links) ?? [])])],
+  }
+  await setSetting("contact", { ...contact, ...found })
+}
+
+/** The model step on its own, which is what the skill's eval measures. It stores no facts. */
+export async function extractFacts(text: string, context: SkillContext) {
+  return generate({
+    name: "import-document",
+    tier: "mid",
+    schema: extraction,
+    system,
+    prompt: text.slice(0, maxChars),
+    timeoutMs: 90_000,
+    ...context,
+  })
+}
+
+export const importDocument = defineSkill({
+  name: "import_document",
+  description:
+    "Save what a document or a message says about the user as facts. Use it when the user uploads a resume or tells you something about their work, skills or what they want.",
+  input: z.object({
+    name: z.string().min(1),
+    text: z.string().min(1),
+    origin: z.enum(["upload", "chat"]),
+  }),
+  run: async ({ name, text, origin }, context): Promise<z.infer<typeof importDocumentResult>> => {
+    await rememberContact(text)
+    const { collection, facts, contact } = await extractFacts(text, context)
+    // The name and address can only be read by the model, so they are hidden from the next call on.
+    const known = (await getSetting("contact")) ?? {}
+    await setSetting("contact", {
+      ...known,
+      name: known.name ?? (contact.name.trim() || undefined),
+      address: known.address ?? (contact.address.trim() || undefined),
+    })
+    if (!facts.length)
+      return { kind: "import_document", name, collection, facts, added: 0, duplicate: false }
+    const { added, duplicate } = await ingest({ collection, origin, name, content: text, facts })
+    return { kind: "import_document", name, collection, facts, added, duplicate }
+  },
+})
