@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: provenfit:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # ARCHITECTURE.md sets the limit. v1's image grew to several gigabytes unnoticed.
+      - name: Image is under 400 MB
+        run: |
+          size=$(docker image inspect provenfit:local --format '{{.Size}}')
+          echo "Image is $((size / 1048576)) MB"
+          test "$size" -lt $((400 * 1048576))
+      - run: docker compose up -d --wait --no-build
+      - run: docker compose logs app
+        if: failure()
+      - run: docker compose down
