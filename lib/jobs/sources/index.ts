@@ -1,5 +1,6 @@
 import type { Posting } from "../posting"
 import { arbeitnow } from "./arbeitnow"
+import { companies } from "./companies"
 import { himalayas } from "./himalayas"
 import { jobicy } from "./jobicy"
 import { remoteok } from "./remoteok"
@@ -7,7 +8,7 @@ import { remotive } from "./remotive"
 import type { JobQuery } from "./shared"
 
 /** Every board Provenfit can search, by the name stored with each posting it finds. */
-export const sources = { arbeitnow, himalayas, jobicy, remoteok, remotive } as const
+export const sources = { arbeitnow, companies, himalayas, jobicy, remoteok, remotive } as const
 
 export type SourceId = keyof typeof sources
 export const sourceIds = Object.keys(sources) as [SourceId, ...SourceId[]]

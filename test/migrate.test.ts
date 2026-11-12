@@ -9,6 +9,8 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
   )
   expect(rows.map((row) => row.table_name)).toEqual([
     "applications",
+    "board_postings",
+    "boards",
     "chunks",
     "documents",
     "feedback",
@@ -29,7 +31,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("2")
+  expect(count).toBe("3")
 })
 
 test("a document must belong to a known collection", async () => {

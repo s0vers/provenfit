@@ -25,6 +25,11 @@ export function titleWords(title: string) {
   return words.filter((word) => !stopwords.has(word) && !levels.has(word))
 }
 
+/** A regular expression source that finds one of `titleWords` in a title, in any of its spellings. */
+export const wordPattern = (word: string) =>
+  spellings.find(([unified]) => unified === word)?.[1] ??
+  word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 /**
  * Whether a posting's title is one of the titles searched for: every word of some title, seniority aside, appears
  * in it in any order, so "Software Engineer, Frontend" matches "Frontend Engineer".

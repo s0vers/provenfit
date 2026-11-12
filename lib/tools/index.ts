@@ -1,5 +1,6 @@
 import type { z } from "zod"
 
+import { connectBoardTool } from "./connect-board"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
 import { retrieve } from "./retrieve"
@@ -9,6 +10,7 @@ import { searchJobs } from "./search-jobs"
 
 /** Every tool, by the name the model calls it. A tool that is not listed here cannot be called. */
 export const tools = {
+  connect_board: connectBoardTool,
   fetch_page: fetchPage,
   ingest,
   retrieve,

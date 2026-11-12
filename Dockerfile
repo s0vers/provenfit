@@ -24,6 +24,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=7586 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /runtime ./node_modules
+# The list of company job boards, read from disk when the boards are first loaded.
+COPY --from=build --chown=node:node /app/data ./data
 # The embedding model's weights download here on first use. Compose mounts a volume so they survive a rebuild.
 RUN mkdir .cache && chown node:node .cache
 USER node

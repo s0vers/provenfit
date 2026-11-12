@@ -115,22 +115,24 @@ v1/             reference only
 
 ## Data
 
-| Table          | Holds                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `settings`     | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in |
-| `documents`    | Each thing the user gave us: its collection, origin, content hash, time added                |
-| `chunks`       | Facts: collection, text, embedding, full-text vector, and the version they replace           |
-| `searches`     | Named searches: criteria, schedule, resume template                                          |
-| `jobs`         | Postings, one shape for every source, with embedding                                         |
-| `matches`      | A posting judged for one search: rank, review, evidence, stale marker                        |
-| `applications` | Documents for a match, claim check, ATS result, stage, stale marker                          |
-| `questions`    | Gap questions: the requirement, how many matches ask it, the answer                          |
-| `feedback`     | What it was about, the verdict, the reason, when                                             |
-| `learnings`    | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it    |
-| `threads`      | What the conversation is about: a match, a question, a learning, a report, or general        |
-| `messages`     | Each message in a thread, with any skill result it carries                                   |
-| `tasks`        | Long-running work: kind, state, progress, trace                                              |
-| `model_calls`  | Every model call: what it was for, tier, model, tokens, cost, the task it ran in             |
+| Table            | Holds                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in |
+| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                |
+| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace           |
+| `searches`       | Named searches: criteria, schedule, resume template                                          |
+| `boards`         | Company job boards: system, slug, name, whether the user connected it, when it was last read |
+| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it  |
+| `jobs`           | Postings, one shape for every source, with embedding                                         |
+| `matches`        | A posting judged for one search: rank, review, evidence, stale marker                        |
+| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                          |
+| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                          |
+| `feedback`       | What it was about, the verdict, the reason, when                                             |
+| `learnings`      | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it    |
+| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general        |
+| `messages`       | Each message in a thread, with any skill result it carries                                   |
+| `tasks`          | Long-running work: kind, state, progress, trace                                              |
+| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in             |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 
@@ -149,19 +151,20 @@ A tool is one typed function with a name, a description, an input schema and an 
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 A tool is built in the step that first uses it, so the registry grows with the build order.
 
-| Tool          | Does                                                                   |
-| ------------- | ---------------------------------------------------------------------- |
-| `fetch_page`  | Fetch a URL and return its readable text                               |
-| `render_page` | Fetch a URL that needs JavaScript, through the renderer                |
-| `scrape`      | Extract structured fields from a page (job posting fields, JSON-LD)    |
-| `web_search`  | Search the web through the provider                                    |
-| `search_jobs` | Query the job sources                                                  |
-| `retrieve`    | Search the knowledge collections                                       |
-| `ingest`      | Store a document and its facts in one collection                       |
-| `read_github` | Read a user's repositories, READMEs and commits through the GitHub API |
-| `save_jobs`   | Store postings, skipping ones already seen                             |
-| `make_pdf`    | Render a document to PDF from one of the built-in templates            |
-| `notify`      | Send a push notification through ntfy                                  |
+| Tool            | Does                                                                   |
+| --------------- | ---------------------------------------------------------------------- |
+| `fetch_page`    | Fetch a URL and return its readable text                               |
+| `render_page`   | Fetch a URL that needs JavaScript, through the renderer                |
+| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)    |
+| `web_search`    | Search the web through the provider                                    |
+| `search_jobs`   | Query the job sources                                                  |
+| `retrieve`      | Search the knowledge collections                                       |
+| `ingest`        | Store a document and its facts in one collection                       |
+| `read_github`   | Read a user's repositories, READMEs and commits through the GitHub API |
+| `save_jobs`     | Store postings, skipping ones already seen                             |
+| `connect_board` | Connect a company job board from a link to it and read it at once      |
+| `make_pdf`      | Render a document to PDF from one of the built-in templates            |
+| `notify`        | Send a push notification through ntfy                                  |
 
 ## Skills
 
