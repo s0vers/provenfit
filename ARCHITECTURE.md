@@ -50,6 +50,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
   estimated cost first.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
+- **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
+  company job boards on Greenhouse, Lever and Ashby. The user can connect a company by pasting its careers link.
+  Every posting shows a link to the board it came from, as the boards ask. v1's Adzuna and BDJobs sources are not
+  carried over.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is

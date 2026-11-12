@@ -3,14 +3,18 @@ import type { z } from "zod"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
 import { retrieve } from "./retrieve"
+import { saveJobs } from "./save-jobs"
 import { scrape } from "./scrape"
+import { searchJobs } from "./search-jobs"
 
 /** Every tool, by the name the model calls it. A tool that is not listed here cannot be called. */
 export const tools = {
   fetch_page: fetchPage,
   ingest,
   retrieve,
+  save_jobs: saveJobs,
   scrape,
+  search_jobs: searchJobs,
 } as const
 
 export type ToolName = keyof typeof tools

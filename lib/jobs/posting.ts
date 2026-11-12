@@ -15,6 +15,16 @@ export const postingFields = z.object({
 })
 export type PostingFields = z.infer<typeof postingFields>
 
+/** A posting found by a search: its fields, plus where it came from and the board's own id for it. */
+export const posting = postingFields.extend({
+  source: z.string(),
+  /** The board's id for the posting. With the source it tells a posting seen before from a new one. */
+  externalId: z.string(),
+  url: z.string(),
+  tags: z.array(z.string()),
+})
+export type Posting = z.infer<typeof posting>
+
 // Shorter than this, a description is a teaser or a page shell, not the posting.
 const minDescription = 300
 
