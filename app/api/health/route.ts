@@ -1,4 +1,11 @@
-// Docker's health check and CI call this to learn the server is up.
-export function GET() {
-  return Response.json({ ok: true })
+import { query } from "@/lib/db/client"
+
+// Docker's health check and CI call this to learn the server is up and can reach its database.
+export async function GET() {
+  try {
+    await query("select 1")
+    return Response.json({ ok: true })
+  } catch {
+    return Response.json({ ok: false }, { status: 503 })
+  }
 }

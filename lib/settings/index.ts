@@ -1,0 +1,67 @@
+import { z } from "zod"
+
+import { query } from "@/lib/db/client"
+
+const isTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Everything the user configures. A secret can be written and used on the server but is never sent to the browser.
+const definitions = {
+  provider: {
+    schema: z.enum(["anthropic", "openai", "google", "openai-compatible"]),
+    secret: false,
+  },
+  apiKey: { schema: z.string().min(1), secret: true },
+  baseUrl: { schema: z.url(), secret: false },
+  models: {
+    schema: z.object({ smart: z.string().min(1), mid: z.string().min(1), fast: z.string().min(1) }),
+    secret: false,
+  },
+  dailyBudgetUsd: { schema: z.number().positive(), secret: false },
+  timeZone: { schema: z.string().refine(isTimeZone), secret: false },
+} as const
+
+export type SettingKey = keyof typeof definitions
+export type SettingValue<K extends SettingKey> = z.infer<(typeof definitions)[K]["schema"]>
+export type BrowserSettings = {
+  [K in SettingKey]: (typeof definitions)[K]["secret"] extends true
+    ? { set: boolean }
+    : SettingValue<K> | null
+}
+
+const keys = Object.keys(definitions) as SettingKey[]
+
+export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K> | null> {
+  const [row] = await query<{ value: unknown }>("select value from settings where key = $1", [key])
+  return row ? (definitions[key].schema.parse(row.value) as SettingValue<K>) : null
+}
+
+export async function setSetting<K extends SettingKey>(key: K, value: SettingValue<K>) {
+  const parsed = definitions[key].schema.parse(value)
+  await query(
+    `insert into settings (key, value) values ($1, $2)
+     on conflict (key) do update set value = $2, updated_at = now()`,
+    [key, JSON.stringify(parsed)],
+  )
+}
+
+export async function clearSetting(key: SettingKey) {
+  await query("delete from settings where key = $1", [key])
+}
+
+export async function settingsForBrowser(): Promise<BrowserSettings> {
+  const rows = await query<{ key: SettingKey; value: unknown }>("select key, value from settings")
+  const stored = new Map(rows.map((row) => [row.key, row.value]))
+  return Object.fromEntries(
+    keys.map((key) => [
+      key,
+      definitions[key].secret ? { set: stored.has(key) } : (stored.get(key) ?? null),
+    ]),
+  ) as BrowserSettings
+}

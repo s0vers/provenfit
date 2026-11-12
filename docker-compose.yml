@@ -1,10 +1,37 @@
-name: provenfit
+# Named provenfit-v2 so its volume can never be mistaken for v1's, which holds real data.
+name: provenfit-v2
 
 services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: provenfit
+      POSTGRES_PASSWORD: provenfit
+      POSTGRES_DB: provenfit
+    # Published on this machine only, for pnpm dev and the tests.
+    ports:
+      - "127.0.0.1:7587:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provenfit -d provenfit"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
   app:
     build: .
     image: provenfit:local
+    environment:
+      DATABASE_URL: postgres://provenfit:provenfit@db:5432/provenfit
     # Provenfit has no accounts, so it listens on this machine only.
     ports:
       - "127.0.0.1:7586:7586"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  data:
