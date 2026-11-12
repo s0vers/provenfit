@@ -5,7 +5,7 @@ version in its place, with its tests.
 
 ## Rules
 
-1. Every file, table, column, setting and dependency has one named purpose. If you cannot say what breaks when it is
+1. Every file, export, table, column, setting and dependency has one named purpose. If you cannot say what breaks when it is
    removed, remove it.
 2. One way to do each thing: one database client, one AI client, one tool registry, one skill registry, one settings
    store.

@@ -8,7 +8,35 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Product rules
+# Provenfit v2
 
-- Make the best decision that will elevate all three: the user experience (UX), developer experience (DX), and agent experience (AX) always, without breaking anything.
+A ground-up rewrite. [ARCHITECTURE.md](ARCHITECTURE.md) is the design: its rules, layout, tables, tools, skills and build order bind every change. When a change needs something the design lacks, change ARCHITECTURE.md in the same commit.
+
+## v1 is reference
+
+`v1/` is the previous app, kept to read. Port a behaviour by reading the v1 code and its tests, then writing the v2 version in its v2 home with its own tests. v2 code imports only from v2, and `v1/` stays as it is.
+
+Before porting, name what the v1 code is for. Port the purpose, and leave behind the flags, fallbacks and special cases whose reason you cannot name.
+
+## Code rules
+
+- **Earn every addition.** A new file, export, column, setting or dependency states its one purpose in the commit that adds it, and has a caller in that same commit.
+- **Follow the build order.** Work on the earliest unfinished step in ARCHITECTURE.md. A step is finished when its tests pass and the Docker image builds.
+- **Capabilities are tools; workflows are skills.** Anything the model or a skill can call lives in `lib/tools/` and is reached through the registry. Anything with prompts and steps lives in `lib/skills/`.
+- **Settings come from the database.** Read configuration through `lib/settings/` at call time. `process.env` is read only in `lib/db/`, for the database address.
+- **Parse at the edge.** Route handlers and tools validate input with zod, and everything inside trusts the types.
+- **Long work runs as a task**, so it survives leaving the page and can be cancelled.
+- **Every model call is named**, with a tier and a timeout, and is recorded with its cost.
+- **Comments say why.** When a line needs a comment to say what it does, rename things.
+- **Fix a bug with a test** that fails before the fix.
+
+## Product rules
+
+- Make the decision that lifts all three: the user experience, the developer experience and the agent experience.
 - Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout.
+- The user configures everything in the app. A step that sends them to a file or a terminal is a bug.
+- Their data stays on their machine. The only outbound calls are to the AI provider and the job sources they chose.
+
+## Commits
+
+One change per commit. The subject is a short imperative sentence in sentence case, with no prefix and no full stop.

@@ -1,3 +1,5 @@
+> **Reference only.** This is Provenfit v1. Version 2 is being rewritten in the folder above; see [../ARCHITECTURE.md](../ARCHITECTURE.md). Run every command on this page from inside `v1/`.
+
 # Provenfit
 
 Provenfit helps you find jobs you actually fit, and shows you why.
