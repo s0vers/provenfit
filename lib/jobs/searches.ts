@@ -7,7 +7,8 @@ import { sourceIds } from "./sources"
 /** What a named search looks for. It is stored with the search, so the daily run repeats it exactly. */
 export const criteria = z.object({
   titles: z.array(z.string().min(1)).min(1).max(12),
-  sources: z.array(z.enum(sourceIds)).min(1),
+  // Empty for a search that only holds postings the user added by hand.
+  sources: z.array(z.enum(sourceIds)),
   country: z.string().min(1).optional(),
 })
 export type Criteria = z.infer<typeof criteria>

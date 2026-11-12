@@ -87,6 +87,21 @@ export const atsCheckResult = z.object({
   ),
 })
 
+export const readPostingResult = z.object({
+  kind: z.literal("read_posting"),
+  search: z.string(),
+  jobId: z.string(),
+  title: z.string(),
+  company: z.string(),
+  location: z.string(),
+  remote: z.boolean(),
+  salary: z.string(),
+  /** Empty when the posting was pasted as text. */
+  url: z.string(),
+  /** True when the page says the posting is no longer open. */
+  closed: z.boolean(),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -95,5 +110,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   reviewJobResult,
   documentResult,
   atsCheckResult,
+  readPostingResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

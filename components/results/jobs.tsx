@@ -1,7 +1,7 @@
 import type { z } from "zod"
 
 import { ProofCount, ProofStrip } from "@/components/proof"
-import type { findJobsResult, pickJobsResult } from "@/lib/skills/results"
+import type { findJobsResult, pickJobsResult, readPostingResult } from "@/lib/skills/results"
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -31,11 +31,11 @@ export function FindJobsCard({ result }: { result: z.infer<typeof findJobsResult
 
 /** One match as a row that opens its posting on the board it came from, which is the credit the boards ask for. */
 export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["matches"][number] }) {
+  // A posting pasted as text has no page to open, so its row is not a link.
+  const Row = match.url ? "a" : "div"
   return (
-    <a
-      href={match.url}
-      target="_blank"
-      rel="noreferrer"
+    <Row
+      {...(match.url && { href: match.url, target: "_blank", rel: "noreferrer" })}
       className="-mx-2 flex items-center gap-3 rounded-lg border-b border-line px-2 py-2.5 outline-none last:border-b-0 hover:bg-sunk/50 focus-visible:shadow-focus"
     >
       <span className="min-w-0 flex-1">
@@ -52,7 +52,7 @@ export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["mat
       ) : (
         <span className="text-xs text-muted capitalize">{match.source}</span>
       )}
-    </a>
+    </Row>
   )
 }
 
@@ -69,6 +69,37 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
       {matches.map((match) => (
         <MatchRow key={match.jobId} match={match} />
       ))}
+    </section>
+  )
+}
+
+/** A posting the user added themselves, as it was read. */
+export function ReadPostingCard({ result }: { result: z.infer<typeof readPostingResult> }) {
+  const { title, company, location, remote, salary, url, closed } = result
+  const details = [company, location || (remote ? "Remote" : ""), salary].filter(Boolean)
+  return (
+    <section className="rounded-card px-4 py-3.5 shadow-card">
+      <header className="flex items-center gap-2.5">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-medium">{title}</h3>
+          <p className="truncate text-[13px] text-muted">{details.join(" · ")}</p>
+        </div>
+        {closed && (
+          <span className="rounded-full bg-open-wash px-2.5 py-0.5 text-xs font-medium text-open-ink">
+            Closed
+          </span>
+        )}
+        {url && (
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium outline-none focus-visible:shadow-focus"
+          >
+            Posting
+          </a>
+        )}
+      </header>
     </section>
   )
 }
