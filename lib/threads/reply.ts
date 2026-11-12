@@ -1,5 +1,7 @@
 import { converse, type Callable } from "@/lib/ai/generate"
+import { retrieve } from "@/lib/knowledge/retrieve"
 import { runSkill, skills } from "@/lib/skills"
+import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { addMessage, messagesIn, type Message } from "./index"
@@ -10,8 +12,9 @@ const remembered = 20
 const system = `You are Provenfit, a job-search agent that runs on the user's own computer.
 You speak plainly and briefly, in the first person.
 
-What you know about the user is stored as facts. Before you say anything about their background, call retrieve
-and use only what it returns. When the user tells you something about their work, skills or what they want, call
+What you know about the user is stored as facts. The facts closest to their message are given to you under
+"Known facts". Say nothing about their background that is not in those facts or in what retrieve returns; call
+retrieve when you need facts on something else. When the user tells you something about their work, skills or what they want, call
 import_document with their words so it is saved, then tell them what you saved. When they give a GitHub
 username, call import_github.
 Never invent experience, skills or jobs. When you do not know, say so and ask.
@@ -25,8 +28,9 @@ posting is not a fit, call learn_from_feedback with their reason in their own wo
 When they say they applied or heard
 back, call track_application. When they have an interview or ask to prepare, call interview_prep.
 To write for a posting, call build_resume, build_cv or write_cover_letter with its jobId and the
-search name. The results appear to the user as cards, so do not repeat their contents;
-say in a sentence what you found and what they could do next.
+search name. A skill's full result appears to the user as a card, and you are given only a short account
+of it, so do not describe what the card shows; say in a sentence what you found and what they could do next.
+Never call the same tool twice with the same input.
 
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
@@ -40,10 +44,22 @@ const chatTools: ToolName[] = [
   "make_pdf",
 ]
 
-const messageLine = (message: Pick<Message, "role" | "text" | "result">) => {
+// A pasted posting or resume is acted on in the turn it arrives. After that the conversation only needs to
+// remember that it was said, not carry all of it into every later turn.
+const rememberedChars = 1200
+// The facts put in front of the model before it writes, so an ordinary question needs no round to look them up.
+const factsGiven = 6
+
+const messageLine = (message: Pick<Message, "role" | "text" | "result">, latest: boolean) => {
   const speaker = message.role === "user" ? "User" : "Provenfit"
-  const ran = message.result ? ` [ran ${message.result.kind}]` : ""
-  return `${speaker}:${ran} ${message.text}`.trim()
+  const ran = message.result
+    ? ` [ran ${message.result.kind}: ${JSON.stringify(brief(message.result))}]`
+    : ""
+  const text =
+    latest || message.text.length <= rememberedChars
+      ? message.text
+      : `${message.text.slice(0, rememberedChars)} [the rest of this message is left out]`
+  return `${speaker}:${ran} ${text}`.trim()
 }
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
@@ -63,13 +79,29 @@ export type ReplyRun = {
  * was written so far.
  */
 export async function reply(threadId: string, run: ReplyRun = {}) {
-  const transcript = (await messagesIn(threadId, remembered)).map(messageLine).join("\n\n")
+  const messages = await messagesIn(threadId, remembered)
+  const transcript = messages
+    .map((message, index) => messageLine(message, index === messages.length - 1))
+    .join("\n\n")
+  const asked = messages.findLast((message) => message.role === "user")?.text ?? ""
+  // Found on this machine, so it costs nothing, and it saves the model a round spent asking for the same.
+  const known = asked.trim() ? await retrieve(asked.slice(0, 2000), { limit: factsGiven }) : []
+  const facts = known.length
+    ? `Known facts:\n${known.map((fact) => `- ${fact.text}`).join("\n")}`
+    : "Known facts: none stored yet."
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
-  const during = async <T>(name: string, work: () => Promise<T>) => {
+  // A model that loses its place asks for the same thing again. The first answer is given back, not paid for
+  // twice, and nothing that changes the user's data runs a second time.
+  const answered = new Map<string, unknown>()
+  const during = async (name: string, input: unknown, work: () => Promise<unknown>) => {
+    const call = `${name} ${JSON.stringify(input)}`
+    if (answered.has(call)) return answered.get(call)
     run.step?.(name)
     try {
-      return await work()
+      const answer = await work()
+      answered.set(call, answer)
+      return answer
     } finally {
       run.step?.(null)
     }
@@ -79,18 +111,18 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     callables[name] = {
       description: tools[name].description,
       input: tools[name].input,
-      run: (input) => during(name, () => callTool(name, input)),
+      run: (input) => during(name, input, () => callTool(name, input)),
     }
   for (const [name, skill] of Object.entries(skills))
     callables[name] = {
       description: skill.description,
       input: skill.input,
       run: (input) =>
-        during(name, async () => {
+        during(name, input, async () => {
           const result = await runSkill(name, input, context)
           await addMessage(threadId, "agent", "", result)
           run.saved?.()
-          return result
+          return brief(result)
         }),
     }
 
@@ -98,10 +130,13 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   try {
     written = await converse({
       name: "chat",
-      tier: "smart",
+      // The conversation chooses which skill to run and says a sentence about it. The skills do the reading and
+      // writing on tiers of their own, so the middle tier is enough here and is sent on every message.
+      tier: "mid",
       system,
-      prompt: `${transcript}\n\nWrite Provenfit's next message.`,
+      prompt: `${facts}\n\n${transcript}\n\nWrite Provenfit's next message.`,
       callables,
+      maxOutputTokens: 1200,
       timeoutMs: 120_000,
       ...context,
       onText: (text) => {

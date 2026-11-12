@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import type { DocumentKind } from "@/lib/applications/document"
-import { saveDocument } from "@/lib/applications"
+import { currentDocument, saveDocument } from "@/lib/applications"
 import { findJob } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
@@ -81,7 +81,8 @@ export async function writeDocument(
     timeoutMs: 120_000,
     ...context,
   })
-  return checkClaims(written, labelled, context)
+  // The job's own title and company may be named in a line without a fact behind them.
+  return checkClaims(written, labelled, context, `${posting.title} ${posting.company}`)
 }
 
 const names: Record<DocumentKind, "build_resume" | "build_cv" | "write_cover_letter"> = {
@@ -94,12 +95,24 @@ const writer = (kind: DocumentKind, description: string) =>
   defineSkill({
     name: names[kind],
     description,
-    input: z.object({ search: z.string().min(1), jobId: z.uuid() }),
-    run: async ({ search: name, jobId }, context): Promise<z.infer<typeof documentResult>> => {
+    input: z.object({
+      search: z.string().min(1),
+      jobId: z.uuid(),
+      again: z.boolean().default(false),
+    }),
+    run: async (
+      { search: name, jobId, again },
+      context,
+    ): Promise<z.infer<typeof documentResult>> => {
       const search = await findSearch(name)
       if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
       const job = await findJob(jobId)
       if (!job) throw new NoSuchJob("That posting is not stored.")
+
+      const { id, title, company } = job
+      const stored = again ? null : await currentDocument(search.id, job.id, kind)
+      if (stored)
+        return { kind: names[kind], search: search.name, jobId: id, title, company, ...stored }
 
       const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
         limit: factsOffered[kind],
@@ -107,7 +120,6 @@ const writer = (kind: DocumentKind, description: string) =>
       const { document, removed } = await writeDocument(kind, job, facts, context)
       if (!(await saveDocument(search.id, job.id, kind, document, removed)))
         throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
-      const { id, title, company } = job
       return {
         kind: names[kind],
         search: search.name,
@@ -122,15 +134,15 @@ const writer = (kind: DocumentKind, description: string) =>
 
 export const buildResume = writer(
   "resume",
-  "Write a resume tailored to one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls, so use it when the user asks for a resume for a job.",
+  "Write a resume tailored to one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a resume for a job.",
 )
 
 export const buildCv = writer(
   "cv",
-  "Write a full CV for one posting, from the user's facts only: everything the facts give, ordered for this job. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls, so use it when the user asks for a CV.",
+  "Write a full CV for one posting, from the user's facts only: everything the facts give, ordered for this job. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a CV.",
 )
 
 export const writeCoverLetter = writer(
   "cover_letter",
-  "Write a cover letter for one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls, so use it when the user asks for a cover letter for a job.",
+  "Write a cover letter for one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a cover letter for a job.",
 )

@@ -91,6 +91,7 @@ test("importing a resume saves its facts and hides contact details from the mode
     facts: extracted.facts,
     added: 2,
     duplicate: false,
+    leftOut: [],
   })
   // The email, phone and link were found on this machine first, so the provider never saw them.
   const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
@@ -109,14 +110,35 @@ test("importing a resume saves its facts and hides contact details from the mode
   expect(rows).toEqual(extracted.facts.map((text) => ({ collection: "resume", text })))
 })
 
-test("importing the same document again saves nothing new", async () => {
-  answerWith(says(JSON.stringify(extracted)), says(JSON.stringify(extracted)))
+test("importing the same document again saves nothing new and asks no model", async () => {
+  const model = answerWith(says(JSON.stringify(extracted)))
   const input = { name: "resume.txt", text: resume, origin: "upload" }
   await runSkill("import_document", input, { unattended: false })
   expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    collection: "resume",
     added: 0,
     duplicate: true,
   })
+  expect(model.doGenerateCalls).toHaveLength(1)
+})
+
+test("a fact that names what the document does not is left out and shown, not saved", async () => {
+  const invented = "Ran Kubernetes clusters at Ledgerly for 9 years."
+  answerWith(says(JSON.stringify({ ...extracted, facts: [...extracted.facts, invented] })))
+
+  const result = await runSkill(
+    "import_document",
+    { name: "resume.txt", text: resume, origin: "upload" },
+    { unattended: false },
+  )
+
+  expect(result).toMatchObject({
+    facts: extracted.facts,
+    added: 2,
+    leftOut: [{ text: invented, missing: ["Kubernetes", "9"] }],
+  })
+  const rows = await query("select text from chunks")
+  expect(rows).toHaveLength(2)
 })
 
 test("an unknown skill and a wrong input are refused", async () => {
@@ -171,6 +193,10 @@ test("in a conversation the agent saves what the user says and shows the result 
     ["agent", "Saved. I now know you used GraphQL at Ledgerly for two years.", null],
   ])
   expect(messages[1].result).toMatchObject({ collection: "other", added: 1 })
+  // The model is told the outcome in a few fields. The facts themselves are on the card, not in its next prompt.
+  const second = JSON.stringify(model.doStreamCalls[1].prompt)
+  expect(second).toContain('"saved":1')
+  expect(second).not.toContain("Used GraphQL at Ledgerly for two years.")
   const [{ count }] = await query<{ count: string }>("select count(*) from chunks")
   expect(count).toBe("1")
 })

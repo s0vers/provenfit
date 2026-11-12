@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { addMatches, rankMatches } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
@@ -38,7 +39,7 @@ const header = z.object({
  * returns only a few short fields and cannot shorten or rewrite what the posting asks for.
  */
 export async function readHeader(text: string, context: SkillContext) {
-  return generate({
+  const read = await generate({
     name: "read-posting",
     tier: "fast",
     schema: header,
@@ -47,6 +48,15 @@ export async function readHeader(text: string, context: SkillContext) {
     timeoutMs: 45_000,
     ...context,
   })
+  // A field is copied from the posting or it is empty. One the posting does not contain was made up.
+  const copied = (value: string) => (stated(value, text) ? value.trim() : "")
+  return {
+    title: copied(read.title),
+    company: copied(read.company),
+    location: copied(read.location),
+    salary: copied(read.salary),
+    remote: read.remote,
+  }
 }
 
 export class UnreadablePosting extends Error {}

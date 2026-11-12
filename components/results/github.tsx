@@ -2,6 +2,8 @@ import type { z } from "zod"
 
 import type { importGithubResult } from "@/lib/skills/results"
 
+import { LeftOutList } from "./left-out"
+
 /** What an import from GitHub saved, one repository at a time. */
 export function ImportGithubCard({ result }: { result: z.infer<typeof importGithubResult> }) {
   const { username, repos } = result
@@ -36,6 +38,7 @@ export function ImportGithubCard({ result }: { result: z.infer<typeof importGith
               </p>
             ))
           )}
+          <LeftOutList leftOut={repo.leftOut} />
         </div>
       ))}
     </section>

@@ -8,6 +8,12 @@ import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { runningTask, startTask, stopTask, watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
+// A reply looks up the facts closest to the user's message, which needs no real embedding model here.
+vi.mock("@/lib/knowledge/embed", () => ({
+  dimensions: 768,
+  embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
+}))
+
 const reason = (error: unknown) => (error instanceof Error ? error.message : "Unknown")
 
 /** Follows a task to its end and returns everything it reported. */

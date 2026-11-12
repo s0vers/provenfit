@@ -53,6 +53,25 @@ export async function findDocument(
   return row?.document ? writtenDocument.parse(row.document) : null
 }
 
+/**
+ * A stored document with the lines its claim check removed, when it is still good: written since the facts it
+ * cites last changed. Writing is paid for, so a document that is current is shown again, not written again.
+ */
+export async function currentDocument(
+  searchId: string,
+  jobId: string,
+  kind: DocumentKind,
+): Promise<{ document: WrittenDocument; removed: RemovedLine[] } | null> {
+  const [row] = await query<{ document: unknown; removed: RemovedLine[] | null }>(
+    `select a.${kind} as document, a.claim_check->$3->'removed' as removed
+     from applications a join matches m on m.id = a.match_id
+     where m.search_id = $1 and m.job_id = $2 and not a.stale`,
+    [searchId, jobId, kind],
+  )
+  if (!row?.document) return null
+  return { document: writtenDocument.parse(row.document), removed: row.removed ?? [] }
+}
+
 /** Stores the ATS result for one of an application's documents beside the others. */
 export async function saveAtsResult(
   searchId: string,

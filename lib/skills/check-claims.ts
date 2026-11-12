@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { ungrounded } from "@/lib/ai/grounding"
 import type { RemovedLine, WrittenDocument } from "@/lib/applications/document"
 import type { Fact } from "@/lib/knowledge/retrieve"
 
@@ -44,11 +45,16 @@ const verdicts = z.object({
  * The honesty line. Every line of a draft is checked against the facts it cites, by a second model call that did
  * not write it. A line stays only when it is supported by a fact it cited, or claims nothing. Anything else is
  * removed and returned with the reason, so the user can supply the missing fact.
+ *
+ * A line the checker passed is then read once more without a model: every number and name in it must appear in
+ * the facts it cites, or in `alsoKnown`, which is the little a writer may name without a fact. A checker can be
+ * talked round by a fluent line; a missing number cannot.
  */
 export async function checkClaims(
   written: Draft,
   facts: Map<string, Fact>,
   context: SkillContext,
+  alsoKnown = "",
 ): Promise<{ document: WrittenDocument; removed: RemovedLine[] }> {
   const lines = written.sections.flatMap((section) => section.lines)
   if (!lines.length) return { document: { sections: [] }, removed: [] }
@@ -79,8 +85,12 @@ export async function checkClaims(
       const verdict = checked.verdicts.find((found) => found.line === lineNumber)
       const support = cited(one.facts)
       if (verdict?.verdict === "no_claim") return [{ text: one.text, evidence: [] }]
+      const added =
+        verdict?.verdict === "supported" && support.length
+          ? ungrounded(one.text, [...support.map((fact) => fact.text), alsoKnown])
+          : []
       // Supported needs a real fact behind it, whatever the checker said.
-      if (verdict?.verdict === "supported" && support.length)
+      if (verdict?.verdict === "supported" && support.length && !added.length)
         return [
           {
             text: one.text,
@@ -95,9 +105,11 @@ export async function checkClaims(
         text: one.text,
         reason: !verdict
           ? "It was not checked."
-          : verdict.verdict === "supported"
-            ? "It cites no fact."
-            : verdict.reason,
+          : added.length
+            ? `It states ${added.join(", ")}, which the facts it cites do not.`
+            : verdict.verdict === "supported"
+              ? "It cites no fact."
+              : verdict.reason,
       })
       return []
     }),

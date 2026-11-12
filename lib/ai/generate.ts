@@ -25,6 +25,11 @@ type Call = {
   system?: string
   prompt: string
   timeoutMs: number
+  /**
+   * The most the model may write in one answer. Left out, it is the ceiling below: high enough for a full CV,
+   * and low enough that a model stuck repeating itself stops before it has cost much.
+   */
+  maxOutputTokens?: number
   /** True for work nobody asked for just now, such as the daily search. Only this work is held to the budget. */
   unattended: boolean
   /**
@@ -37,6 +42,8 @@ type Call = {
   /** Aborts when the user stops the task this call runs in. */
   signal?: AbortSignal
 }
+
+const outputCeiling = 8000
 
 /** A call ends when it runs out of time or when the user stops it, whichever comes first. */
 const signalFor = (call: Call) => {
@@ -99,6 +106,7 @@ export async function generate<S extends z.ZodType>(
         system: call.system && hide(call.system),
         prompt: hide(call.prompt),
         output: Output.object({ schema: call.schema }),
+        maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
         // Retries happen here, where each try is recorded.
         maxRetries: 0,
         abortSignal: signalFor(call),
@@ -154,10 +162,19 @@ export async function converse(
   try {
     const result = streamText({
       model,
-      system: call.system && hide(call.system),
+      // Every round of a conversation sends the instructions and the tool list again. Marking them lets a
+      // provider that caches prompts charge a fraction for the repeats; the others ignore the mark.
+      instructions: call.system
+        ? {
+            role: "system",
+            content: hide(call.system),
+            providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+          }
+        : undefined,
       prompt: hide(call.prompt),
       tools,
       stopWhen: stepCountIs(maxRounds),
+      maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
       maxRetries: 0,
       abortSignal: signal,
     })

@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { ungrounded } from "@/lib/ai/grounding"
 import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
-import { findJob, saveReview } from "@/lib/jobs/review"
+import { currentReview, findJob, saveReview } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
 import { refreshQuestions } from "@/lib/learning/questions"
@@ -75,7 +76,11 @@ export async function reviewPosting(
     timeoutMs: 45_000,
     ...context,
   })
-  const asked = read.requirements.slice(0, maxRequirements)
+  // A requirement is in the posting's own terms. One naming a tool or a number the posting does not is the
+  // model's, not the employer's, and would send the review looking for proof nobody asked for.
+  const asked = read.requirements
+    .filter((one) => !ungrounded(one.text, [header, posting.description]).length)
+    .slice(0, maxRequirements)
   if (!asked.length) return { summary: "The posting states no requirements.", requirements: [] }
 
   const offered = await Promise.all(asked.map((one) => lookup(one.text)))
@@ -123,13 +128,24 @@ export class NoSuchJob extends Error {}
 export const reviewJob = defineSkill({
   name: "review_job",
   description:
-    "Check one posting against the user's facts, requirement by requirement, and show which are proven, open or missing with the fact that proves each. It costs a model call, so use it on a posting the user asks about or picks, with the jobId and search from pick_jobs.",
-  input: z.object({ search: z.string().min(1), jobId: z.uuid() }),
-  run: async ({ search: name, jobId }, context): Promise<z.infer<typeof reviewJobResult>> => {
+    "Check one posting against the user's facts, requirement by requirement, and show which are proven, open or missing with the fact that proves each. It costs two model calls the first time; a posting already reviewed is shown again for nothing unless the user's facts changed since. Set again to true only when the user asks for a fresh review. Use it on a posting the user asks about or picks, with the jobId and search from pick_jobs.",
+  input: z.object({
+    search: z.string().min(1),
+    jobId: z.uuid(),
+    again: z.boolean().default(false),
+  }),
+  run: async (
+    { search: name, jobId, again },
+    context,
+  ): Promise<z.infer<typeof reviewJobResult>> => {
     const search = await findSearch(name)
     if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
+
+    const { id, title, company, location, url } = job
+    const stored = again ? null : await currentReview(search.id, job.id)
+    if (stored) return { kind: "review_job", jobId: id, title, company, location, url, ...stored }
 
     const found = await reviewPosting(
       job,
@@ -140,7 +156,6 @@ export const reviewJob = defineSkill({
       throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
     // What this review left open may be worth asking the user about.
     await refreshQuestions()
-    const { id, title, company, location, url } = job
     return { kind: "review_job", jobId: id, title, company, location, url, ...found }
   },
 })

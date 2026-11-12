@@ -8,6 +8,12 @@ import { query } from "@/lib/db/client"
 import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 
+// A reply looks up the facts closest to the user's message, which needs no real embedding model here.
+vi.mock("@/lib/knowledge/embed", () => ({
+  dimensions: 768,
+  embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
+}))
+
 const answer = (text: string) => ({
   content: [{ type: "text" as const, text }],
   finishReason: { unified: "stop" as const, raw: undefined },
@@ -77,7 +83,7 @@ test("a reply is stored and reported as it is written, and the model is sent the
   expect(sent).toContain("Provenfit: What should I know about you?")
   expect(sent).toContain("User: I build design systems.")
   const [call] = await query("select name, tier, unattended from model_calls")
-  expect(call).toEqual({ name: "chat", tier: "smart", unattended: false })
+  expect(call).toEqual({ name: "chat", tier: "mid", unattended: false })
 })
 
 test("when the model fails, what the user typed is still kept", async () => {

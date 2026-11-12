@@ -159,3 +159,48 @@ test("a posting outside the search, or a search that does not exist, is refused"
     ),
   ).rejects.toThrow("That posting is not stored.")
 })
+
+test("a posting already reviewed is shown again without a model, until the facts change or the user asks", async () => {
+  const verdicts = {
+    summary: "One proven.",
+    verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL." }],
+  }
+  const model = answerWith(verdicts)
+  const first = await runSkill("review_job", { search: "Frontend", jobId }, context)
+
+  const shown = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  expect(shown).toEqual(first)
+  expect(model.doGenerateCalls).toHaveLength(2)
+
+  // Asked for, it runs again.
+  const asked = answerWith(verdicts)
+  await runSkill("review_job", { search: "Frontend", jobId, again: true }, context)
+  expect(asked.doGenerateCalls).toHaveLength(2)
+
+  // Out of date, it runs again without being asked.
+  await query("update matches set stale = true")
+  const stale = answerWith(verdicts)
+  await runSkill("review_job", { search: "Frontend", jobId }, context)
+  expect(stale.doGenerateCalls).toHaveLength(2)
+})
+
+test("a requirement that names what the posting does not is not reviewed", async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      says({
+        requirements: [
+          { text: "GraphQL", must: true },
+          { text: "Five years of Rust", must: true },
+        ],
+      }),
+      says({ summary: "Checked.", verdicts: [] }),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+
+  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+
+  expect(result.kind === "review_job" && result.requirements.map((one) => one.text)).toEqual([
+    "GraphQL",
+  ])
+})

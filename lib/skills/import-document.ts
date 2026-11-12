@@ -1,7 +1,8 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
-import { ingest } from "@/lib/knowledge/ingest"
+import { ungrounded } from "@/lib/ai/grounding"
+import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting } from "@/lib/settings"
 
@@ -72,8 +73,30 @@ export const importDocument = defineSkill({
     origin: z.enum(["upload", "chat"]),
   }),
   run: async ({ name, text, origin }, context): Promise<z.infer<typeof importDocumentResult>> => {
+    // The same text was read before, so its facts are already stored and there is nothing to pay for.
+    const stored = await storedCollection(text)
+    if (stored)
+      return {
+        kind: "import_document",
+        name,
+        collection: stored,
+        facts: [],
+        added: 0,
+        duplicate: true,
+        leftOut: [],
+      }
     await rememberContact(text)
-    const { collection, facts, contact } = await extractFacts(text, context)
+    const read = await extractFacts(text, context)
+    const { collection, contact } = read
+    // A fact may only say what the document says. One that names a number, tool or employer the document does
+    // not is left out and shown to the user, who can add it by hand if it is true.
+    const facts: string[] = []
+    const leftOut: { text: string; missing: string[] }[] = []
+    for (const fact of read.facts) {
+      const missing = ungrounded(fact, [text])
+      if (missing.length) leftOut.push({ text: fact, missing })
+      else facts.push(fact)
+    }
     // The name and address can only be read by the model, so they are hidden from the next call on.
     const known = (await getSetting("contact")) ?? {}
     await setSetting("contact", {
@@ -82,10 +105,18 @@ export const importDocument = defineSkill({
       address: known.address ?? (contact.address.trim() || undefined),
     })
     if (!facts.length)
-      return { kind: "import_document", name, collection, facts, added: 0, duplicate: false }
+      return {
+        kind: "import_document",
+        name,
+        collection,
+        facts,
+        added: 0,
+        duplicate: false,
+        leftOut,
+      }
     const { added, duplicate } = await ingest({ collection, origin, name, content: text, facts })
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
-    return { kind: "import_document", name, collection, facts, added, duplicate }
+    return { kind: "import_document", name, collection, facts, added, duplicate, leftOut }
   },
 })

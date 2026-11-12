@@ -39,3 +39,15 @@ export async function findReview(searchId: string, jobId: string): Promise<Revie
   )
   return row?.review ? review.parse(row.review) : null
 }
+
+/**
+ * The stored review of a posting when it is still good: written since the facts it rests on last changed. A
+ * review is paid for, so one that is current is shown again instead of being run again.
+ */
+export async function currentReview(searchId: string, jobId: string): Promise<Review | null> {
+  const [row] = await query<{ review: unknown }>(
+    "select review from matches where search_id = $1 and job_id = $2 and not stale",
+    [searchId, jobId],
+  )
+  return row?.review ? review.parse(row.review) : null
+}

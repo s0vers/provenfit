@@ -8,6 +8,9 @@ import { collections } from "@/lib/knowledge/collections"
 // What each skill returns. This file holds only shapes, so the components that render results can import it
 // without pulling server code into the browser.
 
+/** A statement that was not saved, with the details in it that its source does not state. */
+const leftOut = z.object({ text: z.string(), missing: z.array(z.string()) })
+
 export const importDocumentResult = z.object({
   kind: z.literal("import_document"),
   name: z.string(),
@@ -15,6 +18,8 @@ export const importDocumentResult = z.object({
   facts: z.array(z.string()),
   added: z.number(),
   duplicate: z.boolean(),
+  /** Statements the model wrote that name something the document does not, so they were not saved. */
+  leftOut: z.array(leftOut).default([]),
 })
 
 export const findJobsResult = z.object({
@@ -115,6 +120,7 @@ export const importGithubResult = z.object({
       facts: z.array(z.string()),
       added: z.number(),
       duplicate: z.boolean(),
+      leftOut: z.array(leftOut).default([]),
     }),
   ),
 })

@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { ungrounded } from "@/lib/ai/grounding"
 import { readRepos, type Repo } from "@/lib/github/read"
-import { ingest } from "@/lib/knowledge/ingest"
+import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -57,13 +58,23 @@ export const importGithub = defineSkill({
   run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
     const repos = await readRepos(username)
     if (!repos.length) return { kind: "import_github", username, repos: [] }
-    const factsFor = await extractRepoFacts(repos, context)
-
+    // A repository that reads the same as last time is already stored, so the model is not shown it again.
+    const changed = []
+    for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
+    if (!changed.length) return { kind: "import_github", username, repos: [] }
+    const factsFor = await extractRepoFacts(changed, context)
     const saved = []
-    for (const repo of repos) {
-      const facts = factsFor.get(repo.fullName.toLowerCase()) ?? []
-      if (!facts.length) continue
-      // The description of the repository is the document, so one that has not changed is not stored again.
+    for (const repo of changed) {
+      const facts: string[] = []
+      const leftOut: { text: string; missing: string[] }[] = []
+      // A fact may only say what the repository shows, so one naming anything else is left out.
+      for (const fact of factsFor.get(repo.fullName.toLowerCase()) ?? []) {
+        const missing = ungrounded(fact, [describe(repo)])
+        if (missing.length) leftOut.push({ text: fact, missing })
+        else facts.push(fact)
+      }
+      // The description of the repository is the document. It is stored even with no facts, so a repository
+      // with nothing to say is remembered as read and not sent to the model again.
       const { added, duplicate } = await ingest({
         collection: "github",
         origin: "github",
@@ -71,7 +82,8 @@ export const importGithub = defineSkill({
         content: describe(repo),
         facts,
       })
-      saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate })
+      if (facts.length || leftOut.length)
+        saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate, leftOut })
     }
     if (saved.some((repo) => repo.added)) await afterFactsChanged()
     return { kind: "import_github", username, repos: saved }

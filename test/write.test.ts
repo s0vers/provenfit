@@ -175,3 +175,64 @@ test("a cover letter keeps lines that claim nothing, and joins the resume on one
   )
   expect(rows).toEqual([{ has_resume: true, has_letter: true, checks: ["cover_letter", "resume"] }])
 })
+
+test("a line the checker passed is still removed when it states a number or name its facts do not", async () => {
+  answerWith(
+    {
+      sections: [
+        {
+          heading: "Experience",
+          lines: [
+            { text: "Mentored 12 engineers at Ledgerly.", facts: ["F1", "F2"] },
+            { text: "Led the design system at Ledgerly and Stripe.", facts: ["F1", "F2"] },
+            { text: "Mentored three engineers, as Quillstack asks.", facts: ["F1", "F2"] },
+          ],
+        },
+      ],
+    },
+    [
+      { line: 1, verdict: "supported", reason: "Fine." },
+      { line: 2, verdict: "supported", reason: "Fine." },
+      { line: 3, verdict: "supported", reason: "Fine." },
+    ],
+  )
+
+  const result = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  if (result.kind !== "build_resume") throw new Error("wrong kind")
+  // The job's own company may be named; a number and an employer the facts do not state may not.
+  expect(result.document.sections[0].lines.map((one) => one.text)).toEqual([
+    "Mentored three engineers, as Quillstack asks.",
+  ])
+  expect(result.removed).toEqual([
+    {
+      text: "Mentored 12 engineers at Ledgerly.",
+      reason: "It states 12, which the facts it cites do not.",
+    },
+    {
+      text: "Led the design system at Ledgerly and Stripe.",
+      reason: "It states Stripe, which the facts it cites do not.",
+    },
+  ])
+})
+
+test("a document already written is shown again without a model, unless the user asks for a new one", async () => {
+  const draft = {
+    sections: [
+      {
+        heading: "Experience",
+        lines: [{ text: "Led Ledgerly's design system.", facts: ["F1", "F2"] }],
+      },
+    ],
+  }
+  const verdicts = [{ line: 1, verdict: "supported", reason: "Stated." }]
+  const model = answerWith(draft, verdicts)
+  const first = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  expect(await runSkill("build_resume", { search: "Frontend", jobId }, context)).toEqual(first)
+  expect(model.doGenerateCalls).toHaveLength(2)
+
+  const asked = answerWith(draft, verdicts)
+  await runSkill("build_resume", { search: "Frontend", jobId, again: true }, context)
+  expect(asked.doGenerateCalls).toHaveLength(2)
+})

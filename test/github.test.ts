@@ -143,6 +143,7 @@ test("importing GitHub saves each repository's facts in the github collection, o
         facts: facts.repos[0].facts,
         added: 1,
         duplicate: false,
+        leftOut: [],
       },
     ],
   })
@@ -157,10 +158,25 @@ test("importing GitHub saves each repository's facts in the github collection, o
   expect(rows).toEqual([{ collection: "github", name: "jordanrivera/quill-ui", origin: "github" }])
 
   // A second import of a repository that has not changed stores nothing new.
-  answerModel(facts)
+  // A second import of repositories that have not changed asks no model and stores nothing new.
+  const unasked = answerModel(facts)
   const again = await runSkill("import_github", { username: "jordanrivera" }, context)
-  expect(again.kind === "import_github" && again.repos[0]).toMatchObject({
-    added: 0,
-    duplicate: true,
+  expect(again).toEqual({ kind: "import_github", username: "jordanrivera", repos: [] })
+  expect(unasked.doGenerateCalls).toHaveLength(0)
+})
+
+test("a fact about a repository that names what it does not show is left out", async () => {
+  answerGitHub()
+  const invented = "Built quill-ui on Kubernetes, serving 2 million users."
+  answerModel({
+    repos: [{ fullName: "jordanrivera/quill-ui", facts: [...facts.repos[0].facts, invented] }],
+  })
+
+  const result = await runSkill("import_github", { username: "jordanrivera" }, context)
+
+  expect(result.kind === "import_github" && result.repos[0]).toMatchObject({
+    facts: facts.repos[0].facts,
+    added: 1,
+    leftOut: [{ text: invented, missing: ["Kubernetes", "2"] }],
   })
 })

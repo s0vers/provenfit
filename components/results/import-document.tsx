@@ -2,6 +2,8 @@ import type { z } from "zod"
 
 import type { importDocumentResult } from "@/lib/skills/results"
 
+import { LeftOutList } from "./left-out"
+
 // The first few facts show what was understood; the rest are one click away.
 const shownAtFirst = 5
 
@@ -20,7 +22,7 @@ function Facts({ facts }: { facts: string[] }) {
 }
 
 export function ImportDocumentCard({ result }: { result: z.infer<typeof importDocumentResult> }) {
-  const { name, collection, facts, added, duplicate } = result
+  const { name, collection, facts, added, duplicate, leftOut } = result
   const outcome = duplicate
     ? "Already saved"
     : added === 1
@@ -44,6 +46,7 @@ export function ImportDocumentCard({ result }: { result: z.infer<typeof importDo
           <Facts facts={facts.slice(shownAtFirst)} />
         </details>
       )}
+      <LeftOutList leftOut={leftOut} />
     </section>
   )
 }

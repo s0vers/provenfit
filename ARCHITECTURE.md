@@ -60,6 +60,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   carried over.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
+- **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
+  A fact taken from a document or a repository is saved only if every number and name in it appears in that
+  source; the rest are shown to the user as left out. A posting's title and company are copied from the posting
+  or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
+  the claim check is still removed when it states a number or name its cited facts do not.
+- **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
+  changed and a document already written are returned from what is stored, not run again, unless the user asks
+  for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
+  the facts closest to the user's message are put in front of it; a long message is carried into later turns
+  shortened; a tool call repeated with the same input is answered from the first; and the instructions and tool
+  list are marked for the provider's prompt cache. The conversation runs on the middle tier.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
