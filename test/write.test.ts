@@ -1,0 +1,177 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import * as http from "@/lib/jobs/http"
+import { ingest } from "@/lib/knowledge/ingest"
+import { runSkill } from "@/lib/skills"
+
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+const says = (value: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(value) }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 50, text: 50, reasoning: 0 },
+  },
+  warnings: [],
+})
+
+/** The writer's draft, then the checker's verdicts, in the order the skill asks for them. */
+function answerWith(written: unknown, verdicts: unknown) {
+  const model = new MockLanguageModelV4({ doGenerate: [says(written), says({ verdicts })] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  return model
+}
+
+const context = { unattended: false }
+let jobId: string
+// The label the writer is given for each fact, found from the prompt it was sent.
+const labelOf = (model: MockLanguageModelV4, fact: string) =>
+  JSON.stringify(model.doGenerateCalls[0].prompt).match(new RegExp(`(F\\d+): ${fact}`))?.[1]
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate searches, jobs, documents, model_calls cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Led the design system at Ledgerly", "Mentored three engineers at Ledgerly"],
+  })
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    if (!url.startsWith("https://remotive.com")) throw new Error("HTTP 503")
+    return {
+      jobs: [
+        {
+          id: 7,
+          url: "https://remotive.com/jobs/7",
+          title: "Frontend Engineer",
+          company_name: "Quillstack",
+          publication_date: "2026-11-01T09:00:00",
+          candidate_required_location: "Worldwide",
+          description: "Own our design system and mentor engineers.",
+        },
+      ],
+    } as never
+  })
+  await runSkill("find_jobs", { search: "Frontend", titles: ["Frontend Engineer"] }, context)
+  ;[{ id: jobId }] = await query<{ id: string }>("select id from jobs")
+})
+
+test("a resume keeps only lines proven by a fact they cite, and says what it removed", async () => {
+  // The labels follow retrieval order, which the test does not fix, so both facts are cited by both labels
+  // where a line should pass and by a made-up label where it should not.
+  const model = answerWith(
+    {
+      sections: [
+        {
+          heading: "Experience",
+          lines: [
+            { text: "Led Ledgerly's design system.", facts: ["F1", "F2"] },
+            { text: "Managed a team of 40 engineers.", facts: ["F1", "F2"] },
+            { text: "Fluent in Kubernetes.", facts: ["F9"] },
+            { text: "Won an industry award.", facts: [] },
+          ],
+        },
+      ],
+    },
+    [
+      { line: 1, verdict: "supported", reason: "Stated." },
+      { line: 2, verdict: "unsupported", reason: "No fact gives a team of 40." },
+      // The checker is wrong about the next two; the code still removes them, because they cite no real fact.
+      { line: 3, verdict: "supported", reason: "Fine." },
+      { line: 4, verdict: "supported", reason: "Fine." },
+    ],
+  )
+
+  const result = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  if (result.kind !== "build_resume") throw new Error("wrong kind")
+  expect(result.document.sections).toHaveLength(1)
+  expect(result.document.sections[0].lines.map((one) => one.text)).toEqual([
+    "Led Ledgerly's design system.",
+  ])
+  expect(result.document.sections[0].lines[0].evidence.map((fact) => fact.source.name)).toEqual([
+    "resume.pdf",
+    "resume.pdf",
+  ])
+  expect(result.removed).toEqual([
+    { text: "Managed a team of 40 engineers.", reason: "No fact gives a team of 40." },
+    { text: "Fluent in Kubernetes.", reason: "It cites no fact." },
+    { text: "Won an industry award.", reason: "It cites no fact." },
+  ])
+  // The writer was given the facts under labels, and the checker each line with what it cites.
+  expect(labelOf(model, "Led the design system at Ledgerly")).toMatch(/^F[12]$/)
+  expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
+    "Line 4: Won an industry award.\\n  cites nothing",
+  )
+
+  const [stored] = await query<{ stage: string; lines: number; removed: number }>(
+    `select stage, jsonb_array_length(resume->'sections'->0->'lines') as lines,
+            jsonb_array_length(claim_check->'resume'->'removed') as removed
+     from applications`,
+  )
+  expect(stored).toEqual({ stage: "written", lines: 1, removed: 3 })
+  const calls = await query("select name, tier from model_calls order by created_at")
+  expect(calls).toEqual([
+    { name: "build-resume", tier: "mid" },
+    { name: "check-claims", tier: "mid" },
+  ])
+})
+
+test("a cover letter keeps lines that claim nothing, and joins the resume on one application", async () => {
+  answerWith({ sections: [] }, [])
+  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  answerWith(
+    {
+      sections: [
+        {
+          heading: "",
+          lines: [
+            { text: "Dear Quillstack team,", facts: [] },
+            { text: "I mentored three engineers at Ledgerly.", facts: ["F1", "F2"] },
+            { text: "I have always been passionate about fintech.", facts: [] },
+          ],
+        },
+      ],
+    },
+    [
+      { line: 1, verdict: "no_claim", reason: "A greeting." },
+      { line: 2, verdict: "supported", reason: "Stated." },
+      { line: 3, verdict: "unsupported", reason: "No fact says this." },
+    ],
+  )
+  const result = await runSkill("write_cover_letter", { search: "Frontend", jobId }, context)
+
+  if (result.kind !== "write_cover_letter") throw new Error("wrong kind")
+  expect(result.document.sections[0].lines.map((one) => [one.text, one.evidence.length])).toEqual([
+    ["Dear Quillstack team,", 0],
+    ["I mentored three engineers at Ledgerly.", 2],
+  ])
+  expect(result.removed.map((one) => one.text)).toEqual([
+    "I have always been passionate about fintech.",
+  ])
+  const rows = await query<{ has_resume: boolean; has_letter: boolean; checks: string[] }>(
+    `select resume is not null as has_resume, cover_letter is not null as has_letter,
+            array(select jsonb_object_keys(claim_check) order by 1) as checks
+     from applications`,
+  )
+  expect(rows).toEqual([{ has_resume: true, has_letter: true, checks: ["cover_letter", "resume"] }])
+})

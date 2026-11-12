@@ -3,14 +3,17 @@ import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
 import { pickJobs } from "./pick-jobs"
 import { reviewJob } from "./review-job"
+import { buildResume, writeCoverLetter } from "./write"
 import { skillResult, type SkillResult } from "./results"
 
 /** Every skill, by the name the model calls it. A skill that is not listed here cannot be run. */
 export const skills = {
+  build_resume: buildResume,
   find_jobs: findJobs,
   import_document: importDocument,
   pick_jobs: pickJobs,
   review_job: reviewJob,
+  write_cover_letter: writeCoverLetter,
 } as const
 
 export type SkillName = keyof typeof skills

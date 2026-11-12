@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { removedLine, writtenDocument } from "@/lib/applications/document"
 import { requirement, statuses } from "@/lib/jobs/requirement"
 import { collections } from "@/lib/knowledge/collections"
 
@@ -56,11 +57,22 @@ export const reviewJobResult = z.object({
   requirements: z.array(requirement),
 })
 
+/** What both writers return: the document after the claim check, and the lines that check took out. */
+export const documentResult = z.object({
+  kind: z.enum(["build_resume", "write_cover_letter"]),
+  jobId: z.string(),
+  title: z.string(),
+  company: z.string(),
+  document: writtenDocument,
+  removed: z.array(removedLine),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
   findJobsResult,
   pickJobsResult,
   reviewJobResult,
+  documentResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>
