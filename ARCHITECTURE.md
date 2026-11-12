@@ -52,6 +52,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
+- **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
+  the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
+  does not run until a budget is set.
 - **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
   call and restored when a document is rendered.
 - **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
@@ -121,7 +124,8 @@ v1/             reference only
 | `learnings`    | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it    |
 | `threads`      | What the conversation is about: a match, a question, a learning, a report, or general        |
 | `messages`     | Each message in a thread, with any skill result it carries                                   |
-| `tasks`        | Long-running work: kind, state, progress, trace, cost                                        |
+| `tasks`        | Long-running work: kind, state, progress, trace                                              |
+| `model_calls`  | Every model call: what it was for, tier, model, tokens, cost, the task it ran in             |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 

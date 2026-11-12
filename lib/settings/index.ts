@@ -25,6 +25,17 @@ const definitions = {
   },
   dailyBudgetUsd: { schema: z.number().positive(), secret: false },
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
+  // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.
+  contact: {
+    schema: z.object({
+      name: z.string().optional(),
+      email: z.string().optional(),
+      phone: z.string().optional(),
+      address: z.string().optional(),
+      links: z.array(z.string()).optional(),
+    }),
+    secret: false,
+  },
 } as const
 
 export type SettingKey = keyof typeof definitions

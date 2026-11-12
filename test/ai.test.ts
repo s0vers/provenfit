@@ -1,0 +1,116 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+import { z } from "zod"
+
+import { BudgetReached } from "@/lib/ai/budget"
+import { generate } from "@/lib/ai/generate"
+import { mapStrings, placeholders } from "@/lib/ai/placeholders"
+import { costUsd } from "@/lib/ai/prices"
+import { modelFor, NotConfigured } from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import { setSetting } from "@/lib/settings"
+
+const reply = (text: string) => ({
+  content: [{ type: "text" as const, text }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 500, text: 500, reasoning: 0 },
+  },
+  warnings: [],
+})
+
+const letter = z.object({ greeting: z.string() })
+const request = {
+  name: "test-call",
+  tier: "mid" as const,
+  schema: letter,
+  prompt: "Write to Jordan Rivera at jordan@example.com or +1 (415) 555-0134.",
+  timeoutMs: 5000,
+}
+
+beforeEach(async () => {
+  await query("truncate settings, model_calls")
+  vi.restoreAllMocks()
+})
+
+async function useMock(text: string) {
+  const mock = new MockLanguageModelV4({ doGenerate: reply(text) })
+  const provider = await import("@/lib/ai/provider")
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: mock, id: "claude-sonnet-5-5" })
+  return mock
+}
+
+test("contact details are swapped for placeholders and put back", () => {
+  const { hide, restore } = placeholders({
+    name: "Jordan Rivera",
+    email: "jordan@example.com",
+    phone: "+1 415 555 0134",
+    links: ["https://github.com/jordanr"],
+  })
+  const hidden = hide(
+    "JORDAN RIVERA, jordan@example.com, (415) 555-0134 and +1-415-555-0134, https://github.com/jordanr",
+  )
+  expect(hidden).toBe("[NAME], [EMAIL], (415) 555-0134 and [PHONE], [LINK_1]")
+  expect(restore("Dear [NAME], reach me at [EMAIL].")).toBe(
+    "Dear Jordan Rivera, reach me at jordan@example.com.",
+  )
+  expect(mapStrings({ a: ["[NAME]"], n: 1 }, restore)).toEqual({ a: ["Jordan Rivera"], n: 1 })
+})
+
+test("a known model is priced and an unknown one is not", () => {
+  const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  expect(costUsd("claude-sonnet-5-5", usage)).toBeCloseTo(0.007)
+  expect(costUsd("llama-on-my-laptop", usage)).toBeNull()
+})
+
+test("the model comes from settings, and a missing piece is named", async () => {
+  await expect(modelFor("fast")).rejects.toThrow(NotConfigured)
+  await setSetting("provider", "anthropic")
+  await expect(modelFor("fast")).rejects.toThrow("The API key is missing.")
+  await setSetting("apiKey", "sk-test-not-a-real-key")
+  expect((await modelFor("fast")).id).toBe("claude-haiku-5-5")
+
+  await setSetting("models", { smart: "big", mid: "middle", fast: "small" })
+  expect((await modelFor("fast")).id).toBe("small")
+
+  await setSetting("provider", "openai-compatible")
+  await expect(modelFor("fast")).rejects.toThrow("The server address is missing.")
+})
+
+test("a call hides contact details from the model, restores them, and records its cost", async () => {
+  await setSetting("contact", { name: "Jordan Rivera", email: "jordan@example.com" })
+  const mock = await useMock('{"greeting":"Dear [NAME]"}')
+
+  const result = await generate({ ...request, unattended: false })
+
+  expect(result).toEqual({ greeting: "Dear Jordan Rivera" })
+  const sent = JSON.stringify(mock.doGenerateCalls[0].prompt)
+  expect(sent).toContain("[NAME]")
+  expect(sent).not.toContain("Jordan")
+  expect(sent).not.toContain("jordan@example.com")
+
+  const [call] = await query("select name, tier, model, unattended, cost_usd from model_calls")
+  expect(call).toEqual({
+    name: "test-call",
+    tier: "mid",
+    model: "claude-sonnet-5-5",
+    unattended: false,
+    cost_usd: "0.0070",
+  })
+})
+
+test("unattended work stops at the budget, and work the user asked for does not", async () => {
+  await useMock('{"greeting":"Hello"}')
+
+  await expect(generate({ ...request, unattended: true })).rejects.toThrow(
+    "No daily budget is set.",
+  )
+
+  await setSetting("dailyBudgetUsd", 0.01)
+  await generate({ ...request, unattended: true })
+  await generate({ ...request, unattended: true })
+  await expect(generate({ ...request, unattended: true })).rejects.toThrow(BudgetReached)
+
+  await expect(generate({ ...request, unattended: false })).resolves.toEqual({ greeting: "Hello" })
+})
