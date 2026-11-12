@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { connection } from "next/server"
 
-import { BudgetForm, ProviderForm } from "@/components/settings/forms"
+import { BudgetForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
 import { Rail } from "@/components/shell/rail"
 import { settingsForBrowser } from "@/lib/settings"
 
@@ -36,6 +36,10 @@ export default async function Settings() {
             <section className="rounded-card p-5 shadow-card">
               <h2 className="mb-4 text-base font-semibold">Budget</h2>
               <BudgetForm settings={settings} timeZones={Intl.supportedValuesOf("timeZone")} />
+            </section>
+            <section className="rounded-card p-5 shadow-card">
+              <h2 className="mb-4 text-base font-semibold">Notifications</h2>
+              <NotifyForm settings={settings} />
             </section>
           </div>
         </div>

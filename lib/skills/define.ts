@@ -3,7 +3,12 @@ import type { z } from "zod"
 import type { skillResult } from "./results"
 
 /** Who a skill is running for. Unattended runs are held to the daily budget. */
-export type SkillContext = { unattended: boolean; taskId?: string }
+export type SkillContext = {
+  unattended: boolean
+  taskId?: string
+  /** See the same field on a model call: the caller checked the budget before starting this skill. */
+  budgetChecked?: boolean
+}
 
 /**
  * A named workflow: the prompts and steps for one user-facing job. Its result has one shape with a `kind`, and

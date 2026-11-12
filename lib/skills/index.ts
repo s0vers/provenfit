@@ -1,3 +1,4 @@
+import { dailySearch } from "./daily-search"
 import type { SkillContext } from "./define"
 import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
@@ -17,6 +18,7 @@ export const skills = {
   ats_check: atsCheck,
   build_cv: buildCv,
   build_resume: buildResume,
+  daily_search: dailySearch,
   find_jobs: findJobs,
   import_document: importDocument,
   import_github: importGithub,

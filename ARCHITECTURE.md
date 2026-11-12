@@ -58,7 +58,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   fact is removed and becomes a question.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
-  does not run until a budget is set.
+  does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
+  review that starts is always finished.
 - **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
   call and restored when a document is rendered.
 - **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
@@ -211,7 +212,8 @@ ID ships in the code.
 - No `.next/cache` in the final stage.
 - The embedding runtime is copied in by hand with the native library for the platform of the image only. Next does
   not trace it, and the package ships libraries for five platforms.
-- The worker is compiled at build time, so TypeScript is not shipped.
+- The worker is the same image started with `ROLE=worker`. It runs the schedule and publishes no port, so there
+  is no second build and no TypeScript to ship.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
 

@@ -25,6 +25,8 @@ const definitions = {
   },
   dailyBudgetUsd: { schema: z.number().positive(), secret: false },
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
+  // The ntfy topic address notifications are posted to. Anyone who knows it can read them.
+  pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },
   // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.
   contact: {
     schema: z.object({

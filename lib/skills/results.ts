@@ -149,6 +149,22 @@ export const reevaluateResult = z.object({
   ),
 })
 
+export const dailySearchResult = z.object({
+  kind: z.literal("daily_search"),
+  searches: z.array(
+    z.object({
+      name: z.string(),
+      found: z.number(),
+      fresh: z.number(),
+      reviewed: z.array(
+        z.object({ title: z.string(), company: z.string(), proof: z.array(z.enum(statuses)) }),
+      ),
+    }),
+  ),
+  /** Why the reviews ended early, such as the budget being spent. Null when they did not. */
+  stopped: z.string().nullable(),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -162,5 +178,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   learnFromFeedbackResult,
   askGapsResult,
   reevaluateResult,
+  dailySearchResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

@@ -1,0 +1,212 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import * as http from "@/lib/jobs/http"
+import { ingest } from "@/lib/knowledge/ingest"
+import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
+import { generalThread, messagesIn } from "@/lib/threads"
+import { callTool } from "@/lib/tools"
+import { isDue, runDailyIfDue } from "@/lib/worker/daily"
+
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+const requirements = { requirements: [{ text: "React", must: true }] }
+const verdicts = {
+  summary: "Proven.",
+  verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Builds React." }],
+}
+
+/** A model that answers every review the same way, however many are asked for. */
+function answerReviews() {
+  let call = 0
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [
+        { type: "text" as const, text: JSON.stringify(call++ % 2 ? verdicts : requirements) },
+      ],
+      finishReason: { unified: "stop" as const, raw: undefined },
+      // Priced so that one review costs about a cent on the smart tier.
+      usage: {
+        inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 300, text: 300, reasoning: 0 },
+      },
+      warnings: [],
+    }),
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+  return model
+}
+
+const job = (id: number, company: string) => ({
+  id,
+  url: `https://remotive.com/jobs/${id}`,
+  title: "Frontend Engineer",
+  company_name: company,
+  publication_date: "2026-11-01T09:00:00",
+  candidate_required_location: "Worldwide",
+  description: `Build React interfaces at ${company}.`,
+})
+
+/** ntfy as a recorder: what was posted, and to where. */
+function recordPushes() {
+  const pushes: { url: string; title: string | null; body: string }[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    pushes.push({
+      url: String(input),
+      title: new Headers(init?.headers).get("Title"),
+      body: String(init?.body),
+    })
+    return new Response("{}")
+  })
+  return pushes
+}
+
+const morning = new Date("2026-11-12T08:30:00Z")
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query(
+    "truncate searches, jobs, documents, feedback, questions, threads, tasks, settings, model_calls cascade",
+  )
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Builds React interfaces"],
+  })
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    if (!url.startsWith("https://remotive.com")) throw new Error("HTTP 503")
+    return { jobs: [1, 2, 3, 4, 5].map((id) => job(id, `Company ${id}`)) } as never
+  })
+  await runSkill(
+    "find_jobs",
+    { search: "Frontend", titles: ["Frontend Engineer"] },
+    {
+      unattended: false,
+    },
+  )
+})
+
+test("the daily run is due once a day, after seven in the morning where the user is", () => {
+  const at = (iso: string) => new Date(iso)
+  expect(isDue(at("2026-11-12T06:59:00Z"), "UTC", null)).toBe(false)
+  expect(isDue(at("2026-11-12T07:00:00Z"), "UTC", null)).toBe(true)
+  expect(isDue(at("2026-11-12T23:00:00Z"), "UTC", at("2026-11-12T07:00:00Z"))).toBe(false)
+  expect(isDue(at("2026-11-13T07:00:00Z"), "UTC", at("2026-11-12T07:00:00Z"))).toBe(true)
+  // 02:00 UTC is 08:00 in Dhaka, and a run late on the 11th in UTC was already the 12th there.
+  expect(isDue(at("2026-11-12T02:00:00Z"), "Asia/Dhaka", null)).toBe(true)
+  expect(isDue(at("2026-11-12T02:00:00Z"), "Asia/Dhaka", at("2026-11-11T20:00:00Z"))).toBe(false)
+})
+
+test("without a budget the daily run still finds and ranks, reviews nothing, and says why", async () => {
+  const model = answerReviews()
+
+  expect(await runDailyIfDue(morning)).toBe(true)
+
+  expect(model.doGenerateCalls).toHaveLength(0)
+  const [message] = await messagesIn(await generalThread())
+  expect(message.result).toEqual({
+    kind: "daily_search",
+    searches: [{ name: "Frontend", found: 5, fresh: 0, reviewed: [] }],
+    stopped: "No daily budget is set.",
+  })
+  const [task] = await query("select kind, state, error from tasks")
+  expect(task).toEqual({ kind: "daily_search", state: "done", error: null })
+  // It has run today, so the next check a minute later does nothing.
+  expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
+})
+
+test("with a budget it reviews the best three, and each review is recorded as unattended under the task", async () => {
+  await setSetting("dailyBudgetUsd", 5)
+  answerReviews()
+
+  await runDailyIfDue(morning)
+
+  const [message] = await messagesIn(await generalThread())
+  if (message.result?.kind !== "daily_search") throw new Error("no report")
+  expect(message.result.stopped).toBeNull()
+  expect(message.result.searches[0].reviewed).toHaveLength(3)
+  expect(message.result.searches[0].reviewed[0].proof).toEqual(["proven"])
+  const [calls] = await query<{ calls: number; unattended: boolean; tasks: number }>(
+    `select count(*)::int as calls, bool_and(unattended) as unattended,
+            count(distinct task_id)::int as tasks from model_calls`,
+  )
+  expect(calls).toEqual({ calls: 6, unattended: true, tasks: 1 })
+})
+
+test("the budget stops the reviews part way, and the run still finishes with its report", async () => {
+  // One review costs about a cent here, so this allows the first and stops before the second.
+  await setSetting("dailyBudgetUsd", 0.005)
+  answerReviews()
+
+  await runDailyIfDue(morning)
+
+  const [message] = await messagesIn(await generalThread())
+  if (message.result?.kind !== "daily_search") throw new Error("no report")
+  expect(message.result.searches[0].reviewed).toHaveLength(1)
+  expect(message.result.stopped).toBe("Today's budget is spent.")
+  expect((await query("select state from tasks"))[0]).toEqual({ state: "done" })
+})
+
+test("a run that fails is recorded as failed and not tried again that day", async () => {
+  await setSetting("dailyBudgetUsd", 5)
+  vi.spyOn(provider, "modelFor").mockRejectedValue(new Error("The provider is down."))
+
+  expect(await runDailyIfDue(morning)).toBe(true)
+
+  expect((await query("select state, error from tasks"))[0]).toEqual({
+    state: "failed",
+    error: "The provider is down.",
+  })
+  expect(await messagesIn(await generalThread())).toEqual([])
+  expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
+})
+
+test("a push goes to the ntfy topic the user set, and nowhere when they set none", async () => {
+  const pushes = recordPushes()
+  const push = { title: "3 new postings – 2 reviewed", message: "Best: Frontend Engineer." }
+  expect(await callTool("notify", push)).toEqual({ sent: false })
+  expect(pushes).toEqual([])
+
+  await setSetting("pushUrl", "https://ntfy.sh/a-name-nobody-would-guess")
+  expect(await callTool("notify", push)).toEqual({ sent: true })
+  expect(pushes).toEqual([
+    {
+      url: "https://ntfy.sh/a-name-nobody-would-guess",
+      // A header cannot carry the dash, so it is dropped and the rest arrives.
+      title: "3 new postings  2 reviewed",
+      body: "Best: Frontend Engineer.",
+    },
+  ])
+  await expect(setSetting("pushUrl", "ftp://example.com/topic")).rejects.toThrow()
+})
+
+test("new postings from a daily run are announced, with the best reviewed one named", async () => {
+  await setSetting("dailyBudgetUsd", 5)
+  await setSetting("pushUrl", "https://ntfy.sh/a-name-nobody-would-guess")
+  await query("truncate jobs cascade")
+  answerReviews()
+  const pushes = recordPushes()
+
+  await runDailyIfDue(morning)
+
+  expect(pushes).toHaveLength(1)
+  expect(pushes[0].title).toBe("5 new postings, 3 reviewed")
+  expect(pushes[0].body).toMatch(/^Best: Frontend Engineer at Company \d, 1 of 1 proven\.$/)
+})

@@ -17,6 +17,7 @@ import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
+import { callTool } from "@/lib/tools"
 
 export type FormState = { error?: string; saved?: boolean }
 
@@ -158,4 +159,28 @@ export async function changeLearning(id: string, form: FormData) {
 export async function answerGap(id: string, yes: boolean) {
   await answerQuestion(z.uuid().parse(id), yes)
   revalidatePath("/", "layout")
+}
+
+/**
+ * Saves the ntfy topic and sends one notification to it, so the user sees at once that it reaches them. An
+ * empty address switches notifications off.
+ */
+export async function saveNotifications(_: FormState, form: FormData): Promise<FormState> {
+  const address = text(form, "pushUrl")
+  if (!address) {
+    await clearSetting("pushUrl")
+    revalidatePath("/settings")
+    return { saved: true }
+  }
+  try {
+    await setSetting("pushUrl", address)
+  } catch {
+    return { error: "That is not a web address." }
+  }
+  revalidatePath("/settings")
+  const { sent } = await callTool("notify", {
+    title: "Provenfit",
+    message: "Notifications are set up.",
+  })
+  return sent ? { saved: true } : { error: "Saved, but the test notification was not accepted." }
 }

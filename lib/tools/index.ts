@@ -4,6 +4,7 @@ import { connectBoardTool } from "./connect-board"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
 import { makePdf } from "./make-pdf"
+import { notify } from "./notify"
 import { readGithub } from "./read-github"
 import { retrieve } from "./retrieve"
 import { saveJobs } from "./save-jobs"
@@ -16,6 +17,7 @@ export const tools = {
   fetch_page: fetchPage,
   ingest,
   make_pdf: makePdf,
+  notify,
   read_github: readGithub,
   retrieve,
   save_jobs: saveJobs,

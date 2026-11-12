@@ -1,6 +1,7 @@
 import type { SkillResult } from "@/lib/skills/results"
 
 import { AtsCheckCard } from "./ats"
+import { DailySearchCard } from "./daily"
 import { DocumentCard } from "./document"
 import { ImportGithubCard } from "./github"
 import { ImportDocumentCard } from "./import-document"
@@ -27,6 +28,8 @@ export function ResultCard({ result }: { result: SkillResult }) {
       return <AskGapsCard result={result} />
     case "reevaluate":
       return <ReevaluateCard result={result} />
+    case "daily_search":
+      return <DailySearchCard result={result} />
     case "review_job":
       return <ReviewJobCard result={result} />
     case "ats_check":

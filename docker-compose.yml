@@ -36,6 +36,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The same image, told to run the schedule: the daily search and reading the company job boards. It is its
+  # own container so that restarting the app never interrupts a run.
+  worker:
+    image: provenfit:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgres://provenfit:provenfit@db:5432/provenfit
+      ROLE: worker
+    volumes:
+      - models:/app/.cache
+    depends_on:
+      db:
+        condition: service_healthy
+      # Built with the app's image.
+      app:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   data:
   models:

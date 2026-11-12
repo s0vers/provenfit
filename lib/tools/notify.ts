@@ -1,0 +1,29 @@
+import { z } from "zod"
+
+import { getSetting } from "@/lib/settings"
+
+import { defineTool } from "./define"
+
+const timeoutMs = 10_000
+// Where a notification opens when it is tapped. Provenfit listens only on this machine.
+const home = "http://localhost:7586"
+
+export const notify = defineTool({
+  name: "notify",
+  description:
+    "Send a short push notification to the user's phone or desktop through the ntfy topic they set up. Does nothing when they have not set one up.",
+  input: z.object({ title: z.string().min(1).max(100), message: z.string().min(1).max(500) }),
+  output: z.object({ sent: z.boolean() }),
+  run: async ({ title, message }) => {
+    const topic = await getSetting("pushUrl")
+    if (!topic) return { sent: false }
+    // ntfy takes the message as the body and the rest as headers. A header must be plain ASCII.
+    const response = await fetch(topic, {
+      method: "POST",
+      body: message,
+      headers: { Title: title.replace(/[^\x20-\x7e]/g, ""), Click: home },
+      signal: AbortSignal.timeout(timeoutMs),
+    }).catch(() => null)
+    return { sent: response?.ok ?? false }
+  },
+})

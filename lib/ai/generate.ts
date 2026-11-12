@@ -26,6 +26,12 @@ type Call = {
   timeoutMs: number
   /** True for work nobody asked for just now, such as the daily search. Only this work is held to the budget. */
   unattended: boolean
+  /**
+   * Set by unattended work that checked the budget itself before starting a unit made of several calls, such as
+   * a review. Without it the budget is checked before every unattended call, which could stop a unit half way
+   * after paying for its first call.
+   */
+  budgetChecked?: boolean
   taskId?: string
 }
 
@@ -64,7 +70,7 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
 
 /** What every model call starts with: the budget check, the model, and the user's contact details to hide. */
 async function prepare(call: Call) {
-  if (call.unattended) await assertWithinBudget()
+  if (call.unattended && !call.budgetChecked) await assertWithinBudget()
   const { model, id } = await modelFor(call.tier)
   return { model, id, ...placeholders((await getSetting("contact")) ?? {}) }
 }

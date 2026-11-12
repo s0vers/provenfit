@@ -3,4 +3,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return
   const { migrate } = await import("@/lib/db/migrate")
   await migrate()
+  // Compose starts the same image twice. The copy told it is the worker runs the schedule, so restarting the app
+  // never interrupts the daily search, and the two never run it at once. This is a deployment switch, not a
+  // setting, which is why it is read here and not from the database.
+  if (process.env.ROLE === "worker") {
+    const { startSchedule } = await import("@/lib/worker/schedule")
+    startSchedule()
+  }
 }

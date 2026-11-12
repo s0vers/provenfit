@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useSyncExternalStore } from "react"
 
-import { saveBudget, saveProvider, type FormState } from "@/app/actions"
+import { saveBudget, saveNotifications, saveProvider, type FormState } from "@/app/actions"
 import type { BrowserSettings } from "@/lib/settings"
 
 const field =
@@ -172,6 +172,33 @@ export function BudgetForm({
       <div className="flex items-center gap-3">
         <button type="submit" disabled={pending} className={primary}>
           Save
+        </button>
+        <Outcome state={state} pending={pending} />
+      </div>
+    </form>
+  )
+}
+
+export function NotifyForm({ settings }: { settings: BrowserSettings }) {
+  const [state, save, pending] = useActionState(saveNotifications, {})
+  return (
+    <form action={save} className="flex flex-col gap-4">
+      <div>
+        <label htmlFor="pushUrl" className={label}>
+          ntfy topic address
+        </label>
+        <input
+          id="pushUrl"
+          name="pushUrl"
+          type="url"
+          defaultValue={settings.pushUrl ?? ""}
+          placeholder="https://ntfy.sh/a-name-nobody-would-guess"
+          className={field}
+        />
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={pending} className={primary}>
+          {pending ? "Sending" : "Save and send a test"}
         </button>
         <Outcome state={state} pending={pending} />
       </div>
