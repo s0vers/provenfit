@@ -78,6 +78,9 @@ knows nothing about the task it serves. Chat, skills, the worker and tests all c
 | `web_search`  | Search the web through the provider                |
 | `search_jobs` | Query the job sources                              |
 | `retrieve`    | Search the knowledge collections                   |
+| `ingest`      | Store a document and its chunks in one collection  |
+| `read_github` | Read a user's repositories, READMEs and commits through the GitHub API |
+| `save_jobs`   | Store postings, skipping ones already seen         |
 | `make_pdf`    | Render a document to PDF                           |
 
 ## Skills
@@ -87,10 +90,16 @@ steps for one user-facing job. Skills never touch the database or the network di
 
 | Skill          | Does                                                   |
 | -------------- | ------------------------------------------------------ |
+| `import_document` | Turn an upload into facts in the right collection   |
+| `import_github` | Turn the user's repositories into facts in `github`   |
 | `find_jobs`    | Plan a search, run the sources, store new postings     |
-| `pick_jobs`    | Rank postings against the profile and show the evidence |
+| `read_posting` | Turn a pasted link into a structured posting           |
+| `pick_jobs`    | Rank postings against the profile, cheaply, with no deep check |
+| `review_job`   | Check one posting requirement by requirement, with the evidence for each |
 | `build_resume` | Write a resume for one job from the knowledge base     |
 | `build_cv`     | Write a full CV from the knowledge base                |
+| `write_cover_letter` | Write a cover letter for one job                 |
+| `check_claims` | Trace every line of a written document to a fact the user gave; every writing skill runs it |
 | `ats_check`    | Score a document against a posting the way an ATS would |
 
 ## Onboarding
@@ -120,3 +129,12 @@ usable when the first step is done; the rest can be skipped and finished in sett
 8. Worker and the daily search.
 
 Each step lands with its tests before the next begins.
+
+## Later
+
+Not part of the build order. Each is added to the tables above when its turn comes.
+
+- Skills: `gap_report` (requirements missed most often across reviewed jobs), `interview_prep`, `answer_questions`
+  (application form answers), `research_company`.
+- An eval beside every skill, a sample profile in onboarding, export and import of all data, cost shown per run.
+- A published image, and the tool registry exposed over MCP.

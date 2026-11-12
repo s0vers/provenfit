@@ -35,7 +35,7 @@ Before porting, name what the v1 code is for. Port the purpose, and leave behind
 - Make the decision that lifts all three: the user experience, the developer experience and the agent experience.
 - Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout.
 - The user configures everything in the app. A step that sends them to a file or a terminal is a bug.
-- Their data stays on their machine. The only outbound calls are to the AI provider and the job sources they chose.
+- Their data stays on their machine. The only outbound calls are to the AI provider, the job sources they chose, and GitHub when they connect it.
 
 ## Commits
 
