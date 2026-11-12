@@ -1,0 +1,166 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import { GET } from "@/app/api/documents/route"
+import * as provider from "@/lib/ai/provider"
+import { pdfPath } from "@/lib/applications/document"
+import { query } from "@/lib/db/client"
+import * as http from "@/lib/jobs/http"
+import { ingest } from "@/lib/knowledge/ingest"
+import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
+import { mentions } from "@/lib/skills/ats-check"
+import { callTool } from "@/lib/tools"
+
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+const says = (value: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(value) }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 50, text: 50, reasoning: 0 },
+  },
+  warnings: [],
+})
+
+/** What the model answers, one value per call, in the order the skills ask. */
+function answerWith(...values: unknown[]) {
+  const model = new MockLanguageModelV4({ doGenerate: values.map(says) })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+}
+
+const written = {
+  sections: [
+    {
+      heading: "Experience",
+      lines: [{ text: "Led the React design system at Ledgerly.", facts: ["F1", "F2"] }],
+    },
+  ],
+}
+const supported = { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] }
+
+const context = { unattended: false }
+let jobId: string
+const pdf = (kind: "resume" | "cv" | "cover_letter", search = "Frontend") =>
+  GET(new Request(`http://localhost${pdfPath(search, jobId, kind)}`))
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate searches, jobs, documents, settings, model_calls cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Led the React design system at Ledgerly", "Built GraphQL data layers at Ledgerly"],
+  })
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    if (!url.startsWith("https://remotive.com")) throw new Error("HTTP 503")
+    return {
+      jobs: [
+        {
+          id: 7,
+          url: "https://remotive.com/jobs/7",
+          title: "Frontend Engineer",
+          company_name: "Quillstack",
+          publication_date: "2026-11-01T09:00:00",
+          candidate_required_location: "Worldwide",
+          description: "React, GraphQL and Kubernetes.",
+        },
+      ],
+    } as never
+  })
+  await runSkill("find_jobs", { search: "Frontend", titles: ["Frontend Engineer"] }, context)
+  ;[{ id: jobId }] = await query<{ id: string }>("select id from jobs")
+})
+
+test("a CV is written and stored beside the resume, each with its own claim check", async () => {
+  answerWith(written, supported, written, supported)
+  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  const cv = await runSkill("build_cv", { search: "Frontend", jobId }, context)
+
+  expect(cv).toMatchObject({ kind: "build_cv", search: "Frontend", removed: [] })
+  const [stored] = await query<{ resume: boolean; cv: boolean; checks: string[] }>(
+    `select resume is not null as resume, cv is not null as cv,
+            array(select jsonb_object_keys(claim_check) order by 1) as checks from applications`,
+  )
+  expect(stored).toEqual({ resume: true, cv: true, checks: ["cv", "resume"] })
+  const names = await query<{ name: string }>("select distinct name from model_calls order by 1")
+  expect(names.map((row) => row.name)).toEqual(["build-cv", "build-resume", "check-claims"])
+})
+
+test("a term is matched the way an ATS would: whole words, any case, plural or not", () => {
+  expect(mentions("Led the React design system.", "design systems")).toBe(false)
+  expect(mentions("Owned two design systems.", "Design System")).toBe(true)
+  expect(mentions("Built with React.js and Node.js", "react")).toBe(true)
+  expect(mentions("Wrote C++ and C#.", "C#")).toBe(true)
+  expect(mentions("Reactive programming", "React")).toBe(false)
+  expect(mentions("Used Java daily", "JavaScript")).toBe(false)
+})
+
+test("the ATS check finds a posting's terms in the resume and says which missing ones a fact backs", async () => {
+  answerWith(written, supported, { keywords: ["React", "GraphQL", "Kubernetes", "react"] })
+  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  const result = await runSkill("ats_check", { search: "Frontend", jobId }, context)
+
+  expect(result).toMatchObject({ kind: "ats_check", document: "resume", found: 1, total: 3 })
+  expect(result.kind === "ats_check" && result.keywords).toEqual([
+    { term: "React", found: true, inFacts: false },
+    // The resume leaves GraphQL out, but a fact states it, so adding it would be honest.
+    { term: "GraphQL", found: false, inFacts: true },
+    // No fact mentions Kubernetes, so it stays missing.
+    { term: "Kubernetes", found: false, inFacts: false },
+  ])
+  const [{ stored }] = await query<{ stored: number }>(
+    "select (ats_result->'resume'->>'found')::int as stored from applications",
+  )
+  expect(stored).toBe(1)
+})
+
+test("the ATS check refuses a document that has not been written", async () => {
+  await expect(runSkill("ats_check", { search: "Frontend", jobId }, context)).rejects.toThrow(
+    "No resume has been written for that posting yet.",
+  )
+})
+
+test("a written document is served as a PDF, and one that is not written is not found", async () => {
+  await setSetting("contact", { name: "Jordan Rivera", email: "jordan@example.com" })
+  answerWith(written, supported)
+  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+
+  const response = await pdf("resume")
+  expect(response.status).toBe(200)
+  expect(response.headers.get("Content-Type")).toBe("application/pdf")
+  expect(response.headers.get("Content-Disposition")).toBe(
+    'inline; filename="Jordan-Rivera-resume-Quillstack.pdf"',
+  )
+  const bytes = Buffer.from(await response.arrayBuffer())
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-")
+  expect(bytes.length).toBeGreaterThan(1000)
+
+  expect((await pdf("cover_letter")).status).toBe(404)
+  expect((await pdf("resume", "Backend")).status).toBe(404)
+  expect((await GET(new Request("http://localhost/api/documents?kind=passwords"))).status).toBe(400)
+
+  // The tool gives the same address the card links to, and refuses a document that does not exist.
+  expect(await callTool("make_pdf", { search: "frontend", jobId, kind: "resume" })).toEqual({
+    path: pdfPath("Frontend", jobId, "resume"),
+  })
+  await expect(callTool("make_pdf", { search: "Frontend", jobId, kind: "cv" })).rejects.toThrow(
+    "No cv has been written",
+  )
+})

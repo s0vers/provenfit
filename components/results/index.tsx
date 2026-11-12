@@ -1,5 +1,6 @@
 import type { SkillResult } from "@/lib/skills/results"
 
+import { AtsCheckCard } from "./ats"
 import { DocumentCard } from "./document"
 import { ImportDocumentCard } from "./import-document"
 import { FindJobsCard, PickJobsCard } from "./jobs"
@@ -16,7 +17,10 @@ export function ResultCard({ result }: { result: SkillResult }) {
       return <PickJobsCard result={result} />
     case "review_job":
       return <ReviewJobCard result={result} />
+    case "ats_check":
+      return <AtsCheckCard result={result} />
     case "build_resume":
+    case "build_cv":
     case "write_cover_letter":
       return <DocumentCard result={result} />
   }

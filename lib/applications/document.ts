@@ -2,8 +2,12 @@ import { z } from "zod"
 
 // Shapes only, with no database code, so the components that draw a document can import this file.
 
-export const documentKinds = ["resume", "cover_letter"] as const
+export const documentKinds = ["resume", "cv", "cover_letter"] as const
 export type DocumentKind = (typeof documentKinds)[number]
+
+/** Where a stored document is served as a PDF. The search and the posting together name the application. */
+export const pdfPath = (search: string, jobId: string, kind: DocumentKind) =>
+  `/api/documents?${new URLSearchParams({ search, jobId, kind })}`
 
 const evidence = z.object({
   factId: z.string(),

@@ -3,6 +3,7 @@ import type { z } from "zod"
 import { connectBoardTool } from "./connect-board"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
+import { makePdf } from "./make-pdf"
 import { retrieve } from "./retrieve"
 import { saveJobs } from "./save-jobs"
 import { scrape } from "./scrape"
@@ -13,6 +14,7 @@ export const tools = {
   connect_board: connectBoardTool,
   fetch_page: fetchPage,
   ingest,
+  make_pdf: makePdf,
   retrieve,
   save_jobs: saveJobs,
   scrape,

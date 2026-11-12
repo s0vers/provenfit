@@ -1,12 +1,19 @@
 import type { z } from "zod"
 
+import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import type { documentResult } from "@/lib/skills/results"
 
-const names = { build_resume: "Resume", write_cover_letter: "Cover letter" }
+const names = { build_resume: "Resume", build_cv: "CV", write_cover_letter: "Cover letter" }
+const kinds: Record<string, DocumentKind> = {
+  build_resume: "resume",
+  build_cv: "cv",
+  write_cover_letter: "cover_letter",
+}
 
 /** A written document. Every line shown is proven or claims nothing; what could not be proven is listed apart. */
 export function DocumentCard({ result }: { result: z.infer<typeof documentResult> }) {
-  const { kind, title, company, document, removed } = result
+  const { kind, search, jobId, title, company, document, removed } = result
+  const pdf = pdfPath(search, jobId, kinds[kind])
   const proven = document.sections
     .flatMap((section) => section.lines)
     .filter((one) => one.evidence.length).length
@@ -19,6 +26,14 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
             {title} · {company}
           </p>
         </div>
+        <a
+          href={pdf}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium outline-none focus-visible:shadow-focus"
+        >
+          PDF
+        </a>
         <span className="rounded-full bg-proof-wash px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-proof tabular-nums">
           {proven} {proven === 1 ? "line" : "lines"} proven
         </span>

@@ -18,14 +18,21 @@ Never invent experience, skills or jobs. When you do not know, say so and ask.
 
 To look for jobs, call find_jobs with a short name for the search and the job titles employers would use, then
 call pick_jobs with the same name. To check one posting against the facts, call review_job with its jobId
-and the search name; it costs money, so review only what the user asks about. To write for a posting, call build_resume or write_cover_letter with its jobId and the
+and the search name; it costs money, so review only what the user asks about. To write for a posting, call build_resume, build_cv or write_cover_letter with its jobId and the
 search name. The results appear to the user as cards, so do not repeat their contents;
 say in a sentence what you found and what they could do next.
 
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
 // The tools a conversation may use. ingest and save_jobs are left out: skills call those after checking the input.
-const chatTools: ToolName[] = ["retrieve", "fetch_page", "scrape", "search_jobs", "connect_board"]
+const chatTools: ToolName[] = [
+  "retrieve",
+  "fetch_page",
+  "scrape",
+  "search_jobs",
+  "connect_board",
+  "make_pdf",
+]
 
 const messageLine = (message: { role: string; text: string; result: SkillResult | null }) => {
   const speaker = message.role === "user" ? "User" : "Provenfit"

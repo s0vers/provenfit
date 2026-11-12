@@ -15,7 +15,7 @@ import { NoSuchJob } from "./review-job"
 
 // The facts closest to the posting. A whole career rarely needs more, and a short list keeps the writer on what
 // matters for this job.
-const factsOffered = 40
+const factsOffered: Record<DocumentKind, number> = { resume: 40, cover_letter: 40, cv: 80 }
 const descriptionChars = 8000
 
 const shared = `Use only the facts given. Each has a label such as F3.
@@ -35,6 +35,15 @@ role, one line naming the title, employer and dates as the facts give them, then
 lines, most relevant to this job first), "Skills" (one line per group), "Education".
 Write lines an applicant tracking system reads well: plain sentences, the posting's own words for a skill when a
 fact supports it, no tables or symbols.`,
+  cv: `You write a full CV, from facts about the candidate.
+
+${shared}
+
+A CV is complete where a resume is selective: include every role, project, qualification and publication the
+facts give, under "Summary", "Experience", "Projects", "Skills" and "Education", leaving out any section with
+nothing to say. For each role, one line naming the title, employer and dates as the facts give them, then its
+achievements as separate lines. Put what this job asks for first within each section.
+Write plain sentences with no tables or symbols.`,
   cover_letter: `You write a cover letter for one job, from facts about the candidate.
 
 ${shared}
@@ -59,7 +68,7 @@ export async function writeDocument(
 ) {
   const labelled = new Map(facts.map((fact, index) => [`F${index + 1}`, fact]))
   const written = await generate({
-    name: kind === "resume" ? "build-resume" : "write-cover-letter",
+    name: names[kind].replace("_", "-").replace("_", "-"),
     tier: "mid",
     schema: draft,
     system: instructions[kind],
@@ -75,8 +84,9 @@ export async function writeDocument(
   return checkClaims(written, labelled, context)
 }
 
-const names: Record<DocumentKind, "build_resume" | "write_cover_letter"> = {
+const names: Record<DocumentKind, "build_resume" | "build_cv" | "write_cover_letter"> = {
   resume: "build_resume",
+  cv: "build_cv",
   cover_letter: "write_cover_letter",
 }
 
@@ -92,19 +102,32 @@ const writer = (kind: DocumentKind, description: string) =>
       if (!job) throw new NoSuchJob("That posting is not stored.")
 
       const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
-        limit: factsOffered,
+        limit: factsOffered[kind],
       })
       const { document, removed } = await writeDocument(kind, job, facts, context)
       if (!(await saveDocument(search.id, job.id, kind, document, removed)))
         throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
       const { id, title, company } = job
-      return { kind: names[kind], jobId: id, title, company, document, removed }
+      return {
+        kind: names[kind],
+        search: search.name,
+        jobId: id,
+        title,
+        company,
+        document,
+        removed,
+      }
     },
   })
 
 export const buildResume = writer(
   "resume",
   "Write a resume tailored to one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls, so use it when the user asks for a resume for a job.",
+)
+
+export const buildCv = writer(
+  "cv",
+  "Write a full CV for one posting, from the user's facts only: everything the facts give, ordered for this job. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls, so use it when the user asks for a CV.",
 )
 
 export const writeCoverLetter = writer(

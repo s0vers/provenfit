@@ -59,12 +59,32 @@ export const reviewJobResult = z.object({
 
 /** What both writers return: the document after the claim check, and the lines that check took out. */
 export const documentResult = z.object({
-  kind: z.enum(["build_resume", "write_cover_letter"]),
+  kind: z.enum(["build_resume", "build_cv", "write_cover_letter"]),
+  /** The search the posting belongs to, which with jobId addresses the PDF. */
+  search: z.string(),
   jobId: z.string(),
   title: z.string(),
   company: z.string(),
   document: writtenDocument,
   removed: z.array(removedLine),
+})
+
+export const atsCheckResult = z.object({
+  kind: z.literal("ats_check"),
+  jobId: z.string(),
+  title: z.string(),
+  company: z.string(),
+  document: z.enum(["resume", "cv"]),
+  found: z.number(),
+  total: z.number(),
+  keywords: z.array(
+    z.object({
+      term: z.string(),
+      found: z.boolean(),
+      /** For a term the document lacks: whether a fact states it, so adding it would be honest. */
+      inFacts: z.boolean(),
+    }),
+  ),
 })
 
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
@@ -74,5 +94,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   pickJobsResult,
   reviewJobResult,
   documentResult,
+  atsCheckResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>
