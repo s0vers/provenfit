@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { retryReply, sendMessage, stopWork, uploadDocument, type Sent } from "@/app/actions"
-import { Thread } from "@/components/assistant-ui/elements/thread.aui"
+import { Thread } from "@/components/conversation/thread"
 import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -67,13 +67,11 @@ const SkillPart: ToolCallMessagePartComponent = ({ toolName, result }) => {
       </div>
     )
   return (
-    <p role="status" className="shimmer text-[13px] text-muted-foreground">
+    <p role="status" className="text-[13px] text-muted-foreground motion-safe:animate-pulse">
       {steps[toolName] ?? "Working"}
     </p>
   )
 }
-
-const components = { ToolFallback: SkillPart }
 
 type Shown = Pick<Stored, "id" | "role" | "text" | "result">
 
@@ -240,7 +238,7 @@ export function Conversation({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <Thread components={components} />
+        <Thread skill={SkillPart} />
         {failure && !busy && (
           <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 rounded-card border-transparent bg-open-wash text-open-ink">
             <AlertDescription className="text-open-ink">{failure}</AlertDescription>
