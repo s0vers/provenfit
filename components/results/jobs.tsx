@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import type { z } from "zod"
 
 import { ProofCount, ProofStrip } from "@/components/proof"
@@ -87,20 +89,16 @@ export function ReadPostingCard({ result }: { result: z.infer<typeof readPosting
           <h3 className="truncate text-sm font-medium">{title}</h3>
           <p className="truncate text-[13px] text-muted-foreground">{details.join(" · ")}</p>
         </div>
-        {closed && (
-          <span className="rounded-full bg-open-wash px-2.5 py-0.5 text-xs font-medium text-open-ink">
-            Closed
-          </span>
-        )}
+        {closed && <Badge className="bg-open-wash text-open-ink">Closed</Badge>}
         {url && (
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          <Button
+            size="sm"
+            variant="secondary"
+            nativeButton={false}
+            render={<a href={url} target="_blank" rel="noreferrer" />}
           >
             Posting
-          </a>
+          </Button>
         )}
       </header>
     </section>

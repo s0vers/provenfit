@@ -3,10 +3,22 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
+import {
+  budgetForm,
+  check,
+  contactForm,
+  factForm,
+  learningForm,
+  notifyForm,
+  providerForm,
+  searchForm,
+  type FormState,
+} from "@/app/forms"
 import { checkProvider, reasonFor } from "@/lib/ai/check"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
-import { criteria, deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
+import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
+import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { rankAllSearches } from "@/lib/jobs/matches"
@@ -24,40 +36,27 @@ import { reply } from "@/lib/threads/reply"
 import { callTool } from "@/lib/tools"
 import { runningTask, startTask, stopTask } from "@/lib/worker/tasks"
 
-export type FormState = { error?: string; saved?: boolean }
-
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
-
-const providerForm = z.object({
-  provider: z.enum(["anthropic", "openai", "google", "openai-compatible"]),
-  apiKey: z.string(),
-  baseUrl: z.union([z.literal(""), z.url()]),
-  model: z.string(),
-})
 
 /** Checks the provider with one real call, and saves it only when that call is answered. */
 export async function saveProvider(_: FormState, form: FormData): Promise<FormState> {
-  const parsed = providerForm.safeParse({
-    provider: text(form, "provider"),
-    apiKey: text(form, "apiKey"),
-    baseUrl: text(form, "baseUrl"),
-    model: text(form, "model"),
-  })
-  if (!parsed.success) return { error: "The server address is not a link." }
-  const { provider, baseUrl, model } = parsed.data
+  const saved = await getSetting("apiKey")
+  const checked = check(providerForm(Boolean(saved)), form)
+  if (!checked.ok) return { errors: checked.errors }
+  const { provider, baseUrl, model } = checked.values
   const local = provider === "openai-compatible"
   // A key left blank keeps the one already saved, since the browser is never sent it to fill the field.
-  const apiKey = parsed.data.apiKey || (await getSetting("apiKey"))
+  const apiKey = checked.values.apiKey || saved
   // A local server serves one model, so it stands in for all three tiers.
   const models = local && model ? { smart: model, mid: model, fast: model } : null
 
-  const checked = await checkProvider({
+  const answered = await checkProvider({
     provider,
     apiKey,
     baseUrl: local ? baseUrl || null : null,
     models,
   })
-  if (!checked.ok) return { error: checked.reason }
+  if (!answered.ok) return { error: answered.reason }
 
   await setSetting("provider", provider)
   if (apiKey) await setSetting("apiKey", apiKey)
@@ -70,23 +69,11 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   return { saved: true }
 }
 
-const budgetForm = z.object({
-  dailyBudgetUsd: z.coerce.number().positive(),
-  timeZone: z.string().min(1),
-})
-
 export async function saveBudget(_: FormState, form: FormData): Promise<FormState> {
-  const parsed = budgetForm.safeParse({
-    dailyBudgetUsd: text(form, "dailyBudgetUsd"),
-    timeZone: text(form, "timeZone"),
-  })
-  if (!parsed.success) return { error: "The budget must be more than zero." }
-  try {
-    await setSetting("dailyBudgetUsd", parsed.data.dailyBudgetUsd)
-    await setSetting("timeZone", parsed.data.timeZone)
-  } catch {
-    return { error: "That time zone is not known." }
-  }
+  const checked = check(budgetForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  await setSetting("dailyBudgetUsd", checked.values.dailyBudgetUsd)
+  await setSetting("timeZone", checked.values.timeZone)
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -177,15 +164,12 @@ export async function removeLearning(id: string) {
   await learningsChanged()
 }
 
-export async function changeLearning(id: string, form: FormData) {
-  const statement = text(form, "statement")
-  const terms = text(form, "terms")
-    .split(",")
-    .map((term) => term.trim().toLowerCase())
-    .filter(Boolean)
-  if (!statement || !terms.length) return
-  await editLearning(z.uuid().parse(id), statement, [...new Set(terms)])
+export async function changeLearning(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(learningForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  await editLearning(z.uuid().parse(id), checked.values.statement, checked.values.terms)
   await learningsChanged()
+  return { saved: true }
 }
 
 /** Answers a gap question. A yes becomes a fact, and everything is ranked again. */
@@ -199,23 +183,21 @@ export async function answerGap(id: string, yes: boolean) {
  * empty address switches notifications off.
  */
 export async function saveNotifications(_: FormState, form: FormData): Promise<FormState> {
-  const address = text(form, "pushUrl")
-  if (!address) {
+  const checked = check(notifyForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  revalidatePath("/settings")
+  if (!checked.values.pushUrl) {
     await clearSetting("pushUrl")
-    revalidatePath("/settings")
     return { saved: true }
   }
-  try {
-    await setSetting("pushUrl", address)
-  } catch {
-    return { error: "That is not a web address." }
-  }
-  revalidatePath("/settings")
+  await setSetting("pushUrl", checked.values.pushUrl)
   const { sent } = await callTool("notify", {
     title: "Provenfit",
     message: "Notifications are set up.",
   })
-  return sent ? { saved: true } : { error: "Saved, but the test notification was not accepted." }
+  return sent
+    ? { saved: true }
+    : { errors: { pushUrl: ["Saved, but the test notification was not accepted there."] } }
 }
 
 /** Moves an application to the stage chosen on the Applications page. */
@@ -227,24 +209,31 @@ export async function moveApplication(search: string, jobId: string, form: FormD
   revalidatePath("/", "layout")
 }
 
-const factText = z.string().min(1).max(600)
-
 /** Adds a statement the user typed on the Profile page to their facts. */
-export async function addProfileFact(form: FormData) {
-  const fact = factText.safeParse(text(form, "text"))
-  if (!fact.success) return
-  const { duplicate } = await addFact(fact.data)
-  if (!duplicate) await afterFactsChanged()
+export async function addProfileFact(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(factForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const { duplicate } = await addFact(checked.values.text)
+  if (duplicate) return { errors: { text: ["That fact is already saved."] } }
+  await afterFactsChanged()
   revalidatePath("/", "layout")
+  return { saved: true }
 }
 
 /** Rewords a fact. What cited the old wording is marked stale, and the new wording may prove something open. */
-export async function changeProfileFact(id: string, form: FormData) {
-  const fact = factText.safeParse(text(form, "text"))
-  if (!fact.success || !(await changeFact(z.uuid().parse(id), fact.data))) return
+export async function changeProfileFact(
+  id: string,
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const checked = check(factForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  if (!(await changeFact(z.uuid().parse(id), checked.values.text)))
+    return { error: "That fact is no longer in use." }
   await afterFactRetired(id)
   await afterFactsChanged()
   revalidatePath("/", "layout")
+  return { saved: true }
 }
 
 export async function removeProfileFact(id: string) {
@@ -254,36 +243,33 @@ export async function removeProfileFact(id: string) {
   revalidatePath("/", "layout")
 }
 
-const listed = (value: string) =>
-  value
-    .split(/[,\n]/)
-    .map((one) => one.trim())
-    .filter(Boolean)
-
 /** Saves the contact details that go on written documents. A field left empty is cleared. */
-export async function saveContact(form: FormData) {
-  const filled = (name: string) => text(form, name) || undefined
+export async function saveContact(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(contactForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const { name, email, phone, address, links } = checked.values
   await setSetting("contact", {
-    name: filled("name"),
-    email: filled("email"),
-    phone: filled("phone"),
-    address: filled("address"),
-    links: listed(text(form, "links")),
+    name: name || undefined,
+    email: email || undefined,
+    phone: phone || undefined,
+    address: address || undefined,
+    links,
   })
   revalidatePath("/profile")
+  return { saved: true }
 }
 
 /** Makes a search, or replaces the titles, country and boards of the one with that name. */
-export async function saveSearchForm(form: FormData) {
-  const name = z.string().min(1).max(60).safeParse(text(form, "name"))
-  const wanted = criteria.safeParse({
-    titles: listed(text(form, "titles")),
-    sources: form.getAll("sources"),
-    country: text(form, "country") || undefined,
-  })
-  if (!name.success || !wanted.success) return
-  await saveSearch(name.data, wanted.data)
+export async function saveSearchForm(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(searchForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const { name, titles, country, sources } = checked.values
+  // The form's rules do not know the boards, so the list is checked against them here.
+  const boards = z.array(z.enum(sourceIds)).safeParse(sources)
+  if (!boards.success) return { errors: { sources: ["Choose boards from the list."] } }
+  await saveSearch(name, { titles, sources: boards.data, country: country || undefined })
   revalidatePath("/", "layout")
+  return { saved: true }
 }
 
 export async function switchSearchDaily(id: string, daily: boolean) {

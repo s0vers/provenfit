@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
 import { stageNames } from "@/lib/applications/stages"
@@ -14,9 +15,7 @@ export function TrackApplicationCard({
         <h3 className="truncate text-sm font-medium">{result.title}</h3>
         <p className="truncate text-[13px] text-muted-foreground">{result.company}</p>
       </div>
-      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
-        {stageNames[result.stage]}
-      </span>
+      <Badge variant="secondary">{stageNames[result.stage]}</Badge>
     </section>
   )
 }
@@ -39,9 +38,7 @@ export function InterviewPrepCard({ result }: { result: z.infer<typeof interview
               <p className="min-w-0 flex-1 text-sm font-medium">{one.question}</p>
               {one.points.length === 0 && (
                 // Amber, because it is open: nothing in the user's facts answers it yet.
-                <span className="rounded-full bg-open-wash px-2.5 py-0.5 text-xs font-medium text-open-ink">
-                  open
-                </span>
+                <Badge className="bg-open-wash text-open-ink">open</Badge>
               )}
             </div>
             {one.about && <p className="text-[13px] text-muted-foreground">{one.about}</p>}

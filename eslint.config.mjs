@@ -11,6 +11,8 @@ export default defineConfig([
     // v1 is reference only and site is its own project; each has its own lint setup.
     "v1/**",
     "site/**",
+    // assistant-ui's components, kept as they ship so they can be updated from its registry.
+    "components/assistant-ui/**",
     // Local-only and gitignored.
     "userInfo/**",
     "teach/**",

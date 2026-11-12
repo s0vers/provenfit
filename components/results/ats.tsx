@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
 import type { atsCheckResult } from "@/lib/skills/results"
@@ -11,8 +12,8 @@ function Terms({ label, terms }: { label: string; terms: string[] }) {
       <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</h4>
       <ul className="flex flex-wrap gap-1.5">
         {terms.map((term) => (
-          <li key={term} className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px]">
-            {term}
+          <li key={term}>
+            <Badge variant="secondary">{term}</Badge>
           </li>
         ))}
       </ul>
@@ -34,9 +35,9 @@ export function AtsCheckCard({ result }: { result: z.infer<typeof atsCheckResult
             {title} · {company}
           </p>
         </div>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums">
+        <Badge variant="secondary" className="tabular-nums">
           {found} of {total} terms
-        </span>
+        </Badge>
       </header>
       <Terms label="Missing, and in your facts" terms={pick((one) => !one.found && one.inFacts)} />
       <Terms label="Missing" terms={pick((one) => !one.found && !one.inFacts)} />

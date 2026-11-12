@@ -3,3 +3,6 @@
 allowBuilds:
   onnxruntime-node: false
   protobufjs: false
+minimumReleaseAgeExclude:
+  - "@assistant-ui/react-markdown@0.14.26"
+  - "@assistant-ui/react@0.15.36"

@@ -6,12 +6,21 @@ import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { listApplications, type Application } from "@/lib/applications"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
 
 export const metadata = { title: "Applications · Provenfit" }
+
+const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
 
 const documentNames: Record<DocumentKind, string> = {
   resume: "Resume",
@@ -54,13 +63,20 @@ function ApplicationCard({ application }: { application: Application }) {
         {stale && <Badge variant="outline">Facts changed since it was written</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
         <form action={moveApplication.bind(null, search, jobId)} className="ml-auto flex gap-2">
-          <NativeSelect name="stage" size="sm" defaultValue={stage} aria-label="Stage">
-            {stages.map((one) => (
-              <NativeSelectOption key={one} value={one}>
-                {stageNames[one]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select name="stage" defaultValue={stage} items={stageItems}>
+            <SelectTrigger size="sm" aria-label="Stage">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {stageItems.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <Button type="submit" size="sm" variant="secondary">
             Move
           </Button>

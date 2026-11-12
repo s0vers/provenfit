@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
 import { ProofCount, ProofStrip } from "@/components/proof"
@@ -17,9 +18,7 @@ export function LearnFromFeedbackCard({
           <h3 className="truncate text-sm font-medium">{title}</h3>
           <p className="truncate text-[13px] text-muted-foreground">{company}</p>
         </div>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-          Not a fit
-        </span>
+        <Badge variant="secondary">Not a fit</Badge>
       </header>
       {reason && <p className="mt-2 text-sm">{reason}</p>}
       {proposed && (
@@ -63,9 +62,9 @@ export function ReevaluateCard({ result }: { result: z.infer<typeof reevaluateRe
           {searches} {searches === 1 ? "search" : "searches"} ranked again
         </h3>
         {stale > 0 && (
-          <span className="rounded-full bg-open-wash px-2.5 py-0.5 text-xs font-medium text-open-ink tabular-nums">
+          <Badge className="bg-open-wash text-open-ink tabular-nums">
             {stale} {stale === 1 ? "review" : "reviews"} out of date
-          </span>
+          </Badge>
         )}
       </header>
       {reviewed.map((one, index) => (

@@ -1,5 +1,7 @@
+import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { importDocumentResult } from "@/lib/skills/results"
 
 import { LeftOutList } from "./left-out"
@@ -33,18 +35,18 @@ export function ImportDocumentCard({ result }: { result: z.infer<typeof importDo
       <header className="flex items-center gap-2.5 pb-1.5">
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{name}</h3>
         <span className="text-[13px] text-muted-foreground">{outcome}</span>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-          {collectionNames[collection]}
-        </span>
+        <Badge variant="secondary">{collectionNames[collection]}</Badge>
       </header>
       <Facts facts={facts.slice(0, shownAtFirst)} />
       {facts.length > shownAtFirst && (
-        <details className="group border-t border-border">
-          <summary className="cursor-pointer list-none py-2.5 text-[13px] font-medium text-muted-foreground outline-none group-open:hidden hover:text-foreground">
+        <Collapsible className="border-t">
+          <CollapsibleTrigger className="w-full rounded-md py-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-panel-open:hidden">
             {facts.length - shownAtFirst} more
-          </summary>
-          <Facts facts={facts.slice(shownAtFirst)} />
-        </details>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Facts facts={facts.slice(shownAtFirst)} />
+          </CollapsibleContent>
+        </Collapsible>
       )}
       <LeftOutList leftOut={leftOut} />
     </section>

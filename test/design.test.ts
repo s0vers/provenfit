@@ -14,8 +14,10 @@ const files = (directory: string): string[] =>
   })
 
 const all = [...files("app"), ...files("components")]
-// components/ui is shadcn's code, kept close to how it ships; its own dark: classes are left alone.
-const ours = all.filter((path) => !path.startsWith("components/ui/"))
+// components/ui is shadcn's code and components/assistant-ui is assistant-ui's, both kept close to how they
+// ship so they can be updated; their own dark: classes and colours are left alone.
+const vendored = ["components/ui/", "components/assistant-ui/"]
+const ours = all.filter((path) => !vendored.some((folder) => path.startsWith(folder)))
 
 /** Every line in the given files that matches, as "path:line: text". */
 const offences = (paths: string[], pattern: RegExp) =>

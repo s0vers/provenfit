@@ -1,12 +1,13 @@
 import { connection } from "next/server"
 
-import { changeLearning, decideProposal, removeLearning, switchLearning } from "@/app/actions"
+import { decideProposal, removeLearning, switchLearning } from "@/app/actions"
+import { LearningForm } from "@/components/memory/learning-form"
 import { Group, Page } from "@/components/shell/page"
 import { Submit } from "@/components/submit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
 
 export const metadata = { title: "Memory · Provenfit" }
@@ -49,23 +50,16 @@ function LearningCard({ learning }: { learning: Learning }) {
             Delete
           </Button>
         </form>
-        <details className="group open:min-w-full">
-          <summary className="inline-flex h-8 list-none items-center rounded-full bg-secondary px-3.5 text-[0.8125rem] font-medium outline-none group-open:hidden hover:bg-secondary/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
+        <Collapsible className="contents">
+          <CollapsibleTrigger
+            render={<Button variant="secondary" size="sm" className="data-panel-open:hidden" />}
+          >
             Edit
-          </summary>
-          <form action={changeLearning.bind(null, id)} className="mt-1 flex flex-col gap-2.5">
-            <Input name="statement" defaultValue={statement} required aria-label="Learning" />
-            <Input
-              name="terms"
-              defaultValue={terms.join(", ")}
-              required
-              aria-label="Words to look for, separated by commas"
-            />
-            <Submit size="sm" className="self-start">
-              Save
-            </Submit>
-          </form>
-        </details>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="min-w-full pt-1">
+            <LearningForm id={id} statement={statement} terms={terms} />
+          </CollapsibleContent>
+        </Collapsible>
       </div>
     </li>
   )

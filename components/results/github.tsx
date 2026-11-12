@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
 import type { importGithubResult } from "@/lib/skills/results"
@@ -15,9 +16,7 @@ export function ImportGithubCard({ result }: { result: z.infer<typeof importGith
         <span className="text-[13px] text-muted-foreground">
           {repos.length ? `${added} ${added === 1 ? "fact" : "facts"} saved` : "Nothing to save"}
         </span>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-          GitHub
-        </span>
+        <Badge variant="secondary">GitHub</Badge>
       </header>
       {repos.map((repo) => (
         <div key={repo.fullName} className="border-t border-border py-2.5">

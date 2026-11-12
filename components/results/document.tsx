@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import type { z } from "zod"
 
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
@@ -26,17 +28,17 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
             {title} · {company}
           </p>
         </div>
-        <a
-          href={pdf}
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <Button
+          size="sm"
+          variant="secondary"
+          nativeButton={false}
+          render={<a href={pdf} target="_blank" rel="noreferrer" />}
         >
           PDF
-        </a>
-        <span className="rounded-full bg-proof-wash px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-proof tabular-nums">
+        </Button>
+        <Badge className="bg-proof-wash text-proof tabular-nums">
           {proven} {proven === 1 ? "line" : "lines"} proven
-        </span>
+        </Badge>
       </header>
       <div className="mt-3 flex flex-col gap-3.5 border-t border-border pt-3.5">
         {document.sections.map((section, index) => (

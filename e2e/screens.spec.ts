@@ -72,3 +72,32 @@ test("a message is shown at once, and a reply that fails says why and offers ano
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
   await expect(field).toBeFocused()
 })
+
+test("a form says what is wrong beside each field, keeps what was typed, and sends nothing", async ({
+  page,
+}) => {
+  await page.goto("/profile")
+  const email = page.getByRole("textbox", { name: "Email" })
+  await email.fill("not-an-email")
+  await page
+    .getByRole("textbox", { name: "Links, separated by commas" })
+    .fill("github.com/me, nonsense")
+  await page.getByRole("button", { name: "Save" }).first().click()
+
+  await expect(page.getByText("Enter an email address, like you@example.com.")).toBeVisible()
+  await expect(page.getByText("Each link should look like github.com/you.")).toBeVisible()
+  await expect(email).toHaveAttribute("aria-invalid", "true")
+  await expect(email).toHaveValue("not-an-email")
+  await expect(email).toBeFocused()
+
+  // The message goes as soon as the field is corrected.
+  await email.fill("me@example.com")
+  await expect(page.getByText("Enter an email address, like you@example.com.")).toBeHidden()
+})
+
+test("a new search needs a name and a job title", async ({ page }) => {
+  await page.goto("/searches")
+  await page.getByRole("button", { name: "Save" }).last().click()
+  await expect(page.getByText("Give the search a name.")).toBeVisible()
+  await expect(page.getByText("Give at least one job title.")).toBeVisible()
+})
