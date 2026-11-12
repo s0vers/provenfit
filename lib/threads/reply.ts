@@ -23,6 +23,8 @@ and the search name; it costs money, so review only what the user asks about. Wh
 job or pastes a posting, call read_posting, then review_job with the jobId and search it returns.
 When the user says a
 posting is not a fit, call learn_from_feedback with their reason in their own words.
+When they say they applied or heard
+back, call track_application. When they have an interview or ask to prepare, call interview_prep.
 To write for a posting, call build_resume, build_cv or write_cover_letter with its jobId and the
 search name. The results appear to the user as cards, so do not repeat their contents;
 say in a sentence what you found and what they could do next.

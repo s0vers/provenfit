@@ -190,6 +190,7 @@ prompts and the steps for one user-facing job.
 | `write_cover_letter`  | Write a cover letter for one job                                               |
 | `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it  |
 | `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |
+| `track_application`   | Record where an application stands: applied, interview, offer or rejected      |
 | `interview_prep`      | Likely questions for one job, each with the evidence to answer it              |
 | `ask_gaps`            | Collect the open requirements most matches share into questions                |
 | `learn_from_feedback` | Turn feedback into a proposed learning and a test case                         |

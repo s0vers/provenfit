@@ -1,6 +1,6 @@
 import { query } from "@/lib/db/client"
 
-import type { Review } from "./requirement"
+import { review, type Review } from "./requirement"
 
 export type StoredJob = {
   id: string
@@ -29,4 +29,13 @@ export async function saveReview(searchId: string, jobId: string, found: Review)
     [searchId, jobId, JSON.stringify(found)],
   )
   return rows.length > 0
+}
+
+/** The stored review of a posting in a search, or null when it has not been reviewed. */
+export async function findReview(searchId: string, jobId: string): Promise<Review | null> {
+  const [row] = await query<{ review: unknown }>(
+    "select review from matches where search_id = $1 and job_id = $2",
+    [searchId, jobId],
+  )
+  return row?.review ? review.parse(row.review) : null
 }

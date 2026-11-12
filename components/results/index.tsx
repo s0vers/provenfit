@@ -4,6 +4,7 @@ import { AtsCheckCard } from "./ats"
 import { DailySearchCard } from "./daily"
 import { DocumentCard } from "./document"
 import { ImportGithubCard } from "./github"
+import { InterviewPrepCard, TrackApplicationCard } from "./interview"
 import { ImportDocumentCard } from "./import-document"
 import { FindJobsCard, PickJobsCard, ReadPostingCard } from "./jobs"
 import { AskGapsCard, LearnFromFeedbackCard, ReevaluateCard } from "./learning"
@@ -30,6 +31,10 @@ export function ResultCard({ result }: { result: SkillResult }) {
       return <ReevaluateCard result={result} />
     case "daily_search":
       return <DailySearchCard result={result} />
+    case "track_application":
+      return <TrackApplicationCard result={result} />
+    case "interview_prep":
+      return <InterviewPrepCard result={result} />
     case "review_job":
       return <ReviewJobCard result={result} />
     case "ats_check":

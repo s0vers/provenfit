@@ -1,6 +1,9 @@
 import { query } from "@/lib/db/client"
+import type { Status } from "@/lib/jobs/requirement"
 
+import { responded, sent, type Stage } from "./stages"
 import {
+  documentKinds,
   writtenDocument,
   type DocumentKind,
   type RemovedLine,
@@ -64,4 +67,91 @@ export async function saveAtsResult(
      from matches m where m.id = a.match_id and m.search_id = $1 and m.job_id = $2`,
     [searchId, jobId, kind, JSON.stringify(result)],
   )
+}
+
+export type Application = {
+  jobId: string
+  search: string
+  title: string
+  company: string
+  url: string
+  stage: Stage
+  /** Which documents have been written for it. */
+  written: DocumentKind[]
+  /** One status per requirement when the posting was reviewed, else null. */
+  proof: Status[] | null
+  hasPrep: boolean
+}
+
+/**
+ * Moves the application for a match to a stage, making the application if the user is tracking a job they
+ * have not written for. Returns false when the posting is not in that search.
+ */
+export async function setStage(searchId: string, jobId: string, stage: Stage) {
+  const rows = await query(
+    `insert into applications (match_id, stage)
+     select id, $3 from matches where search_id = $1 and job_id = $2
+     on conflict (match_id) do update set stage = excluded.stage, updated_at = now()
+     returning id`,
+    [searchId, jobId, stage],
+  )
+  return rows.length > 0
+}
+
+/** Every application, most recently changed first. */
+export async function listApplications(): Promise<Application[]> {
+  const rows = await query<{
+    job_id: string
+    search: string
+    title: string
+    company: string
+    url: string
+    stage: Stage
+    resume: boolean
+    cv: boolean
+    cover_letter: boolean
+    proof: Status[] | null
+    has_prep: boolean
+  }>(
+    `select j.id as job_id, s.name as search, j.title, j.company, j.url, a.stage,
+            a.resume is not null as resume, a.cv is not null as cv,
+            a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep,
+            (select array_agg(one->>'status' order by position)
+               from jsonb_array_elements(m.review->'requirements') with ordinality as each(one, position)) as proof
+     from applications a
+     join matches m on m.id = a.match_id
+     join jobs j on j.id = m.job_id
+     join searches s on s.id = m.search_id
+     order by a.updated_at desc, a.id`,
+  )
+  return rows.map(({ job_id, has_prep, resume, cv, cover_letter, ...application }) => ({
+    jobId: job_id,
+    hasPrep: has_prep,
+    written: documentKinds.filter((kind) => ({ resume, cv, cover_letter })[kind]),
+    ...application,
+  }))
+}
+
+/**
+ * Of the applications the user sent, how many the employer took further. Null until one has been sent, since a
+ * rate of nothing means nothing.
+ */
+export async function responseRate(): Promise<{ responded: number; sent: number } | null> {
+  const [row] = await query<{ sent: number; responded: number }>(
+    `select count(*) filter (where stage = any($1))::int as sent,
+            count(*) filter (where stage = any($2))::int as responded
+     from applications`,
+    [sent, responded],
+  )
+  return row.sent ? row : null
+}
+
+/** Stores interview prep on its application. Returns false when there is no application for that match. */
+export async function savePrep(searchId: string, jobId: string, prep: unknown) {
+  const rows = await query(
+    `update applications a set interview_prep = $3, updated_at = now()
+     from matches m where m.id = a.match_id and m.search_id = $1 and m.job_id = $2 returning a.id`,
+    [searchId, jobId, JSON.stringify(prep)],
+  )
+  return rows.length > 0
 }

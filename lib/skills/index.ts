@@ -3,6 +3,7 @@ import type { SkillContext } from "./define"
 import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
 import { importGithub } from "./import-github"
+import { interviewPrep } from "./interview-prep"
 import { learnFromFeedback } from "./learn-from-feedback"
 import { pickJobs } from "./pick-jobs"
 import { askGaps, reevaluate } from "./reevaluate"
@@ -10,6 +11,7 @@ import { readPosting } from "./read-posting"
 import { reviewJob } from "./review-job"
 import { atsCheck } from "./ats-check"
 import { buildCv, buildResume, writeCoverLetter } from "./write"
+import { trackApplication } from "./track-application"
 import { skillResult, type SkillResult } from "./results"
 
 /** Every skill, by the name the model calls it. A skill that is not listed here cannot be run. */
@@ -22,11 +24,13 @@ export const skills = {
   find_jobs: findJobs,
   import_document: importDocument,
   import_github: importGithub,
+  interview_prep: interviewPrep,
   learn_from_feedback: learnFromFeedback,
   pick_jobs: pickJobs,
   reevaluate,
   read_posting: readPosting,
   review_job: reviewJob,
+  track_application: trackApplication,
   write_cover_letter: writeCoverLetter,
 } as const
 

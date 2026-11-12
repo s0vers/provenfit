@@ -1,6 +1,7 @@
 import { MatchRow } from "@/components/results/jobs"
 import { NeedsYou } from "@/components/shell/needs-you"
 import { spentToday } from "@/lib/ai/budget"
+import { responseRate } from "@/lib/applications"
 import { topMatches } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 import { keptRate } from "@/lib/learning/feedback"
@@ -23,11 +24,12 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 /** The side panel: how Provenfit is doing, what today cost, and the best matches of each search. */
 export async function Today() {
-  const [spent, budget, searches, kept] = await Promise.all([
+  const [spent, budget, searches, kept, responses] = await Promise.all([
     spentToday(),
     getSetting("dailyBudgetUsd"),
     listSearches(),
     keptRate(),
+    responseRate(),
   ])
   const found = await Promise.all(
     searches.map(async (search) => ({
@@ -42,7 +44,9 @@ export async function Today() {
       </h2>
       <div className="flex gap-2">
         <Stat label="Kept rate">{kept === null ? "–" : `${Math.round(kept * 100)}%`}</Stat>
-        <Stat label="Responses">–</Stat>
+        <Stat label="Responses">
+          {responses ? `${responses.responded} of ${responses.sent}` : "–"}
+        </Stat>
         <Stat label="Spend">
           {dollars(spent)}
           {budget !== null && (

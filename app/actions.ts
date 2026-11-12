@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { checkProvider, reasonFor } from "@/lib/ai/check"
+import { setStage } from "@/lib/applications"
+import { stages } from "@/lib/applications/stages"
+import { findSearch } from "@/lib/jobs/searches"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { rankAllSearches } from "@/lib/jobs/matches"
 import {
@@ -183,4 +186,13 @@ export async function saveNotifications(_: FormState, form: FormData): Promise<F
     message: "Notifications are set up.",
   })
   return sent ? { saved: true } : { error: "Saved, but the test notification was not accepted." }
+}
+
+/** Moves an application to the stage chosen on the Applications page. */
+export async function moveApplication(search: string, jobId: string, form: FormData) {
+  const stage = z.enum(stages).safeParse(text(form, "stage"))
+  const found = await findSearch(search)
+  if (!stage.success || !found) return
+  await setStage(found.id, z.uuid().parse(jobId), stage.data)
+  revalidatePath("/", "layout")
 }

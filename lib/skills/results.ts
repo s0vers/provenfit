@@ -1,6 +1,7 @@
 import { z } from "zod"
 
-import { removedLine, writtenDocument } from "@/lib/applications/document"
+import { line, removedLine, writtenDocument } from "@/lib/applications/document"
+import { stages } from "@/lib/applications/stages"
 import { requirement, statuses } from "@/lib/jobs/requirement"
 import { collections } from "@/lib/knowledge/collections"
 
@@ -165,6 +166,29 @@ export const dailySearchResult = z.object({
   stopped: z.string().nullable(),
 })
 
+export const trackApplicationResult = z.object({
+  kind: z.literal("track_application"),
+  title: z.string(),
+  company: z.string(),
+  stage: z.enum(stages),
+})
+
+export const interviewPrepResult = z.object({
+  kind: z.literal("interview_prep"),
+  jobId: z.string(),
+  title: z.string(),
+  company: z.string(),
+  questions: z.array(
+    z.object({
+      question: z.string(),
+      /** The requirement or part of the posting the question comes from. */
+      about: z.string(),
+      /** What to say, each point proven by the facts it carries. Empty when no fact answers the question. */
+      points: z.array(line),
+    }),
+  ),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -179,5 +203,7 @@ export const skillResult = z.discriminatedUnion("kind", [
   askGapsResult,
   reevaluateResult,
   dailySearchResult,
+  trackApplicationResult,
+  interviewPrepResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>
