@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { requirement, statuses } from "@/lib/jobs/requirement"
 import { collections } from "@/lib/knowledge/collections"
 
 // What each skill returns. This file holds only shapes, so the components that render results can import it
@@ -38,8 +39,21 @@ export const pickJobsResult = z.object({
       url: z.string(),
       source: z.string(),
       rank: z.number(),
+      /** One status per requirement once the posting has been reviewed, in the order the review lists them. */
+      proof: z.array(z.enum(statuses)).nullable(),
     }),
   ),
+})
+
+export const reviewJobResult = z.object({
+  kind: z.literal("review_job"),
+  jobId: z.string(),
+  title: z.string(),
+  company: z.string(),
+  location: z.string(),
+  url: z.string(),
+  summary: z.string(),
+  requirements: z.array(requirement),
 })
 
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
@@ -47,5 +61,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
   findJobsResult,
   pickJobsResult,
+  reviewJobResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

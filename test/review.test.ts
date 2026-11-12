@@ -1,0 +1,161 @@
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import * as http from "@/lib/jobs/http"
+import { ingest } from "@/lib/knowledge/ingest"
+import { runSkill } from "@/lib/skills"
+
+// One position per word, so a requirement is offered the facts that share its words.
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+const says = (value: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(value) }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 50, text: 50, reasoning: 0 },
+  },
+  warnings: [],
+})
+
+const requirements = {
+  requirements: [
+    { text: "GraphQL", must: true },
+    { text: "Mentoring engineers", must: true },
+    { text: "Kubernetes", must: false },
+  ],
+}
+
+function answerWith(verdicts: unknown) {
+  const model = new MockLanguageModelV4({ doGenerate: [says(requirements), says(verdicts)] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+  return model
+}
+
+const context = { unattended: false }
+let jobId: string
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate searches, jobs, documents, model_calls cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Built GraphQL data layers at Ledgerly", "Mentored three engineers at Ledgerly"],
+  })
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    if (!url.startsWith("https://remotive.com")) throw new Error("HTTP 503")
+    return {
+      jobs: [
+        {
+          id: 7,
+          url: "https://remotive.com/jobs/7",
+          title: "Frontend Engineer",
+          company_name: "Quillstack",
+          publication_date: "2026-11-01T09:00:00",
+          candidate_required_location: "Worldwide",
+          description: "You need GraphQL and to mentor engineers. Kubernetes is a plus.",
+        },
+      ],
+    } as never
+  })
+  await runSkill("find_jobs", { search: "Frontend", titles: ["Frontend Engineer"] }, context)
+  ;[{ id: jobId }] = await query<{ id: string }>("select id from jobs")
+})
+
+test("a review proves each requirement with the fact and document behind it", async () => {
+  const model = answerWith({
+    summary: "Two of three requirements are proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL data layers." },
+      { requirement: 2, status: "proven", evidence: ["F5"], reason: "Mentored three engineers." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact mentions Kubernetes." },
+    ],
+  })
+
+  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+
+  if (result.kind !== "review_job") throw new Error("wrong kind")
+  expect(result).toMatchObject({ title: "Frontend Engineer", company: "Quillstack" })
+  expect(result.requirements.map((one) => [one.text, one.must, one.status])).toEqual([
+    ["GraphQL", true, "proven"],
+    ["Mentoring engineers", true, "proven"],
+    ["Kubernetes", false, "open"],
+  ])
+  expect(result.requirements[0].evidence).toMatchObject([
+    { text: "Built GraphQL data layers at Ledgerly", source: { name: "resume.pdf" } },
+  ])
+  expect(result.requirements[2].evidence).toEqual([])
+  // The judge sees each requirement with only the facts offered for it, under short labels.
+  const judged = JSON.stringify(model.doGenerateCalls[1].prompt)
+  expect(judged).toContain("Requirement 1 (required): GraphQL")
+  expect(judged).toContain("F1: Built GraphQL data layers at Ledgerly")
+
+  // The review is stored on the match, so the match now carries its proof.
+  const picked = await runSkill("pick_jobs", { search: "Frontend" }, context)
+  expect(picked.kind === "pick_jobs" && picked.matches[0].proof).toEqual([
+    "proven",
+    "proven",
+    "open",
+  ])
+  const calls = await query("select name, tier from model_calls order by created_at")
+  expect(calls).toEqual([
+    { name: "read-requirements", tier: "fast" },
+    { name: "review-job", tier: "smart" },
+  ])
+})
+
+test("a requirement is never proven by a fact that was not offered for it, or by none", async () => {
+  answerWith({
+    summary: "Everything is proven.",
+    verdicts: [
+      // F5 was offered for requirement 2, not 1; F99 does not exist; requirement 3 cites nothing.
+      { requirement: 1, status: "proven", evidence: ["F5"], reason: "Sure." },
+      { requirement: 2, status: "proven", evidence: ["F99"], reason: "Sure." },
+      { requirement: 3, status: "proven", evidence: [], reason: "Sure." },
+    ],
+  })
+  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  if (result.kind !== "review_job") throw new Error("wrong kind")
+  expect(result.requirements.map((one) => one.status)).toEqual(["open", "open", "open"])
+  expect(result.requirements.every((one) => one.evidence.length === 0)).toBe(true)
+})
+
+test("a requirement the model skipped stays open", async () => {
+  answerWith({
+    summary: "Partly checked.",
+    verdicts: [{ requirement: 1, status: "missing", evidence: [], reason: "States no GraphQL." }],
+  })
+  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  if (result.kind !== "review_job") throw new Error("wrong kind")
+  expect(result.requirements.map((one) => one.status)).toEqual(["missing", "open", "open"])
+})
+
+test("a posting outside the search, or a search that does not exist, is refused", async () => {
+  await expect(runSkill("review_job", { search: "Backend", jobId }, context)).rejects.toThrow(
+    'There is no search called "Backend".',
+  )
+  await expect(
+    runSkill(
+      "review_job",
+      { search: "Frontend", jobId: "00000000-0000-4000-8000-000000000000" },
+      context,
+    ),
+  ).rejects.toThrow("That posting is not stored.")
+})

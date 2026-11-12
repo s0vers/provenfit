@@ -1,5 +1,6 @@
 import type { z } from "zod"
 
+import { ProofCount, ProofStrip } from "@/components/proof"
 import type { findJobsResult, pickJobsResult } from "@/lib/skills/results"
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -43,7 +44,14 @@ export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["mat
           {[match.company, match.location].filter(Boolean).join(" · ")}
         </span>
       </span>
-      <span className="text-xs text-muted capitalize">{match.source}</span>
+      {match.proof?.length ? (
+        <>
+          <ProofStrip proof={match.proof} />
+          <ProofCount proof={match.proof} />
+        </>
+      ) : (
+        <span className="text-xs text-muted capitalize">{match.source}</span>
+      )}
     </a>
   )
 }

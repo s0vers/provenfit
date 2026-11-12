@@ -2,6 +2,7 @@ import type { SkillContext } from "./define"
 import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
 import { pickJobs } from "./pick-jobs"
+import { reviewJob } from "./review-job"
 import { skillResult, type SkillResult } from "./results"
 
 /** Every skill, by the name the model calls it. A skill that is not listed here cannot be run. */
@@ -9,6 +10,7 @@ export const skills = {
   find_jobs: findJobs,
   import_document: importDocument,
   pick_jobs: pickJobs,
+  review_job: reviewJob,
 } as const
 
 export type SkillName = keyof typeof skills

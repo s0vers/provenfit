@@ -1,5 +1,7 @@
 import { query } from "@/lib/db/client"
 
+import type { Status } from "./requirement"
+
 export type Match = {
   jobId: string
   title: string
@@ -9,6 +11,8 @@ export type Match = {
   source: string
   /** How close the posting is to the user's facts, from 0 to 1. Zero when there are no facts yet. */
   rank: number
+  /** One status per requirement once the posting has been reviewed, else null. */
+  proof: Status[] | null
 }
 
 // One strong role should outweigh a thin likeness spread across many facts, so only the closest few count.
@@ -45,7 +49,9 @@ export async function rankMatches(searchId: string) {
 export async function topMatches(searchId: string, limit: number): Promise<Match[]> {
   const rows = await query<Omit<Match, "jobId"> & { job_id: string }>(
     `select j.id as job_id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
-            m.rank::float8 as rank
+            m.rank::float8 as rank,
+            (select array_agg(one->>'status' order by position)
+               from jsonb_array_elements(m.review->'requirements') with ordinality as each(one, position)) as proof
      from matches m join jobs j on j.id = m.job_id
      where m.search_id = $1 and j.closed_at is null
      order by m.rank desc, j.first_seen_at desc, j.id
