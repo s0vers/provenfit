@@ -1,5 +1,11 @@
+import { MatchRow } from "@/components/results/jobs"
 import { spentToday } from "@/lib/ai/budget"
+import { topMatches } from "@/lib/jobs/matches"
+import { listSearches } from "@/lib/jobs/searches"
 import { getSetting } from "@/lib/settings"
+
+// A glance, not a list: the Searches page will hold the rest.
+const matchesPerSearch = 5
 
 const dollars = (amount: number) =>
   amount.toLocaleString("en-US", { style: "currency", currency: "USD" })
@@ -13,12 +19,24 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-/** The side panel: how Provenfit is doing and what today cost. Matches and questions join it as they exist. */
+/** The side panel: how Provenfit is doing, what today cost, and the best matches of each search. */
 export async function Today() {
-  const [spent, budget] = await Promise.all([spentToday(), getSetting("dailyBudgetUsd")])
+  const [spent, budget, searches] = await Promise.all([
+    spentToday(),
+    getSetting("dailyBudgetUsd"),
+    listSearches(),
+  ])
+  const found = await Promise.all(
+    searches.map(async (search) => ({
+      search,
+      matches: await topMatches(search.id, matchesPerSearch),
+    })),
+  )
   return (
-    <aside className="hidden w-98 flex-none flex-col rounded-pane bg-pane p-5 shadow-raised xl:flex">
-      <h2 className="mb-3.5 flex h-9 items-center text-lg font-semibold tracking-tight">Today</h2>
+    <aside className="hidden w-98 flex-none flex-col overflow-y-auto rounded-pane bg-pane p-5 shadow-raised xl:flex">
+      <h2 className="mb-3.5 flex h-9 flex-none items-center text-lg font-semibold tracking-tight">
+        Today
+      </h2>
       <div className="flex gap-2">
         <Stat label="Kept rate">–</Stat>
         <Stat label="Responses">–</Stat>
@@ -29,6 +47,16 @@ export async function Today() {
           )}
         </Stat>
       </div>
+      {found
+        .filter(({ matches }) => matches.length)
+        .map(({ search, matches }) => (
+          <section key={search.id}>
+            <h3 className="mt-5.5 mb-1 px-0.5 text-[13px] font-medium text-muted">{search.name}</h3>
+            {matches.map((match) => (
+              <MatchRow key={match.jobId} match={match} />
+            ))}
+          </section>
+        ))}
     </aside>
   )
 }

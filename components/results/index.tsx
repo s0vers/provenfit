@@ -1,11 +1,16 @@
 import type { SkillResult } from "@/lib/skills/results"
 
 import { ImportDocumentCard } from "./import-document"
+import { FindJobsCard, PickJobsCard } from "./jobs"
 
 /** The one place a skill result becomes a card. The conversation and the pages both render results through it. */
 export function ResultCard({ result }: { result: SkillResult }) {
   switch (result.kind) {
     case "import_document":
       return <ImportDocumentCard result={result} />
+    case "find_jobs":
+      return <FindJobsCard result={result} />
+    case "pick_jobs":
+      return <PickJobsCard result={result} />
   }
 }

@@ -14,6 +14,38 @@ export const importDocumentResult = z.object({
   duplicate: z.boolean(),
 })
 
+export const findJobsResult = z.object({
+  kind: z.literal("find_jobs"),
+  search: z.string(),
+  titles: z.array(z.string()),
+  found: z.number(),
+  /** How many of those had not been seen before. */
+  fresh: z.number(),
+  failed: z.array(z.object({ source: z.string(), reason: z.string() })),
+})
+
+export const pickJobsResult = z.object({
+  kind: z.literal("pick_jobs"),
+  search: z.string(),
+  /** Whether there were facts to rank against. Without them the order is only newest first. */
+  ranked: z.boolean(),
+  matches: z.array(
+    z.object({
+      jobId: z.string(),
+      title: z.string(),
+      company: z.string(),
+      location: z.string(),
+      url: z.string(),
+      source: z.string(),
+      rank: z.number(),
+    }),
+  ),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
-export const skillResult = z.discriminatedUnion("kind", [importDocumentResult])
+export const skillResult = z.discriminatedUnion("kind", [
+  importDocumentResult,
+  findJobsResult,
+  pickJobsResult,
+])
 export type SkillResult = z.infer<typeof skillResult>

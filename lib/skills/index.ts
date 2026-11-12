@@ -1,9 +1,15 @@
 import type { SkillContext } from "./define"
+import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
+import { pickJobs } from "./pick-jobs"
 import { skillResult, type SkillResult } from "./results"
 
 /** Every skill, by the name the model calls it. A skill that is not listed here cannot be run. */
-export const skills = { import_document: importDocument } as const
+export const skills = {
+  find_jobs: findJobs,
+  import_document: importDocument,
+  pick_jobs: pickJobs,
+} as const
 
 export type SkillName = keyof typeof skills
 
@@ -17,5 +23,6 @@ export async function runSkill(
 ): Promise<SkillResult> {
   const skill = (skills as Record<string, (typeof skills)[SkillName]>)[name]
   if (!skill) throw new UnknownSkill(`There is no skill called "${name}".`)
-  return skillResult.parse(await skill.run(skill.input.parse(input), context))
+  const run = skill.run as (input: unknown, context: SkillContext) => Promise<unknown>
+  return skillResult.parse(await run(skill.input.parse(input), context))
 }

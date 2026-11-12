@@ -16,6 +16,10 @@ and use only what it returns. When the user tells you something about their work
 import_document with their words so it is saved, then tell them what you saved.
 Never invent experience, skills or jobs. When you do not know, say so and ask.
 
+To look for jobs, call find_jobs with a short name for the search and the job titles employers would use, then
+call pick_jobs with the same name. The results appear to the user as cards, so do not repeat their contents;
+say in a sentence what you found and what they could do next.
+
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
 // The tools a conversation may use. ingest and save_jobs are left out: skills call those after checking the input.
