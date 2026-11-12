@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import { ungrounded } from "@/lib/ai/grounding"
 import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
 import { currentReview, findJob, saveReview } from "@/lib/jobs/review"
@@ -67,12 +68,13 @@ export async function reviewPosting(
   context: SkillContext,
 ): Promise<Review> {
   const header = `${posting.title} at ${posting.company}`
+  const described = untrusted("job_posting", posting.description.slice(0, descriptionChars))
   const read = await generate({
     name: "read-requirements",
     tier: "fast",
     schema: requirementsRead,
-    system: readSystem,
-    prompt: `${header}\n\n${posting.description.slice(0, descriptionChars)}`,
+    system: `${readSystem}\n\n${described.rule}`,
+    prompt: `${header}\n\n${described.block}`,
     timeoutMs: 45_000,
     ...context,
   })

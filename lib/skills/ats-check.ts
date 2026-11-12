@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import { findDocument, saveAtsResult } from "@/lib/applications"
 import { findJob } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
@@ -28,12 +29,13 @@ export async function readKeywords(
   posting: { title: string; company: string; description: string },
   context: SkillContext,
 ) {
+  const described = untrusted("job_posting", posting.description.slice(0, descriptionChars))
   const read = await generate({
     name: "ats-keywords",
     tier: "fast",
     schema: keywordsRead,
-    system,
-    prompt: `${posting.title} at ${posting.company}\n\n${posting.description.slice(0, descriptionChars)}`,
+    system: `${system}\n\n${described.rule}`,
+    prompt: `${posting.title} at ${posting.company}\n\n${described.block}`,
     timeoutMs: 45_000,
     ...context,
   })

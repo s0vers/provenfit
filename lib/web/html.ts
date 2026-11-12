@@ -83,20 +83,99 @@ function withoutComments(html: string) {
   return out + html.slice(from)
 }
 
-const unread = ["script", "style", "noscript", "template", "svg", "nav", "footer"]
+// What is never part of what a page says: code, styling, and the frame every page of a site repeats.
+const unread = ["script", "style", "noscript", "template", "svg", "nav", "footer", "aside"]
 
-/** The text a person would read on a fetched page, cut to a limit so one page cannot fill a prompt. */
-export function pageText(html: string, limit: number) {
-  const body = stripTags(
-    withoutElements(withoutComments(html), unread).replace(
-      /<\/?(p|div|li|ul|ol|h[1-6]|br|tr|section|article)\b[^<>]*>/gi,
-      "\n",
-    ),
+// A block whose class or id carries one of these words is site furniture, not the page's content: a cookie
+// notice, a pop-up, a share bar, a side column. The list is the commonly used names for them.
+const furniture =
+  /^(?:cookie|cookies|consent|modal|popup|overlay|sidebar|breadcrumbs?|share|social|social-media|social-links|navbar|navigation|menu|widget|advert|ads?|lang-selector|language-selector|newsletter|grecaptcha-badge)$/i
+const containers = "div|section|ul|ol|form|dialog|header|span|p"
+// A block that holds the page's main content is kept whatever it is called.
+const holdsMain = /<main\b|\bid\s*=\s*["']?main\b|\brole\s*=\s*["']?main\b/i
+
+const isFurniture = (open: string) => {
+  const named = open.match(/\b(?:class|id)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi) ?? []
+  const labelled = /\baria-label\s*=\s*["']?cookie consent/i.test(open)
+  return (
+    labelled ||
+    named.some((attribute) =>
+      attribute
+        .replace(/^[^=]*=\s*["']?|["']$/g, "")
+        .split(/\s+/)
+        .some((word) => furniture.test(word)),
+    )
   )
-  return decodeEntities(body)
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n+/g, "\n")
-    .trim()
-    .slice(0, limit)
+}
+
+/**
+ * The page without its furniture blocks. Each block is cut from its opening tag to the closing tag that matches
+ * it, counting the same tag nested inside, in one pass over the page.
+ */
+function withoutFurniture(html: string) {
+  const opener = new RegExp(`<(${containers})\\b[^<>]*>`, "gi")
+  let out = ""
+  let from = 0
+  for (let open = opener.exec(html); open; open = opener.exec(html)) {
+    if (!isFurniture(open[0])) continue
+    const same = new RegExp(`<(/?)${open[1]}\\b[^<>]*>`, "gi")
+    same.lastIndex = opener.lastIndex
+    let depth = 1
+    let end = html.length
+    for (let tag = same.exec(html); tag; tag = same.exec(html)) {
+      depth += tag[1] ? -1 : 1
+      if (depth === 0) {
+        end = same.lastIndex
+        break
+      }
+    }
+    if (holdsMain.test(html.slice(open.index, end))) continue
+    out += `${html.slice(from, open.index)} `
+    from = end
+    opener.lastIndex = end
+  }
+  return out + html.slice(from)
+}
+
+function readable(html: string) {
+  const body = stripTags(
+    html
+      // A heading says what the lines under it are, such as "Requirements", so it is kept as a heading.
+      .replace(/<h[1-6]\b[^<>]*>/gi, "\n## ")
+      .replace(/<li\b[^<>]*>/gi, "\n- ")
+      .replace(
+        /<\/?(p|div|li|ul|ol|h[1-6]|br|tr|section|article|main|table|blockquote)\b[^<>]*>/gi,
+        "\n",
+      ),
+  )
+  return (
+    decodeEntities(body)
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      // Before the rules below, which match whole lines: the first line may still start with a space.
+      .trim()
+      // A heading or a list item left with nothing in it.
+      .replace(/^(?:##|-)\s*$/gm, "")
+      // The link screen readers use to jump over a menu that is no longer there.
+      .replace(/^(?:- )?skip to (?:main )?content$/gim, "")
+      .replace(/\n+/g, "\n")
+      .trim()
+  )
+}
+
+// With less text than this left, the furniture rules took the page with them.
+const tooLittle = 200
+
+/**
+ * What a person would read on a fetched page, as plain lines with headings and list items marked, cut to a limit
+ * so one page cannot fill a prompt. Menus, footers, cookie notices and the like are left out. If leaving them
+ * out leaves almost nothing, the names they were recognised by were this page's own content, so the page is
+ * read whole instead.
+ */
+export function pageText(html: string, limit: number) {
+  const clean = withoutElements(withoutComments(html), unread)
+  const main = readable(withoutFurniture(clean))
+  if (main.length >= tooLittle) return main.slice(0, limit)
+  const whole = readable(clean)
+  return (whole.length > main.length ? whole : main).slice(0, limit)
 }

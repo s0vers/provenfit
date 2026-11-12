@@ -58,6 +58,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
   nothing to switch. A page that is gone, or a link to this machine, is never tried there. A site that puts a
   challenge in front of every visitor still cannot be read, and the user is asked to paste the posting.
+- **What is read from a page:** the text a person would read, with headings and list items marked and the
+  site's furniture (menus, footers, cookie notices, pop-ups, side columns) left out; if that leaves almost
+  nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
+  starts and read as text, and a Google Docs or Drive share link is read from the address that serves its
+  content. These follow what Firecrawl's open-source scraper does, written here from scratch.
+- **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
+  with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
+  to conclude.
+- **Forms:** every form has one Zod schema in `app/forms.ts`. The browser checks it before sending and shows
+  what is wrong under each field; the server action checks the same schema again.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by pasting its careers link.

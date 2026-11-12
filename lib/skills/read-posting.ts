@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { addMatches, rankMatches } from "@/lib/jobs/matches"
@@ -39,12 +40,13 @@ const header = z.object({
  * returns only a few short fields and cannot shorten or rewrite what the posting asks for.
  */
 export async function readHeader(text: string, context: SkillContext) {
+  const posting = untrusted("job_posting", text.slice(0, textChars))
   const read = await generate({
     name: "read-posting",
     tier: "fast",
     schema: header,
-    system,
-    prompt: text.slice(0, textChars),
+    system: `${system}\n\n${posting.rule}`,
+    prompt: posting.block,
     timeoutMs: 45_000,
     ...context,
   })

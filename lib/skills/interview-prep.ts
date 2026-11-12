@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import { savePrep, setStage } from "@/lib/applications"
 import type { Review } from "@/lib/jobs/requirement"
 import { findJob, findReview } from "@/lib/jobs/review"
@@ -59,14 +60,15 @@ export async function prepareInterview(
         .map((one) => `- ${one.text} (${one.status})`)
         .join("\n")}`
     : ""
+  const described = untrusted("job_posting", posting.description.slice(0, descriptionChars))
   const written = await generate({
     name: "interview-prep",
     tier: "smart",
     schema: prepared,
-    system,
+    system: `${system}\n\n${described.rule}`,
     prompt: [
       `The job: ${posting.title} at ${posting.company}`,
-      posting.description.slice(0, descriptionChars),
+      described.block,
       requirements,
       "The facts:",
       ...[...labelled].map(([label, fact]) => `${label}: ${fact.text}`),

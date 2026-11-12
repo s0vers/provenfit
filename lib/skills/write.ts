@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import type { DocumentKind } from "@/lib/applications/document"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { findJob } from "@/lib/jobs/review"
@@ -67,14 +68,15 @@ export async function writeDocument(
   context: SkillContext,
 ) {
   const labelled = new Map(facts.map((fact, index) => [`F${index + 1}`, fact]))
+  const described = untrusted("job_posting", posting.description.slice(0, descriptionChars))
   const written = await generate({
     name: names[kind].replace("_", "-").replace("_", "-"),
     tier: "mid",
     schema: draft,
-    system: instructions[kind],
+    system: `${instructions[kind]}\n\n${described.rule}`,
     prompt: [
       `The job: ${posting.title} at ${posting.company}`,
-      posting.description.slice(0, descriptionChars),
+      described.block,
       "The facts:",
       ...[...labelled].map(([label, fact]) => `${label}: ${fact.text}`),
     ].join("\n\n"),

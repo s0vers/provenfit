@@ -1,3 +1,5 @@
+import { extractText } from "unpdf"
+
 import { PrivateAddressError, publicFetch } from "./public-fetch"
 
 // A browser-like agent: many career sites answer an unknown client with an empty shell or a block page.
@@ -14,10 +16,77 @@ export class PageError extends Error {
   status?: number
 }
 
+/**
+ * A link to a Google document, as the address that serves its content. A share link opens the editor, which is
+ * an application and not a page; the export address serves what the document says. A document published to
+ * the web already is a page and is left alone.
+ */
+export function readableAddress(url: URL): URL {
+  if (url.hostname !== "docs.google.com" && url.hostname !== "drive.google.com") return url
+  const [, kind, id] =
+    url.pathname.match(/^\/(document|presentation|spreadsheets|file)\/d\/([^/]+)/) ?? []
+  if (!id || id === "e") return url
+  if (kind === "document" || kind === "presentation")
+    return new URL(`https://docs.google.com/${kind}/d/${id}/export?format=html`)
+  if (kind === "spreadsheets") {
+    const tab = url.searchParams.get("gid") ?? url.hash.match(/gid=(\d+)/)?.[1]
+    return new URL(
+      `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:html${tab ? `&gid=${tab}` : ""}`,
+    )
+  }
+  return new URL(`https://drive.google.com/uc?export=download&id=${id}`)
+}
+
+/**
+ * The text of a page's bytes. The server's stated encoding is tried first, then the one the page declares in
+ * its own markup, then UTF-8. Older career sites still serve Windows-1252 and the like, which read as UTF-8
+ * turns every accent into a question mark.
+ */
+export function decodePage(bytes: Uint8Array, contentType: string | null) {
+  const declared = contentType?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]
+  // The declaration is ASCII in every encoding a page is likely to use, so it can be found before decoding.
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048))
+  const inPage = head.match(/<meta[^<>]*charset\s*=\s*["']?([\w-]+)/i)?.[1]
+  for (const encoding of [declared, inPage]) {
+    if (!encoding) continue
+    try {
+      return new TextDecoder(encoding).decode(bytes)
+    } catch {
+      // Not an encoding this machine knows; the next one is tried.
+    }
+  }
+  return new TextDecoder().decode(bytes)
+}
+
+const escaped = (text: string) =>
+  text.replace(/[&<>]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character]!)
+
+// Every PDF starts with this, wherever its link ends and whatever the server calls it.
+const isPdf = (bytes: Uint8Array) =>
+  new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")
+
+/** A PDF's text as a simple page, one paragraph per line, so a posting shared as a PDF reads like any other. */
+async function pdfAsPage(bytes: Uint8Array) {
+  const { text } = await extractText(bytes, { mergePages: true })
+  const lines = (Array.isArray(text) ? text.join("\n") : text).split(/\n+/)
+  return `<article>${lines.map((line) => `<p>${escaped(line)}</p>`).join("")}</article>`
+}
+
+/**
+ * What was downloaded, as HTML to read. A PDF is recognised by how it starts, not by its link or by what the
+ * server calls it, and becomes a simple page of its text.
+ */
+export async function pageHtml(bytes: Uint8Array, contentType: string | null) {
+  if (isPdf(bytes)) return pdfAsPage(bytes)
+  if (/^(image|video|audio)\//i.test(contentType ?? ""))
+    throw new PageError("That link is to a picture or a recording, not a page.")
+  return decodePage(bytes, contentType)
+}
+
 /** The HTML of a public page, downloaded as it is served. Throws PageError with a message the user can act on. */
 export async function fetchHtml(link: string): Promise<{ url: URL; html: string }> {
   if (!URL.canParse(link)) throw new PageError("That is not a link.")
-  const url = new URL(link)
+  const url = readableAddress(new URL(link))
   if (url.protocol !== "http:" && url.protocol !== "https:")
     throw new PageError("Only http and https links can be read.")
   try {
@@ -27,10 +96,13 @@ export async function fetchHtml(link: string): Promise<{ url: URL; html: string 
       refused.status = response.status
       throw refused
     }
-    const bytes = await response.arrayBuffer()
+    const bytes = new Uint8Array(await response.arrayBuffer())
     if (bytes.byteLength > maxBytes) throw new PageError("The page is too large to read.")
     // The final address, after redirects, is the one a posting's own link is compared with.
-    return { url: new URL(response.url || url), html: new TextDecoder().decode(bytes) }
+    return {
+      url: new URL(response.url || url),
+      html: await pageHtml(bytes, response.headers.get("content-type")),
+    }
   } catch (error) {
     if (error instanceof PageError || error instanceof PrivateAddressError) throw error
     throw new PageError("The page could not be reached.", { cause: error })

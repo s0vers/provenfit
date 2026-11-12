@@ -50,7 +50,7 @@ test("fetch_page returns the page's readable text and its final address", async 
   serve("<nav>Menu</nav><h1>Platform Engineer</h1><p>Run the platform.</p>")
   expect(await callTool("fetch_page", { url: "https://example.com/short" })).toEqual({
     url: "https://example.com/jobs/1",
-    text: "Platform Engineer\nRun the platform.",
+    text: "## Platform Engineer\nRun the platform.",
   })
 })
 
