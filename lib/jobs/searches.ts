@@ -13,39 +13,67 @@ export const criteria = z.object({
 })
 export type Criteria = z.infer<typeof criteria>
 
-export type Search = { id: string; name: string; criteria: Criteria }
+export type Search = {
+  id: string
+  name: string
+  criteria: Criteria
+  /** Whether the daily run includes it. The user can still run it by asking. */
+  daily: boolean
+}
 
 // The resume template a search starts with. The writers offer the others when they are built.
 const firstTemplate = "classic"
 
-const fromRow = (row: { id: string; name: string; criteria: unknown }): Search => ({
+type Row = { id: string; name: string; criteria: unknown; daily: boolean }
+
+const fromRow = (row: Row): Search => ({
   id: row.id,
   name: row.name,
   criteria: criteria.parse(row.criteria),
+  daily: row.daily,
 })
 
 export async function findSearch(name: string): Promise<Search | null> {
-  const [row] = await query<{ id: string; name: string; criteria: unknown }>(
-    "select id, name, criteria from searches where lower(name) = lower($1)",
+  const [row] = await query<Row>(
+    "select id, name, criteria, daily from searches where lower(name) = lower($1)",
     [name.trim()],
   )
   return row ? fromRow(row) : null
 }
 
 export async function listSearches(): Promise<Search[]> {
-  const rows = await query<{ id: string; name: string; criteria: unknown }>(
-    "select id, name, criteria from searches order by created_at",
+  const rows = await query<Row>(
+    "select id, name, criteria, daily from searches order by created_at",
   )
   return rows.map(fromRow)
 }
 
 /** Makes a named search, or replaces the criteria of the one that already has that name. */
 export async function saveSearch(name: string, wanted: Criteria): Promise<Search> {
-  const [row] = await query<{ id: string; name: string; criteria: unknown }>(
+  const [row] = await query<Row>(
     `insert into searches (name, criteria, template) values ($1, $2, $3)
      on conflict (name) do update set criteria = excluded.criteria
-     returning id, name, criteria`,
+     returning id, name, criteria, daily`,
     [name.trim(), JSON.stringify(criteria.parse(wanted)), firstTemplate],
   )
   return fromRow(row)
+}
+
+/** Includes a search in the daily run or leaves it out. */
+export async function setSearchDaily(id: string, daily: boolean) {
+  await query("update searches set daily = $2 where id = $1", [id, daily])
+}
+
+/** Deletes a search with its matches and the applications written for them. The postings themselves stay. */
+export async function deleteSearch(id: string) {
+  await query("delete from searches where id = $1", [id])
+}
+
+/** How many postings each search holds and how many of them are reviewed, by search id. */
+export async function searchTotals() {
+  const rows = await query<{ search_id: string; matches: number; reviewed: number }>(
+    `select search_id, count(*)::int as matches, count(review)::int as reviewed
+     from matches group by search_id`,
+  )
+  return new Map(rows.map(({ search_id, ...totals }) => [search_id, totals]))
 }

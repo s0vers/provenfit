@@ -45,8 +45,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 
 ## Behaviour
 
-- **Unattended, every day:** each search finds postings, ranks them all, and reviews the top few until the budget is
-  reached. It then writes a morning report thread and sends a push notification if the user set one up.
+- **Unattended, every day:** each search the user has not paused finds postings, ranks them all, and reviews the
+  top few until the budget is reached. It then writes a morning report thread and sends a push notification if the user set one up.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
   estimated cost first.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.

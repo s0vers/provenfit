@@ -15,7 +15,12 @@ import {
   listLearnings,
   setLearningEnabled,
 } from "@/lib/learning/learnings"
-import { answerQuestion, openQuestions, refreshQuestions } from "@/lib/learning/questions"
+import {
+  afterFactRetired,
+  answerQuestion,
+  openQuestions,
+  refreshQuestions,
+} from "@/lib/learning/questions"
 import { runSkill } from "@/lib/skills"
 
 // One position per word, so postings that share words are alike.
@@ -254,4 +259,19 @@ test("a no is remembered without becoming a fact, and the kept rate counts rejec
   const model = answerWith()
   expect(await runSkill("reevaluate", {}, context)).toMatchObject({ reviewed: [] })
   expect(model.doGenerateCalls).toHaveLength(0)
+})
+
+test("retiring a fact marks the reviews that cite it as out of date, and no others", async () => {
+  answerWith(requirements, verdicts("proven"), requirements, verdicts("proven"))
+  await runSkill("review_job", { search: "Frontend", jobId: ids.Quillstack }, context)
+  await runSkill("review_job", { search: "Frontend", jobId: ids.Lumen }, context)
+  const [{ id: cited }] = await query<{ id: string }>("select id from chunks")
+  const stale = () =>
+    query<{ stale: boolean }>("select stale from matches where review is not null order by stale")
+
+  await afterFactRetired("00000000-0000-4000-8000-000000000000")
+  expect((await stale()).map((row) => row.stale)).toEqual([false, false])
+
+  await afterFactRetired(cited)
+  expect((await stale()).map((row) => row.stale)).toEqual([true, true])
 })

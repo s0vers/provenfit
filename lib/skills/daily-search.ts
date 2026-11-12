@@ -31,8 +31,12 @@ export const dailySearch = defineSkill({
   run: async (_, context): Promise<z.infer<typeof dailySearchResult>> => {
     const searches = []
     let stopped: string | null = null
-    // A search with no boards only holds postings the user added, so there is nothing to ask.
-    for (const search of (await listSearches()).filter((one) => one.criteria.sources.length)) {
+    // A search with no boards only holds postings the user added, so there is nothing to ask. The unattended
+    // run leaves out the searches the user switched off; asking for a run includes them.
+    const wanted = (await listSearches()).filter(
+      (one) => one.criteria.sources.length && (one.daily || !context.unattended),
+    )
+    for (const search of wanted) {
       const found = await findJobs.run({ search: search.name }, context)
       const reviewed = []
       for (const { job_id } of stopped ? [] : await unreviewed(search.id)) {

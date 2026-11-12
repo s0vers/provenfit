@@ -6,8 +6,9 @@ import { z } from "zod"
 import { checkProvider, reasonFor } from "@/lib/ai/check"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
-import { findSearch } from "@/lib/jobs/searches"
+import { criteria, deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
+import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { rankAllSearches } from "@/lib/jobs/matches"
 import {
   decideLearning,
@@ -15,7 +16,7 @@ import {
   editLearning,
   setLearningEnabled,
 } from "@/lib/learning/learnings"
-import { answerQuestion } from "@/lib/learning/questions"
+import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
@@ -194,5 +195,74 @@ export async function moveApplication(search: string, jobId: string, form: FormD
   const found = await findSearch(search)
   if (!stage.success || !found) return
   await setStage(found.id, z.uuid().parse(jobId), stage.data)
+  revalidatePath("/", "layout")
+}
+
+const factText = z.string().min(1).max(600)
+
+/** Adds a statement the user typed on the Profile page to their facts. */
+export async function addProfileFact(form: FormData) {
+  const fact = factText.safeParse(text(form, "text"))
+  if (!fact.success) return
+  const { duplicate } = await addFact(fact.data)
+  if (!duplicate) await afterFactsChanged()
+  revalidatePath("/", "layout")
+}
+
+/** Rewords a fact. What cited the old wording is marked stale, and the new wording may prove something open. */
+export async function changeProfileFact(id: string, form: FormData) {
+  const fact = factText.safeParse(text(form, "text"))
+  if (!fact.success || !(await changeFact(z.uuid().parse(id), fact.data))) return
+  await afterFactRetired(id)
+  await afterFactsChanged()
+  revalidatePath("/", "layout")
+}
+
+export async function removeProfileFact(id: string) {
+  if (!(await removeFact(z.uuid().parse(id)))) return
+  await afterFactRetired(id)
+  await rankAllSearches()
+  revalidatePath("/", "layout")
+}
+
+const listed = (value: string) =>
+  value
+    .split(/[,\n]/)
+    .map((one) => one.trim())
+    .filter(Boolean)
+
+/** Saves the contact details that go on written documents. A field left empty is cleared. */
+export async function saveContact(form: FormData) {
+  const filled = (name: string) => text(form, name) || undefined
+  await setSetting("contact", {
+    name: filled("name"),
+    email: filled("email"),
+    phone: filled("phone"),
+    address: filled("address"),
+    links: listed(text(form, "links")),
+  })
+  revalidatePath("/profile")
+}
+
+/** Makes a search, or replaces the titles, country and boards of the one with that name. */
+export async function saveSearchForm(form: FormData) {
+  const name = z.string().min(1).max(60).safeParse(text(form, "name"))
+  const wanted = criteria.safeParse({
+    titles: listed(text(form, "titles")),
+    sources: form.getAll("sources"),
+    country: text(form, "country") || undefined,
+  })
+  if (!name.success || !wanted.success) return
+  await saveSearch(name.data, wanted.data)
+  revalidatePath("/", "layout")
+}
+
+export async function switchSearchDaily(id: string, daily: boolean) {
+  await setSearchDaily(z.uuid().parse(id), daily)
+  revalidatePath("/searches")
+}
+
+export async function removeSearch(id: string) {
+  await deleteSearch(z.uuid().parse(id))
   revalidatePath("/", "layout")
 }

@@ -81,6 +81,8 @@ export type Application = {
   /** One status per requirement when the posting was reviewed, else null. */
   proof: Status[] | null
   hasPrep: boolean
+  /** A fact one of its documents cites was changed or removed since it was written. */
+  stale: boolean
 }
 
 /**
@@ -112,10 +114,12 @@ export async function listApplications(): Promise<Application[]> {
     cover_letter: boolean
     proof: Status[] | null
     has_prep: boolean
+    stale: boolean
   }>(
     `select j.id as job_id, s.name as search, j.title, j.company, j.url, a.stage,
             a.resume is not null as resume, a.cv is not null as cv,
             a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep,
+            a.stale,
             (select array_agg(one->>'status' order by position)
                from jsonb_array_elements(m.review->'requirements') with ordinality as each(one, position)) as proof
      from applications a

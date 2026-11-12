@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
+import { deleteSearch, findSearch, searchTotals, setSearchDaily } from "@/lib/jobs/searches"
 import { ingest } from "@/lib/knowledge/ingest"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
@@ -209,4 +210,29 @@ test("new postings from a daily run are announced, with the best reviewed one na
   expect(pushes).toHaveLength(1)
   expect(pushes[0].title).toBe("5 new postings, 3 reviewed")
   expect(pushes[0].body).toMatch(/^Best: Frontend Engineer at Company \d, 1 of 1 proven\.$/)
+})
+
+test("a paused search is left out of the daily run, and still runs when the user asks", async () => {
+  const search = (await findSearch("Frontend"))!
+  expect(search.daily).toBe(true)
+  await setSearchDaily(search.id, false)
+  answerReviews()
+
+  const unattended = await runSkill("daily_search", {}, { unattended: true })
+  expect(unattended).toMatchObject({ searches: [] })
+  const asked = await runSkill("daily_search", {}, { unattended: false })
+  expect(asked).toMatchObject({ searches: [{ name: "Frontend", found: 5 }] })
+})
+
+test("a search counts what it holds, and deleting it takes its matches but not the postings", async () => {
+  const search = (await findSearch("Frontend"))!
+  expect((await searchTotals()).get(search.id)).toEqual({ matches: 5, reviewed: 0 })
+
+  await deleteSearch(search.id)
+
+  expect(await findSearch("Frontend")).toBeNull()
+  const [counts] = await query(
+    "select (select count(*)::int from matches) as matches, (select count(*)::int from jobs) as jobs",
+  )
+  expect(counts).toEqual({ matches: 0, jobs: 5 })
 })

@@ -46,6 +46,20 @@ export const ChatIcon = (props: Props) => (
   </Icon>
 )
 
+export const ProfileIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="10" cy="7" r="3.2" />
+    <path d="M3.800 17c.600-3.200 3.100-5 6.200-5s5.600 1.800 6.200 5" />
+  </Icon>
+)
+
+export const SearchesIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="9" r="5.200" />
+    <path d="M13 13l3.700 3.700" />
+  </Icon>
+)
+
 export const ApplicationsIcon = (props: Props) => (
   <Icon {...props}>
     <rect x="4.500" y="2.500" width="11" height="15" rx="2.500" />

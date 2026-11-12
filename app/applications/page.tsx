@@ -18,7 +18,7 @@ const pill =
   "flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium outline-none focus-visible:shadow-focus"
 
 function ApplicationCard({ application }: { application: Application }) {
-  const { jobId, search, title, company, url, stage, written, proof, hasPrep } = application
+  const { jobId, search, title, company, url, stage, written, proof, hasPrep, stale } = application
   const Title = url ? "a" : "div"
   return (
     <li className="rounded-card p-4 shadow-card">
@@ -49,6 +49,7 @@ function ApplicationCard({ application }: { application: Application }) {
             {documentNames[kind]}
           </a>
         ))}
+        {stale && <span className="text-xs text-muted">Facts changed since it was written</span>}
         {hasPrep && <span className="text-xs text-muted">Interview prep ready</span>}
         <form action={moveApplication.bind(null, search, jobId)} className="ml-auto flex gap-2">
           <select

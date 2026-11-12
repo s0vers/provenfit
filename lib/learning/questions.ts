@@ -47,6 +47,30 @@ export async function afterFactsChanged() {
 }
 
 /**
+ * Marks every review and written document that cites a fact as stale. The fact was changed or removed, so what
+ * it proved may no longer hold.
+ */
+export async function afterFactRetired(factId: string) {
+  await query(
+    `update matches set stale = true
+     where review is not null
+       and exists (select 1 from jsonb_array_elements(review->'requirements') one,
+                                 jsonb_array_elements(one->'evidence') cited
+                   where cited->>'factId' = $1)`,
+    [factId],
+  )
+  // A document's lines sit at different depths in each kind, so the fact is looked for at any depth.
+  await query(
+    `update applications set stale = true
+     where jsonb_path_exists(
+       jsonb_build_array(resume, cv, cover_letter),
+       '$.**.factId ? (@ == $id)',
+       jsonb_build_object('id', $1::text))`,
+    [factId],
+  )
+}
+
+/**
  * Records the user's answer to a gap question. A yes becomes a fact with the user as its source, which is the
  * fastest way the facts grow. A no is remembered so the question is not asked again.
  */
