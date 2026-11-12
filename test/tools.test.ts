@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs"
+
+import { beforeEach, expect, test, vi } from "vitest"
+
+import { query } from "@/lib/db/client"
+import { callTool, tools, UnknownTool } from "@/lib/tools"
+import * as page from "@/lib/web/page"
+
+// The same stand-in for the embedding model as the knowledge tests: one position per word.
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+const fixture = (name: string) => readFileSync(`test/fixtures/${name}`, "utf8")
+const serve = (html: string) =>
+  vi
+    .spyOn(page, "fetchHtml")
+    .mockResolvedValue({ url: new URL("https://example.com/jobs/1"), html })
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate documents cascade")
+})
+
+test("every tool is registered under its own name with a description for the model", () => {
+  for (const [name, tool] of Object.entries(tools)) {
+    expect(tool.name).toBe(name)
+    expect(tool.description.length).toBeGreaterThan(40)
+  }
+})
+
+test("an unknown tool and a wrong input are refused before anything runs", async () => {
+  const fetchHtml = serve("<p>never read</p>")
+  await expect(callTool("delete_everything", {})).rejects.toThrow(UnknownTool)
+  await expect(callTool("fetch_page", { link: "https://example.com" })).rejects.toThrow()
+  expect(fetchHtml).not.toHaveBeenCalled()
+})
+
+test("fetch_page returns the page's readable text and its final address", async () => {
+  serve("<nav>Menu</nav><h1>Platform Engineer</h1><p>Run the platform.</p>")
+  expect(await callTool("fetch_page", { url: "https://example.com/short" })).toEqual({
+    url: "https://example.com/jobs/1",
+    text: "Platform Engineer\nRun the platform.",
+  })
+})
+
+test("scrape reads a posting from structured data, even in @graph with raw line breaks", async () => {
+  serve(fixture("graph-page.html"))
+  const { posting, closed } = await callTool("scrape", { url: "https://example.com/jobs/1" })
+  expect(closed).toBe(false)
+  expect(posting).toMatchObject({
+    title: "Platform Engineer",
+    company: "Example Co",
+    location: "Remote (Canada, United States)",
+    remote: true,
+    salary: "USD 75 an hour",
+  })
+  expect(posting?.description).toMatch(/^You will run the platform/)
+  expect(posting?.description).toContain("- Five years running Kubernetes")
+})
+
+test("scrape returns no posting for a page that declares none, and says when one has closed", async () => {
+  serve(fixture("airbnb-gh-jid.html"))
+  expect((await callTool("scrape", { url: "https://example.com/jobs/1" })).posting).toBeNull()
+
+  serve(
+    fixture("graph-page.html").replace(
+      '"title":"Platform Engineer",',
+      '"title":"Platform Engineer","validThrough":"2020-01-01",',
+    ),
+  )
+  expect((await callTool("scrape", { url: "https://example.com/jobs/1" })).closed).toBe(true)
+})
+
+test("ingest and retrieve work through the registry", async () => {
+  expect(
+    await callTool("ingest", {
+      collection: "other",
+      origin: "chat",
+      name: "Chat answer",
+      content: "I used GraphQL at Ledgerly for two years",
+      facts: ["Used GraphQL at Ledgerly for two years"],
+    }),
+  ).toEqual({ added: 1, duplicate: false })
+
+  const { facts } = await callTool("retrieve", { question: "GraphQL", collections: ["other"] })
+  expect(facts[0]).toMatchObject({
+    text: "Used GraphQL at Ledgerly for two years",
+    collection: "other",
+    source: { name: "Chat answer", origin: "chat" },
+  })
+  await expect(
+    callTool("retrieve", { question: "x", collections: ["secrets" as never] }),
+  ).rejects.toThrow()
+})

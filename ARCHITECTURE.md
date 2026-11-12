@@ -96,6 +96,7 @@ lib/
   settings/     typed read and write of everything the user configures
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve
+  web/          safe fetching of pages we did not choose, HTML to text
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
   learning/     feedback, learnings, questions, stale marking
@@ -142,6 +143,7 @@ API keys are write-only from the browser: settings pages show whether a key is s
 
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
+A tool is built in the step that first uses it, so the registry grows with the build order.
 
 | Tool          | Does                                                                   |
 | ------------- | ---------------------------------------------------------------------- |

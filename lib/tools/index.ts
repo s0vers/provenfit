@@ -1,0 +1,31 @@
+import type { z } from "zod"
+
+import { fetchPage } from "./fetch-page"
+import { ingest } from "./ingest"
+import { retrieve } from "./retrieve"
+import { scrape } from "./scrape"
+
+/** Every tool, by the name the model calls it. A tool that is not listed here cannot be called. */
+export const tools = {
+  fetch_page: fetchPage,
+  ingest,
+  retrieve,
+  scrape,
+} as const
+
+export type ToolName = keyof typeof tools
+
+export class UnknownTool extends Error {}
+
+/** Runs a tool by name, checking what goes in and what comes out. This is the only way a tool is run. */
+export async function callTool<Name extends ToolName>(
+  name: Name,
+  input: z.input<(typeof tools)[Name]["input"]>,
+): Promise<z.infer<(typeof tools)[Name]["output"]>>
+export async function callTool(name: string, input: unknown): Promise<unknown>
+export async function callTool(name: string, input: unknown): Promise<unknown> {
+  const tool = (tools as Record<string, (typeof tools)[ToolName]>)[name]
+  if (!tool) throw new UnknownTool(`There is no tool called "${name}".`)
+  const run = tool.run as (input: unknown) => Promise<unknown>
+  return tool.output.parse(await run(tool.input.parse(input)))
+}
