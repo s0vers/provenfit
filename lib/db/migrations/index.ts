@@ -5,6 +5,7 @@ import { boards } from "./0003-boards"
 import { oneGeneralThread } from "./0004-one-general-thread"
 import { learning } from "./0005-learning"
 import { interviewPrep } from "./0006-interview-prep"
+import { taskThread } from "./0007-task-thread"
 
 // In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
@@ -14,4 +15,5 @@ export const migrations: Migration[] = [
   oneGeneralThread,
   learning,
   interviewPrep,
+  taskThread,
 ]

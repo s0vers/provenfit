@@ -8,6 +8,8 @@ export type SkillContext = {
   taskId?: string
   /** See the same field on a model call: the caller checked the budget before starting this skill. */
   budgetChecked?: boolean
+  /** Aborts when the user stops the task the skill runs in. Every model call the skill makes is given it. */
+  signal?: AbortSignal
 }
 
 /**

@@ -22,6 +22,7 @@ import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { callTool } from "@/lib/tools"
+import { runningTask, startTask, stopTask } from "@/lib/worker/tasks"
 
 export type FormState = { error?: string; saved?: boolean }
 
@@ -90,40 +91,60 @@ export async function saveBudget(_: FormState, form: FormData): Promise<FormStat
   return { saved: true }
 }
 
-/** Adds the user's message to the general conversation and the agent's answer after it. */
-export async function sendMessage(_: { error?: string }, form: FormData) {
+/** What sending something into the conversation answers with: the task now working on it, or why not. */
+export type Sent = { taskId?: string; error?: string }
+
+const busy = "Provenfit is still working on the last message."
+
+/**
+ * Adds the user's message to the general conversation and starts the agent's answer as a task. It returns as
+ * soon as the task has started; the conversation follows the task from there.
+ */
+export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
   const message = text(form, "text")
   if (!message) return {}
-  try {
-    await reply(await generalThread(), message)
-    return {}
-  } catch (error) {
-    return { error: reasonFor(error) }
-  } finally {
-    revalidatePath("/")
-  }
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  await addMessage(thread, "user", message)
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  revalidatePath("/")
+  return { taskId }
 }
 
-/** Reads an uploaded document, saves its facts, and shows what was saved in the general conversation. */
-export async function uploadDocument(_: { error?: string }, form: FormData) {
+/** Reads an uploaded document and starts a task that saves its facts and shows them in the conversation. */
+export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   const file = form.get("file")
   if (!(file instanceof File) || !file.size) return {}
   const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
   await addMessage(thread, "user", `Uploaded ${file.name}`)
+  revalidatePath("/")
+  let content: string
   try {
-    const content = await documentText(file)
-    const result = await runSkill(
-      "import_document",
-      { name: file.name, text: content, origin: "upload" },
-      { unattended: false },
-    )
-    await addMessage(thread, "agent", "", result)
-    return {}
+    content = await documentText(file)
   } catch (error) {
     return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
-  } finally {
-    revalidatePath("/")
   }
+  const taskId = await startTask(
+    "import",
+    thread,
+    async (task) => {
+      task.step("import_document")
+      const result = await runSkill(
+        "import_document",
+        { name: file.name, text: content, origin: "upload" },
+        { unattended: false, taskId: task.id, signal: task.signal },
+      )
+      await addMessage(thread, "agent", "", result)
+    },
+    reasonFor,
+  )
+  return { taskId }
+}
+
+/** Stops the task working on the conversation. What it already saved stays. */
+export async function stopWork(taskId: string) {
+  stopTask(z.uuid().parse(taskId))
 }
 
 // What the user has taught changes the order of every list, so each of these ranks again. Ranking is free.

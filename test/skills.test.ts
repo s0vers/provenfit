@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 
+import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
 
@@ -8,7 +9,7 @@ import { query } from "@/lib/db/client"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { getSetting } from "@/lib/settings"
 import { runSkill, UnknownSkill } from "@/lib/skills"
-import { generalThread, messagesIn } from "@/lib/threads"
+import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -33,6 +34,24 @@ const calls = (toolName: string, input: unknown) => ({
   finishReason: { unified: "tool-calls" as const, raw: undefined },
   usage,
   warnings: [],
+})
+
+/** An answer as the pieces a provider streams: a conversation reads its replies this way. */
+const streamed = ({ content, finishReason }: ReturnType<typeof says | typeof calls>) => ({
+  stream: simulateReadableStream<unknown>({
+    chunks: [
+      ...content.flatMap((part): unknown[] =>
+        part.type === "text"
+          ? [
+              { type: "text-start" as const, id: "1" },
+              { type: "text-delta" as const, id: "1", delta: part.text },
+              { type: "text-end" as const, id: "1" },
+            ]
+          : [part],
+      ),
+      { type: "finish" as const, finishReason, usage },
+    ],
+  }) as never,
 })
 
 function answerWith(...answers: ReturnType<typeof says | typeof calls>[]) {
@@ -110,24 +129,38 @@ test("an unknown skill and a wrong input are refused", async () => {
 })
 
 test("in a conversation the agent saves what the user says and shows the result as a card", async () => {
-  answerWith(
-    calls("import_document", {
-      name: "Chat",
-      text: "I used GraphQL at Ledgerly for two years",
-      origin: "chat",
-    }),
-    says(
+  const model = new MockLanguageModelV4({
+    // The conversation's two rounds are streamed; the skill it calls in between asks for one value.
+    doStream: [
+      streamed(
+        calls("import_document", {
+          name: "Chat",
+          text: "I used GraphQL at Ledgerly for two years",
+          origin: "chat",
+        }),
+      ),
+      streamed(says("Saved. I now know you used GraphQL at Ledgerly for two years.")),
+    ],
+    doGenerate: says(
       JSON.stringify({
         collection: "other",
         facts: ["Used GraphQL at Ledgerly for two years."],
         contact: { name: "", address: "" },
       }),
     ),
-    says("Saved. I now know you used GraphQL at Ledgerly for two years."),
-  )
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
   const thread = await generalThread()
+  await addMessage(thread, "user", "I used GraphQL at Ledgerly for two years")
+  const reported: string[] = []
 
-  await reply(thread, "I used GraphQL at Ledgerly for two years")
+  await reply(thread, {
+    step: (name) => reported.push(`step ${name}`),
+    saved: () => reported.push("saved"),
+  })
+
+  // The card is stored, and the page told, while the skill's step is still the one running.
+  expect(reported).toEqual(["step import_document", "saved", "step null"])
 
   const messages = await messagesIn(thread)
   expect(

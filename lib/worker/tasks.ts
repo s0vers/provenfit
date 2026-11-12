@@ -1,0 +1,140 @@
+import { query } from "@/lib/db/client"
+
+/** What a running task tells whoever is watching it. */
+export type TaskEvent =
+  /** The reply written so far, whole, so a watcher that joins late or reconnects needs nothing earlier. */
+  | { type: "text"; text: string }
+  /** The tool or skill running now, by name, or null between them. */
+  | { type: "step"; name: string | null }
+  /** A message was stored in the conversation, so it can be shown before the task ends. */
+  | { type: "saved" }
+  | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
+
+/** What the work inside a task is given: its id for the record of what it spent, and ways to report and to stop. */
+export type TaskHandle = {
+  id: string
+  signal: AbortSignal
+  text: (text: string) => void
+  step: (name: string | null) => void
+  saved: () => void
+}
+
+type Live = {
+  controller: AbortController
+  text: string
+  step: string | null
+  listeners: Set<(event: TaskEvent) => void>
+}
+
+// In development Next can load this module once per route, and they must all see the same running tasks.
+const shared = globalThis as { provenfitTasks?: Map<string, Live> }
+const live = (shared.provenfitTasks ??= new Map<string, Live>())
+
+const restarted = "Provenfit restarted before this finished."
+
+/**
+ * The task still running for a conversation, or null. A task the database calls running that this process does
+ * not hold was cut off by a restart, so it is closed as failed and the conversation is free again.
+ */
+export async function runningTask(threadId: string) {
+  const rows = await query<{ id: string }>(
+    "select id from tasks where thread_id = $1 and state = 'running'",
+    [threadId],
+  )
+  for (const { id } of rows) {
+    if (live.has(id)) return id
+    await query(
+      "update tasks set state = 'failed', error = $2, finished_at = now() where id = $1",
+      [id, restarted],
+    )
+  }
+  return null
+}
+
+/**
+ * Starts work for a conversation without waiting for it, and returns its id. The work carries on when the
+ * request that started it has been answered, so it survives the user leaving the page. `reason` puts a failure
+ * into words the user can act on.
+ */
+export async function startTask(
+  kind: string,
+  threadId: string,
+  work: (task: TaskHandle) => Promise<void>,
+  reason: (error: unknown) => string,
+) {
+  const [{ id }] = await query<{ id: string }>(
+    `insert into tasks (kind, thread_id, state, started_at) values ($1, $2, 'running', now())
+     returning id`,
+    [kind, threadId],
+  )
+  const task: Live = {
+    controller: new AbortController(),
+    text: "",
+    step: null,
+    listeners: new Set(),
+  }
+  live.set(id, task)
+  const tell = (event: TaskEvent) => task.listeners.forEach((listener) => listener(event))
+
+  const finish = async (state: "done" | "failed" | "cancelled", error?: string) => {
+    await query("update tasks set state = $2, error = $3, finished_at = now() where id = $1", [
+      id,
+      state,
+      error ?? null,
+    ])
+    live.delete(id)
+    tell({ type: "end", state, error })
+  }
+
+  void work({
+    id,
+    signal: task.controller.signal,
+    text: (text) => {
+      task.text = text
+      tell({ type: "text", text })
+    },
+    step: (name) => {
+      task.step = name
+      tell({ type: "step", name })
+    },
+    saved: () => tell({ type: "saved" }),
+  })
+    .then(
+      () => finish("done"),
+      (error) =>
+        task.controller.signal.aborted ? finish("cancelled") : finish("failed", reason(error)),
+    )
+    // Only the database failing gets here. The task must still leave memory, or its conversation stays busy.
+    .catch(() => {
+      live.delete(id)
+      tell({ type: "end", state: "failed", error: "The result could not be saved." })
+    })
+  return id
+}
+
+/** Stops a running task. Work that is between two model calls stops at the next one. */
+export function stopTask(id: string) {
+  live.get(id)?.controller.abort()
+}
+
+/**
+ * Tells `listener` everything a task reports from now on, starting with where it stands. A task that is no
+ * longer running reports how it ended at once. Returns the way to stop listening.
+ */
+export async function watchTask(id: string, listener: (event: TaskEvent) => void) {
+  const task = live.get(id)
+  if (task) {
+    listener({ type: "text", text: task.text })
+    listener({ type: "step", name: task.step })
+    task.listeners.add(listener)
+    return () => void task.listeners.delete(listener)
+  }
+  const [row] = await query<{ state: string; error: string | null }>(
+    "select state, error from tasks where id = $1",
+    [id],
+  )
+  if (row?.state === "done" || row?.state === "cancelled")
+    listener({ type: "end", state: row.state })
+  else listener({ type: "end", state: "failed", error: row?.error ?? restarted })
+  return () => {}
+}

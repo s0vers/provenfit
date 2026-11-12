@@ -1,0 +1,144 @@
+import { simulateReadableStream } from "ai"
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, expect, test, vi } from "vitest"
+
+import * as provider from "@/lib/ai/provider"
+import { query } from "@/lib/db/client"
+import { addMessage, generalThread, messagesIn } from "@/lib/threads"
+import { reply } from "@/lib/threads/reply"
+import { runningTask, startTask, stopTask, watchTask, type TaskEvent } from "@/lib/worker/tasks"
+
+const reason = (error: unknown) => (error instanceof Error ? error.message : "Unknown")
+
+/** Follows a task to its end and returns everything it reported. */
+function follow(id: string) {
+  const events: TaskEvent[] = []
+  const ended = new Promise<TaskEvent[]>((resolve) => {
+    void watchTask(id, (event) => {
+      events.push(event)
+      if (event.type === "end") resolve(events)
+    })
+  })
+  return { events, ended }
+}
+
+const taskRow = async (id: string) =>
+  (await query("select kind, state, error from tasks where id = $1", [id]))[0]
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await query("truncate threads, tasks, settings, model_calls cascade")
+})
+
+test("a task reports what it writes and does, and a watcher that joins late starts from where it stands", async () => {
+  const thread = await generalThread()
+  let carryOn = () => {}
+  const paused = new Promise<void>((resolve) => (carryOn = resolve))
+  const id = await startTask(
+    "reply",
+    thread,
+    async (task) => {
+      task.text("Looking")
+      task.step("find_jobs")
+      await paused
+      task.saved()
+      task.step(null)
+      task.text("Found three.")
+    },
+    reason,
+  )
+  expect(await runningTask(thread)).toBe(id)
+
+  const { ended } = follow(id)
+  carryOn()
+
+  expect(await ended).toEqual([
+    { type: "text", text: "Looking" },
+    { type: "step", name: "find_jobs" },
+    { type: "saved" },
+    { type: "step", name: null },
+    { type: "text", text: "Found three." },
+    { type: "end", state: "done" },
+  ])
+  expect(await taskRow(id)).toEqual({ kind: "reply", state: "done", error: null })
+  expect(await runningTask(thread)).toBeNull()
+  // After the end there is nothing to follow, so a watcher is told how it ended.
+  expect(await follow(id).ended).toEqual([{ type: "end", state: "done" }])
+})
+
+test("a stopped task ends as cancelled, and a failed one says why in the user's words", async () => {
+  const thread = await generalThread()
+  const stopped = await startTask(
+    "reply",
+    thread,
+    (task) =>
+      new Promise((_, reject) =>
+        task.signal.addEventListener("abort", () => reject(task.signal.reason)),
+      ),
+    reason,
+  )
+  const first = follow(stopped)
+  stopTask(stopped)
+  expect((await first.ended).at(-1)).toEqual({ type: "end", state: "cancelled" })
+  expect(await taskRow(stopped)).toMatchObject({ state: "cancelled", error: null })
+
+  const failed = await startTask(
+    "reply",
+    thread,
+    async () => {
+      throw new Error("The provider did not accept that key.")
+    },
+    reason,
+  )
+  const end = { type: "end", state: "failed", error: "The provider did not accept that key." }
+  expect((await follow(failed).ended).at(-1)).toEqual(end)
+  expect(await taskRow(failed)).toMatchObject({ state: "failed", error: end.error })
+})
+
+test("a task cut off by a restart is closed, so its conversation is not left busy", async () => {
+  const thread = await generalThread()
+  const [{ id }] = await query<{ id: string }>(
+    "insert into tasks (kind, thread_id, state) values ('reply', $1, 'running') returning id",
+    [thread],
+  )
+
+  expect(await runningTask(thread)).toBeNull()
+
+  const restarted = "Provenfit restarted before this finished."
+  expect(await taskRow(id)).toMatchObject({ state: "failed", error: restarted })
+  expect(await follow(id).ended).toEqual([{ type: "end", state: "failed", error: restarted }])
+})
+
+test("a reply the user stops keeps what was written so far, under its task", async () => {
+  const model = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunkDelayInMs: 30,
+        chunks: [
+          { type: "text-start" as const, id: "1" },
+          { type: "text-delta" as const, id: "1", delta: "I found " },
+          { type: "text-delta" as const, id: "1", delta: "three jobs " },
+          { type: "text-delta" as const, id: "1", delta: "that fit." },
+          { type: "text-end" as const, id: "1" },
+        ],
+      }),
+    }),
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+  const thread = await generalThread()
+  await addMessage(thread, "user", "Any jobs?")
+
+  const id = await startTask("reply", thread, (task) => reply(thread, task), reason)
+  const { events, ended } = follow(id)
+  // Stop as soon as the first words arrive.
+  await vi.waitFor(() => expect(events).toContainEqual({ type: "text", text: "I found " }))
+  stopTask(id)
+
+  expect((await ended).at(-1)).toEqual({ type: "end", state: "cancelled" })
+  const texts = (await messagesIn(thread)).map((message) => message.text)
+  expect(texts[0]).toBe("Any jobs?")
+  expect(texts[1]).toMatch(/^I found/)
+  expect(texts[1]).not.toContain("that fit.")
+  const [call] = await query<{ task_id: string }>("select task_id from model_calls")
+  expect(call.task_id).toBe(id)
+})

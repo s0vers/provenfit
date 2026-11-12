@@ -1,13 +1,41 @@
 "use client"
 
-import { useActionState, useEffect, useOptimistic, useRef } from "react"
+import { useRouter } from "next/navigation"
+import { useActionState, useEffect, useOptimistic, useRef, useState } from "react"
 
-import { sendMessage, uploadDocument } from "@/app/actions"
-import { AttachIcon, CheckIcon, SendIcon } from "@/components/icons"
+import { sendMessage, stopWork, uploadDocument, type Sent } from "@/app/actions"
+import { AttachIcon, CheckIcon, SendIcon, StopIcon } from "@/components/icons"
 import { ResultCard } from "@/components/results"
 import type { Message } from "@/lib/threads"
+import type { TaskEvent } from "@/lib/worker/tasks"
 
 type Shown = Pick<Message, "id" | "role" | "text" | "result">
+
+// What the agent is doing, by the name of the tool or skill it is running.
+const steps: Record<string, string> = {
+  ask_gaps: "Finding open questions",
+  ats_check: "Running the ATS check",
+  build_cv: "Writing the CV",
+  build_resume: "Writing the resume",
+  connect_board: "Connecting the board",
+  daily_search: "Running your searches",
+  fetch_page: "Reading the page",
+  find_jobs: "Searching the boards",
+  import_document: "Reading what you shared",
+  import_github: "Reading your GitHub",
+  interview_prep: "Preparing for the interview",
+  learn_from_feedback: "Noting your feedback",
+  make_pdf: "Making the PDF",
+  pick_jobs: "Ranking the jobs",
+  read_posting: "Reading the posting",
+  reevaluate: "Refreshing the reviews",
+  retrieve: "Checking your facts",
+  review_job: "Reviewing the job",
+  scrape: "Reading the page",
+  search_jobs: "Searching the boards",
+  track_application: "Updating the application",
+  write_cover_letter: "Writing the cover letter",
+}
 
 function AgentMark() {
   return (
@@ -38,19 +66,28 @@ function MessageRow({ message }: { message: Shown }) {
   )
 }
 
-function Thinking() {
+/** The reply as it is being written, and under it what the agent is doing when it is not writing. */
+function Working({ text, step }: { text: string; step: string | null }) {
   return (
-    <div className="flex gap-3.5" role="status" aria-label="Provenfit is working">
+    <div className="flex gap-3.5">
       <AgentMark />
-      <span className="flex items-center gap-1.5 py-2">
-        {[0, 160, 320].map((delay) => (
-          <span
-            key={delay}
-            className="size-1.5 rounded-full bg-muted motion-safe:animate-pulse"
-            style={{ animationDelay: `${delay}ms` }}
-          />
-        ))}
-      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {text && <p className="text-[15px] whitespace-pre-wrap">{text}</p>}
+        {(step || !text) && (
+          <p role="status" className="flex items-center gap-2.5 py-0.5 text-[13px] text-muted">
+            <span className="flex items-center gap-1.5" aria-hidden="true">
+              {[0, 160, 320].map((delay) => (
+                <span
+                  key={delay}
+                  className="size-1.5 rounded-full bg-muted motion-safe:animate-pulse"
+                  style={{ animationDelay: `${delay}ms` }}
+                />
+              ))}
+            </span>
+            {step ? (steps[step] ?? "Working") : <span className="sr-only">Working</span>}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
@@ -58,20 +95,56 @@ function Thinking() {
 const roundButton =
   "grid size-9 flex-none place-items-center rounded-full outline-none transition-transform duration-150 focus-visible:shadow-focus active:scale-95"
 
-export function Conversation({ messages }: { messages: Message[] }) {
-  const [sent, send, sending] = useActionState(sendMessage, {})
-  const [uploaded, upload, uploading] = useActionState(uploadDocument, {})
+const idle = { text: "", step: null as string | null }
+
+export function Conversation({
+  messages,
+  running,
+}: {
+  messages: Message[]
+  running: string | null
+}) {
+  const router = useRouter()
+  const [sent, send, sending] = useActionState<Sent, FormData>(sendMessage, {})
+  const [uploaded, upload, uploading] = useActionState<Sent, FormData>(uploadDocument, {})
   const [shown, showAtOnce] = useOptimistic(messages, (current: Shown[], text: string) => [
     ...current,
     { id: "sending", role: "user" as const, text, result: null },
   ])
+  // Tasks this page has seen end. The actions keep answering with their last task, which must not start again.
+  const [ended, setEnded] = useState<string[]>([])
+  const [progress, setProgress] = useState(idle)
+  const [failure, setFailure] = useState<string>()
   const end = useRef<HTMLDivElement>(null)
-  const pending = sending || uploading
-  const error = sent.error ?? uploaded.error
+
+  // `running` is the task the server found when the page was opened; the others started from this page.
+  const task = [sent.taskId, uploaded.taskId, running].find((id) => id && !ended.includes(id))
+  const pending = sending || uploading || Boolean(task)
+  const error = failure ?? sent.error ?? uploaded.error
+
+  useEffect(() => {
+    if (!task) return
+    const events = new EventSource(`/api/tasks/${task}`)
+    events.onmessage = (message) => {
+      const event = JSON.parse(message.data) as TaskEvent
+      if (event.type === "text") setProgress((now) => ({ ...now, text: event.text }))
+      else if (event.type === "step") setProgress((now) => ({ ...now, step: event.name }))
+      else if (event.type === "saved") router.refresh()
+      else {
+        // Closed here, or the browser would connect again and be told the same ending.
+        events.close()
+        setFailure(event.error)
+        setEnded((before) => [...before, task])
+        setProgress(idle)
+        router.refresh()
+      }
+    }
+    return () => events.close()
+  }, [task, router])
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" })
-  }, [shown.length, pending])
+  }, [shown.length, pending, progress])
 
   return (
     <>
@@ -80,7 +153,7 @@ export function Conversation({ messages }: { messages: Message[] }) {
           {shown.map((message) => (
             <MessageRow key={message.id} message={message} />
           ))}
-          {pending && <Thinking />}
+          {pending && <Working {...progress} />}
           {error && !pending && (
             <p role="alert" className="rounded-card bg-open-wash px-4 py-3 text-sm text-open-ink">
               {error}
@@ -95,6 +168,7 @@ export function Conversation({ messages }: { messages: Message[] }) {
           action={(form) => {
             const file = form.get("file")
             if (!(file instanceof File) || !file.size) return
+            setFailure(undefined)
             showAtOnce(`Uploaded ${file.name}`)
             upload(form)
           }}
@@ -118,6 +192,7 @@ export function Conversation({ messages }: { messages: Message[] }) {
           action={(form) => {
             const text = String(form.get("text") ?? "").trim()
             if (!text) return
+            setFailure(undefined)
             showAtOnce(text)
             send(form)
           }}
@@ -138,14 +213,25 @@ export function Conversation({ messages }: { messages: Message[] }) {
             }}
             className="field-sizing-content max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] outline-none placeholder:text-muted"
           />
-          <button
-            type="submit"
-            disabled={pending}
-            aria-label="Send"
-            className={`${roundButton} bg-proof text-white disabled:opacity-50`}
-          >
-            <SendIcon className="size-4.5" />
-          </button>
+          {task ? (
+            <button
+              type="button"
+              onClick={() => stopWork(task)}
+              aria-label="Stop"
+              className={`${roundButton} bg-ink text-white`}
+            >
+              <StopIcon className="size-4.5" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={pending}
+              aria-label="Send"
+              className={`${roundButton} bg-proof text-white disabled:opacity-50`}
+            >
+              <SendIcon className="size-4.5" />
+            </button>
+          )}
         </form>
       </div>
     </>

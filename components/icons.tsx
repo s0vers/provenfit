@@ -91,3 +91,9 @@ export const SendIcon = (props: Props) => (
     <path d="M10 15.500V4.500M5.500 9L10 4.500 14.500 9" />
   </Icon>
 )
+
+export const StopIcon = (props: Props) => (
+  <Icon {...props}>
+    <rect x="5.500" y="5.500" width="9" height="9" rx="2" fill="currentColor" />
+  </Icon>
+)

@@ -3,6 +3,7 @@ import {
   generateText,
   Output,
   stepCountIs,
+  streamText,
   tool,
   type LanguageModelUsage,
   type ToolSet,
@@ -33,6 +34,14 @@ type Call = {
    */
   budgetChecked?: boolean
   taskId?: string
+  /** Aborts when the user stops the task this call runs in. */
+  signal?: AbortSignal
+}
+
+/** A call ends when it runs out of time or when the user stops it, whichever comes first. */
+const signalFor = (call: Call) => {
+  const timeout = AbortSignal.timeout(call.timeoutMs)
+  return call.signal ? AbortSignal.any([timeout, call.signal]) : timeout
 }
 
 const usageOf = (usage: LanguageModelUsage): Usage => ({
@@ -92,7 +101,7 @@ export async function generate<S extends z.ZodType>(
         output: Output.object({ schema: call.schema }),
         // Retries happen here, where each try is recorded.
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(call.timeoutMs),
+        abortSignal: signalFor(call),
       })
       await record(call, id, usageOf(result.usage))
       return mapStrings(result.output, restore) as z.infer<S>
@@ -117,8 +126,13 @@ const maxRounds = 6
  * Asks a model for a reply, letting it call the given tools and skills on the way. Contact details are hidden in
  * what the model reads, including what a tool returns, and restored in what a tool is given. There is no second
  * try: a tool that already ran may have changed something.
+ *
+ * The reply is read as it is written. `onText` is given the whole text of the round being written each time it
+ * grows, and an empty text when a new round starts, since only the last round's text is the reply.
  */
-export async function converse(call: Call & { callables: Record<string, Callable> }) {
+export async function converse(
+  call: Call & { callables: Record<string, Callable>; onText?: (text: string) => void },
+) {
   const { model, id, hide, restore } = await prepare(call)
   const tools: ToolSet = Object.fromEntries(
     Object.entries(call.callables).map(([name, callable]) => [
@@ -130,18 +144,37 @@ export async function converse(call: Call & { callables: Record<string, Callable
       }),
     ]),
   )
+  const signal = signalFor(call)
+  let written = ""
+  // A placeholder such as [NAME] can arrive in two pieces, so text after an unclosed bracket waits for the rest.
+  const readable = () => {
+    const open = written.lastIndexOf("[")
+    return restore(open > written.lastIndexOf("]") ? written.slice(0, open) : written)
+  }
   try {
-    const result = await generateText({
+    const result = streamText({
       model,
       system: call.system && hide(call.system),
       prompt: hide(call.prompt),
       tools,
       stopWhen: stepCountIs(maxRounds),
       maxRetries: 0,
-      abortSignal: AbortSignal.timeout(call.timeoutMs),
+      abortSignal: signal,
     })
-    await record(call, id, usageOf(result.totalUsage))
-    return restore(result.text)
+    for await (const part of result.stream) {
+      if (part.type === "text-delta") {
+        written += part.text
+        call.onText?.(readable())
+      } else if (part.type === "start-step" && written) {
+        written = ""
+        call.onText?.("")
+      }
+      // A stream reports a failure as a part and does not throw, so it is thrown here.
+      else if (part.type === "error") throw part.error
+      else if (part.type === "abort") throw signal.reason
+    }
+    await record(call, id, usageOf(await result.usage))
+    return restore(written)
   } catch (error) {
     await record(call, id, null, error)
     throw error

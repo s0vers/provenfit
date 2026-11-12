@@ -1,9 +1,8 @@
 import { converse, type Callable } from "@/lib/ai/generate"
 import { runSkill, skills } from "@/lib/skills"
-import type { SkillResult } from "@/lib/skills/results"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
-import { addMessage, messagesIn } from "./index"
+import { addMessage, messagesIn, type Message } from "./index"
 
 // Enough of the conversation for the reply to follow it, without sending a long thread on every turn.
 const remembered = 20
@@ -41,49 +40,79 @@ const chatTools: ToolName[] = [
   "make_pdf",
 ]
 
-const messageLine = (message: { role: string; text: string; result: SkillResult | null }) => {
+const messageLine = (message: Pick<Message, "role" | "text" | "result">) => {
   const speaker = message.role === "user" ? "User" : "Provenfit"
   const ran = message.result ? ` [ran ${message.result.kind}]` : ""
   return `${speaker}:${ran} ${message.text}`.trim()
 }
 
-/**
- * Stores what the user said, asks the model for the agent's answer with the tools and skills it may call, and
- * stores that. A skill's result is stored as its own message, so its card shows where it happened. The user's
- * message is kept even when the model fails, so nothing they typed is lost.
- */
-export async function reply(threadId: string, text: string) {
-  await addMessage(threadId, "user", text)
-  const transcript = (await messagesIn(threadId, remembered)).map(messageLine).join("\n\n")
+/** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
+export type ReplyRun = {
+  /** The task the reply runs in, so what it spends is recorded under it. */
+  id?: string
+  signal?: AbortSignal
+  text?: (text: string) => void
+  step?: (name: string | null) => void
+  saved?: () => void
+}
 
-  const results: SkillResult[] = []
+/**
+ * Asks the model for the agent's answer to the conversation as it stands, with the tools and skills it may
+ * call, and stores it. A skill's result is stored as its own message the moment the skill finishes, so its card
+ * shows where it happened and is kept even if the rest of the reply fails. A reply the user stops keeps what
+ * was written so far.
+ */
+export async function reply(threadId: string, run: ReplyRun = {}) {
+  const transcript = (await messagesIn(threadId, remembered)).map(messageLine).join("\n\n")
+  const context = { unattended: false, taskId: run.id, signal: run.signal }
+
+  const during = async <T>(name: string, work: () => Promise<T>) => {
+    run.step?.(name)
+    try {
+      return await work()
+    } finally {
+      run.step?.(null)
+    }
+  }
   const callables: Record<string, Callable> = {}
   for (const name of chatTools)
     callables[name] = {
       description: tools[name].description,
       input: tools[name].input,
-      run: (input) => callTool(name, input),
+      run: (input) => during(name, () => callTool(name, input)),
     }
   for (const [name, skill] of Object.entries(skills))
     callables[name] = {
       description: skill.description,
       input: skill.input,
-      run: async (input) => {
-        const result = await runSkill(name, input, { unattended: false })
-        results.push(result)
-        return result
-      },
+      run: (input) =>
+        during(name, async () => {
+          const result = await runSkill(name, input, context)
+          await addMessage(threadId, "agent", "", result)
+          run.saved?.()
+          return result
+        }),
     }
 
-  const answer = await converse({
-    name: "chat",
-    tier: "smart",
-    system,
-    prompt: `${transcript}\n\nWrite Provenfit's next message.`,
-    callables,
-    timeoutMs: 120_000,
-    unattended: false,
-  })
-  for (const result of results) await addMessage(threadId, "agent", "", result)
-  if (answer.trim()) await addMessage(threadId, "agent", answer.trim())
+  let written = ""
+  try {
+    written = await converse({
+      name: "chat",
+      tier: "smart",
+      system,
+      prompt: `${transcript}\n\nWrite Provenfit's next message.`,
+      callables,
+      timeoutMs: 120_000,
+      ...context,
+      onText: (text) => {
+        written = text
+        run.text?.(text)
+      },
+    })
+  } catch (error) {
+    if (!run.signal?.aborted) throw error
+    if (written.trim()) await addMessage(threadId, "agent", written.trim())
+    throw error
+  }
+  if (written.trim()) await addMessage(threadId, "agent", written.trim())
 }

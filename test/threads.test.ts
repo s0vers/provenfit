@@ -1,3 +1,4 @@
+import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
 
@@ -15,6 +16,22 @@ const answer = (text: string) => ({
     outputTokens: { total: 5, text: 5, reasoning: 0 },
   },
   warnings: [],
+})
+
+/** The same answer as a stream, in the pieces given. */
+const stream = (...pieces: string[]) => ({
+  stream: simulateReadableStream({
+    chunks: [
+      { type: "text-start" as const, id: "1" },
+      ...pieces.map((delta) => ({ type: "text-delta" as const, id: "1", delta })),
+      { type: "text-end" as const, id: "1" },
+      {
+        type: "finish" as const,
+        finishReason: { unified: "stop" as const, raw: undefined },
+        usage: answer("").usage,
+      },
+    ],
+  }),
 })
 
 beforeEach(async () => {
@@ -36,22 +53,27 @@ test("there is one general conversation, and its messages come back oldest first
   expect((await messagesIn(thread, 2)).map((message) => message.text)).toEqual(["second", "third"])
 })
 
-test("a reply stores both messages and sends the model the conversation so far", async () => {
+test("a reply is stored and reported as it is written, and the model is sent the conversation so far", async () => {
   const model = new MockLanguageModelV4({
-    doGenerate: answer("Tell me about your last role."),
+    doStream: stream("Tell me about ", "your last role."),
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
   const thread = await generalThread()
   await addMessage(thread, "agent", "What should I know about you?")
 
-  await reply(thread, "I build design systems.")
+  await addMessage(thread, "user", "I build design systems.")
+  const heard: string[] = []
+
+  await reply(thread, { text: (text) => heard.push(text) })
+
+  expect(heard).toEqual(["Tell me about ", "Tell me about your last role."])
 
   expect((await messagesIn(thread)).map((message) => [message.role, message.text])).toEqual([
     ["agent", "What should I know about you?"],
     ["user", "I build design systems."],
     ["agent", "Tell me about your last role."],
   ])
-  const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
+  const sent = JSON.stringify(model.doStreamCalls[0].prompt)
   expect(sent).toContain("Provenfit: What should I know about you?")
   expect(sent).toContain("User: I build design systems.")
   const [call] = await query("select name, tier, unattended from model_calls")
@@ -63,7 +85,8 @@ test("when the model fails, what the user typed is still kept", async () => {
     new provider.NotConfigured("The API key is missing."),
   )
   const thread = await generalThread()
-  await expect(reply(thread, "Hello")).rejects.toThrow("The API key is missing.")
+  await addMessage(thread, "user", "Hello")
+  await expect(reply(thread)).rejects.toThrow("The API key is missing.")
   expect((await messagesIn(thread)).map((message) => message.text)).toEqual(["Hello"])
 })
 

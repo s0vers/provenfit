@@ -49,6 +49,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   top few until the budget is reached. It then writes a morning report thread and sends a push notification if the user set one up.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
   estimated cost first.
+- **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
+  The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
+  card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
+  Stop ends it and keeps what was written and stored so far. One task runs per thread at a time.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by pasting its careers link.
@@ -137,7 +141,7 @@ v1/             reference only
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off |
 | `threads`        | What the conversation is about: a match, a question, a learning, a report, or general          |
 | `messages`       | Each message in a thread, with any skill result it carries                                     |
-| `tasks`          | Long-running work: kind, state, progress, trace                                                |
+| `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                |
 | `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in               |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
