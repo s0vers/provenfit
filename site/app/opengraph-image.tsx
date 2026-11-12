@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og"
 
 export const alt =
-  "Provenfit: jobs you actually fit, with the proof. A free, self-hosted job search."
+  "Provenfit: jobs you actually fit, with receipts. A free, self-hosted job search."
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -12,6 +12,8 @@ const ink = "#14211d"
 const muted = "#5f6b66"
 const proof = "#0f4a3c"
 const open = "#f0b84a"
+// The logo keeps its own green.
+const logo = "#307c1b"
 
 // Satori needs a TTF, which next/font does not expose. Subsetting to the drawn text keeps the download small.
 async function googleFont(family: string, weight: number, text: string) {
@@ -23,7 +25,7 @@ async function googleFont(family: string, weight: number, text: string) {
   return fetch(url).then((r) => r.arrayBuffer())
 }
 
-const headline = ["Jobs you actually fit,", "with the proof."]
+const headline = ["Jobs you actually fit,", "with receipts."]
 const subline =
   "A free job search assistant that runs on your computer and shows the proof behind every match."
 const footer = "github.com/s0vers/provenfit"
@@ -58,15 +60,14 @@ export default async function Image() {
           <div
             style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40, fontWeight: 600 }}
           >
-            <svg width={60} height={60} viewBox="0 0 24 24">
-              <rect width="24" height="24" rx="7" fill={proof} />
+            <svg width={56} height={56} viewBox="0 0 24 24">
               <path
-                d="M6.5 12.5l3.7 3.7L17.5 8.5"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                d="M4.94 8.07 10.01 13.14 8.97 14.18 10.59 15.8 9.74 16.65 8.12 15.04 7.07 16.08 2 11.01Z"
+                fill={logo}
+              />
+              <path
+                d="M19.28 4.76 22 7.48 10.24 19.24 7.51 16.52 8.12 15.92 9.74 17.54 11.47 15.8 9.85 14.18Z"
+                fill={ink}
               />
             </svg>
             Provenfit

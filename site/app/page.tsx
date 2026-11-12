@@ -1,16 +1,7 @@
 import Link from "next/link"
 
 import { guide } from "./guide"
-import {
-  contributing,
-  description,
-  doc,
-  quickstart,
-  readme,
-  repoUrl,
-  siteUrl,
-  update,
-} from "./site"
+import { architecture, description, quickstart, repoUrl, siteUrl, update } from "./site"
 import { DocumentPreview, ReviewPreview, ShellPreview } from "./preview"
 import {
   card,
@@ -49,15 +40,15 @@ const sources = [
   },
   {
     name: "Job boards",
-    text: "Remotive, Himalayas, Jobicy, Remote OK and Arbeitnow. Regional boards, off until you tick them.",
+    text: "Remotive, Himalayas, Jobicy, Remote OK and Arbeitnow, through the feeds they publish.",
   },
   {
-    name: "Web search",
-    text: "Your model provider's own search, centered on where you live, when it has one.",
+    name: "Companies you add",
+    text: "Paste a link to any company's careers page on one of those three systems, and its jobs join your searches.",
   },
   {
-    name: "Links you paste",
-    text: "Read through the board's API where there is one. The optional Lightpanda browser reads pages built in JavaScript.",
+    name: "Jobs you paste",
+    text: "A link to a posting, or its text. It is reviewed and written for like any other.",
   },
 ]
 
@@ -69,88 +60,44 @@ const needs = [
         <a href="https://docs.docker.com/get-docker/" className={link}>
           Free from Docker
         </a>
-        . It runs Provenfit and its database on your computer. Open it once
-        after installing. Contributors can run Provenfit with Node instead, as{" "}
-        <a href={contributing} className={link}>
-          CONTRIBUTING.md
-        </a>{" "}
-        shows.
+        . It runs Provenfit and its database on your computer. Open it once after installing.
       </>
     ),
   },
   {
     name: "A model key",
-    text: (
-      <>
-        From Anthropic, OpenAI or Google. Or{" "}
-        <a
-          href={doc("configuration.md", "using-a-local-model")}
-          className={link}
-        >
-          a model on your own computer
-        </a>{" "}
-        through Ollama or LM Studio, which can&apos;t search the web, so it uses
-        the job boards only.
-      </>
-    ),
+    text: "From Anthropic, OpenAI or Google, or a model running on your own computer through Ollama or LM Studio. You enter it in the app, which checks it with one real call before saving it.",
   },
   {
     name: "What it costs",
-    text: (
-      <>
-        Provenfit is free; your provider bills each call. On Anthropic, a search
-        costs about $0.60 to $0.70 and a written application about $0.10 to
-        $0.20, measured in testing. On OpenAI and Google it depends on your
-        model. A local model costs nothing.
-      </>
-    ),
+    text: "Provenfit is free; your provider bills each model call. Finding and ranking jobs call no model, so they cost nothing. Reviews and writing do, and a daily budget you set caps what runs while you are away.",
   },
   {
     name: "Your data",
-    text: "Stays on your computer, in Provenfit's own database. There are no accounts and nothing is hosted.",
+    text: "Stays on your computer, in Provenfit's own database. There are no accounts and nothing is hosted. Your name, email and phone are hidden from the model provider.",
   },
 ]
 
 const faq: { q: string; a: React.ReactNode }[] = [
   {
-    q: "The app says “No model provider is set up”",
-    a: (
-      <>
-        It found no key. Open <code className={code}>.env</code> in the
-        Provenfit folder, paste one key after its name, such as{" "}
-        <code className={code}>ANTHROPIC_API_KEY=</code>, save, and run{" "}
-        <code className={code}>docker compose up -d</code>. The page names what
-        is missing.
-      </>
-    ),
+    q: "Settings says the provider did not accept my key",
+    a: "Provenfit sends one small request to check a key before saving it, and the provider turned it down. Check that the whole key was copied and that it belongs to the provider you chose. Nothing is saved until the check passes.",
   },
   {
     q: "A search found only a few jobs",
-    a: "Most public boards list only remote jobs, and Arbeitnow leans toward Germany. Company boards and web search also find jobs near you, and web search needs an Anthropic, OpenAI or Google key. In search settings, Remote only and Only jobs open to me narrow the list, and jobs you've seen stay hidden until you turn on Show jobs I have seen.",
+    a: "The five public boards list mostly remote jobs. Company boards fill in over the first hours, as Provenfit reads them in the background. If a company you care about is missing, paste a link to its careers page and say you want it added.",
   },
   {
     q: "What's the claim check?",
-    a: "After a draft, a model splits the letter and resume into claims and checks each one against your facts. An unsupported claim is rewritten once; anything still unsupported shows on the application with the reason. It's a model, so it can miss things. Read every letter before you send it.",
+    a: "The writer has to name the facts behind every line. A second model call, which did not write the document, then checks each line against those facts. A line that says more than its facts do is taken out and shown with the reason. It's a model, so it can miss things. Read every document before you send it.",
   },
   {
-    q: "Can I use OpenAI or Gemini?",
-    a: (
-      <>
-        Yes. Put <code className={code}>OPENAI_API_KEY</code> or{" "}
-        <code className={code}>GOOGLE_GENERATIVE_AI_API_KEY</code> in{" "}
-        <code className={code}>.env</code> instead. OpenRouter, Ollama and LM
-        Studio work too,{" "}
-        <a href={doc("configuration.md", "providers")} className={link}>
-          set up like this
-        </a>
-        . The prompts were tuned on Claude, so fit scores on other providers may
-        run a little higher or lower.
-      </>
-    ),
+    q: "Can I use OpenAI, Gemini or a local model?",
+    a: "Yes. Choose the provider in Settings. For a model on your own computer, give its server address and model name. The prompts were written with Claude in mind, so results on other providers may differ.",
   },
   {
-    q: "Why are some boards off by default?",
-    a: "Regional boards list jobs in one country, and some ask crawlers to stay away from their pages, so Provenfit reads them through the search API their own site uses. They're off until you tick them under Job boards in search settings. BDJobs is one, and Adzuna covers 19 countries through its official API with a free key you register yourself.",
+    q: "What does it learn about me?",
+    a: "Only what you approve. When you say a job isn't a fit and give a reason, Provenfit may propose a rule such as “Avoid on-call roles”. It changes nothing until you accept it, and the Memory page lists every rule with what you said that led to it. You can switch any of them off, edit it or delete it.",
   },
   {
     q: "How do I update?",
@@ -167,16 +114,16 @@ const faq: { q: string; a: React.ReactNode }[] = [
     q: "Where is my data?",
     a: (
       <>
-        In a database on your computer: your resume, notes, the jobs you&apos;ve
-        seen and everything Provenfit writes. Your provider sees what each model
-        call needs, and job boards see your search words.{" "}
+        In a database on your computer: your resume, your facts, the jobs you&apos;ve seen and
+        everything Provenfit writes. Your provider sees what each model call needs, without your
+        contact details, and job boards see the job titles you search for.{" "}
         <code className={code}>docker compose down -v</code> deletes all of it.
       </>
     ),
   },
   {
     q: "Does it apply for me?",
-    a: "No. It finds postings, explains the fit, and drafts the letter and resume when you ask. You read them and send them yourself.",
+    a: "No. It finds postings, shows the proof behind each fit, and writes the documents when you ask. You read them and send them yourself.",
   },
   {
     q: "Is there a hosted version?",
@@ -223,7 +170,7 @@ export default function Home() {
             id="hero-title"
             className="max-w-[16ch] text-[2.75rem] leading-[1.03] font-semibold tracking-tight text-balance sm:text-6xl lg:text-[4.75rem]"
           >
-            Jobs you actually fit, with the proof.
+            Jobs you actually fit, with receipts.
           </h1>
           <p className="mt-6 max-w-[36rem] text-lg leading-normal text-pretty text-muted sm:mt-7 sm:text-xl">
             Provenfit is a free, open-source job search assistant that runs on your computer. It
@@ -257,14 +204,13 @@ export default function Home() {
             </h2>
             <div className={prose}>
               <p>
-                A search pulls from thousands of company boards and a handful of public ones, then
-                leaves out postings that can&apos;t hire where you live and links that have
-                closed.
+                A search pulls from thousands of company boards and five public ones, and keeps
+                the postings whose titles match what you asked for.
               </p>
               <p>
-                You see every posting that&apos;s left, ranked. The top ones get a full review.
-                Reviews are remembered, so the next search spends its reviews further down the
-                list.
+                Every one is ranked against your facts on your own computer, which costs nothing.
+                Each morning the best new postings of every search get a full review, within the
+                budget you set.
               </p>
             </div>
           </div>
@@ -281,12 +227,13 @@ export default function Home() {
             </h2>
             <div className={prose}>
               <p>
-                A review breaks the posting into the four to eight things it actually asks for,
-                and searches your experience for each one on its own.
+                A review breaks the posting into the things it actually asks for, up to eight, and
+                searches your facts for each one on its own.
               </p>
               <p>
-                Each requirement comes back proven, open or missing, with the line from your
-                resume or notes behind the answer. A gap stays a gap.
+                Each requirement comes back proven, open or missing, with the fact behind the
+                answer and the document it came from. A requirement is only ever proven by a fact
+                of yours. A gap stays a gap.
               </p>
             </div>
           </div>
@@ -303,14 +250,13 @@ export default function Home() {
             </h2>
             <div className={prose}>
               <p>
-                A search never writes anything. On a match you like, ask for a cover letter and a
-                resume for that job, built around the posting&apos;s keywords that your experience
-                actually shows.
+                A search never writes anything. On a match you like, ask for a resume, a CV or a
+                cover letter for that job. The writer has to name the facts behind every line.
               </p>
               <p>
-                Then every claim is checked against your facts. Anything unsupported is taken out
-                and shown with the reason. Searches, uploads and writing all run on your own
-                computer.
+                Then every line is checked against those facts. Anything unsupported is taken out
+                and shown with the reason. The model that writes never sees your name, email or
+                phone: they are added when the PDF is made.
               </p>
             </div>
           </div>
@@ -363,33 +309,25 @@ export default function Home() {
                 on Windows.
               </p>
               <p className="text-muted">
-                The first start takes a while: Docker builds Provenfit and downloads a 130 MB
-                model that reads text on your machine.
+                The first start takes a few minutes while Docker builds Provenfit. There is no
+                settings file to edit: your key and everything else are entered in the app.
               </p>
             </div>
           </div>
           <div className="min-w-0">
             <Snippet lines={quickstart} />
             <div className="mt-4 space-y-3 text-pretty">
-              <p>No key yet? The app tells you what to add.</p>
               <p>
                 Then open{" "}
                 <a href="http://localhost:7586" className={`font-mono ${link}`}>
                   localhost:7586
-                </a>{" "}
-                and follow the{" "}
+                </a>
+                . It opens in Settings, where you choose a provider and paste your key. After that,
+                follow the{" "}
                 <a href="#guide" className={link}>
                   steps above
                 </a>
-                . The{" "}
-                <a href={readme("set-it-up")} className={link}>
-                  setup guide
-                </a>{" "}
-                covers what to do without git, and{" "}
-                <a href={contributing} className={link}>
-                  CONTRIBUTING.md
-                </a>{" "}
-                how to run it from source with npm.
+                .
               </p>
             </div>
           </div>
@@ -418,10 +356,10 @@ export default function Home() {
             </div>
             <p className="mt-5 text-[0.9375rem] text-muted">
               The{" "}
-              <a href={doc("how-it-works.md", "how-provenfit-works")} className={link}>
-                technical notes
+              <a href={architecture} className={link}>
+                architecture notes
               </a>{" "}
-              cover the search, the checks and the numbers behind them.
+              cover how the search, the reviews and the checks work.
             </p>
           </div>
         </section>

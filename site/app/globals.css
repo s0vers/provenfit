@@ -18,6 +18,8 @@
   --open-wash: #fbebcb;
   --open-ink: #7a4a00;
   --missing: #d5dbd7;
+  /* The logo keeps its own green, as in its icon file. It is the brand, not a status. */
+  --logo: #307c1b;
   --code: #14211d;
   --code-ink: #e9edea;
   --raised:
@@ -42,6 +44,7 @@
     --open-wash: #3b2f14;
     --open-ink: #f2cf8a;
     --missing: #454b48;
+    --logo: #a6e146;
     --code: #101312;
     --code-ink: #e9edea;
     --raised: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 16px -6px rgb(0 0 0 / 0.5);
@@ -64,6 +67,7 @@
   --color-open-wash: var(--open-wash);
   --color-open-ink: var(--open-ink);
   --color-missing: var(--missing);
+  --color-logo: var(--logo);
   --color-code: var(--code);
   --color-code-ink: var(--code-ink);
   --shadow-raised: var(--raised);
@@ -98,11 +102,6 @@ html {
 [id] {
   /* Clears the floating header when a nav link jumps here. */
   scroll-margin-top: 6rem;
-}
-
-/* Screenshots sit in the page like any other card. */
-.shot {
-  box-shadow: var(--card);
 }
 
 summary {

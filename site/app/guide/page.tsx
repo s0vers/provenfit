@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 
 import { CopyButton } from "../copy-button"
 import { guide } from "../guide"
-import { link, PageLink, Rich, Shot, SiteFooter, SiteHeader } from "../ui"
+import { link, PageLink, Rich, SiteFooter, SiteHeader } from "../ui"
 
 const title = "How to use Provenfit"
 const description =
-  "Nine steps from the first start to the daily search: add your resume, check your facts, find jobs, and write applications Provenfit checks against them."
+  "Nine steps from the first start to the daily search: add your resume, find and review jobs, write applications Provenfit checks against your facts, and teach it what you want."
 
 export const metadata: Metadata = {
   title,
@@ -45,36 +45,17 @@ export default function Guide() {
                 >
                   {String(i + 1).padStart(2, "0")}
                 </p>
-                <h2 className="mt-1 text-[1.375rem] leading-snug font-semibold text-balance">
+                <h2 className="mt-1 text-[1.375rem] leading-snug font-semibold tracking-tight text-balance">
                   {step.title}
                 </h2>
-                <div className="mt-3 max-w-[34rem] space-y-3 text-pretty">
-                  {step.body.map((p) => (
-                    <p key={p}>
-                      <Rich text={p} />
-                    </p>
-                  ))}
-                </div>
               </div>
-              {step.shot && (
-                <div
-                  className={
-                    step.shot.portrait ? "w-full max-w-[20rem]" : "min-w-0"
-                  }
-                >
-                  <Shot
-                    name={step.shot.name}
-                    alt={step.shot.alt}
-                    size={{ width: step.shot.width, height: step.shot.height }}
-                    sizes={
-                      step.shot.portrait
-                        ? "(min-width: 352px) 320px, calc(100vw - 2rem)"
-                        : "(min-width: 1152px) 640px, (min-width: 1024px) 56vw, calc(100vw - 2rem)"
-                    }
-                    eager={i === 0}
-                  />
-                </div>
-              )}
+              <div className="max-w-[38rem] space-y-3 text-pretty">
+                {step.body.map((p) => (
+                  <p key={p}>
+                    <Rich text={p} />
+                  </p>
+                ))}
+              </div>
             </li>
           ))}
         </ol>

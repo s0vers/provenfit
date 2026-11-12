@@ -1,14 +1,5 @@
 // The how-to-use guide, shared by the page and /guide.md. Text marks UI labels with **bold** and commands with `code`.
 
-export type GuideShot = {
-  name: string
-  alt: string
-  width: number
-  height: number
-  /** A tall crop of one card, shown narrow beside its step. */
-  portrait?: boolean
-}
-
 export type GuideStep = {
   /** The step's anchor on /guide. */
   id: string
@@ -16,126 +7,92 @@ export type GuideStep = {
   /** One line for the homepage's list of steps. */
   summary: string
   body: string[]
-  shot?: GuideShot
 }
 
 export const guide: GuideStep[] = [
   {
     id: "open",
-    title: "Open Provenfit",
-    summary: "Open `localhost:7586`. If a key is missing, it says what to add.",
+    title: "Set it up in the app",
+    summary: "Open `localhost:7586`, choose a provider and paste your key.",
     body: [
-      "Go to `localhost:7586`. If something is missing, such as a model key, the first page says what it is and the line to add to `.env`. Add it, run `docker compose up -d` again, and reload.",
+      "Go to `localhost:7586`. The first visit opens **Settings**. Choose your AI provider, paste your key and press **Check and save**. Provenfit sends one small request to check the key, and saves it only if the provider accepts it.",
+      "Then set a **Daily budget** and your time zone. The budget caps what Provenfit spends while you are away. Anything you ask for yourself is never stopped by it.",
     ],
-    shot: {
-      name: "setup",
-      alt: "Provenfit's first page when no key is set: “Finish setting up Provenfit”, with the AI provider marked missing, the line to add to .env, and the database marked reachable.",
-      width: 1504,
-      height: 746,
-    },
   },
   {
     id: "resume",
     title: "Add your resume",
-    summary: "Upload your resume and any notes on **User information**.",
+    summary: "Attach it in the chat. It becomes facts you can read.",
     body: [
-      "Open **User information** and choose **Add a resume or notes**. Upload your resume as a PDF, Markdown or plain text file, and any notes about yourself. Provenfit reads them into facts, the short statements every review and draft has to cite.",
+      "Open **Chat** and attach your resume with the paperclip in the message box: a PDF, Markdown or plain text file. Provenfit reads it into facts, the short statements every review and document has to cite, and shows them on a card.",
+      "Your email, phone and links are found on your own computer first, so the model provider never sees them. The first upload takes longer, because a 130 MB model that reads text on your machine is downloaded once.",
     ],
   },
   {
     id: "facts",
-    title: "Check your facts",
-    summary:
-      "Read what Provenfit took from them, and fix anything through the chat.",
+    title: "Tell it what's missing",
+    summary: "Say what your resume leaves out, or give your GitHub username.",
     body: [
-      "The same page shows what Provenfit took from your files: your summary, every role, project and skill. Use **Edit** under **Looking for** to set the roles, level and places you can work.",
-      "If something is wrong or out of date, tell the chat, like “I left Acme in March”. It changes just that fact and shows you the before and after.",
+      "A resume never has everything. Tell the chat in your own words, like “I used GraphQL at Acme for two years”. It is saved as a fact and shown back to you.",
+      "Give your GitHub username and Provenfit reads your own public repositories and saves what they show you have built.",
     ],
-    shot: {
-      name: "profile",
-      alt: "The User information page: a count of facts, the summary, the roles and places the candidate is looking for, and the start of their experience.",
-      width: 1688,
-      height: 1392,
-    },
   },
   {
     id: "find",
     title: "Find jobs",
-    summary: "Run a search. It keeps going if you leave the page.",
+    summary: "Ask for the jobs you want. The best matches appear under **Today**.",
     body: [
-      "Open **Find jobs** and press **Find jobs**. The search box starts with roles from your profile; type your own to replace them for one search.",
-      "The page shows each stage as it works. You can leave: the search keeps running, the sidebar shows it, and **Cancel** stops it.",
+      "Ask for what you want, like “find frontend engineer jobs”. Provenfit saves that as a named search, asks the boards, and ranks what it finds by how close each posting is to your facts. Ranking runs on your computer and costs nothing.",
+      "The best matches of each search are listed under **Today**, beside the chat. You can have several searches at once.",
     ],
-    shot: {
-      name: "progress",
-      alt: "A search in progress: the stages done so far, the posting being reviewed, and a Cancel button.",
-      width: 2560,
-      height: 1240,
-    },
   },
   {
-    id: "list",
-    title: "Read the list",
-    summary:
-      "Every posting you could take, ranked, the best ones with a fit score.",
+    id: "review",
+    title: "Review a job",
+    summary: "Each requirement comes back proven, open or missing, with the fact behind it.",
     body: [
-      "You get every posting you could take, ranked. The best ones come with a fit score; open one to see each requirement marked met, partly met or missing, with the line from your resume behind it. Any posting without a score has a **Review** button.",
+      "Ask Provenfit to review a job from the list. It reads what the posting requires, up to eight things, and checks each one against your facts.",
+      "Each requirement comes back **proven**, **open** or **missing**, with the fact and the document that prove it. The strip of segments beside a job shows the same thing at a glance: green is proven, amber is open.",
+      "Found a job somewhere else? Paste its link or its text and it is reviewed the same way.",
     ],
   },
   {
     id: "write",
     title: "Write an application",
-    summary: "Press **Write application** on a match you like.",
+    summary: "Ask for a resume, CV or cover letter. Every line is checked.",
     body: [
-      "On a match you like, choose **Write application**. Provenfit drafts a cover letter and a one-page resume for that job, and lists it on the **Applications** page.",
+      "On a job you like, ask for a resume, a CV or a cover letter. The writer has to name the facts behind every line, and a second check then reads each line against those facts.",
+      "A line that says more than your facts do is taken out and listed on the card with the reason. Press **PDF** to download the document, with your contact details added at the top.",
+      "Ask for an ATS check to see which of the posting's terms your resume contains, and which missing ones your facts could honestly support.",
     ],
   },
   {
-    id: "checks",
-    title: "Read the checks",
-    summary:
-      "Read the claim check and the ATS score, and add missing keywords if offered.",
+    id: "teach",
+    title: "Teach it what you want",
+    summary: "Say what doesn't fit, and answer its questions under **Needs you**.",
     body: [
-      "The **Claim check** lists anything in the letter or resume your facts don't support, with the reason. Edit the letter and press **Recheck**.",
-      "The **Tailored resume** tab has the **ATS match**: a score out of 100, read from the PDF, with the posting's keywords found and missing. When your facts could reach at least 10 points more, a button like **Reach 88: add 2 keywords** makes small edits toward it, each one checked too.",
+      "When a job isn't a fit, say so and say why. It leaves your lists, and postings much like it rank lower. If your reason is a general preference, Provenfit proposes a rule such as “Avoid on-call roles”.",
+      "Proposed rules wait under **Needs you** until you accept or decline them. Nothing is used before you accept it. The **Memory** page lists every rule with what you said that led to it, and lets you switch it off, edit it or delete it.",
+      "**Needs you** also asks about requirements your reviews keep leaving open, like “Kubernetes?”. A yes becomes a fact.",
     ],
-    shot: {
-      name: "ats",
-      alt: "The ATS match card: a score of 78 out of 100, a button to reach 88 by adding 2 keywords, the keywords found and missing, and the parse checks.",
-      width: 688,
-      height: 1244,
-      portrait: true,
-    },
   },
   {
     id: "track",
-    title: "Download and track",
-    summary:
-      "Download the PDFs, send them yourself, and set each one's status.",
+    title: "Track and prepare",
+    summary: "Say when you apply or hear back, and ask for interview prep.",
     body: [
-      "Download the **Resume PDF** and the letter, or **Copy** the letter into an email or a form. You send it yourself. Then set its status as you go: draft, applied, interviewing, offer or closed.",
+      "You send every application yourself. Tell Provenfit when you have applied or heard back, or set the stage on the **Applications** page: applied, interview, offer or rejected.",
+      "Before an interview, ask for interview prep. You get the questions the job is likely to bring, and what to say to each from your own facts. A question your facts can't answer is marked open, so you know where to prepare an answer of your own.",
     ],
-    shot: {
-      name: "applications",
-      alt: "The Applications page: three written applications, each with Letter and Resume downloads and a status of Draft, Applied or Interviewing.",
-      width: 1688,
-      height: 1004,
-    },
   },
   {
     id: "daily",
-    title: "Turn on the daily search",
-    summary: "Optional: one search a day that shows only new postings.",
+    title: "Let it run each morning",
+    summary: "Once a day it searches again and reviews the best new postings.",
     body: [
-      "Optional. Open the search settings next to the search box and turn on **Repeat daily**. Provenfit runs that search once a day and shows only postings you haven't seen, marked **New** on **Find jobs**. It can also send a phone notification through ntfy, or a Windows one.",
+      "Once a day, after seven in the morning where you are, Provenfit runs every saved search, reviews the best three new postings of each within your budget, and leaves a report in the chat.",
+      "To hear about it on your phone, open **Settings**, paste an ntfy topic address under **Notifications** and press **Save and send a test**.",
     ],
-    shot: {
-      name: "settings",
-      alt: "Search settings: Repeat daily switched on, filters for remote and seen jobs, the match threshold, and the job boards to search, with a regional board off.",
-      width: 772,
-      height: 950,
-      portrait: true,
-    },
   },
 ]
 
@@ -146,7 +103,7 @@ export function guideMarkdown(siteUrl: string) {
   )
   return [
     "# How to use Provenfit",
-    `After installing Provenfit (${siteUrl}/#install), this is what you do, in order. The version with screenshots is at ${siteUrl}/guide.`,
+    `After installing Provenfit (${siteUrl}/#install), this is what you do, in order. The same guide as a page is at ${siteUrl}/guide.`,
     ...steps,
     "",
   ].join("\n\n")
