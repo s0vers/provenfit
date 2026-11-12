@@ -5,6 +5,7 @@ import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
 import { findJob, saveReview } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
+import { refreshQuestions } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
 import { NoSuchSearch } from "./find-jobs"
@@ -137,6 +138,8 @@ export const reviewJob = defineSkill({
     )
     if (!(await saveReview(search.id, job.id, found)))
       throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
+    // What this review left open may be worth asking the user about.
+    await refreshQuestions()
     const { id, title, company, location, url } = job
     return { kind: "review_job", jobId: id, title, company, location, url, ...found }
   },

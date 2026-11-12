@@ -32,6 +32,12 @@ export const ChatIcon = (props: Props) => (
   </Icon>
 )
 
+export const MemoryIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M10 2.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2z" />
+  </Icon>
+)
+
 export const SettingsIcon = (props: Props) => (
   <Icon {...props}>
     <circle cx="10" cy="10" r="2.7" />

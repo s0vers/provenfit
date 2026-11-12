@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "vitest"
 
 import { pool } from "@/lib/db/client"
-import { mentions, readKeywords } from "@/lib/skills/ats-check"
+import { mentions } from "@/lib/jobs/terms"
+import { readKeywords } from "@/lib/skills/ats-check"
 
 const posting = {
   title: "Senior Frontend Engineer, Design Systems",

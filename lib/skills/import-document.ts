@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import { ingest } from "@/lib/knowledge/ingest"
+import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting } from "@/lib/settings"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -83,6 +84,8 @@ export const importDocument = defineSkill({
     if (!facts.length)
       return { kind: "import_document", name, collection, facts, added: 0, duplicate: false }
     const { added, duplicate } = await ingest({ collection, origin, name, content: text, facts })
+    // New facts change what is close and may prove what reviews left open.
+    if (added) await afterFactsChanged()
     return { kind: "import_document", name, collection, facts, added, duplicate }
   },
 })

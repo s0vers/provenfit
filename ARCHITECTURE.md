@@ -77,6 +77,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
    request, because it costs money.
 6. **Compounding.** Every correction also becomes a test case for the skill that got it wrong.
 
+A learning acts through words: it carries a few terms, and a posting that mentions one ranks lower or higher.
+That needs no model at ranking time and lets the list say exactly why a posting moved.
+
 Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
 rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
 
@@ -117,24 +120,24 @@ v1/             reference only
 
 ## Data
 
-| Table            | Holds                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace           |
-| `searches`       | Named searches: criteria, schedule, resume template                                          |
-| `boards`         | Company job boards: system, slug, name, whether the user connected it, when it was last read |
-| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it  |
-| `jobs`           | Postings, one shape for every source, with embedding                                         |
-| `matches`        | A posting judged for one search: rank, review, evidence, stale marker                        |
-| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                          |
-| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                          |
-| `feedback`       | What it was about, the verdict, the reason, when                                             |
-| `learnings`      | The proposal, its state (proposed, approved, declined), on or off, the feedback behind it    |
-| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general        |
-| `messages`       | Each message in a thread, with any skill result it carries                                   |
-| `tasks`          | Long-running work: kind, state, progress, trace                                              |
-| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in             |
+| Table            | Holds                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in   |
+| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                  |
+| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace             |
+| `searches`       | Named searches: criteria, schedule, resume template                                            |
+| `boards`         | Company job boards: system, slug, name, whether the user connected it, when it was last read   |
+| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it    |
+| `jobs`           | Postings, one shape for every source, with embedding                                           |
+| `matches`        | A posting judged for one search: rank, why the rank was moved, review, evidence, stale marker  |
+| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                            |
+| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                            |
+| `feedback`       | What it was about, the verdict, the reason, when                                               |
+| `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off |
+| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general          |
+| `messages`       | Each message in a thread, with any skill result it carries                                     |
+| `tasks`          | Long-running work: kind, state, progress, trace                                                |
+| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in               |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 

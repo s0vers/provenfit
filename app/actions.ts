@@ -5,6 +5,14 @@ import { z } from "zod"
 
 import { checkProvider, reasonFor } from "@/lib/ai/check"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
+import { rankAllSearches } from "@/lib/jobs/matches"
+import {
+  decideLearning,
+  deleteLearning,
+  editLearning,
+  setLearningEnabled,
+} from "@/lib/learning/learnings"
+import { answerQuestion } from "@/lib/learning/questions"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
@@ -111,4 +119,43 @@ export async function uploadDocument(_: { error?: string }, form: FormData) {
   } finally {
     revalidatePath("/")
   }
+}
+
+// What the user has taught changes the order of every list, so each of these ranks again. Ranking is free.
+async function learningsChanged() {
+  await rankAllSearches()
+  revalidatePath("/", "layout")
+}
+
+/** Accepts or declines a proposed learning. Until it is accepted it affects nothing. */
+export async function decideProposal(id: string, approve: boolean) {
+  await decideLearning(z.uuid().parse(id), approve)
+  await learningsChanged()
+}
+
+export async function switchLearning(id: string, enabled: boolean) {
+  await setLearningEnabled(z.uuid().parse(id), enabled)
+  await learningsChanged()
+}
+
+export async function removeLearning(id: string) {
+  await deleteLearning(z.uuid().parse(id))
+  await learningsChanged()
+}
+
+export async function changeLearning(id: string, form: FormData) {
+  const statement = text(form, "statement")
+  const terms = text(form, "terms")
+    .split(",")
+    .map((term) => term.trim().toLowerCase())
+    .filter(Boolean)
+  if (!statement || !terms.length) return
+  await editLearning(z.uuid().parse(id), statement, [...new Set(terms)])
+  await learningsChanged()
+}
+
+/** Answers a gap question. A yes becomes a fact, and everything is ranked again. */
+export async function answerGap(id: string, yes: boolean) {
+  await answerQuestion(z.uuid().parse(id), yes)
+  revalidatePath("/", "layout")
 }

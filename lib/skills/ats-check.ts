@@ -4,6 +4,7 @@ import { generate } from "@/lib/ai/generate"
 import { findDocument, saveAtsResult } from "@/lib/applications"
 import { findJob } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
+import { mentions } from "@/lib/jobs/terms"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -41,21 +42,6 @@ export async function readKeywords(
   for (const term of read.keywords.map((one) => one.trim()).filter(Boolean))
     if (!distinct.has(term.toLowerCase())) distinct.set(term.toLowerCase(), term)
   return [...distinct.values()].slice(0, maxKeywords)
-}
-
-// An ATS matches text, not meaning, so this does too: case and punctuation aside, the term must be there.
-const plain = (text: string) =>
-  ` ${text
-    .toLowerCase()
-    .replace(/\.js\b/g, "")
-    .replace(/[^a-z0-9+#]+/g, " ")
-    .trim()} `
-
-/** Whether a term appears in a text as an ATS would find it: as whole words, in any case, plural or not. */
-export function mentions(text: string, term: string) {
-  const haystack = plain(text)
-  const needle = plain(term)
-  return haystack.includes(needle) || haystack.includes(`${needle.trimEnd()}s `)
 }
 
 export class NotWritten extends Error {}

@@ -5,6 +5,7 @@ import { DocumentCard } from "./document"
 import { ImportGithubCard } from "./github"
 import { ImportDocumentCard } from "./import-document"
 import { FindJobsCard, PickJobsCard, ReadPostingCard } from "./jobs"
+import { AskGapsCard, LearnFromFeedbackCard, ReevaluateCard } from "./learning"
 import { ReviewJobCard } from "./review"
 
 /** The one place a skill result becomes a card. The conversation and the pages both render results through it. */
@@ -20,6 +21,12 @@ export function ResultCard({ result }: { result: SkillResult }) {
       return <PickJobsCard result={result} />
     case "read_posting":
       return <ReadPostingCard result={result} />
+    case "learn_from_feedback":
+      return <LearnFromFeedbackCard result={result} />
+    case "ask_gaps":
+      return <AskGapsCard result={result} />
+    case "reevaluate":
+      return <ReevaluateCard result={result} />
     case "review_job":
       return <ReviewJobCard result={result} />
     case "ats_check":

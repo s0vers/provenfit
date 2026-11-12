@@ -40,6 +40,8 @@ export const pickJobsResult = z.object({
       url: z.string(),
       source: z.string(),
       rank: z.number(),
+      /** Why feedback or a learning moved the rank, or null. */
+      note: z.string().nullable(),
       /** One status per requirement once the posting has been reviewed, in the order the review lists them. */
       proof: z.array(z.enum(statuses)).nullable(),
     }),
@@ -116,6 +118,37 @@ export const importGithubResult = z.object({
   ),
 })
 
+export const learnFromFeedbackResult = z.object({
+  kind: z.literal("learn_from_feedback"),
+  title: z.string(),
+  company: z.string(),
+  reason: z.string().nullable(),
+  /** The learning proposed from the reason. It does nothing until the user approves it. */
+  proposed: z
+    .object({
+      id: z.string(),
+      statement: z.string(),
+      direction: z.enum(["avoid", "prefer"]),
+      terms: z.array(z.string()),
+    })
+    .nullable(),
+})
+
+export const askGapsResult = z.object({
+  kind: z.literal("ask_gaps"),
+  questions: z.array(z.object({ id: z.string(), requirement: z.string(), askedBy: z.number() })),
+})
+
+export const reevaluateResult = z.object({
+  kind: z.literal("reevaluate"),
+  searches: z.number(),
+  /** Reviews still out of date after this run. */
+  stale: z.number(),
+  reviewed: z.array(
+    z.object({ title: z.string(), company: z.string(), proof: z.array(z.enum(statuses)) }),
+  ),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -126,5 +159,8 @@ export const skillResult = z.discriminatedUnion("kind", [
   atsCheckResult,
   readPostingResult,
   importGithubResult,
+  learnFromFeedbackResult,
+  askGapsResult,
+  reevaluateResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

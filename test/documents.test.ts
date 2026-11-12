@@ -9,7 +9,7 @@ import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
-import { mentions } from "@/lib/skills/ats-check"
+import { mentions } from "@/lib/jobs/terms"
 import { callTool } from "@/lib/tools"
 
 vi.mock("@/lib/knowledge/embed", () => {

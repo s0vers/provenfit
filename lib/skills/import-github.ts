@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { readRepos, type Repo } from "@/lib/github/read"
 import { ingest } from "@/lib/knowledge/ingest"
+import { afterFactsChanged } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { importGithubResult } from "./results"
@@ -72,6 +73,7 @@ export const importGithub = defineSkill({
       })
       saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate })
     }
+    if (saved.some((repo) => repo.added)) await afterFactsChanged()
     return { kind: "import_github", username, repos: saved }
   },
 })

@@ -43,6 +43,7 @@ export function MatchRow({ match }: { match: z.infer<typeof pickJobsResult>["mat
         <span className="block truncate text-[13px] text-muted">
           {[match.company, match.location].filter(Boolean).join(" · ")}
         </span>
+        {match.note && <span className="block truncate text-xs text-muted">{match.note}</span>}
       </span>
       {match.proof?.length ? (
         <>
