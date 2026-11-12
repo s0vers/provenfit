@@ -24,6 +24,7 @@
     "@ai-sdk/google": "^4.0.117",
     "@ai-sdk/openai": "^4.0.114",
     "@ai-sdk/openai-compatible": "^3.0.90",
+    "@huggingface/transformers": "^4.3.2",
     "ai": "^7.0.169",
     "next": "16.4.3",
     "pg": "^8.23.1",

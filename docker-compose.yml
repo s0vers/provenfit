@@ -28,6 +28,9 @@ services:
     # Provenfit has no accounts, so it listens on this machine only.
     ports:
       - "127.0.0.1:7586:7586"
+    volumes:
+      # The embedding model weights, about 130 MB, downloaded on first use.
+      - models:/app/.cache
     depends_on:
       db:
         condition: service_healthy
@@ -35,3 +38,4 @@ services:
 
 volumes:
   data:
+  models:

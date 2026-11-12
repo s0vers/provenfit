@@ -194,10 +194,11 @@ ID ships in the code.
 
 - `output: "standalone"`, so the final stage copies the traced server, not `node_modules`.
 - No `.next/cache` in the final stage.
-- Linux-only native binaries.
+- The embedding runtime is copied in by hand with the native library for the platform of the image only. Next does
+  not trace it, and the package ships libraries for five platforms.
 - The worker is compiled at build time, so TypeScript is not shipped.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
-- Target: under 400 MB for the app image. Measured in CI on every build.
+- Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
 
 ## Success
 

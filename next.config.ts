@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // v1/ and site/ hold their own lockfiles, which would otherwise make Next guess the wrong root.
   outputFileTracingRoot: import.meta.dirname,
+  // The embedding model runs on native bindings, which must load from node_modules, not from a bundle.
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
 }
 
 export default nextConfig
