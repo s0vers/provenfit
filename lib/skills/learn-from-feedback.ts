@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
-import { rankJobs } from "@/lib/jobs/matches"
+import { rankAround } from "@/lib/jobs/matches"
 import { findJob } from "@/lib/jobs/job"
 import { rejectJob } from "@/lib/learning/feedback"
 import { proposeLearning } from "@/lib/learning/learnings"
@@ -66,8 +66,9 @@ export const learnFromFeedback = defineSkill({
 
     const proposed = reason ? await proposeFrom(job, reason, context) : null
     const learningId = proposed ? await proposeLearning(proposed, feedbackId) : null
-    // With or without a reason, postings much like this one now rank lower.
-    await rankJobs()
+    // With or without a reason, postings much like this one now rank lower. A proposed learning acts on
+    // nothing until it is approved, which ranks everything again.
+    await rankAround(job.id)
     return {
       kind: "learn_from_feedback",
       title: job.title,

@@ -128,6 +128,20 @@ export async function rankJobs(jobIds?: string[]) {
 }
 
 /**
+ * Ranks again the jobs that saying "Not a fit" about this one, or taking it back, can move: those alike enough to
+ * it to be ranked lower for it. Any other job's rank does not depend on this one, so the result is the same as
+ * ranking every job, in a fraction of the time, which a button the user presses needs.
+ */
+export async function rankAround(jobId: string) {
+  const near = await query<{ id: string }>(
+    `select j.id from jobs j, jobs r
+     where r.id = $1 and j.id <> r.id and 1 - (j.embedding <=> r.embedding) > $2`,
+    [jobId, rejectedFloor],
+  )
+  await rankJobs(near.map((one) => one.id))
+}
+
+/**
  * A search's best jobs, closest first, from those that are listed and open: not turned down, not closed, and not
  * older than the age limit unless pinned or applied for.
  */

@@ -4,9 +4,9 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
-import { rankJobs } from "@/lib/jobs/matches"
+import { rankAround, rankJobs } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
-import { keptRate } from "@/lib/learning/feedback"
+import { keptRate, withdrawRejection } from "@/lib/learning/feedback"
 import {
   activeLearnings,
   decideLearning,
@@ -309,4 +309,18 @@ test("Not a fit said in one search holds in every search, and in the daily run",
   await runSkill("daily_search", {}, { unattended: true })
   expect(reviewed).not.toContain("Quillstack")
   expect(reviewed.length).toBeGreaterThan(0)
+})
+
+test("Not a fit reranks only the jobs it can move, and they end up as a full rerank leaves them", async () => {
+  await reject("Quillstack")
+  const after = await query("select id, rank, note from jobs order by id")
+  await rankJobs()
+  expect(await query("select id, rank, note from jobs order by id")).toEqual(after)
+
+  await withdrawRejection(ids.Quillstack)
+  await rankAround(ids.Quillstack)
+  const back = await query("select id, rank, note from jobs order by id")
+  await rankJobs()
+  expect(await query("select id, rank, note from jobs order by id")).toEqual(back)
+  expect(back.map((row) => row.note)).toEqual([null, null, null])
 })

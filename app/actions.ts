@@ -26,7 +26,7 @@ import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
-import { rankJobs } from "@/lib/jobs/matches"
+import { rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import {
   decideLearning,
@@ -334,10 +334,11 @@ export async function setPinned(jobId: string, pinned: boolean) {
   revalidatePath("/", "layout")
 }
 
-/** Takes back "Not a fit". Postings much like it were ranked lower for it, so everything is ranked again. */
+/** Takes back "Not a fit". Postings much like it were ranked lower for it, so they are ranked again. */
 export async function moveBack(jobId: string) {
-  await withdrawRejection(jobNamed.parse(jobId))
-  await rankJobs()
+  const job = jobNamed.parse(jobId)
+  await withdrawRejection(job)
+  await rankAround(job)
   revalidatePath("/", "layout")
 }
 
@@ -414,8 +415,9 @@ export async function discuss(jobId: string): Promise<Sent> {
  * Postings much like it rank lower from now on. A reason can still be given in the job's chat.
  */
 export async function notAFit(jobId: string) {
-  await rejectJob(jobNamed.parse(jobId), null)
-  await rankJobs()
+  const job = jobNamed.parse(jobId)
+  await rejectJob(job, null)
+  await rankAround(job)
   revalidatePath("/", "layout")
 }
 
