@@ -44,9 +44,17 @@ export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, interval, userCode, now])
 
-  const recheck = async () => {
-    if (now.state === "connected") settle({ ...now, chosen: await githubRepositoriesChosen() })
-  }
+  // Signed in but with nothing picked yet: the user is on GitHub choosing. The card keeps asking whether they
+  // have, so coming back needs no button to say so.
+  const choosing = now.state === "connected" && !now.chosen
+  useEffect(() => {
+    if (!choosing) return
+    const timer = setTimeout(async () => {
+      if (now.state === "connected") settle({ ...now, chosen: await githubRepositoriesChosen() })
+    }, 4000)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choosing, now])
 
   return (
     <section className="rounded-card px-4 py-3.5 shadow-card">
@@ -85,14 +93,9 @@ export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGi
             {now.chosen ? "." : ". Now pick the repositories I may read."}
           </p>
           {!now.chosen && (
-            <>
-              <ButtonLink size="sm" href={result.chooseUrl} external>
-                Choose repositories
-              </ButtonLink>
-              <Button variant="secondary" size="sm" onClick={recheck}>
-                I have chosen them
-              </Button>
-            </>
+            <ButtonLink size="sm" href={result.chooseUrl} external>
+              Choose repositories
+            </ButtonLink>
           )}
         </div>
       )}
