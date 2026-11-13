@@ -66,21 +66,30 @@ export async function rankJobs(jobIds?: string[]) {
     rejected_title: string | null
     rejected_company: string | null
   }>(
-    `select j.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
+    // The rejected postings are read once, not once per job, and each distance is worked out once: comparing
+    // every job with every rejected one is most of the time a rerank takes.
+    `with rejected as materialized (
+       select rj.id, rj.embedding, rj.title, rj.company, lower(rj.company) as lower_company
+       from feedback f join jobs rj on rj.id = f.subject_id
+       where f.subject_kind = 'job' and f.verdict = 'unfit'
+     )
+     select j.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
             coalesce((select avg(one) from (
               select 1 - (c.embedding <=> j.embedding) as one
               from chunks c where c.retired_at is null
               order by c.embedding <=> j.embedding limit $2) closest), 0)::float8 as likeness,
-            r.likeness::float8 as rejected_likeness, r.title as rejected_title, r.company as rejected_company
+            1 - r.distance::float8 as rejected_likeness, r.title as rejected_title,
+            r.company as rejected_company
      from jobs j
      left join lateral (
        -- One company's postings share its boilerplate whatever the role, so only other companies count.
-       select 1 - (rj.embedding <=> j.embedding) as likeness, rj.title, rj.company
-       from feedback f
-       join jobs rj on rj.id = f.subject_id
-       where f.subject_kind = 'job' and f.verdict = 'unfit'
-         and rj.id <> j.id and lower(rj.company) <> lower(j.company)
-       order by rj.embedding <=> j.embedding limit 1
+       select distance, title, company from (
+         select rj.embedding <=> j.embedding as distance, rj.title, rj.company
+         from rejected rj
+         where rj.id <> j.id and rj.lower_company <> lower(j.company)
+         offset 0
+       ) pairs
+       order by distance limit 1
      ) r on true
      where $1::uuid[] is null or j.id = any($1)`,
     [jobIds ?? null, factsCompared],
@@ -108,9 +117,12 @@ export async function rankJobs(jobIds?: string[]) {
     }
     return { id: row.id, rank: Math.min(rank, 1), note }
   })
+  // A job's row holds its embedding, so rewriting it rewrites the vector index too. One whose rank and note are
+  // as they were is left alone, which after most changes is nearly every job.
   await query(
     `update jobs j set rank = v.rank, note = v.note
-     from unnest($1::uuid[], $2::real[], $3::text[]) as v(id, rank, note) where j.id = v.id`,
+     from unnest($1::uuid[], $2::real[], $3::text[]) as v(id, rank, note)
+     where j.id = v.id and (j.rank is distinct from v.rank or j.note is distinct from v.note)`,
     [ranked.map((one) => one.id), ranked.map((one) => one.rank), ranked.map((one) => one.note)],
   )
 }
