@@ -55,10 +55,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   was answering and offers another try, and a page opened after the failure says the same until something more
   is said. One task runs per thread at a time. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
-  shows every step of the turn as it happens, with how long each took.
+  shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
+  opened in the middle of a turn shows the same steps and times.
+- **Taking a turn again:** the user can edit a message they sent, or ask for the last answer again. Editing
+  removes that message and everything said after it, and the new words are answered in its place. Asking
+  again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,
+  and so is the card of what was read from a document the message carried.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
-  place with what matches, what is written for it and buttons for every next step; each button is the user's
-  next message. A job also has a page of its own, as another way in, never the only one. Under a reply the
+  place with what matches, what is written for it and buttons for every next step. A button that names a job and
+  a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
+  as the user's message and the agent's card; any other button is the user's next message. A job also has a
+  page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
 - **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
   document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
@@ -79,6 +86,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   engines, becomes a board of its own, read again each day: up to forty job pages, four at a time, each stored
   once whatever tracking its link carries. No model is asked. A page Provenfit picks for itself is read only if
   the site's `robots.txt` allows it; an address the user gives is read because they asked.
+- **A gateway's notice:** a gateway in trouble can answer with a notice of its own where the model's words
+  should be, with a status that says all is well. It is known by its phrases, never stored as what the agent
+  said, and the call is tried again; if that fails too, the user is told the provider had a temporary problem.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
@@ -169,7 +179,8 @@ site/           the public homepage, a separate Next.js project
 
 | Table            | Holds                                                                                          |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, skipped steps    |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, contact details, |
+|                  | the GitHub token and whose it is, and the getting-started steps skipped and already raised     |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                  |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace             |
 | `searches`       | Named searches: criteria, schedule, resume template                                            |
@@ -262,7 +273,7 @@ format with the model the user names. Everything Provenfit sends a model then pa
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
-step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Every
+step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step is brought up in one reply, recorded once that reply is written, and then left alone unless the user returns to it. Every
 step can be changed later on the Profile, Searches and Settings pages.
 
 GitHub is read without a sign-in for public repositories. For private ones the user pastes a GitHub personal
