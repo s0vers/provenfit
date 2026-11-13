@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { documentNames, pdfPath } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
-import { matchDetail } from "@/lib/jobs/review"
+import { jobById } from "@/lib/jobs/job"
 import { ButtonLink } from "@/components/button-link"
 
 export const metadata = { title: "Job · Provenfit" }
@@ -19,21 +19,16 @@ export const metadata = { title: "Job · Provenfit" }
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
 
 /**
- * One job in one search, on a page of its own: what is proven and what is not, what has been written for it,
- * and everything that can be done with it. A list shows a job in a line; this is where the line leads.
+ * One job on a page of its own: what is proven and what is not, what has been written for it, and everything
+ * that can be done with it. A list shows a job in a line; this is where the line leads.
  */
-export default async function Job({
-  params,
-}: {
-  params: Promise<{ search: string; jobId: string }>
-}) {
+export default async function Job({ params }: { params: Promise<{ jobId: string }> }) {
   await connection()
-  const { search: encoded, jobId } = await params
-  const search = decodeURIComponent(encoded)
+  const { jobId } = await params
   if (!z.uuid().safeParse(jobId).success) notFound()
-  const found = await matchDetail(search, jobId)
+  const found = await jobById(jobId)
   if (!found) notFound()
-  const { job, review, stale, stage, written, hasPrep, note } = found
+  const { job, review, reviewStale, stage, written, hasPrep, note, searches } = found
 
   return (
     <Page
@@ -51,10 +46,15 @@ export default async function Job({
     >
       <div className="flex flex-wrap items-center gap-2">
         <ButtonLink variant="ghost" size="sm" href="/searches">
-          ← {search}
+          ← Searches
         </ButtonLink>
+        {searches.map((name) => (
+          <Badge key={name} variant="secondary">
+            {name}
+          </Badge>
+        ))}
         {note && <Badge variant="outline">{note}</Badge>}
-        {stale && <Badge variant="outline">Your facts changed since this review</Badge>}
+        {reviewStale && <Badge variant="outline">Your facts changed since this review</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
         <StageSelect
           stage={stage ?? "reviewed"}
@@ -65,7 +65,6 @@ export default async function Job({
 
       <Group title="Do next">
         <JobActions
-          search={search}
           job={{ id: job.id, title: job.title, company: job.company }}
           reviewed={review !== null}
         />
@@ -94,7 +93,6 @@ export default async function Job({
           <ReviewJobCard
             result={{
               kind: "review_job",
-              search: "",
               jobId: job.id,
               title: job.title,
               company: job.company,

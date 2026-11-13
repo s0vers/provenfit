@@ -5,7 +5,6 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { listSearches } from "@/lib/jobs/searches"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
 
@@ -59,7 +58,6 @@ test("a link whose page states the posting as structured data is read without a 
 
   expect(result).toMatchObject({
     kind: "read_posting",
-    search: "Added by you",
     title: "Platform Engineer",
     company: "Example Co",
     remote: true,
@@ -68,14 +66,18 @@ test("a link whose page states the posting as structured data is read without a 
     closed: false,
   })
   expect(model.doGenerateCalls).toHaveLength(0)
-  const [job] = await query("select source, external_id, title from jobs")
+  const [job] = await query(
+    "select source, external_id, title, pinned_at is not null as pinned from jobs",
+  )
   expect(job).toEqual({
     source: "pasted",
     external_id: "https://example.com/jobs/1",
     title: "Platform Engineer",
+    // Added by the user, it stays listed however old it gets.
+    pinned: true,
   })
-  // The search made to hold it looks nowhere on its own.
-  expect((await listSearches())[0].criteria).toEqual({ titles: ["Platform Engineer"], sources: [] })
+  // It is filed under no search.
+  expect(await query("select count(*)::int as searches from searches")).toEqual([{ searches: 0 }])
 })
 
 test("a page without structured data has its header read by the model and its text kept whole", async () => {
@@ -97,24 +99,20 @@ test("a page without structured data has its header read by the model and its te
   expect(description).not.toContain("Careers")
 })
 
-test("pasted text is stored once however often it is pasted, and joins the search that is named", async () => {
+test("pasted text is stored once however often it is pasted", async () => {
   answerWith(header)
-  const first = await runSkill("read_posting", { text: pasted, search: "Platform" }, context)
+  const first = await runSkill("read_posting", { text: pasted }, context)
   answerWith(header)
-  const second = await runSkill(
-    "read_posting",
-    { text: `  ${pasted}\n`, search: "Platform" },
-    context,
-  )
+  const second = await runSkill("read_posting", { text: `  ${pasted}\n` }, context)
 
-  expect(first).toMatchObject({ search: "Platform", url: "" })
+  expect(first).toMatchObject({ url: "" })
   expect(second.kind === "read_posting" && first.kind === "read_posting" && second.jobId).toBe(
     first.kind === "read_posting" && first.jobId,
   )
   const [{ jobs, matches }] = await query<{ jobs: string; matches: string }>(
     "select (select count(*) from jobs) as jobs, (select count(*) from matches) as matches",
   )
-  expect([jobs, matches]).toEqual(["1", "1"])
+  expect([jobs, matches]).toEqual(["1", "0"])
 })
 
 test("what cannot be a posting is refused with what to do", async () => {

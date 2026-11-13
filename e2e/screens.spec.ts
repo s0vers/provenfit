@@ -281,7 +281,7 @@ test("a job opens in place with what matches and what can be done, and has a pag
   ])
     await expect(panel.getByRole("button", { name, exact: true }).first()).toBeVisible()
   await panel.getByRole("link", { name: "Open as a page" }).first().click()
-  await expect(page).toHaveURL(/\/jobs\/Frontend\//)
+  await expect(page).toHaveURL(/\/jobs\/22222222-2222-4222-8222-222222222201$/)
   await expect(
     page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer" }),
   ).toBeVisible()
@@ -293,6 +293,16 @@ test("a job opens in place with what matches and what can be done, and has a pag
   expect(
     violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target.join(" ")) })),
   ).toEqual([])
+})
+
+test("a job's old address, under the search that found it, moves for good to the job's own", async ({
+  request,
+}) => {
+  const answer = await request.get("/jobs/Frontend/22222222-2222-4222-8222-222222222201", {
+    maxRedirects: 0,
+  })
+  expect(answer.status()).toBe(308)
+  expect(answer.headers().location).toBe("/jobs/22222222-2222-4222-8222-222222222201")
 })
 
 test("Enter adds a suggested position and never starts the search", async ({ page }) => {

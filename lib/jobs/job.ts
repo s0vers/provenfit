@@ -1,0 +1,81 @@
+import { documentKinds } from "@/lib/applications/document"
+import type { Stage } from "@/lib/applications/stages"
+import { query } from "@/lib/db/client"
+
+import { review } from "./requirement"
+
+type StoredJob = {
+  id: string
+  title: string
+  company: string
+  location: string
+  url: string
+  description: string
+}
+
+/** A stored job's posting, enough to review it or write for it. Null when there is no job with that id. */
+export async function findJob(jobId: string): Promise<StoredJob | null> {
+  const [job] = await query<StoredJob>(
+    `select id, title, company, coalesce(location, '') as location, url,
+            coalesce(posting->>'description', '') as description
+     from jobs where id = $1`,
+    [jobId],
+  )
+  return job ?? null
+}
+
+/** Pins a job or unpins it. A pinned job stays listed however old it gets. */
+export async function pinJob(jobId: string, pinned: boolean) {
+  await query(
+    "update jobs set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id = $1",
+    [jobId, pinned],
+  )
+}
+
+/**
+ * Everything known about one job, for every place that shows it whole: its page, its row opened in place, and
+ * its chat. Null when there is no job with that id.
+ */
+export async function jobById(jobId: string) {
+  const [row] = await query<
+    StoredJob & {
+      note: string | null
+      review: unknown
+      review_stale: boolean
+      searches: string[]
+      stage: Stage | null
+      resume: boolean
+      cv: boolean
+      cover_letter: boolean
+      has_prep: boolean
+      application_stale: boolean
+    }
+  >(
+    `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url,
+            coalesce(j.posting->>'description', '') as description,
+            j.note, j.review, j.review_stale,
+            coalesce((select array_agg(s.name order by m.created_at) from matches m
+                      join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
+            a.stage, coalesce(a.resume is not null, false) as resume, coalesce(a.cv is not null, false) as cv,
+            coalesce(a.cover_letter is not null, false) as cover_letter,
+            coalesce(a.interview_prep is not null, false) as has_prep,
+            coalesce(a.stale, false) as application_stale
+     from jobs j left join applications a on a.job_id = j.id
+     where j.id = $1`,
+    [jobId],
+  )
+  if (!row) return null
+  const { id, title, company, location, url, description } = row
+  return {
+    job: { id, title, company, location, url, description },
+    searches: row.searches,
+    note: row.note,
+    review: row.review ? review.parse(row.review) : null,
+    reviewStale: row.review_stale,
+    stage: row.stage,
+    written: documentKinds.filter((kind) => row[kind]),
+    hasPrep: row.has_prep,
+    applicationStale: row.application_stale,
+  }
+}
+export type JobDetail = NonNullable<Awaited<ReturnType<typeof jobById>>>

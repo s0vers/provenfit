@@ -65,8 +65,6 @@ export const pickJobsResult = z.object({
 
 export const reviewJobResult = z.object({
   kind: z.literal("review_job"),
-  /** The search the job was reviewed for, which with jobId addresses its page. Empty on reviews stored before it was kept. */
-  search: z.string().default(""),
   jobId: z.string(),
   title: z.string(),
   company: z.string(),
@@ -79,8 +77,6 @@ export const reviewJobResult = z.object({
 /** What both writers return: the document after the claim check, and the lines that check took out. */
 export const documentResult = z.object({
   kind: z.enum(["build_resume", "build_cv", "write_cover_letter"]),
-  /** The search the posting belongs to, which with jobId addresses the PDF. */
-  search: z.string(),
   jobId: z.string(),
   title: z.string(),
   company: z.string(),
@@ -108,7 +104,6 @@ export const atsCheckResult = z.object({
 
 export const readPostingResult = z.object({
   kind: z.literal("read_posting"),
-  search: z.string(),
   jobId: z.string(),
   title: z.string(),
   company: z.string(),

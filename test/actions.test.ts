@@ -158,7 +158,7 @@ test("an action in a chat that was deleted says so and stores nothing", async ()
 test("a job button for a job that is gone makes no chat", async () => {
   await setSetting("provider", "anthropic")
 
-  const sent = await doWithJob(null, "resume", "Frontend", crypto.randomUUID())
+  const sent = await doWithJob(null, "resume", crypto.randomUUID())
 
   expect(sent).toEqual({ error: "That job could not be found." })
   expect(await chats()).toBe(0)
@@ -404,7 +404,7 @@ test("a turn a job's button starts is named too", async () => {
   )
   const [{ id }] = await query<{ id: string }>("select id from jobs")
 
-  const sent = await doWithJob(null, "applied", "Frontend", id)
+  const sent = await doWithJob(null, "applied", id)
   await ended(sent)
 
   await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Applied to Quillstack"))

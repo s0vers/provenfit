@@ -64,7 +64,7 @@ export async function setSearchDaily(id: string, daily: boolean) {
   await query("update searches set daily = $2 where id = $1", [id, daily])
 }
 
-/** Deletes a search with its matches and the applications written for them. The postings themselves stay. */
+/** Deletes a search. Its jobs stay, with their reviews, applications and chats; only the record that it found them goes. */
 export async function deleteSearch(id: string) {
   await query("delete from searches where id = $1", [id])
 }

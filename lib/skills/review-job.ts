@@ -4,13 +4,12 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { ungrounded } from "@/lib/ai/grounding"
 import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
-import { currentReview, findJob, saveReview } from "@/lib/jobs/review"
-import { findSearch } from "@/lib/jobs/searches"
+import { findJob } from "@/lib/jobs/job"
+import { currentReview, saveReview } from "@/lib/jobs/review"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
 import { refreshQuestions } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
-import { NoSuchSearch } from "./find-jobs"
 import type { reviewJobResult } from "./results"
 
 // A posting's first requirements are the ones it screens on; a longer list mostly repeats them.
@@ -130,24 +129,15 @@ export class NoSuchJob extends Error {}
 export const reviewJob = defineSkill({
   name: "review_job",
   description:
-    "Check one posting against the user's facts, requirement by requirement. It costs money the first time; one already reviewed is shown again for free. Set again only when the user asks for a fresh review. Takes the jobId and search from pick_jobs.",
-  input: z.object({
-    search: z.string().min(1),
-    jobId: z.uuid(),
-    again: z.boolean().default(false),
-  }),
-  run: async (
-    { search: name, jobId, again },
-    context,
-  ): Promise<z.infer<typeof reviewJobResult>> => {
-    const search = await findSearch(name)
-    if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
+    "Check one posting against the user's facts, requirement by requirement. It costs money the first time; one already reviewed is shown again for free. Set again only when the user asks for a fresh review. Takes the jobId from pick_jobs or read_posting.",
+  input: z.object({ jobId: z.uuid(), again: z.boolean().default(false) }),
+  run: async ({ jobId, again }, context): Promise<z.infer<typeof reviewJobResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
 
     const { id, title, company, location, url } = job
     const stored = again ? null : await currentReview(job.id)
-    const head = { kind: "review_job" as const, search: search.name, jobId: id, title, company }
+    const head = { kind: "review_job" as const, jobId: id, title, company }
     if (stored) return { ...head, location, url, ...stored }
 
     const found = await reviewPosting(

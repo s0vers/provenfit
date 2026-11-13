@@ -72,7 +72,6 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
       {/* What comes next for this job, where the document just landed, so the user need not scroll back to it. */}
       <div className="mt-3 border-t border-border pt-2.5">
         <JobActions
-          search={result.search}
           job={{ id: result.jobId, title: result.title, company: result.company }}
           reviewed
         />

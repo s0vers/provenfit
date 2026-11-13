@@ -32,7 +32,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("14")
+  expect(count).toBe("15")
 })
 
 test("a document must belong to a known collection", async () => {
@@ -222,4 +222,29 @@ test("Not a fit moves onto the job: one verdict per job, the newest reason kept,
   ])
   const learnings = await old.query("select feedback_id from learnings")
   expect(learnings.rows).toEqual([{ feedback_id: "44444444-4444-4444-8444-444444444402" }])
+})
+
+test("the search that held added jobs goes, and the jobs stay pinned with their reviews and applications", async () => {
+  await old.query(`
+    insert into searches (id, name, criteria, template) values
+      ('11111111-1111-4111-8111-111111111113', 'Added by you', '{"titles":["Design"],"sources":[]}', 'classic');
+    insert into matches (search_id, job_id) values
+      ('11111111-1111-4111-8111-111111111113', '22222222-2222-4222-8222-222222222203');
+    update jobs set review = '${reviewed("added")}' where id = '22222222-2222-4222-8222-222222222203';
+    insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222222203', 'applied');
+  `)
+
+  await migrate({ pool: old, until: "0015-old-search" })
+
+  const searches = await old.query("select name from searches order by name")
+  expect(searches.rows).toEqual([{ name: "Frontend" }, { name: "React" }])
+  const { rows } = await old.query(
+    `select j.title, j.pinned_at is not null as pinned, j.review->>'summary' as summary, a.stage
+     from jobs j left join applications a on a.job_id = j.id order by j.title`,
+  )
+  expect(rows).toEqual([
+    { title: "Design", pinned: true, summary: "added", stage: "applied" },
+    { title: "Frontend", pinned: false, summary: "newer", stage: "interview" },
+    { title: "React", pinned: false, summary: null, stage: "applied" },
+  ])
 })

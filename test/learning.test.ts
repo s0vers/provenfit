@@ -72,7 +72,7 @@ const picked = async () => {
   return result.matches
 }
 const reject = (company: string, reason?: string) =>
-  runSkill("learn_from_feedback", { search: "Frontend", jobId: ids[company], reason }, context)
+  runSkill("learn_from_feedback", { jobId: ids[company], reason }, context)
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -202,7 +202,7 @@ const verdicts = (kubernetes: "open" | "proven") => ({
 
 test("an open requirement becomes a question, a yes becomes a fact, and the review goes out of date", async () => {
   answerWith(requirements, verdicts("open"))
-  await runSkill("review_job", { search: "Frontend", jobId: ids.Quillstack }, context)
+  await runSkill("review_job", { jobId: ids.Quillstack }, context)
 
   const [question] = await openQuestions(3)
   expect(question).toMatchObject({ requirement: "Kubernetes", askedBy: 1 })
@@ -239,8 +239,8 @@ test("an open requirement becomes a question, a yes becomes a fact, and the revi
 
 test("a no is remembered without becoming a fact, and the kept rate counts rejections of reviewed postings", async () => {
   answerWith(requirements, verdicts("open"), requirements, verdicts("open"))
-  await runSkill("review_job", { search: "Frontend", jobId: ids.Quillstack }, context)
-  await runSkill("review_job", { search: "Frontend", jobId: ids.Lumen }, context)
+  await runSkill("review_job", { jobId: ids.Quillstack }, context)
+  await runSkill("review_job", { jobId: ids.Lumen }, context)
   const gaps = await runSkill("ask_gaps", {}, context)
   expect(gaps.kind === "ask_gaps" && gaps.questions).toMatchObject([
     { requirement: "Kubernetes", askedBy: 2 },
@@ -263,8 +263,8 @@ test("a no is remembered without becoming a fact, and the kept rate counts rejec
 
 test("retiring a fact marks the reviews that cite it as out of date, and no others", async () => {
   answerWith(requirements, verdicts("proven"), requirements, verdicts("proven"))
-  await runSkill("review_job", { search: "Frontend", jobId: ids.Quillstack }, context)
-  await runSkill("review_job", { search: "Frontend", jobId: ids.Lumen }, context)
+  await runSkill("review_job", { jobId: ids.Quillstack }, context)
+  await runSkill("review_job", { jobId: ids.Lumen }, context)
   const [{ id: cited }] = await query<{ id: string }>("select id from chunks")
   const stale = () =>
     query<{ stale: boolean }>(
@@ -297,7 +297,6 @@ test("Not a fit said in one search holds in every search, and in the daily run",
     reviewed.push(Object.entries(ids).find(([, id]) => id === jobId)![0])
     return {
       kind: "review_job",
-      search: "",
       jobId,
       title: "",
       company: "",

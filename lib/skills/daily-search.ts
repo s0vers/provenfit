@@ -44,7 +44,7 @@ export const dailySearch = defineSkill({
           // Checked once per review, so a review that starts is always finished and paid for in full.
           if (context.unattended) await assertWithinBudget()
           const review = await reviewJob.run(
-            { search: search.name, jobId: job_id, again: false },
+            { jobId: job_id, again: false },
             { ...context, budgetChecked: true },
           )
           reviewed.push({

@@ -46,11 +46,11 @@ export async function newThread(kind: "general" | "report", title: string) {
  */
 export type Chat = { id: string; kind: "general" | "report"; title: string; label: string }
 
-// A chat's columns and its label, for one chat or the list. A button's words name the job by id for the agent;
-// the label leaves that out.
+// A chat's columns and its label, for one chat or the list. A button's words name the job by id for the agent,
+// and before a job needed no search they named the search too; the label leaves that out.
 const chats = `select threads.id, threads.kind, threads.title, threads.updated_at,
          coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
-           ' \\(job [0-9a-f-]{36}, search "[^"]*"\\)', '', 'g'), 80), '') as label
+           ' \\(job [0-9a-f-]{36}(, search "[^"]*")?\\)', '', 'g'), 80), '') as label
   from threads
   left join lateral (
     select text from messages where thread_id = threads.id and role = 'user'

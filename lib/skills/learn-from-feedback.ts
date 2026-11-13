@@ -2,13 +2,11 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import { rankJobs } from "@/lib/jobs/matches"
-import { findJob } from "@/lib/jobs/review"
-import { findSearch } from "@/lib/jobs/searches"
+import { findJob } from "@/lib/jobs/job"
 import { rejectJob } from "@/lib/learning/feedback"
 import { proposeLearning } from "@/lib/learning/learnings"
 
 import { defineSkill, type SkillContext } from "./define"
-import { NoSuchSearch } from "./find-jobs"
 import type { learnFromFeedbackResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
@@ -60,17 +58,8 @@ export const learnFromFeedback = defineSkill({
   name: "learn_from_feedback",
   description:
     "Record that the user said a posting is not a fit, with their reason in their own words if they gave one. A general reason becomes a learning they can approve.",
-  input: z.object({
-    search: z.string().min(1),
-    jobId: z.uuid(),
-    reason: z.string().min(1).optional(),
-  }),
-  run: async (
-    { search: name, jobId, reason },
-    context,
-  ): Promise<z.infer<typeof learnFromFeedbackResult>> => {
-    const search = await findSearch(name)
-    if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
+  input: z.object({ jobId: z.uuid(), reason: z.string().min(1).optional() }),
+  run: async ({ jobId, reason }, context): Promise<z.infer<typeof learnFromFeedbackResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
     const feedbackId = await rejectJob(job.id, reason ?? null)

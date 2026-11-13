@@ -6,10 +6,10 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
-import { addMatches, rankJobs } from "@/lib/jobs/matches"
+import { pinJob } from "@/lib/jobs/job"
+import { rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
 import { savePostings } from "@/lib/jobs/save"
-import { findSearch, saveSearch } from "@/lib/jobs/searches"
 import { pageText } from "@/lib/web/html"
 import { readPage } from "@/lib/web/read"
 
@@ -18,8 +18,6 @@ import type { readPostingResult } from "./results"
 
 // Enough for a long posting, and small enough that one page cannot fill a prompt.
 const textChars = 20_000
-// Postings the user adds by hand go here unless they name a search. It looks nowhere on its own.
-const ownSearch = "Added by you"
 
 const system = `You read one job posting and return its header fields.
 
@@ -108,27 +106,20 @@ async function fromText(text: string, context: SkillContext): Promise<Read> {
 export const readPosting = defineSkill({
   name: "read_posting",
   description:
-    "Add a job the user found, from a link to its posting or its pasted text. Give exactly one of link or text. Follow it with review_job.",
+    "Add a job the user found, from a link to its posting or its pasted text. Give exactly one of link or text. Follow it with review_job with the jobId it returns.",
   input: z
     .object({
       link: z.string().min(1).optional(),
       text: z.string().min(200).optional(),
-      search: z.string().min(1).max(60).optional(),
     })
     .refine((input) => Boolean(input.link) !== Boolean(input.text), "Give a link or the text."),
-  run: async (
-    { link, text, search: name },
-    context,
-  ): Promise<z.infer<typeof readPostingResult>> => {
+  run: async ({ link, text }, context): Promise<z.infer<typeof readPostingResult>> => {
     const { fields, url, externalId, closed } = link
       ? await fromLink(link, context)
       : await fromText(text!, context)
     if (!fields.title)
       throw new UnreadablePosting("No job title could be read from that. Is it a job posting?")
 
-    const search =
-      (await findSearch(name ?? ownSearch)) ??
-      (await saveSearch(name ?? ownSearch, { titles: [fields.title], sources: [] }))
     const { jobIds } = await savePostings([
       {
         ...fields,
@@ -139,12 +130,12 @@ export const readPosting = defineSkill({
         tags: [],
       },
     ])
-    await addMatches(search.id, jobIds)
+    // A job the user added is one they care about, so it stays listed however old it gets.
+    await pinJob(jobIds[0], true)
     await rankJobs(jobIds)
     const { title, company, location, remote, salary } = fields
     return {
       kind: "read_posting",
-      search: search.name,
       jobId: jobIds[0],
       title,
       company,

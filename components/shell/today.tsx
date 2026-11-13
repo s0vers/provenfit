@@ -106,7 +106,7 @@ export async function Today({ chat }: { chat: string | null }) {
             </h4>
             <div className="flex flex-col gap-2">
               {matches.map((match) => (
-                <MatchRow key={match.jobId} match={match} search={search.name} card />
+                <MatchRow key={match.jobId} match={match} card />
               ))}
             </div>
           </section>

@@ -100,7 +100,7 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
     ],
   )
 
-  const result = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  const result = await runSkill("build_resume", { jobId }, context)
 
   if (result.kind !== "build_resume") throw new Error("wrong kind")
   expect(result.document.sections).toHaveLength(1)
@@ -137,7 +137,7 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
 
 test("a cover letter keeps lines that claim nothing, and joins the resume on one application", async () => {
   answerWith({ sections: [] }, [])
-  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  await runSkill("build_resume", { jobId }, context)
 
   answerWith(
     {
@@ -158,7 +158,7 @@ test("a cover letter keeps lines that claim nothing, and joins the resume on one
       { line: 3, verdict: "unsupported", reason: "No fact says this." },
     ],
   )
-  const result = await runSkill("write_cover_letter", { search: "Frontend", jobId }, context)
+  const result = await runSkill("write_cover_letter", { jobId }, context)
 
   if (result.kind !== "write_cover_letter") throw new Error("wrong kind")
   expect(result.document.sections[0].lines.map((one) => [one.text, one.evidence.length])).toEqual([
@@ -197,7 +197,7 @@ test("a line the checker passed is still removed when it states a number or name
     ],
   )
 
-  const result = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  const result = await runSkill("build_resume", { jobId }, context)
 
   if (result.kind !== "build_resume") throw new Error("wrong kind")
   // The job's own company may be named; a number and an employer the facts do not state may not.
@@ -227,12 +227,30 @@ test("a document already written is shown again without a model, unless the user
   }
   const verdicts = [{ line: 1, verdict: "supported", reason: "Stated." }]
   const model = answerWith(draft, verdicts)
-  const first = await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  const first = await runSkill("build_resume", { jobId }, context)
 
-  expect(await runSkill("build_resume", { search: "Frontend", jobId }, context)).toEqual(first)
+  expect(await runSkill("build_resume", { jobId }, context)).toEqual(first)
   expect(model.doGenerateCalls).toHaveLength(2)
 
   const asked = answerWith(draft, verdicts)
-  await runSkill("build_resume", { search: "Frontend", jobId, again: true }, context)
+  await runSkill("build_resume", { jobId, again: true }, context)
   expect(asked.doGenerateCalls).toHaveLength(2)
+})
+
+test("a job that no search found is written for like any other", async () => {
+  // As for a job the user added, or one whose search they deleted.
+  await query("truncate searches cascade")
+  answerWith(
+    {
+      sections: [
+        { heading: "Experience", lines: [{ text: "Led a design system.", facts: ["F1", "F2"] }] },
+      ],
+    },
+    [{ line: 1, verdict: "supported", reason: "Stated." }],
+  )
+
+  const result = await runSkill("build_resume", { jobId }, context)
+
+  expect(result).toMatchObject({ kind: "build_resume", jobId, company: "Quillstack" })
+  expect(await query("select stage from applications")).toEqual([{ stage: "written" }])
 })

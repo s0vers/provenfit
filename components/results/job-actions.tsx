@@ -22,11 +22,9 @@ const actions: { label: string; action: JobAction; words: string }[] = [
  * instead, because the reason matters and the agent asks for it.
  */
 export function JobActions({
-  search,
   job,
   reviewed,
 }: {
-  search: string
   job: { id: string; title: string; company: string }
   reviewed: boolean
 }) {
@@ -38,7 +36,7 @@ export function JobActions({
       : { label: "Review", action: "review" as const, words: "Review" },
     ...actions,
   ]
-  const unfit = `${name} (job ${job.id}, search "${search}") is not a fit for me.`
+  const unfit = `${name} (job ${job.id}) is not a fit for me.`
   // Outside a chat a button takes the user to the new one, unless the work could not start: then it says why here.
   const [refused, setRefused] = useState<string>()
   const [leaving, leave] = useTransition()
@@ -55,8 +53,8 @@ export function JobActions({
           disabled={leaving}
           onClick={() =>
             chat
-              ? chat.run(`${words} ${name}.`, (id) => doWithJob(id, action, search, job.id))
-              : fromPage(() => doWithJobFromPage(action, search, job.id))
+              ? chat.run(`${words} ${name}.`, (id) => doWithJob(id, action, job.id))
+              : fromPage(() => doWithJobFromPage(action, job.id))
           }
         >
           {label}

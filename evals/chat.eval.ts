@@ -28,7 +28,6 @@ const answers: Record<string, unknown> = {
     ],
   },
   read_posting: {
-    search: "Pasted",
     jobId,
     title: "Senior Frontend Engineer",
     company: "Quillstack",
@@ -122,7 +121,8 @@ test("a pasted link is read and then reviewed with the job it became", async () 
     "User: What do you think of this one? https://jobs.example.com/postings/senior-frontend-123",
   )
   expect(names.slice(0, 2)).toEqual(["read_posting", "review_job"])
-  expect(input("review_job")).toMatchObject({ jobId, search: "Pasted" })
+  expect(input("review_job")).toMatchObject({ jobId })
+  expect(input("review_job")).not.toHaveProperty("search")
 })
 
 test("asked to write for a job found earlier, the conversation uses that job's id", async () => {
@@ -131,7 +131,8 @@ test("asked to write for a job found earlier, the conversation uses that job's i
     known,
   )
   expect(names).toEqual(["build_resume"])
-  expect(input("build_resume")).toMatchObject({ jobId, search: "Frontend" })
+  expect(input("build_resume")).toMatchObject({ jobId })
+  expect(input("build_resume")).not.toHaveProperty("search")
 })
 
 test("a posting the user turns down is recorded with their reason", async () => {

@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs"
 
 import { beforeEach, expect, test, vi } from "vitest"
 
+import { z } from "zod"
+
 import { query } from "@/lib/db/client"
+import { skills } from "@/lib/skills"
 import { callTool, tools, UnknownTool } from "@/lib/tools"
 import * as page from "@/lib/web/page"
 
@@ -37,6 +40,27 @@ test("every tool is registered under its own name with a description for the mod
     expect(tool.name).toBe(name)
     expect(tool.description.length).toBeGreaterThan(40)
   }
+})
+
+test("a job is named by its id alone: no skill or tool that takes a job also takes a search", () => {
+  const takers = [...Object.values(tools), ...Object.values(skills)]
+    .map((one) => ({
+      name: one.name,
+      keys: Object.keys(z.toJSONSchema(one.input).properties ?? {}),
+    }))
+    .filter((one) => one.keys.includes("jobId"))
+  expect(takers.map((one) => one.name).sort()).toEqual([
+    "ats_check",
+    "build_cv",
+    "build_resume",
+    "interview_prep",
+    "learn_from_feedback",
+    "make_pdf",
+    "review_job",
+    "track_application",
+    "write_cover_letter",
+  ])
+  for (const taker of takers) expect(taker.keys).not.toContain("search")
 })
 
 test("an unknown tool and a wrong input are refused before anything runs", async () => {

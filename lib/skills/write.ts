@@ -4,13 +4,11 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import type { DocumentKind } from "@/lib/applications/document"
 import { currentDocument, saveDocument } from "@/lib/applications"
-import { findJob } from "@/lib/jobs/review"
-import { findSearch } from "@/lib/jobs/searches"
+import { findJob } from "@/lib/jobs/job"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
 
 import { checkClaims, draft } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
-import { NoSuchSearch } from "./find-jobs"
 import type { documentResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
@@ -98,24 +96,14 @@ const writer = (kind: DocumentKind, description: string) =>
   defineSkill({
     name: names[kind],
     description,
-    input: z.object({
-      search: z.string().min(1),
-      jobId: z.uuid(),
-      again: z.boolean().default(false),
-    }),
-    run: async (
-      { search: name, jobId, again },
-      context,
-    ): Promise<z.infer<typeof documentResult>> => {
-      const search = await findSearch(name)
-      if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
+    input: z.object({ jobId: z.uuid(), again: z.boolean().default(false) }),
+    run: async ({ jobId, again }, context): Promise<z.infer<typeof documentResult>> => {
       const job = await findJob(jobId)
       if (!job) throw new NoSuchJob("That posting is not stored.")
 
       const { id, title, company } = job
       const stored = again ? null : await currentDocument(job.id, kind)
-      if (stored)
-        return { kind: names[kind], search: search.name, jobId: id, title, company, ...stored }
+      if (stored) return { kind: names[kind], jobId: id, title, company, ...stored }
 
       const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
         limit: factsOffered[kind],
@@ -124,7 +112,6 @@ const writer = (kind: DocumentKind, description: string) =>
       await saveDocument(job.id, kind, document, removed)
       return {
         kind: names[kind],
-        search: search.name,
         jobId: id,
         title,
         company,

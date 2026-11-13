@@ -89,7 +89,7 @@ test("a review proves each requirement with the fact and document behind it", as
     ],
   })
 
-  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const result = await runSkill("review_job", { jobId }, context)
 
   if (result.kind !== "review_job") throw new Error("wrong kind")
   expect(result).toMatchObject({ title: "Frontend Engineer", company: "Quillstack" })
@@ -131,7 +131,7 @@ test("a requirement is never proven by a fact that was not offered for it, or by
       { requirement: 3, status: "proven", evidence: [], reason: "Sure." },
     ],
   })
-  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const result = await runSkill("review_job", { jobId }, context)
   if (result.kind !== "review_job") throw new Error("wrong kind")
   expect(result.requirements.map((one) => one.status)).toEqual(["open", "open", "open"])
   expect(result.requirements.every((one) => one.evidence.length === 0)).toBe(true)
@@ -142,21 +142,14 @@ test("a requirement the model skipped stays open", async () => {
     summary: "Partly checked.",
     verdicts: [{ requirement: 1, status: "missing", evidence: [], reason: "States no GraphQL." }],
   })
-  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const result = await runSkill("review_job", { jobId }, context)
   if (result.kind !== "review_job") throw new Error("wrong kind")
   expect(result.requirements.map((one) => one.status)).toEqual(["missing", "open", "open"])
 })
 
-test("a posting outside the search, or a search that does not exist, is refused", async () => {
-  await expect(runSkill("review_job", { search: "Backend", jobId }, context)).rejects.toThrow(
-    'There is no search called "Backend".',
-  )
+test("a posting that is not stored is refused", async () => {
   await expect(
-    runSkill(
-      "review_job",
-      { search: "Frontend", jobId: "00000000-0000-4000-8000-000000000000" },
-      context,
-    ),
+    runSkill("review_job", { jobId: "00000000-0000-4000-8000-000000000000" }, context),
   ).rejects.toThrow("That posting is not stored.")
 })
 
@@ -166,21 +159,21 @@ test("a posting already reviewed is shown again without a model, until the facts
     verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL." }],
   }
   const model = answerWith(verdicts)
-  const first = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const first = await runSkill("review_job", { jobId }, context)
 
-  const shown = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const shown = await runSkill("review_job", { jobId }, context)
   expect(shown).toEqual(first)
   expect(model.doGenerateCalls).toHaveLength(2)
 
   // Asked for, it runs again.
   const asked = answerWith(verdicts)
-  await runSkill("review_job", { search: "Frontend", jobId, again: true }, context)
+  await runSkill("review_job", { jobId, again: true }, context)
   expect(asked.doGenerateCalls).toHaveLength(2)
 
   // Out of date, it runs again without being asked.
   await query("update jobs set review_stale = true")
   const stale = answerWith(verdicts)
-  await runSkill("review_job", { search: "Frontend", jobId }, context)
+  await runSkill("review_job", { jobId }, context)
   expect(stale.doGenerateCalls).toHaveLength(2)
 })
 
@@ -198,7 +191,7 @@ test("a requirement that names what the posting does not is not reviewed", async
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
 
-  const result = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const result = await runSkill("review_job", { jobId }, context)
 
   expect(result.kind === "review_job" && result.requirements.map((one) => one.text)).toEqual([
     "GraphQL",
@@ -213,8 +206,8 @@ test("a job found by two searches is reviewed once, and both searches show that 
     verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL." }],
   })
 
-  const first = await runSkill("review_job", { search: "Frontend", jobId }, context)
-  const second = await runSkill("review_job", { search: "React", jobId }, context)
+  const first = await runSkill("review_job", { jobId }, context)
+  const second = await runSkill("review_job", { jobId }, context)
 
   expect(model.doGenerateCalls).toHaveLength(2)
   expect(second).toMatchObject({ summary: first.kind === "review_job" ? first.summary : "" })

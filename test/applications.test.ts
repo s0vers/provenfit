@@ -4,6 +4,8 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { listApplications, responseRate } from "@/lib/applications"
 import { query } from "@/lib/db/client"
+import { jobById } from "@/lib/jobs/job"
+import { deleteSearch } from "@/lib/jobs/searches"
 import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
@@ -40,7 +42,7 @@ function answerWith(...values: unknown[]) {
 const context = { unattended: false }
 const ids: Record<string, string> = {}
 const track = (company: string, stage: string) =>
-  runSkill("track_application", { search: "Frontend", jobId: ids[company], stage }, context)
+  runSkill("track_application", { jobId: ids[company], stage }, context)
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -90,7 +92,6 @@ test("a job can be tracked without writing for it, and its stage moves forward a
     ["Quillstack", "interview"],
   ])
   expect(applications[0]).toMatchObject({
-    search: "Frontend",
     written: [],
     proof: null,
     hasPrep: false,
@@ -99,13 +100,6 @@ test("a job can be tracked without writing for it, and its stage moves forward a
   expect(await responseRate()).toEqual({ responded: 1, sent: 3 })
 
   await expect(track("Quillstack", "hired")).rejects.toThrow()
-  await expect(
-    runSkill(
-      "track_application",
-      { search: "Backend", jobId: ids.Lumen, stage: "applied" },
-      context,
-    ),
-  ).rejects.toThrow('There is no search called "Backend".')
 })
 
 test("writing a document does not move an application back from a later stage", async () => {
@@ -118,7 +112,7 @@ test("writing a document does not move an application back from a later stage", 
     },
     { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] },
   )
-  await runSkill("build_resume", { search: "Frontend", jobId: ids.Quillstack }, context)
+  await runSkill("build_resume", { jobId: ids.Quillstack }, context)
 
   const [application] = await listApplications()
   expect(application).toMatchObject({
@@ -158,11 +152,7 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
     },
   )
 
-  const result = await runSkill(
-    "interview_prep",
-    { search: "Frontend", jobId: ids.Quillstack },
-    context,
-  )
+  const result = await runSkill("interview_prep", { jobId: ids.Quillstack }, context)
 
   if (result.kind !== "interview_prep") throw new Error("wrong kind")
   expect(
@@ -184,15 +174,28 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
   ])
 })
 
-test("a job found by two searches has one application, whichever search the user tracked it from", async () => {
+test("a job found by two searches has one application", async () => {
   await runSkill("find_jobs", { search: "React", titles: ["Frontend Engineer"] }, context)
   await track("Quillstack", "applied")
-  await runSkill(
-    "track_application",
-    { search: "React", jobId: ids.Quillstack, stage: "interview" },
-    context,
-  )
+  await track("Quillstack", "interview")
 
   const applications = await listApplications()
   expect(applications.map((one) => [one.company, one.stage])).toEqual([["Quillstack", "interview"]])
+})
+
+test("deleting a search keeps its jobs, with their reviews and applications", async () => {
+  await track("Quillstack", "applied")
+  await query('update jobs set review = \'{"summary":"s","requirements":[]}\' where id = $1', [
+    ids.Quillstack,
+  ])
+  const [search] = await query<{ id: string }>("select id from searches")
+
+  await deleteSearch(search.id)
+
+  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 3 }])
+  expect(await query("select count(*)::int as matches from matches")).toEqual([{ matches: 0 }])
+  expect((await jobById(ids.Quillstack))?.review?.summary).toBe("s")
+  expect((await listApplications()).map((one) => [one.company, one.stage])).toEqual([
+    ["Quillstack", "applied"],
+  ])
 })

@@ -56,8 +56,8 @@ export function brief(result: SkillResult): unknown {
         })),
       }
     case "read_posting": {
-      const { search, jobId, title, company, closed } = result
-      return { search, jobId, title, company, closed }
+      const { jobId, title, company, closed } = result
+      return { jobId, title, company, closed }
     }
     case "review_job": {
       const statuses = result.requirements.map((one) => one.status)

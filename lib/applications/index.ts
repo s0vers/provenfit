@@ -76,8 +76,6 @@ export async function saveAtsResult(jobId: string, kind: DocumentKind, result: u
 
 export type Application = {
   jobId: string
-  /** A search that found the job, which with its id addresses the job's page. */
-  search: string
   title: string
   company: string
   url: string
@@ -104,7 +102,6 @@ export async function setStage(jobId: string, stage: Stage) {
 export async function listApplications(): Promise<Application[]> {
   const rows = await query<{
     job_id: string
-    search: string
     title: string
     company: string
     url: string
@@ -116,7 +113,7 @@ export async function listApplications(): Promise<Application[]> {
     has_prep: boolean
     stale: boolean
   }>(
-    `select j.id as job_id, s.name as search, j.title, j.company, j.url, a.stage,
+    `select j.id as job_id, j.title, j.company, j.url, a.stage,
             a.resume is not null as resume, a.cv is not null as cv,
             a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep,
             a.stale,
@@ -124,10 +121,6 @@ export async function listApplications(): Promise<Application[]> {
                from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position)) as proof
      from applications a
      join jobs j on j.id = a.job_id
-     cross join lateral (
-       select s.name from matches m join searches s on s.id = m.search_id
-       where m.job_id = j.id order by m.created_at limit 1
-     ) s
      order by a.updated_at desc, a.id`,
   )
   return rows.map(({ job_id, has_prep, resume, cv, cover_letter, ...application }) => ({

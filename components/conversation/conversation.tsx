@@ -242,7 +242,7 @@ const components = { ToolFallback: ToolPart }
 
 // A message a button sent names its job by id, so the agent knows exactly which is meant. The id is for the
 // agent; the user is shown the words.
-const plain = (text: string) => text.replace(/ \(job [0-9a-f-]{36}, search "[^"]*"\)/g, "")
+const plain = (text: string) => text.replace(/ \(job [0-9a-f-]{36}(?:, search "[^"]*")?\)/g, "")
 
 type Shown = Pick<
   Stored,

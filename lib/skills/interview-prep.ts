@@ -4,13 +4,12 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { savePrep, setStage } from "@/lib/applications"
 import type { Review } from "@/lib/jobs/requirement"
-import { findJob, findReview } from "@/lib/jobs/review"
-import { findSearch } from "@/lib/jobs/searches"
+import { findJob } from "@/lib/jobs/job"
+import { findReview } from "@/lib/jobs/review"
 import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
 
 import { checkClaims } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
-import { NoSuchSearch } from "./find-jobs"
 import type { interviewPrepResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
@@ -98,10 +97,8 @@ export const interviewPrep = defineSkill({
   name: "interview_prep",
   description:
     "Prepare the user for an interview for one job: likely questions, each with what to say from their facts. It costs money, so use it when they have an interview or ask to prepare.",
-  input: z.object({ search: z.string().min(1), jobId: z.uuid() }),
-  run: async ({ search: name, jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
-    const search = await findSearch(name)
-    if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
+  input: z.object({ jobId: z.uuid() }),
+  run: async ({ jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
 

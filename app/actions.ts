@@ -19,7 +19,7 @@ import { connectProvider, reasonFor } from "@/lib/ai/check"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
-import { matchDetail } from "@/lib/jobs/review"
+import { jobById } from "@/lib/jobs/job"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
@@ -205,17 +205,17 @@ export async function sendMessage(chat: string | null, form: FormData): Promise<
   )
 }
 
-// A job is named by its search and its id. Both arrive from the browser, so both are checked here.
-const jobNamed = z.object({ search: z.string().min(1).max(80), jobId: z.uuid() })
+// A job is named by its id alone, which arrives from the browser and is checked here.
+const jobNamed = z.uuid()
 
 /** What a job row shows when it is opened in place. */
 export type LoadedJob = Awaited<ReturnType<typeof loadJob>>
 
 /** One job's details for the row that was clicked: its review, what is written for it, and its posting. */
-export async function loadJob(search: string, jobId: string) {
-  const named = jobNamed.safeParse({ search, jobId })
+export async function loadJob(jobId: string) {
+  const named = jobNamed.safeParse(jobId)
   if (!named.success) return null
-  const found = await matchDetail(named.data.search, named.data.jobId)
+  const found = await jobById(named.data)
   if (!found) return null
   const { job, review, written } = found
   return {
@@ -251,21 +251,21 @@ export type JobAction = keyof typeof jobActions
 export async function doWithJob(
   chat: string | null,
   action: JobAction,
-  search: string,
   jobId: string,
 ): Promise<Sent> {
-  const asked = jobNamed
-    .extend({
+  const asked = z
+    .object({
       chat: chatId,
       action: z.enum(Object.keys(jobActions) as [JobAction, ...JobAction[]]),
+      jobId: jobNamed,
     })
-    .safeParse({ chat, action, search, jobId })
+    .safeParse({ chat, action, jobId })
   if (!asked.success) return { error: "That job could not be found." }
   const chosen = jobActions[asked.data.action]
-  ;({ search, jobId } = asked.data)
+  jobId = asked.data.jobId
   if (!(await getSetting("provider"))) return { error: connectFirst }
   // Looked up before any chat is made, so a job that is gone leaves nothing behind.
-  const found = await matchDetail(search, jobId)
+  const found = await jobById(jobId)
   if (!found) return { error: "That job could not be found." }
   const { title, company } = found.job
   return startInChat(
@@ -276,7 +276,7 @@ export async function doWithJob(
       task.step(chosen.skill, title)
       const result = await runSkill(
         chosen.skill,
-        { search, jobId, ...("input" in chosen ? chosen.input : {}) },
+        { jobId, ...("input" in chosen ? chosen.input : {}) },
         { unattended: false, taskId: task.id, signal: task.signal },
       )
       await addMessage(thread, "agent", "", result)
@@ -286,12 +286,8 @@ export async function doWithJob(
 }
 
 /** The same from a page outside a chat: the work starts in a new chat, and the user is taken to it. */
-export async function doWithJobFromPage(
-  action: JobAction,
-  search: string,
-  jobId: string,
-): Promise<Sent> {
-  const sent = await doWithJob(null, action, search, jobId)
+export async function doWithJobFromPage(action: JobAction, jobId: string): Promise<Sent> {
+  const sent = await doWithJob(null, action, jobId)
   // Work that did not start is said on the page that asked, not lost on the way to the chat.
   if (sent.error || !sent.chat) return sent
   redirect(`/chat/${sent.chat}`)

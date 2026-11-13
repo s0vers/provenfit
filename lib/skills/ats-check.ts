@@ -3,13 +3,11 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { findDocument, saveAtsResult } from "@/lib/applications"
-import { findJob } from "@/lib/jobs/review"
-import { findSearch } from "@/lib/jobs/searches"
+import { findJob } from "@/lib/jobs/job"
 import { mentions } from "@/lib/jobs/terms"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
 import { defineSkill, type SkillContext } from "./define"
-import { NoSuchSearch } from "./find-jobs"
 import type { atsCheckResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
@@ -52,17 +50,8 @@ export const atsCheck = defineSkill({
   name: "ats_check",
   description:
     "Check a written resume or CV against its posting as an applicant tracking system would. Use it after build_resume or build_cv.",
-  input: z.object({
-    search: z.string().min(1),
-    jobId: z.uuid(),
-    document: z.enum(["resume", "cv"]).default("resume"),
-  }),
-  run: async (
-    { search: name, jobId, document: kind },
-    context,
-  ): Promise<z.infer<typeof atsCheckResult>> => {
-    const search = await findSearch(name)
-    if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
+  input: z.object({ jobId: z.uuid(), document: z.enum(["resume", "cv"]).default("resume") }),
+  run: async ({ jobId, document: kind }, context): Promise<z.infer<typeof atsCheckResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
     const written = await findDocument(job.id, kind)

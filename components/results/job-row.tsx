@@ -16,7 +16,7 @@ import { ReviewFindings } from "./review"
 import { ButtonLink } from "@/components/button-link"
 
 /** What opens under a job when it is clicked: what matches and what does not, what is written, what to do. */
-function JobDetails({ search, jobId, job }: { search: string; jobId: string; job: LoadedJob }) {
+function JobDetails({ jobId, job }: { jobId: string; job: LoadedJob }) {
   if (!job)
     return <p className="text-[13px] text-muted-foreground">This job is no longer stored.</p>
   return (
@@ -36,7 +36,6 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
         </p>
       )}
       <JobActions
-        search={search}
         job={{ id: jobId, title: job.title, company: job.company }}
         reviewed={job.review !== null}
       />
@@ -51,7 +50,7 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
             Open the posting
           </ButtonLink>
         )}
-        <ButtonLink size="xs" variant="outline" href={jobPath(search, jobId)}>
+        <ButtonLink size="xs" variant="outline" href={jobPath(jobId)}>
           Open as a page
         </ButtonLink>
       </div>
@@ -65,12 +64,9 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
  */
 export function MatchRow({
   match,
-  search,
   card,
 }: {
   match: z.infer<typeof pickJobsResult>["matches"][number]
-  /** The search the match belongs to, which with its id names the job. */
-  search: string
   /** In the Today panel each job is a card of its own; inside a result card it is a row of that card. */
   card?: boolean
 }) {
@@ -81,7 +77,7 @@ export function MatchRow({
   const toggle = () => {
     setOpen(!open)
     // Read when first opened, and again each time, since a review or a resume may have been made since.
-    if (!open) load(async () => setJob(await loadJob(search, match.jobId)))
+    if (!open) load(async () => setJob(await loadJob(match.jobId)))
   }
 
   return (
@@ -158,7 +154,7 @@ export function MatchRow({
               Opening the job
             </p>
           ) : (
-            <JobDetails search={search} jobId={match.jobId} job={job} />
+            <JobDetails jobId={match.jobId} job={job} />
           )}
         </div>
       )}

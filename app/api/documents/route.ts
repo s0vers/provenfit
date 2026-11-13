@@ -3,7 +3,7 @@ import { z } from "zod"
 import { findDocument } from "@/lib/applications"
 import { documentKinds } from "@/lib/applications/document"
 import { renderPdf } from "@/lib/applications/pdf"
-import { findJob } from "@/lib/jobs/review"
+import { findJob } from "@/lib/jobs/job"
 import { getSetting } from "@/lib/settings"
 
 // A link written before a job had one application also names a search. It is ignored, so the link still opens.

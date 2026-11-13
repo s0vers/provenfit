@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
-/** Deleting a search takes its jobs, reviews and written documents with it, so it is confirmed first. */
+/** Deleting a search stops it looking, which the user may not mean, so it is confirmed first. */
 export function DeleteSearch({ id, name, jobs }: { id: string; name: string; jobs: number }) {
   return (
     <AlertDialog>
@@ -27,7 +27,7 @@ export function DeleteSearch({ id, name, jobs }: { id: string; name: string; job
           <AlertDialogDescription>
             {jobs === 0
               ? "The search has found no jobs yet."
-              : `Its ${jobs} ${jobs === 1 ? "job goes" : "jobs go"} with it, along with their reviews and anything written for them. This cannot be undone.`}
+              : `It stops looking. The ${jobs} ${jobs === 1 ? "job it found stays" : "jobs it found stay"}, with their reviews and anything written for them.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -2,7 +2,8 @@ import { z } from "zod"
 
 import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
-import { findJob, saveReview } from "@/lib/jobs/review"
+import { findJob } from "@/lib/jobs/job"
+import { saveReview } from "@/lib/jobs/review"
 import { openQuestions, refreshQuestions } from "@/lib/learning/questions"
 import { retrieve } from "@/lib/knowledge/retrieve"
 

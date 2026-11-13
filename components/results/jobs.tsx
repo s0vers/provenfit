@@ -42,7 +42,7 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
         </span>
       </header>
       {matches.map((match) => (
-        <MatchRow key={match.jobId} match={match} search={search} />
+        <MatchRow key={match.jobId} match={match} />
       ))}
     </section>
   )

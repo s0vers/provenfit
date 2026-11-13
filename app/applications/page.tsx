@@ -18,12 +18,12 @@ export const metadata = { title: "Applications · Provenfit" }
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
 
 function ApplicationCard({ application }: { application: Application }) {
-  const { jobId, search, title, company, stage, written, proof, hasPrep, stale } = application
+  const { jobId, title, company, stage, written, proof, hasPrep, stale } = application
   return (
     <li className="rounded-card bg-card p-5 shadow-card">
       <div className="flex items-center gap-3">
         <Link
-          href={jobPath(search, jobId)}
+          href={jobPath(jobId)}
           className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <h3 className="truncate text-sm font-medium">{title}</h3>
@@ -77,10 +77,7 @@ export default async function Applications() {
           <Group key={stage} title={stageNames[stage]}>
             <ul className="flex flex-col gap-2.5">
               {here.map((application) => (
-                <ApplicationCard
-                  key={`${application.search}:${application.jobId}`}
-                  application={application}
-                />
+                <ApplicationCard key={application.jobId} application={application} />
               ))}
             </ul>
           </Group>

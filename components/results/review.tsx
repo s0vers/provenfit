@@ -42,7 +42,7 @@ export function ReviewFindings({
 
 /** A review as a card of its own: the job it is about, what was found, and what to do next. */
 export function ReviewJobCard({ result }: { result: Review }) {
-  const { search, jobId, title, company, location, url, summary, requirements } = result
+  const { jobId, title, company, location, url, summary, requirements } = result
   const proof = requirements.map((one) => one.status)
   return (
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
@@ -67,11 +67,9 @@ export function ReviewJobCard({ result }: { result: Review }) {
       </header>
       <ReviewFindings summary={summary} requirements={requirements} />
       {/* What to do with the job now that it is reviewed, without typing or leaving the conversation. */}
-      {search && (
-        <div className="border-t border-border py-2.5">
-          <JobActions search={search} job={{ id: jobId, title, company }} reviewed />
-        </div>
-      )}
+      <div className="border-t border-border py-2.5">
+        <JobActions job={{ id: jobId, title, company }} reviewed />
+      </div>
     </section>
   )
 }

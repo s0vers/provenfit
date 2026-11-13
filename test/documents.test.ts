@@ -89,10 +89,10 @@ beforeEach(async () => {
 
 test("a CV is written and stored beside the resume, each with its own claim check", async () => {
   answerWith(written, supported, written, supported)
-  await runSkill("build_resume", { search: "Frontend", jobId }, context)
-  const cv = await runSkill("build_cv", { search: "Frontend", jobId }, context)
+  await runSkill("build_resume", { jobId }, context)
+  const cv = await runSkill("build_cv", { jobId }, context)
 
-  expect(cv).toMatchObject({ kind: "build_cv", search: "Frontend", removed: [] })
+  expect(cv).toMatchObject({ kind: "build_cv", jobId, removed: [] })
   const [stored] = await query<{ resume: boolean; cv: boolean; checks: string[] }>(
     `select resume is not null as resume, cv is not null as cv,
             array(select jsonb_object_keys(claim_check) order by 1) as checks from applications`,
@@ -115,9 +115,9 @@ test("a term is matched the way an ATS would: whole words, any case, plural or n
 
 test("the ATS check finds a posting's terms in the resume and says which missing ones a fact backs", async () => {
   answerWith(written, supported, { keywords: ["React", "GraphQL", "Kubernetes", "react"] })
-  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  await runSkill("build_resume", { jobId }, context)
 
-  const result = await runSkill("ats_check", { search: "Frontend", jobId }, context)
+  const result = await runSkill("ats_check", { jobId }, context)
 
   expect(result).toMatchObject({ kind: "ats_check", document: "resume", found: 1, total: 3 })
   expect(result.kind === "ats_check" && result.keywords).toEqual([
@@ -134,7 +134,7 @@ test("the ATS check finds a posting's terms in the resume and says which missing
 })
 
 test("the ATS check refuses a document that has not been written", async () => {
-  await expect(runSkill("ats_check", { search: "Frontend", jobId }, context)).rejects.toThrow(
+  await expect(runSkill("ats_check", { jobId }, context)).rejects.toThrow(
     "No resume has been written for that posting yet.",
   )
 })
@@ -142,7 +142,7 @@ test("the ATS check refuses a document that has not been written", async () => {
 test("a written document is served as a PDF, and one that is not written is not found", async () => {
   await setSetting("contact", { name: "Jordan Rivera", email: "jordan@example.com" })
   answerWith(written, supported)
-  await runSkill("build_resume", { search: "Frontend", jobId }, context)
+  await runSkill("build_resume", { jobId }, context)
 
   const response = await pdf("resume")
   expect(response.status).toBe(200)

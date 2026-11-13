@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "puppeteer-core"],
   // An uploaded resume is often over the 1 MB default. lib/knowledge/document.ts refuses anything over 10 MB.
   experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  // A job's page was once addressed by a search and the job. A job needs no search now, so an old link, such as
+  // one in a chat or a bookmark, goes to the job's own page.
+  redirects: async () => [
+    { source: "/jobs/:search/:jobId([0-9a-f-]{36})", destination: "/jobs/:jobId", permanent: true },
+  ],
 }
 
 export default nextConfig
