@@ -49,7 +49,7 @@ export async function Today() {
       aria-label="Today"
       className="hidden w-98 flex-none flex-col overflow-y-auto rounded-pane bg-card p-5 shadow-raised xl:flex"
     >
-      <h2 className="mb-3.5 flex h-9 flex-none items-center text-lg font-semibold tracking-tight">
+      <h2 className="mb-4.5 flex h-7 flex-none items-center text-lg font-semibold tracking-tight">
         Today
       </h2>
       <dl className="flex gap-2">

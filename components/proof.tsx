@@ -17,7 +17,16 @@ const tag: Record<Status, string> = {
 const count = (proof: Status[]) => proof.filter((status) => status === "proven").length
 
 /** One segment per requirement. It replaces a bare score: how much of a job is proven shows at a glance. */
-export function ProofStrip({ proof, large }: { proof: Status[]; large?: boolean }) {
+export function ProofStrip({
+  proof,
+  large,
+  small,
+}: {
+  proof: Status[]
+  large?: boolean
+  /** For a narrow column, where the strip shares a line with text. */
+  small?: boolean
+}) {
   return (
     <span
       role="img"
@@ -27,7 +36,14 @@ export function ProofStrip({ proof, large }: { proof: Status[]; large?: boolean 
       {proof.map((status, index) => (
         <span
           key={index}
-          className={cn(segment[status], large ? "h-2 w-7.5 rounded" : "h-1.5 w-5.5 rounded-sm")}
+          className={cn(
+            segment[status],
+            large
+              ? "h-2 w-7.5 rounded"
+              : small
+                ? "h-1.5 w-3.5 rounded-sm"
+                : "h-1.5 w-5.5 rounded-sm",
+          )}
         />
       ))}
     </span>
