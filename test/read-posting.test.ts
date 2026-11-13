@@ -131,3 +131,22 @@ test("what cannot be a posting is refused with what to do", async () => {
     "No job title could be read",
   )
 })
+
+test("a page that says its posting is closed stores the job closed, and a pasted closed job stays added", async () => {
+  serve(
+    readFileSync("test/fixtures/graph-page.html", "utf8").replace(
+      '"title":"Platform Engineer",',
+      '"title":"Platform Engineer","validThrough":"2020-01-01",',
+    ),
+  )
+  answerWith(header)
+
+  const result = await runSkill("read_posting", { link: "https://example.com/short" }, context)
+
+  expect(result).toMatchObject({ kind: "read_posting", closed: true })
+  expect(
+    await query(
+      "select closed_at is not null as closed, pinned_at is not null as pinned from jobs",
+    ),
+  ).toEqual([{ closed: true, pinned: true }])
+})

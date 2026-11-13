@@ -9,7 +9,7 @@ import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { pinJob } from "@/lib/jobs/job"
 import { rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
-import { savePostings } from "@/lib/jobs/save"
+import { markClosed, savePostings } from "@/lib/jobs/save"
 import { pageText } from "@/lib/web/html"
 import { readPage } from "@/lib/web/read"
 
@@ -132,6 +132,7 @@ export const readPosting = defineSkill({
     ])
     // A job the user added is one they care about, so it stays listed however old it gets.
     await pinJob(jobIds[0], true)
+    if (closed) await markClosed(jobIds[0])
     await rankJobs(jobIds)
     const { title, company, location, remote, salary } = fields
     return {

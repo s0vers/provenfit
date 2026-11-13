@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { query } from "@/lib/db/client"
 import { boardFromLink, boardInPage } from "@/lib/jobs/boards/find"
 import { parseBoardList } from "@/lib/jobs/boards/list"
-import { refreshBoards } from "@/lib/jobs/boards/refresh"
+import { refreshBoards, saveBoard } from "@/lib/jobs/boards/refresh"
 import { samePage } from "@/lib/jobs/boards/site"
 import * as http from "@/lib/jobs/http"
 import { callTool } from "@/lib/tools"
@@ -97,7 +97,7 @@ const declared = (title: string, extra: object = {}) =>
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate boards cascade")
+  await query("truncate boards, jobs cascade")
 })
 
 test("a board is recognised from a careers link, a posting link or an embedded board", () => {
@@ -360,4 +360,77 @@ test("a careers page the home page does not link to is found in the sitemap", as
     postings: 2,
   })
   expect(read.mock.calls).toHaveLength(2)
+})
+
+test("a hosted board closes the jobs it stops listing and reopens them when it lists them again", async () => {
+  answerBoards()
+  const board = { system: "greenhouse" as const, slug: "clos_ng", name: "Closing Co" }
+  await query("insert into boards (system, slug, name, connected) values ($1, $2, $3, true)", [
+    board.system,
+    board.slug,
+    board.name,
+  ])
+  // An underscore in the slug is a character, not a wildcard, so another board's job is left alone.
+  for (const externalId of ["greenhouse:clos_ng:1", "greenhouse:clos_ng:2", "greenhouse:closXng:1"])
+    await query(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding)
+       values ('companies', $1, 'https://x', 'Engineer', 'Closing Co', '{}', array_fill(0.1::float8, array[768])::vector)`,
+      [externalId],
+    )
+  const listing = (jobId: string) => ({
+    jobId,
+    title: "Engineer",
+    location: "",
+    remote: true,
+    url: "https://x",
+    postedAt: published,
+  })
+  const closed = async () =>
+    (
+      await query<{ external_id: string }>(
+        "select external_id from jobs where closed_at is not null order by external_id",
+      )
+    ).map((row) => row.external_id)
+
+  await saveBoard(board, [listing("1")])
+  expect(await closed()).toEqual(["greenhouse:clos_ng:2"])
+
+  // A read that lists nothing cannot be told from a broken board, and a read that fails says nothing.
+  await saveBoard(board, [])
+  await query("update boards set checked_at = null where slug = 'clos_ng'")
+  expect(await refreshBoards({ limit: 1 })).toMatchObject({ failed: 1 })
+  expect(await closed()).toEqual(["greenhouse:clos_ng:2"])
+
+  // Dropped while the board was failing, a job still closes on the next good read.
+  await saveBoard(board, [listing("2")])
+  expect(await closed()).toEqual(["greenhouse:clos_ng:1"])
+})
+
+test("a careers page closes nothing by leaving a job out, since it reads only some pages a day", async () => {
+  const board = { system: "site" as const, slug: "https://acme.example/careers", name: "Acme" }
+  await query("insert into boards (system, slug, name) values ($1, $2, $3)", [
+    board.system,
+    board.slug,
+    board.name,
+  ])
+  await query(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('companies', 'site:https://acme.example/careers:https://acme.example/jobs/1', 'https://x',
+             'Engineer', 'Acme', '{}', array_fill(0.1::float8, array[768])::vector)`,
+  )
+
+  await saveBoard(board, [
+    {
+      jobId: "https://acme.example/jobs/2",
+      title: "Designer",
+      location: "",
+      remote: true,
+      url: "https://acme.example/jobs/2",
+      postedAt: published,
+    },
+  ])
+
+  expect(
+    await query("select count(*)::int as closed from jobs where closed_at is not null"),
+  ).toEqual([{ closed: 0 }])
 })

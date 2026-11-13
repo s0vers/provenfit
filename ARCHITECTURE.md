@@ -108,6 +108,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
   Every posting shows a link to the board it came from, as the boards ask.
+  A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
+  closes the board's jobs it no longer lists and opens again those it lists once more; a failed or empty read
+  closes nothing. A careers page is read a few pages a day, so its job closes only when its own page says so,
+  as any job does when `read_posting` reads that from its page. A job seen again is open again.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.

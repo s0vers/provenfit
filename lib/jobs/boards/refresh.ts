@@ -28,7 +28,19 @@ function seedBoards() {
   return held.provenfitBoardsSeeded
 }
 
-/** Replaces a board's listings with what it lists now, keeping descriptions already fetched for jobs still listed. */
+// A careers page is read forty job pages at a time and skips a page that fails, so a job missing from one read
+// may still be open. Only a hosted board's API lists every job it has.
+const listsEverything = (system: System) => (hosted as readonly System[]).includes(system)
+
+/** A board's prefix in a stored job's external id, for a `like` that reads every character as itself. */
+const likePrefix = (board: Board) =>
+  `${board.system}:${board.slug}:`.replace(/[\\%_]/g, "\\$&") + "%"
+
+/**
+ * Replaces a board's listings with what it lists now, keeping descriptions already fetched for jobs still listed.
+ * A hosted board's jobs that it no longer lists are closed, and those it lists again are opened. A read that
+ * lists nothing closes nothing: it cannot be told from a board that is broken.
+ */
 export async function saveBoard(board: Board, listings: Listing[]) {
   const unique = [...new Map(listings.map((listing) => [listing.jobId, listing])).values()]
   const client = await pool.connect()
@@ -58,6 +70,15 @@ export async function saveBoard(board: Board, listings: Listing[]) {
       "update boards set checked_at = now(), job_count = $3, error = null where system = $1 and slug = $2",
       [board.system, board.slug, unique.length],
     )
+    if (unique.length && listsEverything(board.system)) {
+      const listed = unique.map((listing) => `${board.system}:${board.slug}:${listing.jobId}`)
+      await client.query(
+        `update jobs set closed_at = case when external_id = any($2) then null else now() end
+         where source = 'companies' and external_id like $1
+           and (closed_at is null) = not (external_id = any($2))`,
+        [likePrefix(board), listed],
+      )
+    }
     await client.query("commit")
   } catch (error) {
     await client.query("rollback")

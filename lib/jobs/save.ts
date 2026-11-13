@@ -33,7 +33,8 @@ export async function savePostings(postings: Posting[]) {
   if (!distinct.length) return { saved: 0, alreadySeen: 0, jobIds: [] }
 
   const seen = await query<{ id: string; source: string; external_id: string }>(
-    `update jobs set last_seen_at = now()
+    // A job seen again is open again, whatever closed it before.
+    `update jobs set last_seen_at = now(), closed_at = null
      where (source, external_id) in (select * from unnest($1::text[], $2::text[]))
      returning id, source, external_id`,
     [distinct.map((found) => found.source), distinct.map((found) => found.externalId)],
@@ -68,4 +69,9 @@ export async function savePostings(postings: Posting[]) {
     jobIds.push(row.id)
   }
   return { saved: fresh.length, alreadySeen: seenKeys.size, jobIds }
+}
+
+/** Marks a job closed, as when its own page says it is no longer open. */
+export async function markClosed(jobId: string) {
+  await query("update jobs set closed_at = coalesce(closed_at, now()) where id = $1", [jobId])
 }
