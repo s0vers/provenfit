@@ -248,20 +248,20 @@ A tool is one typed function with a name, a description, an input schema and an 
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 A tool is built in the step that first uses it, so the registry grows with the build order.
 
-| Tool            | Does                                                                |
-| --------------- | ------------------------------------------------------------------- |
-| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed  |
-| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD) |
-| `web_search`    | Search the web through the provider                                 |
-| `search_jobs`   | Query the job sources                                               |
-| `retrieve`      | Search the knowledge collections                                    |
-| `ingest`        | Store a document and its facts in one collection                    |
-| `read_github`   | Read a user's repositories, private too with a token, and READMEs   |
-| `save_jobs`     | Store postings, skipping ones already seen                          |
-| `connect_board` | Find a company's jobs from any address of it and read them at once  |
-| `make_pdf`      | Render a document to PDF from one of the built-in templates         |
-| `notify`        | Send a push notification through ntfy                               |
-| `save_settings` | Save the budget, notification address or skipped steps from a chat  |
+| Tool            | Does                                                                              |
+| --------------- | --------------------------------------------------------------------------------- |
+| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                |
+| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)               |
+| `web_search`    | Search the web through the provider                                               |
+| `search_jobs`   | Query the job sources                                                             |
+| `retrieve`      | Search the knowledge collections                                                  |
+| `ingest`        | Store a document and its facts in one collection                                  |
+| `read_github`   | Read a user's repositories, private too with a token, and READMEs                 |
+| `save_jobs`     | Store postings, skipping ones already seen                                        |
+| `connect_board` | Find a company's jobs from any address of it and read them at once                |
+| `make_pdf`      | Render a document to PDF from one of the built-in templates                       |
+| `notify`        | Send a push notification through ntfy                                             |
+| `save_settings` | Save the budget, job age limit, notification address or skipped steps from a chat |
 
 ## Skills
 
