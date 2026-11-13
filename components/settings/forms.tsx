@@ -177,7 +177,9 @@ export function BudgetForm({
               <Input
                 {...control}
                 inputMode="decimal"
-                defaultValue={settings.dailyBudgetUsd ?? 2}
+                // Empty until a budget is saved: a number shown here would read as one already set.
+                defaultValue={settings.dailyBudgetUsd ?? ""}
+                placeholder="2"
                 className="tabular-nums"
               />
             )}

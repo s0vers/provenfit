@@ -4,6 +4,7 @@ import type { z } from "zod"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import type { documentResult } from "@/lib/skills/results"
 import { ButtonLink } from "@/components/button-link"
+import { JobActions } from "./job-actions"
 
 const names = { build_resume: "Resume", build_cv: "CV", write_cover_letter: "Cover letter" }
 const kinds: Record<string, DocumentKind> = {
@@ -68,6 +69,14 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           </ul>
         </div>
       )}
+      {/* What comes next for this job, where the document just landed, so the user need not scroll back to it. */}
+      <div className="mt-3 border-t border-border pt-2.5">
+        <JobActions
+          search={result.search}
+          job={{ id: result.jobId, title: result.title, company: result.company }}
+          reviewed
+        />
+      </div>
     </section>
   )
 }

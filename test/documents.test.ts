@@ -106,6 +106,8 @@ test("a term is matched the way an ATS would: whole words, any case, plural or n
   expect(mentions("Led the React design system.", "design systems")).toBe(false)
   expect(mentions("Owned two design systems.", "Design System")).toBe(true)
   expect(mentions("Built with React.js and Node.js", "react")).toBe(true)
+  expect(mentions("Built with Next.js and Node.js.", "NextJS")).toBe(true)
+  expect(mentions("Built services in NestJS.", "Nest.js")).toBe(true)
   expect(mentions("Wrote C++ and C#.", "C#")).toBe(true)
   expect(mentions("Reactive programming", "React")).toBe(false)
   expect(mentions("Used Java daily", "JavaScript")).toBe(false)

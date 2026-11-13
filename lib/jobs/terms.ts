@@ -2,7 +2,9 @@
 const plain = (text: string) =>
   ` ${text
     .toLowerCase()
+    // "Next.js", "NextJS" and "Next" are one thing to whoever wrote the posting and to whoever reads the resume.
     .replace(/\.js\b/g, "")
+    .replace(/([a-z0-9]{2,})js\b/g, "$1")
     .replace(/[^a-z0-9+#]+/g, " ")
     .trim()} `
 
