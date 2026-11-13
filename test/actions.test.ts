@@ -1,6 +1,6 @@
 import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { beforeEach, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import {
   connectGithubInChat,
@@ -65,8 +65,18 @@ function answering(text: string, name: () => Promise<string | null> = async () =
       ? { model: namer, id: "claude-haiku-5-5" }
       : { model: replies, id: "claude-sonnet-5-5" },
   )
+  namers.push(namer)
   return { replies, namer }
 }
+
+// Naming runs beside a turn and outlives it, so each test waits for what it asked to be recorded before the next
+// one truncates the tables and mocks the models again.
+const namers: MockLanguageModelV4[] = []
+afterEach(async () => {
+  const asked = namers.reduce((sum, namer) => sum + namer.doStreamCalls.length, 0)
+  await vi.waitFor(async () => expect(await namings()).toBeGreaterThanOrEqual(asked))
+  namers.length = 0
+})
 
 const words = (text: string) => {
   const form = new FormData()
@@ -355,4 +365,51 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
   )
   expect((await listFacts()).map((fact) => fact.text)).toEqual(["Builds design systems."])
   expect(await query("select stage from applications")).toEqual([{ stage: "written" }])
+})
+
+test("a key pasted as a new chat's first message is stored shortened, once", async () => {
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new Error("refused")
+      },
+    }),
+    id: "claude-haiku-5-5",
+  })
+
+  const sent = await sendMessage(null, words("sk-ant-api03-Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MA"))
+
+  const stored = JSON.stringify(await query("select text from messages"))
+  expect(stored).not.toContain("Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MA")
+  expect((await said(sent.chat!)).filter(([role]) => role === "user")).toEqual([
+    ["user", "sk-ant-…g5MA"],
+  ])
+})
+
+test("a turn a job's button starts is named too", async () => {
+  await setSetting("provider", "anthropic")
+  answering("", async () => "Applied to Quillstack")
+  await query("truncate searches, jobs cascade")
+  await query(
+    `with search as (
+       insert into searches (name, criteria, template)
+       values ('Frontend', '{"titles":["Frontend"],"sources":[]}', 'classic') returning id
+     ), job as (
+       insert into jobs (source, external_id, url, title, company, posting, embedding)
+       values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+               array_fill(0.03::float8, array[768])::vector)
+       returning id
+     )
+     insert into matches (search_id, job_id, rank) select search.id, job.id, 0.9 from search, job`,
+  )
+  const [{ id }] = await query<{ id: string }>("select id from jobs")
+
+  const sent = await doWithJob(null, "applied", "Frontend", id)
+  await ended(sent)
+
+  await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Applied to Quillstack"))
+  expect((await said(sent.chat!))[0]).toEqual([
+    "user",
+    'I applied to "Frontend Engineer" at Quillstack.',
+  ])
 })

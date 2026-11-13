@@ -125,7 +125,7 @@ test("the Today panel lists the chats, each a way back to it", async ({ page }) 
   await expect(chats.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
   await chats.getByRole("link", { name: /Morning report, 13 Nov/ }).click()
   await expect(page).toHaveURL(/\/chat\/33333333-3333-4333-8333-333333333302$/)
-  await expect(page.getByText("Senior Frontend Engineer").first()).toBeVisible()
+  await expect(page.getByRole("main").getByText("Senior Frontend Engineer").first()).toBeVisible()
   await expect(chats.getByRole("link", { name: /Morning report, 13 Nov/ })).toHaveAttribute(
     "aria-current",
     "page",
@@ -159,6 +159,14 @@ test("a chat is renamed in its header, and deleted once the user says so", async
     .getByRole("complementary", { name: "Today" })
     .getByRole("region", { name: "Chats" })
   await expect(chats.locator('[aria-current="page"]')).toHaveText(new RegExp(`^Week plan ${theme}`))
+
+  // Escape puts the name back, and nothing is saved.
+  await heading.getByRole("button", { name: `Week plan ${theme}` }).click()
+  await name.fill("Not this")
+  await name.press("Escape")
+  await expect(heading).toHaveText(`Week plan ${theme}`)
+  await page.reload()
+  await expect(heading).toHaveText(`Week plan ${theme}`)
 
   // Asked first: keeping it changes nothing.
   await page.getByRole("button", { name: "Delete chat" }).click()
