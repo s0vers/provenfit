@@ -70,7 +70,7 @@ const connectGithub = "Connect GitHub"
 const asksToConnect = (text: string) =>
   text.length <= 80 &&
   !/\bdisconnect|\bdon'?t\b|\bnot\b/i.test(text) &&
-  /\b(?:connect|link|log ?in|sign ?in|login|add)\b.*\bgithub\b|\bgithub\b.*\b(?:connect|log ?in|sign ?in|login)\b/i.test(
+  /\b(?:connect|link|log ?in|sign ?in|login|add)\b.*\bgit ?hub\b|\bgit ?hub\b.*\b(?:connect|log ?in|sign ?in|login)\b/i.test(
     text,
   )
 

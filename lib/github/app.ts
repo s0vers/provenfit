@@ -7,7 +7,7 @@ import { GitHubError, githubLogin } from "./token"
  * uses no client secret, so these ship with the code and every user signs in with their own account. The app
  * asks to read the contents and metadata of repositories the user picks, and for nothing else.
  */
-export const githubApp = { clientId: "", slug: "" }
+export const githubApp = { clientId: "Iv23liXs8kqOcwDPSNln", slug: "provenfiit" }
 
 /** Where the user chooses which repositories Provenfit may read, now or later. */
 export const chooseRepositoriesUrl = () =>

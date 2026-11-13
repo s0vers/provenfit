@@ -274,7 +274,9 @@ test("a token on its way into the conversation is saved when GitHub accepts it a
 
 test("signing in by code saves access when the user has entered it, and renews it before it runs out", async () => {
   await query("truncate settings")
-  // Without the app's public id there is nothing to sign in to, and the user is told what works instead.
+  // A copy of Provenfit without the app's public id has nothing to sign in to, and says what works instead.
+  const shipped = githubApp.clientId
+  githubApp.clientId = ""
   await expect(startGithubSignIn()).rejects.toThrow("personal access token")
 
   githubApp.clientId = "Iv23testclient"
@@ -359,5 +361,5 @@ test("signing in by code saves access when the user has entered it, and renews i
   expect(await getSetting("githubRefreshToken")).toBe("ghr_second")
   expect(asked.at(-1)?.body).toContain("refresh_token=ghr_first")
   expect(asked.at(-1)?.body).not.toContain("client_secret")
-  githubApp.clientId = ""
+  githubApp.clientId = shipped
 })
