@@ -33,6 +33,7 @@ import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
+import { openSetup, welcomeOnce } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import { runningTask, startTask, stopTask } from "@/lib/worker/tasks"
 
@@ -65,6 +66,10 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   else await clearSetting("baseUrl")
   if (models) await setSetting("models", models)
   else await clearSetting("models")
+  // The day's budget and the morning search follow the user's clock, which the browser knows.
+  if (checked.values.timeZone && !(await getSetting("timeZone")))
+    await setSetting("timeZone", checked.values.timeZone)
+  await welcomeOnce(await generalThread())
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -133,6 +138,11 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
         { unattended: false, taskId: task.id, signal: task.signal },
       )
       await addMessage(thread, "agent", "", result)
+      // A new user who starts with a resume is taken on to the next step; later, the card is the answer.
+      if ((await openSetup()).length) {
+        task.saved()
+        await reply(thread, task)
+      }
     },
     reasonFor,
   )

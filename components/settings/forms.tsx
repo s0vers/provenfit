@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/select"
 import type { BrowserSettings } from "@/lib/settings"
 
+const never = () => () => {}
+
 const providers = [
   { value: "anthropic", label: "Anthropic" },
   { value: "openai", label: "OpenAI" },
@@ -35,9 +37,16 @@ const providers = [
 export function ProviderForm({ settings }: { settings: BrowserSettings }) {
   const [provider, setProvider] = useState<string>(settings.provider ?? "anthropic")
   const local = provider === "openai-compatible"
+  // Known only in the browser, so the server renders none and the page fills it in when it loads.
+  const here = useSyncExternalStore(
+    never,
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    () => "",
+  )
 
   return (
     <ValidatedForm rules={providerForm(settings.apiKey.set)} action={saveProvider}>
+      <input type="hidden" name="timeZone" value={here} />
       <FieldGroup>
         <FormField name="provider" label="AI provider">
           {({ id, name, ...control }) => (
@@ -109,7 +118,6 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
   )
 }
 
-const never = () => () => {}
 const zoneName = (zone: string) => zone.replaceAll("_", " ")
 
 /** There are over four hundred zones, so this one is searched by typing. */

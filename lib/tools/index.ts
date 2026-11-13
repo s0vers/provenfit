@@ -8,6 +8,7 @@ import { notify } from "./notify"
 import { readGithub } from "./read-github"
 import { retrieve } from "./retrieve"
 import { saveJobs } from "./save-jobs"
+import { saveSettings } from "./save-settings"
 import { scrape } from "./scrape"
 import { searchJobs } from "./search-jobs"
 
@@ -21,6 +22,7 @@ export const tools = {
   read_github: readGithub,
   retrieve,
   save_jobs: saveJobs,
+  save_settings: saveSettings,
   scrape,
   search_jobs: searchJobs,
 } as const

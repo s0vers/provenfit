@@ -11,6 +11,10 @@ const isTimeZone = (value: string) => {
   }
 }
 
+/** The steps of getting started that the agent brings up in the conversation, in the order it asks. */
+export const setupSteps = ["background", "search", "budget", "notifications"] as const
+export type SetupStep = (typeof setupSteps)[number]
+
 // Everything the user configures. A secret can be written and used on the server but is never sent to the browser.
 const definitions = {
   provider: {
@@ -27,6 +31,8 @@ const definitions = {
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
   // The ntfy topic address notifications are posted to. Anyone who knows it can read them.
   pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },
+  // The getting-started steps the user turned down, so the agent does not bring them up again.
+  setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
   // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.
   contact: {
     schema: z.object({

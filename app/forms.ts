@@ -51,6 +51,8 @@ export const providerForm = (keySaved: boolean) => ({
       apiKey: z.string().max(400, "That is too long to be an API key."),
       baseUrl: z.union([z.literal(""), webAddress]),
       model: z.string().max(120, "That is too long to be a model name."),
+      // The zone the browser is in, sent along so a new user is not asked for it.
+      timeZone: z.string().refine((zone) => !zone || isTimeZone(zone)),
     })
     .superRefine((form, context) => {
       const local = form.provider === "openai-compatible"
@@ -65,6 +67,7 @@ export const providerForm = (keySaved: boolean) => ({
     apiKey: text(data, "apiKey"),
     baseUrl: text(data, "baseUrl"),
     model: text(data, "model"),
+    timeZone: text(data, "timeZone"),
   }),
 })
 

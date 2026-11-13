@@ -161,7 +161,7 @@ v1/             reference only
 
 | Table            | Holds                                                                                          |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, GitHub sign-in   |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, skipped steps    |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                  |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace             |
 | `searches`       | Named searches: criteria, schedule, resume template                                            |
@@ -208,6 +208,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 | `connect_board` | Find a company's jobs from any address of it and read them at once  |
 | `make_pdf`      | Render a document to PDF from one of the built-in templates         |
 | `notify`        | Send a push notification through ntfy                               |
+| `save_settings` | Save the budget, notification address or skipped steps from a chat  |
 
 ## Skills
 
@@ -235,10 +236,16 @@ prompts and the steps for one user-facing job.
 
 ## Onboarding
 
-A first visit opens Settings, because nothing works without a provider. Settings collects the AI provider and key,
-which are tested with one real call before they are saved, then the daily budget and time zone. The app is usable
-once the provider is saved. The resume upload, GitHub sign-in, first search and push notifications join Settings
-as their features are built, and each writes to `settings` or ingests into a collection.
+Getting started happens in the conversation. A first visit opens it on the agent's first message and one form,
+for the AI provider and key, which are tested with one real call before they are saved. The key is the only thing
+asked for in a form: typed into the conversation it would be stored as a message and sent to the provider. The
+browser's time zone is saved with it, so it is never asked for.
+
+From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
+resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
+are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
+step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Every
+step can be changed later on the Profile, Searches and Settings pages.
 
 GitHub sign-in uses the device flow: onboarding shows a short code and a github.com link, the user approves in their
 browser, and then chooses public repositories only or private too. It needs one GitHub OAuth app whose public client

@@ -5,6 +5,7 @@ import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { addMessage, messagesIn, type Message } from "./index"
+import { setupNote } from "./setup"
 
 // Enough of the conversation for the reply to follow it, without sending a long thread on every turn.
 const remembered = 20
@@ -42,6 +43,7 @@ export const chatTools: ToolName[] = [
   "search_jobs",
   "connect_board",
   "make_pdf",
+  "save_settings",
 ]
 
 // A pasted posting or resume is acted on in the turn it arrives. After that the conversation only needs to
@@ -125,6 +127,9 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     : known.length
       ? `Known facts:\n${known.map((fact) => `- ${fact.text}`).join("\n")}`
       : "Known facts: none stored yet."
+  // While a new user is getting started, the model is told which steps are still open. It goes with the
+  // facts, not in the instructions, so the instructions stay the same on every turn and stay cached.
+  const given = [facts, await setupNote()].filter(Boolean).join("\n\n")
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
   // A model that loses its place asks for the same thing again. The first answer is given back, not paid for
@@ -189,7 +194,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     })
   try {
     written = await converse({
-      ...chatCall(facts, transcript),
+      ...chatCall(given, transcript),
       callables,
       ...context,
       onText: (text) => {
