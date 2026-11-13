@@ -52,10 +52,11 @@ insert into learnings (statement, state, direction, terms) values
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
 insert into questions (requirement, asked_by) values ('Kubernetes', 3);
 
-insert into threads (kind, title) values ('general', 'Chat')
-on conflict (kind) where kind = 'general' do nothing;
+-- One chat with a little of everything in it, at a fixed address the checks open.
+insert into threads (id, kind, title)
+values ('33333333-3333-4333-8333-333333333301', 'general', 'Finding frontend jobs');
 
-with thread as (select id from threads where kind = 'general')
+with thread as (select id from threads where id = '33333333-3333-4333-8333-333333333301')
 insert into messages (thread_id, role, text, result, created_at)
 select thread.id, role, body, result::jsonb, now() + (n || ' seconds')::interval
 from thread, (values
@@ -89,11 +90,11 @@ insert into messages (thread_id, role, text, tool, created_at)
 select id, 'agent', '',
        '{"name":"retrieve","input":{"question":"frontend experience"},"output":{"facts":[{"text":"Led the design system at Ledgerly used by six product teams."}]}}'::jsonb,
        now() + interval '3500 milliseconds'
-from threads where kind = 'general';
+from threads where id = '33333333-3333-4333-8333-333333333301';
 
 -- Positions the agent suggested, so the card that edits them has something to show.
 insert into messages (thread_id, role, text, result, created_at)
 select id, 'agent', '',
        '{"kind":"propose_search","search":"Frontend roles","titles":["Frontend Engineer","React Developer"],"country":""}'::jsonb,
        now() + interval '2500 milliseconds'
-from threads where kind = 'general';
+from threads where id = '33333333-3333-4333-8333-333333333301';

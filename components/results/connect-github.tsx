@@ -28,7 +28,7 @@ export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGi
   const settle = (next: SignInState) => {
     setNow(next)
     if (next.state === "connected" && next.chosen)
-      chat?.run("Read my GitHub repositories.", () => importMyGithub())
+      chat?.run("Read my GitHub repositories.", (id) => importMyGithub(id))
   }
   const waiting = now.state === "waiting"
   const interval = waiting ? now.interval : 0

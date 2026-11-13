@@ -410,6 +410,8 @@ const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0,
 const blank = { result: null, tool: null, reasoning: null, file: null, createdAt: "" }
 
 export function Conversation({
+  chat,
+  greeting,
   messages,
   running,
   failed,
@@ -418,6 +420,10 @@ export function Conversation({
   connected,
   origin,
 }: {
+  /** The chat shown, or null for a new chat that nothing has been said in yet. */
+  chat: string | null
+  /** What a new chat opens with. It is shown, never stored, and is gone once the first message is sent. */
+  greeting: string | null
   messages: Stored[]
   running: string | null
   /** Why the last task failed, when the page was opened after it did and nothing has been said since. */
@@ -476,11 +482,19 @@ export function Conversation({
     return () => events.close()
   }, [task, router])
 
-  const begin = async (shown: Shown | null, start: () => Promise<Sent>) => {
+  const begin = async (shown: Shown | null, start: (chat: string | null) => Promise<Sent>) => {
     setFailure(undefined)
     setSending(shown ?? { id: "retrying", role: "agent", text: "", ...blank })
+    let leaving = false
     try {
-      const sent = await start()
+      const sent = await start(chat)
+      // The first message made the chat, which now has an address of its own. Its page picks up the task
+      // there, so this one keeps showing what was sent until it is replaced.
+      if (sent.chat && sent.chat !== chat) {
+        leaving = true
+        router.replace(`/chat/${sent.chat}`)
+        return
+      }
       setStarted(sent)
       setFailure(sent.error)
       router.refresh()
@@ -488,23 +502,28 @@ export function Conversation({
       // The server could not take it at all. Without this the message would vanish and nothing would say why.
       setFailure("That could not be sent. Try again.")
     } finally {
-      setSending(null)
+      if (!leaving) setSending(null)
     }
+  }
+
+  // Taking an answer again acts on a stored message, so a new chat has nothing to take again.
+  const again = (start: (chat: string) => Promise<Sent>) => {
+    if (chat) return begin(null, () => start(chat))
   }
 
   /** Sends words as the user's next message. The composer and the buttons on cards both come through here. */
   const say = (text: string) => {
     // Asking to connect GitHub, by the button or in the same words, starts the sign-in with no model asked.
     if (asksToConnect(text))
-      return begin({ id: "sending", role: "user", text: connectGithub, ...blank }, () =>
-        connectGithubInChat(),
+      return begin({ id: "sending", role: "user", text: connectGithub, ...blank }, (id) =>
+        connectGithubInChat(id),
       )
     const data = new FormData()
     data.set("text", text)
     data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
     // A key pasted to connect a model is shown shortened from the first moment, as it will be stored.
-    return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, () =>
-      sendMessage({}, data),
+    return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, (id) =>
+      sendMessage(id, data),
     )
   }
 
@@ -529,7 +548,12 @@ export function Conversation({
     [],
   )
 
-  const shown: Shown[] = sending?.role === "user" ? [...messages, sending] : messages
+  // A new chat opens on its greeting, which is shown as the agent's first words and was never stored.
+  const said: Shown[] =
+    !messages.length && greeting
+      ? [{ id: "greeting", role: "agent", text: greeting, ...blank }]
+      : messages
+  const shown: Shown[] = sending?.role === "user" ? [...said, sending] : said
 
   const runtime = useExternalStoreRuntime({
     messages: toThread(shown, busy ? progress : null, origin, spent),
@@ -566,7 +590,7 @@ export function Conversation({
             ...blank,
             file: { name: file.name, type: file.type },
           },
-          () => uploadDocument({}, data),
+          (id) => uploadDocument(id, data),
         )
       }
       if (!text) return
@@ -575,7 +599,7 @@ export function Conversation({
     onCancel: async () => {
       if (task) await stopWork(task)
     },
-    onReload: async () => begin(null, () => retryReply()),
+    onReload: async () => again(retryReply),
     onEdit: async (message: AppendMessage) => {
       const text = message.content
         .flatMap((part) => (part.type === "text" ? [part.text] : []))
@@ -584,7 +608,7 @@ export function Conversation({
       if (!text || !message.sourceId) return
       const data = new FormData()
       data.set("text", text)
-      return begin(null, () => editMessage(message.sourceId!, {}, data))
+      return again((id) => editMessage(id, message.sourceId!, data))
     },
   })
 
@@ -609,11 +633,7 @@ export function Conversation({
             <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
               <AlertDescription className="text-open-ink">{failure}</AlertDescription>
               <AlertAction>
-                <Button
-                  size="xs"
-                  variant="secondary"
-                  onClick={() => begin(null, () => retryReply())}
-                >
+                <Button size="xs" variant="secondary" onClick={() => again(retryReply)}>
                   Try again
                 </Button>
               </AlertAction>

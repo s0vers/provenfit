@@ -42,11 +42,19 @@ import { GitHubError, keepGithubToken } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import type { SkillResult } from "@/lib/skills/results"
-import { addMessage, documentUnread, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
+import {
+  addMessage,
+  deleteThread,
+  documentUnread,
+  dropLastReply,
+  findThread,
+  newThread,
+  rewindTo,
+} from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { connectFromMessage, openSetup, welcomeConnected } from "@/lib/threads/setup"
+import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
-import { runningTask, startTask, stopTask } from "@/lib/worker/tasks"
+import { runningTask, startTask, stopTask, type TaskHandle } from "@/lib/worker/tasks"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -72,7 +80,6 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
     gateway?.choice ?? { provider, apiKey, baseUrl: local ? baseUrl || null : null, models },
   )
   if (!answered.ok) return { error: answered.reason }
-  await welcomeConnected(await generalThread(), provider)
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -86,61 +93,107 @@ export async function saveBudget(_: FormState, form: FormData): Promise<FormStat
   return { saved: true }
 }
 
-/** What sending something into the conversation answers with: the task now working on it, or why not. */
-export type Sent = { taskId?: string; error?: string }
+/** What sending something into a chat answers with: the chat it went into, the task now working on it, or why not. */
+export type Sent = { chat?: string; taskId?: string; error?: string }
 
 const busy = "Provenfit is still working on the last message."
 const connectFirst = "Connect a model first: paste your API key in a message."
+const deleted = "That chat was deleted."
+
+// A chat is named by its id, or by null for a new chat that the first message makes. Both come from the browser.
+const chatId = z.uuid().nullable()
+
+// Postgres's code for a missing row a foreign key points at: here, a chat deleted while work was starting in it.
+const chatGone = (error: unknown) => (error as { code?: string }).code === "23503"
 
 /**
- * Stores the user's words in the conversation, and answers whether a reply should follow. A GitHub token in
- * them is taken out first, by rule, so it never reaches a model; the reply that follows is told GitHub is
- * connected and reads the repositories. A token GitHub refuses is answered here, with no model asked.
+ * Starts work in a chat as a task, the one way every action does. A null chat is made here, so a chat exists
+ * only once something is said in it. The task is claimed before `first` stores anything, so a request that
+ * finds the chat busy stores nothing. `first` answers true to go on, or what to answer instead, as when GitHub
+ * refused a token: what it stored stays, and no task runs.
+ */
+async function startInChat(
+  chat: string | null,
+  kind: string,
+  first: (thread: string) => Promise<true | Sent>,
+  work: (thread: string, task: TaskHandle) => Promise<void>,
+  reason: (error: unknown) => string,
+): Promise<Sent> {
+  if (chat && !(await findThread(chat))) return { error: deleted }
+  // A task that a restart cut off is closed here, or it would hold the chat busy for good.
+  if (chat && (await runningTask(chat))) return { error: busy }
+  const thread = chat ?? (await newThread("general", ""))
+  let declined: Sent = { error: busy }
+  let taskId: string | null
+  try {
+    taskId = await startTask(kind, thread, (task) => work(thread, task), reason, {
+      first: async () => {
+        const said = await first(thread)
+        if (said === true) return true
+        declined = { chat: thread, ...said }
+        return false
+      },
+    })
+  } catch (error) {
+    // A chat made for this request and left with nothing in it is not kept.
+    if (!chat) await deleteThread(thread)
+    if (chatGone(error)) return { error: deleted }
+    throw error
+  }
+  revalidatePath("/", "layout")
+  return taskId ? { chat: thread, taskId } : declined
+}
+
+/**
+ * Stores the user's words in a chat. A GitHub token in them is taken out first, by rule, so it never reaches a
+ * model; the reply that follows is told GitHub is connected and reads the repositories. A token GitHub refuses
+ * is answered here, with no model asked, and no reply follows.
  */
 async function say(thread: string, said: string, file?: { name: string; type: string }) {
   const { words, token } = await keepGithubToken(said)
   await addMessage(thread, "user", words, undefined, { file })
-  if (token === "refused")
-    await addMessage(
-      thread,
-      "agent",
-      "GitHub did not accept that token. Check that it has not expired and can read repositories, then send it again.",
-    )
-  return token !== "refused"
+  if (token !== "refused") return true
+  await addMessage(
+    thread,
+    "agent",
+    "GitHub did not accept that token. Check that it has not expired and can read repositories, then send it again.",
+  )
+  return {}
 }
 
 /** Stores what a button said on the user's behalf, as the step a task takes before its work starts. */
 const userSaid = async (thread: string, words: string) => {
   await addMessage(thread, "user", words)
-  return true
+  return true as const
 }
 
 /**
- * Adds the user's message to the general conversation and starts the agent's answer as a task. It returns as
- * soon as the task has started; the conversation follows the task from there.
+ * Adds the user's message to a chat, or to a new one, and starts the agent's answer as a task. It returns as
+ * soon as the task has started; the chat follows the task from there.
  */
-export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
+export async function sendMessage(chat: string | null, form: FormData): Promise<Sent> {
   // A run of blank lines says nothing and makes a message a screen tall.
   const message = text(form, "text").replace(/\n{3,}/g, "\n\n")
   if (!message) return {}
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
+  const into = chatId.parse(chat)
   // Until a model is connected no model can answer. The message is read here for a key or a server address.
   if (!(await getSetting("provider"))) {
+    if (into && !(await findThread(into))) return { error: deleted }
     // The day's budget and the morning search follow the user's clock, which only the browser knows.
     const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))
     if (zone.success && !(await getSetting("timeZone"))) await setSetting("timeZone", zone.data)
+    const thread = into ?? (await newThread("general", ""))
     await connectFromMessage(thread, message)
     revalidatePath("/", "layout")
-    return {}
+    return { chat: thread }
   }
-  let heard = true
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
-    first: async () => (heard = await say(thread, message)),
-  })
-  revalidatePath("/", "layout")
-  if (!taskId) return heard ? { error: busy } : {}
-  return { taskId }
+  return startInChat(
+    into,
+    "reply",
+    (thread) => say(thread, message),
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
 }
 
 // A job is named by its search and its id. Both arrive from the browser, so both are checked here.
@@ -181,27 +234,36 @@ const jobActions = {
 export type JobAction = keyof typeof jobActions
 
 /**
- * Does one thing with one job, straight away. The button that asks for it names the job and the skill, so
- * there is nothing for a model to decide, and waiting for one to decide it was most of the wait. The request
- * is shown as the user's message and the result as the agent's card, as if it had been asked for in words.
+ * Does one thing with one job, straight away, in a chat or in a new one. The button that asks for it names the
+ * job and the skill, so there is nothing for a model to decide, and waiting for one to decide it was most of
+ * the wait. The request is shown as the user's message and the result as the agent's card, as if it had been
+ * asked for in words.
  */
-export async function doWithJob(action: JobAction, search: string, jobId: string): Promise<Sent> {
+export async function doWithJob(
+  chat: string | null,
+  action: JobAction,
+  search: string,
+  jobId: string,
+): Promise<Sent> {
   const asked = jobNamed
-    .extend({ action: z.enum(Object.keys(jobActions) as [JobAction, ...JobAction[]]) })
-    .safeParse({ action, search, jobId })
+    .extend({
+      chat: chatId,
+      action: z.enum(Object.keys(jobActions) as [JobAction, ...JobAction[]]),
+    })
+    .safeParse({ chat, action, search, jobId })
   if (!asked.success) return { error: "That job could not be found." }
   const chosen = jobActions[asked.data.action]
   ;({ search, jobId } = asked.data)
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
+  // Looked up before any chat is made, so a job that is gone leaves nothing behind.
   const found = await matchDetail(search, jobId)
   if (!found) return { error: "That job could not be found." }
   const { title, company } = found.job
-  const taskId = await startTask(
+  return startInChat(
+    asked.data.chat,
     "skill",
-    thread,
-    async (task) => {
+    (thread) => userSaid(thread, `${chosen.words} "${title}" at ${company}.`),
+    async (thread, task) => {
       task.step(chosen.skill, title)
       const result = await runSkill(
         chosen.skill,
@@ -211,40 +273,38 @@ export async function doWithJob(action: JobAction, search: string, jobId: string
       await addMessage(thread, "agent", "", result)
     },
     reasonFor,
-    { first: () => userSaid(thread, `${chosen.words} "${title}" at ${company}.`) },
   )
-  revalidatePath("/", "layout")
-  return taskId ? { taskId } : { error: busy }
 }
 
-/** The same from a page outside the conversation: the work starts, and the user is taken to it. */
+/** The same from a page outside a chat: the work starts in a new chat, and the user is taken to it. */
 export async function doWithJobFromPage(
   action: JobAction,
   search: string,
   jobId: string,
 ): Promise<Sent> {
-  const sent = await doWithJob(action, search, jobId)
-  // Work that did not start is said on the page that asked, not lost on the way to the conversation.
-  if (sent.error) return sent
-  redirect("/")
+  const sent = await doWithJob(null, action, search, jobId)
+  // Work that did not start is said on the page that asked, not lost on the way to the chat.
+  if (sent.error || !sent.chat) return sent
+  redirect(`/chat/${sent.chat}`)
 }
 
 /**
- * Says something in the conversation on the user's behalf and takes them there. A button on a page uses it to
- * start work that runs, and shows its result, in the conversation.
+ * Says something in a new chat on the user's behalf and takes them there. A button on a page uses it to start
+ * work that runs, and shows its result, in a chat.
  */
 export async function askInChat(message: string): Promise<Sent> {
   const said = z.string().trim().min(1).max(2000).safeParse(message)
   if (!said.success) return { error: "That could not be sent." }
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
-  let heard = true
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
-    first: async () => (heard = await say(thread, said.data)),
-  })
-  if (!taskId && heard) return { error: busy }
-  redirect("/")
+  const sent = await startInChat(
+    null,
+    "reply",
+    (thread) => say(thread, said.data),
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
+  if (sent.error || !sent.chat) return sent
+  redirect(`/chat/${sent.chat}`)
 }
 
 /** Forgets the GitHub connection. Facts already read from repositories stay until the user removes them. */
@@ -263,25 +323,21 @@ export async function startGithub(): Promise<SkillResult | { error: string }> {
 }
 
 /**
- * Starts a sign-in to GitHub in the conversation, straight away: the button for it, and the same words typed,
- * need no model to work out what was meant. The code to enter shows as the agent's card.
+ * Starts a sign-in to GitHub in a chat, or in a new one, straight away: the button for it, and the same words
+ * typed, need no model to work out what was meant. The code to enter shows as the agent's card.
  */
-export async function connectGithubInChat(): Promise<Sent> {
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
-  const taskId = await startTask(
+export async function connectGithubInChat(chat: string | null): Promise<Sent> {
+  return startInChat(
+    chatId.parse(chat),
     "skill",
-    thread,
-    async (task) => {
+    (thread) => userSaid(thread, "Connect GitHub"),
+    async (thread, task) => {
       task.step("connect_github")
       const result = await runSkill("connect_github", {}, { unattended: false, taskId: task.id })
       await addMessage(thread, "agent", "", result)
     },
     (error) => (error instanceof GitHubError ? error.message : "GitHub could not be reached."),
-    { first: () => userSaid(thread, "Connect GitHub") },
   )
-  revalidatePath("/", "layout")
-  return taskId ? { taskId } : { error: busy }
 }
 
 /** Asked on a timer by the card showing a sign-in code: has the user entered it on GitHub yet? */
@@ -305,19 +361,19 @@ export async function githubRepositoriesChosen() {
 }
 
 /**
- * Reads the signed-in user's repositories, straight away, as their next message in the conversation. The card
- * that finished the sign-in asks for it, so there is nothing for a model to decide.
+ * Reads the signed-in user's repositories, straight away, as their next message in a chat. The card that
+ * finished the sign-in asks for it, so there is nothing for a model to decide.
  */
-export async function importMyGithub(): Promise<Sent> {
+export async function importMyGithub(chat: string | null): Promise<Sent> {
+  const into = chatId.parse(chat)
   const username = await getSetting("githubLogin")
   if (!username) return { error: "GitHub is not connected." }
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
-  const taskId = await startTask(
+  return startInChat(
+    into,
     "skill",
-    thread,
-    async (task) => {
+    (thread) => userSaid(thread, "Read my GitHub repositories."),
+    async (thread, task) => {
       task.step("import_github", `github.com/${username}`)
       const result = await runSkill(
         "import_github",
@@ -332,67 +388,59 @@ export async function importMyGithub(): Promise<Sent> {
       await addMessage(thread, "agent", "", result)
     },
     (error) => (error instanceof GitHubError ? error.message : reasonFor(error)),
-    { first: () => userSaid(thread, "Read my GitHub repositories.") },
   )
-  revalidatePath("/", "layout")
-  return taskId ? { taskId } : { error: busy }
 }
 
 /**
  * Replaces a message the user sent with new words and answers from there. Everything said after the old
- * message is removed from the conversation, as it answered words that are no longer there.
+ * message is removed from the chat, as it answered words that are no longer there.
  */
-export async function editMessage(id: string, _: Sent, form: FormData): Promise<Sent> {
+export async function editMessage(chat: string, id: string, form: FormData): Promise<Sent> {
   const message = text(form, "text")
   if (!message) return {}
-  if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
+  const into = z.uuid().parse(chat)
   const source = z.uuid().parse(id)
-  let outcome: Sent = { error: busy }
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
-    first: async () => {
-      if (!(await rewindTo(thread, source))) {
-        outcome = { error: "That message is gone." }
-        return false
-      }
-      outcome = {}
-      return say(thread, message)
-    },
-  })
-  revalidatePath("/")
-  return taskId ? { taskId } : outcome
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  return startInChat(
+    into,
+    "reply",
+    async (thread) =>
+      (await rewindTo(thread, source)) ? say(thread, message) : { error: "That message is gone." },
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
 }
 
-/** Answers the user's last message again, in place of the answer it got or after a reply that failed. */
-export async function retryReply(): Promise<Sent> {
+/** Answers the user's last message in a chat again, in place of the answer it got or after a reply that failed. */
+export async function retryReply(chat: string): Promise<Sent> {
+  const into = z.uuid().parse(chat)
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
   // The document is not kept, so there is nothing here to read again and nothing to answer about.
-  if (await documentUnread(thread))
+  if (await documentUnread(into))
     return { error: "That document was not read. Attach it and send it again." }
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
-    first: async () => {
+  return startInChat(
+    into,
+    "reply",
+    async (thread) => {
       await dropLastReply(thread)
       return true
     },
-  })
-  return taskId ? { taskId } : { error: busy }
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
 }
 
 /**
- * Reads an uploaded document and starts a task that saves its facts and shows them in the conversation.
+ * Reads an uploaded document and starts a task that saves its facts and shows them in a chat, or in a new one.
  * Words sent with the document are part of the same message and are answered once the document is read.
  */
-export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
+export async function uploadDocument(chat: string | null, form: FormData): Promise<Sent> {
+  const into = chatId.parse(chat)
   const file = form.get("file")
   if (!(file instanceof File)) return {}
   if (!file.size) return { error: `${file.name} is empty.` }
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  const thread = await generalThread()
-  if (await runningTask(thread)) return { error: busy }
-  // Read before anything is stored: a file that cannot be read is not part of the conversation.
+  // Read before anything is stored: a file that cannot be read is not part of the chat, nor makes one.
   let content: string
   try {
     content = await documentText(file)
@@ -400,10 +448,18 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
     return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
   }
   const said = text(form, "text")
-  const taskId = await startTask(
+  return startInChat(
+    into,
     "import",
-    thread,
-    async (task) => {
+    // The document is read whatever GitHub makes of a token sent with it.
+    async (thread) => {
+      await say(thread, said || `Uploaded ${file.name}`, {
+        name: file.name,
+        type: file.type || "application/octet-stream",
+      })
+      return true
+    },
+    async (thread, task) => {
       task.step("import_document", file.name)
       const result = await runSkill(
         "import_document",
@@ -419,22 +475,10 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
       }
     },
     reasonFor,
-    {
-      // The document is read whatever GitHub makes of a token sent with it.
-      first: async () => {
-        await say(thread, said || `Uploaded ${file.name}`, {
-          name: file.name,
-          type: file.type || "application/octet-stream",
-        })
-        return true
-      },
-    },
   )
-  revalidatePath("/")
-  return taskId ? { taskId } : { error: busy }
 }
 
-/** Stops the task working on the conversation. What it already saved stays. */
+/** Stops the task working in a chat. What it already saved stays. */
 export async function stopWork(taskId: string) {
   stopTask(z.uuid().parse(taskId))
 }

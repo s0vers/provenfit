@@ -26,21 +26,21 @@ It is built for any job seeker, and first for tech workers. It works in English.
 
 ## Domain
 
-| Term        | Meaning                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| Fact        | One statement about the user, with its source and collection                                       |
-| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several |
-| Posting     | One job from one source                                                                            |
-| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement          |
-| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing |
-| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage   |
-| Stage       | Reviewed, written, applied, interview, offer or rejected                                           |
-| Question    | A gap question: an open requirement many matches share, asked of the user                          |
-| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                             |
-| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted    |
-| Thread      | The conversation between the user and the agent about one match, question, learning or report      |
-| Task        | One run of a skill, with its progress and cost                                                     |
-| Budget      | The daily cap on unattended spending                                                               |
+| Term        | Meaning                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Fact        | One statement about the user, with its source and collection                                                |
+| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several          |
+| Posting     | One job from one source                                                                                     |
+| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement                   |
+| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing          |
+| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage            |
+| Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
+| Question    | A gap question: an open requirement many matches share, asked of the user                                   |
+| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                                      |
+| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted             |
+| Thread      | A conversation with the agent: a chat (general or a morning report), or about a match, question or learning |
+| Task        | One run of a skill, with its progress and cost                                                              |
+| Budget      | The daily cap on unattended spending                                                                        |
 
 ## Behaviour
 
@@ -55,7 +55,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
   Stop ends it and keeps what was written and stored so far. A task that fails says why under the message it
   was answering and offers another try, and a page opened after the failure says the same until something more
-  is said. One task runs per thread at a time. Each step
+  is said. One task runs per thread at a time, and tasks in several chats run at once. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
   opened in the middle of a turn shows the same steps and times.
@@ -200,7 +200,7 @@ site/           the public homepage, a separate Next.js project
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
-| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general                                       |
+| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general; a chat's title, empty until named    |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
 | `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                                             |
 | `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in                                            |
@@ -265,8 +265,10 @@ prompts and the steps for one user-facing job.
 
 ## Onboarding
 
-Getting started happens in the conversation, in the user's own words, with no form. A first visit opens it on
-the agent asking for a model. The user pastes an API key, or writes the address and model name of a model on
+Getting started happens in the conversation, in the user's own words, with no form. A new chat opens on
+the agent asking for a model. That greeting is worked out from what is stored (`greeting()` in
+`lib/threads/setup.ts`) and never stored itself, so a chat holds only what was said in it, and the first
+message makes the chat and gives it an address of its own. The user pastes an API key, or writes the address and model name of a model on
 their computer. No model can read that message, since none is connected, so Provenfit reads it by rule
 (`lib/ai/connect.ts`): the shape of a key says which provider it is for. The choice is tried with one real call
 and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and

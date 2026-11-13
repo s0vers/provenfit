@@ -13,9 +13,10 @@ export type Chat = {
   say: (text: string) => void
   /**
    * Starts work the server already knows how to do, showing `shown` as what the user asked for. A button that
-   * names a job and a skill has nothing for a model to decide, so it does not wait for one.
+   * names a job and a skill has nothing for a model to decide, so it does not wait for one. `start` is given
+   * the chat it is in, so a card never needs to know which chat that is.
    */
-  run: (shown: string, start: () => Promise<Sent>) => void
+  run: (shown: string, start: (chat: string | null) => Promise<Sent>) => void
 }
 
 export const SendContext = createContext<Chat | null>(null)

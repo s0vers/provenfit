@@ -17,8 +17,8 @@ const actions: { label: string; action: JobAction; words: string }[] = [
 
 /**
  * Everything that can be done with one job, as buttons. A button names the job and what to do with it, so
- * the work starts at once, in the conversation, without a model first working out what was meant. Outside
- * the conversation a button starts it there and takes the user to it. "Not a fit" is said to the agent
+ * the work starts at once, in the chat, without a model first working out what was meant. Outside a chat
+ * a button starts it in a new one and takes the user to it. "Not a fit" is said to the agent
  * instead, because the reason matters and the agent asks for it.
  */
 export function JobActions({
@@ -39,7 +39,7 @@ export function JobActions({
     ...actions,
   ]
   const unfit = `${name} (job ${job.id}, search "${search}") is not a fit for me.`
-  // Outside the conversation a button takes the user to it, unless the work could not start: then it says why here.
+  // Outside a chat a button takes the user to the new one, unless the work could not start: then it says why here.
   const [refused, setRefused] = useState<string>()
   const [leaving, leave] = useTransition()
   const fromPage = (start: () => Promise<Sent>) =>
@@ -55,7 +55,7 @@ export function JobActions({
           disabled={leaving}
           onClick={() =>
             chat
-              ? chat.run(`${words} ${name}.`, () => doWithJob(action, search, job.id))
+              ? chat.run(`${words} ${name}.`, (id) => doWithJob(id, action, search, job.id))
               : fromPage(() => doWithJobFromPage(action, search, job.id))
           }
         >

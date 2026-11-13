@@ -1,21 +1,26 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 
+// The chat e2e/seed.sql fills with a little of everything.
+const seededChat = "/chat/33333333-3333-4333-8333-333333333301"
+const chatAddress = /\/chat\/[0-9a-f-]{36}$/
+
 const screens = [
-  { path: "/", title: "Chat" },
-  { path: "/profile", title: "Profile" },
-  { path: "/searches", title: "Searches" },
-  { path: "/applications", title: "Applications" },
-  { path: "/memory", title: "Memory" },
-  { path: "/settings", title: "Settings" },
+  { path: "/", title: "New chat", shot: "new-chat" },
+  { path: seededChat, title: "Chat", shot: "chat" },
+  { path: "/profile", title: "Profile", shot: "profile" },
+  { path: "/searches", title: "Searches", shot: "searches" },
+  { path: "/applications", title: "Applications", shot: "applications" },
+  { path: "/memory", title: "Memory", shot: "memory" },
+  { path: "/settings", title: "Settings", shot: "settings" },
 ]
 
-for (const { path, title } of screens) {
+for (const { path, title, shot } of screens) {
   test(`${title} has no accessibility violations`, async ({ page }, info) => {
     await page.goto(path)
-    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
     // A picture of each screen in each theme, to look at when a change touches the design.
-    await page.screenshot({ path: `e2e/shots/${info.project.name}-${title.toLowerCase()}.png` })
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-${shot}.png` })
 
     const { violations } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -52,52 +57,59 @@ test("every destination in the rail is reachable by keyboard and named", async (
   await expect(page).toHaveURL(/\/searches$/)
 })
 
-// Both write to the one conversation, where one task runs at a time, so they take turns.
-test.describe("the conversation", () => {
-  test.describe.configure({ mode: "serial" })
+// Each of these makes a chat of its own, so the light and dark runs never wait on each other.
+test("a message sent in a new chat moves to the chat's address, and a reply that fails says why there", async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  await page.goto("/")
+  const field = page.getByRole("textbox", { name: "Message" })
+  await field.fill("Is anyone there?")
+  await field.press("Enter")
 
-  test("a message is shown at once, and a reply that fails says why and offers another try", async ({
-    page,
-  }) => {
-    test.setTimeout(150_000)
-    // It writes to the one conversation, and only one reply runs there at a time, so one theme sends it.
-    test.skip(test.info().project.name !== "light", "sent once")
-    await page.goto("/")
-    const field = page.getByRole("textbox", { name: "Message" })
-    await field.fill("Is anyone there?")
-    await field.press("Enter")
+  await expect(page.getByText("Is anyone there?").last()).toBeVisible()
+  await expect(page).toHaveURL(chatAddress)
+  // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
+  // The first reply after a start also loads the embedding model, which can take a while.
+  const failure = page.getByRole("alert").filter({ hasText: "provider" })
+  await expect(failure).toBeVisible({ timeout: 120_000 })
+  // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
+  await expect(failure).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText("Is anyone there?")).toHaveCount(1)
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
 
-    await expect(page.getByText("Is anyone there?").last()).toBeVisible()
-    // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
-    // The first reply after a start also loads the embedding model, which can take a while.
-    const failure = page.getByRole("alert").filter({ hasText: "provider" })
-    await expect(failure).toBeVisible({ timeout: 120_000 })
-    // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
-    await expect(failure).toBeInViewport({ ratio: 1 })
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
-    await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
-    await expect(field).toBeFocused()
-  })
+  // A new chat stored nothing until it was spoken in, so it opens empty again.
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
+  await expect(page.getByText("Is anyone there?")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "What do you know about me?" })).toBeVisible()
+})
 
-  test("a button on a job's page that fails says why in the conversation it leads to", async ({
-    page,
-  }) => {
-    test.setTimeout(150_000)
-    // It writes to the one conversation, so one theme does it.
-    test.skip(test.info().project.name !== "light", "sent once")
-    await page.goto("/")
-    await page
-      .getByRole("complementary", { name: "Today" })
-      .getByRole("button", { name: /Senior Frontend Engineer/ })
-      .first()
-      .click()
-    await page.getByRole("link", { name: "Open as a page" }).first().click()
-    await page.getByRole("button", { name: "Resume", exact: true }).click()
-    // The seeded provider is not there, so the work fails before the conversation has opened to follow it.
-    await expect(page).toHaveURL(/\/$/, { timeout: 120_000 })
-    const failure = page.getByRole("alert").filter({ hasText: "provider" })
-    await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
-  })
+test("a button on a job's page starts a new chat and says why it failed there", async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  await page.goto("/")
+  await page
+    .getByRole("complementary", { name: "Today" })
+    .getByRole("button", { name: /Senior Frontend Engineer/ })
+    .first()
+    .click()
+  await page.getByRole("link", { name: "Open as a page" }).first().click()
+  await page.getByRole("button", { name: "Resume", exact: true }).click()
+  // The seeded provider is not there, so the work fails before the chat has opened to follow it.
+  await expect(page).toHaveURL(chatAddress, { timeout: 120_000 })
+  await expect(page.getByText(/Write a resume for "Senior Frontend Engineer"/)).toBeVisible()
+  const failure = page.getByRole("alert").filter({ hasText: "provider" })
+  await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
+})
+
+test("an address that names no chat is not found", async ({ page }) => {
+  await page.goto(`/chat/${crypto.randomUUID()}`)
+  await expect(page.getByText("This page could not be found.")).toBeVisible()
+  await page.goto("/chat/not-a-chat")
+  await expect(page.getByText("This page could not be found.")).toBeVisible()
 })
 
 test("a form says what is wrong beside each field, keeps what was typed, and sends nothing", async ({
@@ -181,7 +193,7 @@ test("a job opens in place with what matches and what can be done, and has a pag
 })
 
 test("Enter adds a suggested position and never starts the search", async ({ page }) => {
-  await page.goto("/")
+  await page.goto(seededChat)
   const card = page.locator("section").filter({ hasText: "Suggested positions" }).first()
   const field = card.getByRole("textbox", { name: "Add a position" })
   await field.fill("Team Lead")

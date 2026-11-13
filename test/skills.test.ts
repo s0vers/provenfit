@@ -9,7 +9,7 @@ import { query } from "@/lib/db/client"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { getSetting } from "@/lib/settings"
 import { runSkill, UnknownSkill } from "@/lib/skills"
-import { addMessage, generalThread, messagesIn } from "@/lib/threads"
+import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -175,7 +175,7 @@ test("in a conversation the agent saves what the user says and shows the result 
     ],
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "I used GraphQL at Ledgerly for two years")
   const reported: string[] = []
 

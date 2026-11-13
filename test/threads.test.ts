@@ -9,24 +9,19 @@ import {
   addMessage,
   documentUnread,
   dropLastReply,
-  generalThread,
+  findThread,
+  newThread,
   messagesIn,
   rewindTo,
 } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import {
-  connectFromMessage,
-  openingOnce,
-  openSetup,
-  setupNote,
-  stepRaised,
-  welcomeConnected,
-} from "@/lib/threads/setup"
+import { connectFromMessage, greeting, openSetup, setupNote, stepRaised } from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { costUsd } from "@/lib/ai/prices"
 import { getSetting, setSetting } from "@/lib/settings"
 import { saveSearch } from "@/lib/jobs/searches"
+import { addFact } from "@/lib/knowledge/facts"
 import { callTool } from "@/lib/tools"
 
 // A reply looks up the facts closest to the user's message, which needs no real embedding model here.
@@ -66,9 +61,11 @@ beforeEach(async () => {
   await query("truncate threads, settings, model_calls cascade")
 })
 
-test("there is one general conversation, and its messages come back oldest first", async () => {
-  const thread = await generalThread()
-  expect(await generalThread()).toBe(thread)
+test("each new chat is a chat of its own, and its messages come back oldest first", async () => {
+  const thread = await newThread("general", "")
+  const other = await newThread("general", "")
+  expect(other).not.toBe(thread)
+  expect(await findThread(other)).toEqual({ id: other, kind: "general", title: "" })
   await addMessage(thread, "user", "first")
   await addMessage(thread, "agent", "second")
   await addMessage(thread, "user", "third")
@@ -85,7 +82,7 @@ test("a reply is stored and reported as it is written, and the model is sent the
     doStream: stream("Tell me about ", "your last role."),
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "agent", "What should I know about you?")
 
   await addMessage(thread, "user", "I build design systems.")
@@ -111,7 +108,7 @@ test("when the model fails, what the user typed is still kept", async () => {
   vi.spyOn(provider, "modelFor").mockRejectedValue(
     new provider.NotConfigured("The API key is missing."),
   )
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Hello")
   await expect(reply(thread)).rejects.toThrow("The API key is missing.")
   expect((await messagesIn(thread)).map((message) => message.text)).toEqual(["Hello"])
@@ -161,7 +158,7 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
     ],
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "What do you know about me?")
   const reasoned: string[] = []
 
@@ -189,7 +186,7 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
 })
 
 test("a document the user attaches is kept with their message", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Uploaded resume.pdf", undefined, {
     file: { name: "resume.pdf", type: "application/pdf" },
   })
@@ -198,15 +195,12 @@ test("a document the user attaches is kept with their message", async () => {
   expect(message).toMatchObject({ tool: null, reasoning: null })
 })
 
-test("a new user is welcomed once and asked for what is still open, one step at a time", async () => {
+test("a new user is welcomed and asked for what is still open, one step at a time", async () => {
   await query("truncate documents, chunks, searches cascade")
-  const thread = await generalThread()
-  await openingOnce(thread)
-  await openingOnce(thread)
-  const [first, ...rest] = await messagesIn(thread)
-  expect(first).toMatchObject({ role: "agent" })
-  expect(first.text).toContain("paste an API key")
-  expect(rest).toEqual([])
+  const thread = await newThread("general", "")
+  expect(await greeting()).toContain("paste an API key")
+  // The greeting is what a new chat shows. It is never stored, so the chat holds only what was said in it.
+  expect(await messagesIn(thread)).toEqual([])
   expect(await openSetup()).toEqual(["background", "search", "budget", "notifications"])
 
   const model = new MockLanguageModelV4({
@@ -307,8 +301,7 @@ test("a model is recognised from what the user writes, by rule and without a mod
 })
 
 test("a key pasted into the conversation connects the model and is stored shortened", async () => {
-  const thread = await generalThread()
-  await openingOnce(thread)
+  const thread = await newThread("general", "")
   // The one real call that tries a key is answered here: refused the first time, accepted the second.
   const refused = new MockLanguageModelV4({
     doGenerate: async () => {
@@ -323,9 +316,11 @@ test("a key pasted into the conversation connects the model and is stored shorte
 
   await connectFromMessage(thread, "hi there")
   expect(check).not.toHaveBeenCalled()
-  expect((await messagesIn(thread)).at(-1)?.text).toContain(
-    "can't answer until a model is connected",
-  )
+  // The user's words first, then the answer, in the order they were said.
+  expect((await messagesIn(thread)).map((message) => [message.role, message.text])).toEqual([
+    ["user", "hi there"],
+    ["agent", expect.stringContaining("can't answer until a model is connected")],
+  ])
 
   await connectFromMessage(thread, `my key is ${key}`)
   expect((await messagesIn(thread)).at(-1)?.text).toBe(
@@ -341,6 +336,7 @@ test("a key pasted into the conversation connects the model and is stored shorte
   // The key is in the settings and nowhere in the conversation, so no later turn sends it to a model.
   expect(JSON.stringify(said)).not.toContain(key)
   expect(said.at(-2)?.text).toBe("my key is sk-ant-…g5MA")
+  expect(said.filter((message) => message.text.includes("sk-ant-"))).toHaveLength(2)
 })
 
 test("a gateway that serves Claude is used in Anthropic's format with its own names for the three tiers", async () => {
@@ -425,7 +421,7 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
 })
 
 test("a conversation can be taken again from a message, or from the last answer", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   const texts = async () => (await messagesIn(thread)).map((message) => message.text)
   await addMessage(thread, "user", "Find me jobs")
   await addMessage(thread, "agent", "Which titles?")
@@ -482,7 +478,7 @@ test("a conversation can be taken again from a message, or from the last answer"
 test("words sent with a document reach the model as one message with the document named", async () => {
   const model = new MockLanguageModelV4({ doStream: stream("It looks strong.") })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Is this a good resume?", undefined, {
     file: { name: "resume.pdf", type: "application/pdf" },
   })
@@ -493,7 +489,7 @@ test("words sent with a document reach the model as one message with the documen
 })
 
 test("text with a null character in it is stored, without the character", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   // Postgres refuses a null character in text and its escape in JSON; a pasted message or a PDF can hold one.
   await addMessage(thread, "user", "before\u0000after 🚀 <b>bold</b>")
   await addMessage(thread, "agent", "", undefined, {
@@ -517,7 +513,7 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
     "Hệ thống đang xử lý sự cố tạm thời ở lượt này. | Temporary server-side issue on this turn — just resend. No need to /compact, /clear or switch model."
   const model = new MockLanguageModelV4({ doStream: stream(said) })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Review the best match")
 
   await expect(reply(thread)).rejects.toThrow("Temporary server-side issue")
@@ -565,7 +561,7 @@ test("each getting-started step is brought up in one reply and then left alone",
 
 test("a step a failed reply was to bring up is brought up by the reply that follows", async () => {
   await query("truncate documents, chunks, searches cascade")
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Hello")
   const down = new MockLanguageModelV4({
     doStream: async () => {
@@ -583,23 +579,26 @@ test("a step a failed reply was to bring up is brought up by the reply that foll
   expect(await getSetting("setupRaised")).toEqual(["background"])
 })
 
-test("a cleared conversation is greeted once, and not after the user has spoken", async () => {
-  const thread = await generalThread()
-  await welcomeConnected(thread, "anthropic")
-  await welcomeConnected(thread, "anthropic")
-  expect((await messagesIn(thread)).map((message) => message.role)).toEqual(["agent"])
+test("a new chat asks for a model, then for the user's background, then opens with nothing", async () => {
+  await query("truncate documents, chunks cascade")
+  expect(await greeting()).toContain("paste an API key")
 
-  // A button on a job's page speaks for the user in a conversation that may be empty.
-  await query("truncate messages")
-  await addMessage(thread, "user", 'Write a resume for "Frontend Engineer" at Quillstack.')
-  await welcomeConnected(thread, "anthropic")
-  expect((await messagesIn(thread)).map((message) => message.role)).toEqual(["user"])
+  await setSetting("provider", "anthropic")
+  expect(await greeting()).toContain("You're connected to Anthropic.")
+
+  // Turned down, the background is not asked for again in every new chat.
+  await setSetting("setupSkipped", ["background"])
+  expect(await greeting()).toBeNull()
+
+  await setSetting("setupSkipped", [])
+  await addFact("Builds design systems.")
+  expect(await greeting()).toBeNull()
 })
 
 test("a record line written in place of doing the work is never shown as the answer", async () => {
   // What a model once answered to a link: the mark the conversation uses for past work, with nothing done.
   const line = '[import_document: {"saved":8}]'
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "This is my portfolio website https://example.com/")
 
   const once = new MockLanguageModelV4({ doStream: [stream(line), stream("I read your site.")] })

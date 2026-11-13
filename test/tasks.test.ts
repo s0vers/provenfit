@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { addMessage, generalThread, messagesIn } from "@/lib/threads"
+import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import {
   lastFailure,
@@ -44,7 +44,7 @@ beforeEach(async () => {
 })
 
 test("a task reports what it writes and does, and a watcher that joins late starts from where it stands", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   // The clock is set by hand, so the times a task reports can be checked to the second.
   const began = 1_800_000_000_000
   const clock = vi.spyOn(Date, "now").mockReturnValue(began)
@@ -93,7 +93,7 @@ test("a task reports what it writes and does, and a watcher that joins late star
 })
 
 test("a stopped task ends as cancelled, and a failed one says why in the user's words", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   const stopped = await startTask(
     "reply",
     thread,
@@ -122,7 +122,7 @@ test("a stopped task ends as cancelled, and a failed one says why in the user's 
 })
 
 test("a task cut off by a restart is closed, so its conversation is not left busy", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   const [{ id }] = await query<{ id: string }>(
     "insert into tasks (kind, thread_id, state) values ('reply', $1, 'running') returning id",
     [thread],
@@ -151,7 +151,7 @@ test("a reply the user stops keeps what was written so far, under its task", asy
     }),
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   await addMessage(thread, "user", "Any jobs?")
 
   const id = await startTask("reply", thread, (task) => reply(thread, task), reason)
@@ -181,7 +181,7 @@ test("a reply the user stops keeps what was written so far, under its task", asy
 })
 
 test("a page opened after a task failed is told why, until something more is said", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   expect(await lastFailure(thread)).toBeNull()
   await addMessage(thread, "user", "Write a resume for it.")
   const failed = await startTask(
@@ -205,7 +205,7 @@ test("a page opened after a task failed is told why, until something more is sai
 })
 
 test("two replies asked for at once in one conversation start one task and store one message", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   // What each send stores goes in after its task is claimed, so the send that loses stores nothing.
@@ -224,8 +224,34 @@ test("two replies asked for at once in one conversation start one task and store
   await follow(started[0]!).ended
 })
 
+test("replies run in two chats at once, and stopping one leaves the other running", async () => {
+  const [one, two] = [await newThread("general", ""), await newThread("general", "")]
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // Each waits for the release, or for its own stop.
+  const work = (task: { signal: AbortSignal }) =>
+    Promise.race([
+      held,
+      new Promise<void>((_, reject) => task.signal.addEventListener("abort", () => reject())),
+    ])
+  const first = await startTask("reply", one, work, reason)
+  const second = await startTask("reply", two, work, reason)
+  expect(await runningTask(one)).toBe(first)
+  expect(await runningTask(two)).toBe(second)
+
+  const stopped = follow(first).ended
+  stopTask(first)
+  await stopped
+  expect(await taskRow(first)).toMatchObject({ state: "cancelled" })
+  expect(await runningTask(two)).toBe(second)
+
+  release()
+  await follow(second).ended
+  expect(await taskRow(second)).toMatchObject({ state: "done" })
+})
+
 test("a task whose first step declines is never started and leaves no row", async () => {
-  const thread = await generalThread()
+  const thread = await newThread("general", "")
   const id = await startTask("reply", thread, async () => {}, reason, { first: async () => false })
   expect(id).toBeNull()
   expect(await query("select 1 from tasks")).toHaveLength(0)

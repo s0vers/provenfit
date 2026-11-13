@@ -6,7 +6,7 @@ import { listSearches } from "@/lib/jobs/searches"
 import { listFacts } from "@/lib/knowledge/facts"
 import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
-import { addMessage, messagesIn } from "./index"
+import { addMessage } from "./index"
 
 // Before a model is connected the agent cannot write, so what it says until then is fixed here.
 const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
@@ -23,21 +23,15 @@ const connected = (provider: NonNullable<ProviderChoice["provider"]>, through = 
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
 
-/** Opens an empty conversation with the agent asking for a model, so a first visit starts in the conversation. */
-export async function openingOnce(threadId: string) {
-  if (!(await messagesIn(threadId, 1)).length) await addMessage(threadId, "agent", opening)
-}
-
-/** After a model is connected on the Settings page, a conversation that had only asked for one moves on. */
-export async function welcomeConnected(
-  threadId: string,
-  provider: NonNullable<ProviderChoice["provider"]>,
-) {
-  const said = await messagesIn(threadId, 2)
-  // Nothing said yet, or only the request for a model: either way the agent's next words are these, once.
-  // When the user spoke first, as a button on a job's page does for them, a greeting after it would be late.
-  if (said.length < 2 && said[0]?.role !== "user" && said[0]?.text !== connected(provider))
-    await addMessage(threadId, "agent", connected(provider))
+/**
+ * What a new chat opens with, worked out from what is stored and never stored itself: the request for a model
+ * until one is connected, then the request for the user's background until they give it or turn it down, then
+ * nothing.
+ */
+export async function greeting() {
+  const provider = await getSetting("provider")
+  if (!provider) return opening
+  return (await openSetup()).includes("background") ? connected(provider) : null
 }
 
 /**

@@ -9,6 +9,7 @@ import { taskThread } from "./0007-task-thread"
 import { messageParts } from "./0008-message-parts"
 import { siteBoards } from "./0009-site-boards"
 import { oneRunningTask } from "./0010-one-running-task"
+import { severalChats } from "./0011-several-chats"
 
 // In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
@@ -22,4 +23,5 @@ export const migrations: Migration[] = [
   messageParts,
   siteBoards,
   oneRunningTask,
+  severalChats,
 ]

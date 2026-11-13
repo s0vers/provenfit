@@ -29,17 +29,6 @@ const toolUse = z.object({
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })
 
-/** The one conversation that is about nothing in particular. It is made the first time it is asked for. */
-export async function generalThread(): Promise<string> {
-  // Two requests can arrive together on a first visit; the database keeps one thread and both get it.
-  const [thread] = await query<{ id: string }>(
-    `insert into threads (kind, title) values ('general', 'Chat')
-     on conflict (kind) where kind = 'general' do update set kind = excluded.kind
-     returning id`,
-  )
-  return thread.id
-}
-
 /** Makes an empty chat of the given kind and returns its id. Its first message is stored straight after. */
 export async function newThread(kind: "general" | "report", title: string) {
   const [thread] = await query<{ id: string }>(
@@ -47,6 +36,23 @@ export async function newThread(kind: "general" | "report", title: string) {
     [kind, title],
   )
   return thread.id
+}
+
+/** A chat: a conversation about nothing in particular, or a morning report. */
+export type Chat = { id: string; kind: "general" | "report"; title: string }
+
+/** The chat with this id, or null when there is none, as after it was deleted. */
+export async function findThread(id: string): Promise<Chat | null> {
+  const [chat] = await query<Chat>(
+    "select id, kind, title from threads where id = $1 and kind in ('general', 'report')",
+    [id],
+  )
+  return chat ?? null
+}
+
+/** Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. */
+export async function deleteThread(id: string) {
+  await query("delete from threads where id = $1 and kind in ('general', 'report')", [id])
 }
 
 export async function addMessage(

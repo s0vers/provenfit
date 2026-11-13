@@ -29,7 +29,7 @@ export type TaskEvent =
 export type DoneStep = { name: string; detail?: string; seconds: number }
 
 /** What the work inside a task is given: its id for the record of what it spent, and ways to report and to stop. */
-type TaskHandle = {
+export type TaskHandle = {
   id: string
   signal: AbortSignal
   text: (text: string) => void
