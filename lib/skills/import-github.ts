@@ -36,7 +36,11 @@ const describe = (repo: Repo) =>
     .filter(Boolean)
     .join("\n")
 
-// How many repositories are read at the same moment. More than a few and a shared provider starts refusing.
+// Measured on a real gateway: twelve repositories in one call took 26 seconds but lost all twelve when it
+// failed, and one repository to a call took four minutes for eighteen, since every call waits ten seconds or so
+// before it is answered. A few to a call and a few calls at once keeps most of the speed and loses little.
+const perCall = 4
+// How many calls run at the same moment. More than a few and a shared provider starts refusing.
 const atOnce = 3
 
 /** The model step on its own, which is what the skill's eval measures. It stores no facts. */
@@ -62,7 +66,7 @@ export const importGithub = defineSkill({
     const repos = await readRepos(username)
     if (!repos.length) return { kind: "import_github", username, repos: [], failed: [] }
     // A repository that reads the same as last time is already stored, so the model is not shown it again.
-    const changed = []
+    const changed: Repo[] = []
     for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
     if (!changed.length) return { kind: "import_github", username, repos: [], failed: [] }
 
@@ -70,20 +74,9 @@ export const importGithub = defineSkill({
     const failed: string[] = []
     let read = 0
     let lastError: unknown
-    // One repository to a model call, a few at a time. A dozen in one call is a prompt of twelve thousand
-    // tokens, which a slow provider takes minutes to start answering and which loses every repository when it
-    // fails. This way each is saved as it is read, the user sees which one is being read, and a failure costs one.
-    const readOne = async (repo: Repo) => {
-      context.progress?.(`${repo.fullName.split("/").at(-1)}, ${++read} of ${changed.length}`)
-      let written: string[]
-      try {
-        written = (await extractRepoFacts([repo], context)).get(repo.fullName.toLowerCase()) ?? []
-      } catch (error) {
-        if (context.signal?.aborted) throw error
-        lastError = error
-        failed.push(repo.fullName)
-        return
-      }
+    // A few repositories to a model call. Each is saved as its call is answered, the user sees which are being
+    // read, and a call that fails costs only its own, which are then tried one by one before being given up.
+    const save = async (repo: Repo, written: string[]) => {
       const facts: string[] = []
       const leftOut: { text: string; missing: string[] }[] = []
       // A fact may only say what the repository shows, so one naming anything else is left out.
@@ -104,10 +97,30 @@ export const importGithub = defineSkill({
       if (facts.length || leftOut.length)
         saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate, leftOut })
     }
-    const waiting = [...changed]
+    const readTogether = async (batch: Repo[]) => {
+      read += batch.length
+      context.progress?.(
+        `${batch.map((repo) => repo.fullName.split("/").at(-1)).join(", ")} (${read} of ${changed.length})`,
+      )
+      try {
+        const written = await extractRepoFacts(batch, context)
+        for (const repo of batch) await save(repo, written.get(repo.fullName.toLowerCase()) ?? [])
+      } catch (error) {
+        if (context.signal?.aborted) throw error
+        lastError = error
+        // One of several may be what the model stumbled on, so each gets a call of its own before it is given up.
+        if (batch.length > 1) {
+          read -= batch.length
+          for (const repo of batch) await readTogether([repo])
+        } else failed.push(batch[0].fullName)
+      }
+    }
+    const batches = Array.from({ length: Math.ceil(changed.length / perCall) }, (_, index) =>
+      changed.slice(index * perCall, (index + 1) * perCall),
+    )
     await Promise.all(
-      Array.from({ length: Math.min(atOnce, waiting.length) }, async () => {
-        for (let repo = waiting.shift(); repo; repo = waiting.shift()) await readOne(repo)
+      Array.from({ length: Math.min(atOnce, batches.length) }, async () => {
+        for (let batch = batches.shift(); batch; batch = batches.shift()) await readTogether(batch)
       }),
     )
     // Nothing could be read at all: that is the provider failing, and the user is told so in its words.

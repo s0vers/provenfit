@@ -67,9 +67,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as the user's message and the agent's card; any other button is the user's next message. A job also has a
   page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
-- **Many things, one at a time:** work over many items, such as a user's repositories, asks the model about one
-  item per call, a few calls at once. Each is saved as it finishes and the step shown names the one being
-  read. A failure costs that item, which is said on the card and read again next time.
+- **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
+  a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
+  the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
+  named on the card and read again next time.
 - **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
   document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
 - **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the

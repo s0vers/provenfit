@@ -151,10 +151,9 @@ test("importing GitHub saves each repository's facts in the github collection, o
     ],
     failed: [],
   })
-  // Each repository is its own call, so one slow or failed answer costs one repository and not all of them.
+  // A few repositories go to a call, never all of them, so one failed answer does not cost every repository.
   const prompts = model.doGenerateCalls.map((call) => JSON.stringify(call.prompt))
-  expect(prompts.length).toBeGreaterThan(1)
-  for (const prompt of prompts) expect(prompt.match(/Repository: /g)).toHaveLength(1)
+  for (const prompt of prompts) expect(prompt.match(/Repository: /g)!.length).toBeLessThanOrEqual(4)
   // The model is given what GitHub states, including the stars it may repeat.
   const sent = prompts.find((prompt) => prompt.includes("Repository: jordanrivera/quill-ui"))
   expect(sent).toContain("Repository: jordanrivera/quill-ui")
