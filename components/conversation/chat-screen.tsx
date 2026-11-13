@@ -1,6 +1,11 @@
+import { PlusIcon } from "lucide-react"
 import { headers } from "next/headers"
 
+import { ButtonLink } from "@/components/button-link"
+import { ChatName } from "@/components/conversation/chat-name"
+
 import { Conversation } from "@/components/conversation/conversation"
+import { DeleteChat } from "@/components/conversation/delete-chat"
 import { Page } from "@/components/shell/page"
 import { Today } from "@/components/shell/today"
 import { getSetting } from "@/lib/settings"
@@ -29,7 +34,23 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
   const origin = `${asked.get("x-forwarded-proto") ?? "http"}://${asked.get("host") ?? "localhost:7586"}`
 
   return (
-    <Page current="chat" title={chat ? "Chat" : "New chat"} fill aside={<Today chat={id} />}>
+    <Page
+      current="chat"
+      title={chat ? <ChatName chat={chat.id} label={chat.label || "Chat"} /> : "New chat"}
+      actions={
+        chat && (
+          <>
+            <ButtonLink href="/" variant="secondary" size="sm">
+              <PlusIcon />
+              New chat
+            </ButtonLink>
+            <DeleteChat chat={chat.id} label={chat.label || "Chat"} />
+          </>
+        )
+      }
+      fill
+      aside={<Today chat={id} />}
+    >
       <Conversation
         // A chat's task, progress and failure belong to it, so another chat starts from nothing.
         key={id ?? "new"}

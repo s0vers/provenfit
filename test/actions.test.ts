@@ -4,8 +4,10 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import {
   connectGithubInChat,
+  deleteChat,
   doWithJob,
   editMessage,
+  renameChat,
   retryReply,
   sendMessage,
   type Sent,
@@ -13,7 +15,8 @@ import {
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
-import { addMessage, messagesIn, newThread } from "@/lib/threads"
+import { addFact, listFacts } from "@/lib/knowledge/facts"
+import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
 import { watchTask } from "@/lib/worker/tasks"
 
 // Server actions run outside a request here, where Next has no cache to revalidate.
@@ -267,4 +270,76 @@ test("a turn started by a button, with no model asked to reply, is named too", a
   expect(await query("select state, error from tasks")).toEqual([
     { state: "failed", error: "GitHub could not be reached." },
   ])
+})
+
+test("a chat renamed by the user keeps its name and its place in the list", async () => {
+  const [older, newer] = [await newThread("general", ""), await newThread("general", "")]
+  await addMessage(older, "user", "Find me jobs")
+  await addMessage(newer, "user", "Write a resume")
+
+  expect(await renameChat(older, "  Jobs in Berlin  ")).toEqual({ chat: older })
+
+  // Read back from the database, as after a restart.
+  expect(await titleOf(older)).toBe("Jobs in Berlin")
+  expect((await listThreads()).map((chat) => chat.label)).toEqual([
+    "Write a resume",
+    "Jobs in Berlin",
+  ])
+  expect(await renameChat(older, "   ")).toEqual({ error: "A name is 1 to 80 characters." })
+  expect(await renameChat(crypto.randomUUID(), "Gone")).toEqual({
+    error: "That chat was deleted.",
+  })
+})
+
+test("deleting a chat stops its reply, and what the reply cost and what was stored stay", async () => {
+  await setSetting("provider", "anthropic")
+  await query("truncate documents, searches, jobs cascade")
+  await addFact("Builds design systems.")
+  const [search] = await query<{ id: string }>(
+    `insert into searches (name, criteria, template) values ('Frontend', '{"titles":["Frontend"],"sources":[]}', 'classic')
+     returning id`,
+  )
+  const [job] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  await query(
+    `with match as (insert into matches (search_id, job_id, rank) values ($1, $2, 0.9) returning id)
+     insert into applications (match_id, stage) select id, 'written' from match`,
+    [search.id, job.id],
+  )
+  // A reply that has started writing and waits there, as a slow model does, until it is stopped.
+  const model = new MockLanguageModelV4({
+    doStream: async ({ abortSignal }) => ({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "text-start", id: "1" })
+          controller.enqueue({ type: "text-delta", id: "1", delta: "Let me look" })
+          abortSignal?.addEventListener("abort", () => controller.error(abortSignal.reason))
+        },
+      }),
+    }),
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const chat = await newThread("general", "Named")
+  const sent = await sendMessage(chat, words("Find me frontend jobs"))
+  await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(1))
+
+  await expect(deleteChat(chat)).rejects.toThrow("redirect /")
+  await ended(sent)
+
+  expect(await query("select 1 from threads where id = $1", [chat])).toEqual([])
+  expect(await query("select state, thread_id from tasks where id = $1", [sent.taskId])).toEqual([
+    { state: "cancelled", thread_id: null },
+  ])
+  // The stopped turn's cost is recorded against its task, which is still there, so today's spend counts it.
+  await vi.waitFor(async () =>
+    expect(await query("select task_id from model_calls where name = 'chat'")).toEqual([
+      { task_id: sent.taskId },
+    ]),
+  )
+  expect((await listFacts()).map((fact) => fact.text)).toEqual(["Builds design systems."])
+  expect(await query("select stage from applications")).toEqual([{ stage: "written" }])
 })

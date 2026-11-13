@@ -66,7 +66,7 @@ test("each new chat is a chat of its own, and its messages come back oldest firs
   const thread = await newThread("general", "")
   const other = await newThread("general", "")
   expect(other).not.toBe(thread)
-  expect(await findThread(other)).toEqual({ id: other, kind: "general", title: "" })
+  expect(await findThread(other)).toMatchObject({ id: other, kind: "general", title: "" })
   await addMessage(thread, "user", "first")
   await addMessage(thread, "agent", "second")
   await addMessage(thread, "user", "third")

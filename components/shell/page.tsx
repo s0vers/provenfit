@@ -20,7 +20,8 @@ export function Page({
   children,
 }: {
   current: Destination
-  title: string
+  /** The page's name, or a field holding it, as a chat's name is. */
+  title: ReactNode
   /** A count or a state beside the title. */
   detail?: ReactNode
   actions?: ReactNode
@@ -35,7 +36,7 @@ export function Page({
       {/* Clipped to its corners: a scroll bar or a pinned composer at an edge would otherwise square them off. */}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-pane bg-card shadow-raised">
         <header className="flex h-17 flex-none items-center gap-3 border-b px-7">
-          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+          <h1 className="min-w-0 text-lg font-semibold tracking-tight">{title}</h1>
           {detail && (
             <span className="text-[13px] text-muted-foreground tabular-nums">{detail}</span>
           )}

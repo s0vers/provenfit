@@ -27,6 +27,14 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
   something was said in it. A spinner shows while a reply runs in it, and the open chat's row is marked.
 
+## Chat header
+
+- The title is the chat's name, or the start of its first message until it is named. A new chat says "New
+  chat".
+- Clicking the name turns it into a field. Enter or leaving the field saves it, and Escape puts it back.
+- On the right: New chat, which opens an empty chat, and Delete, an icon button that asks with an
+  `AlertDialog` before the chat goes.
+
 ## Colour
 
 Colour carries meaning, and only two colours carry it. Each token is set once for light and once for dark.

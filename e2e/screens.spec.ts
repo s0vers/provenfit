@@ -7,7 +7,7 @@ const chatAddress = /\/chat\/[0-9a-f-]{36}$/
 
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
-  { path: seededChat, title: "Chat", shot: "chat" },
+  { path: seededChat, title: "Finding frontend jobs", shot: "chat" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
   { path: "/applications", title: "Applications", shot: "applications" },
@@ -76,7 +76,8 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(failure).toBeVisible({ timeout: 120_000 })
   // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
   await expect(failure).toBeInViewport({ ratio: 1 })
-  await expect(pane.getByText("Is anyone there?")).toHaveCount(1)
+  // Once in the conversation and once as the header's name for the chat: the message is not doubled.
+  await expect(pane.getByText("Is anyone there?")).toHaveCount(2)
   // The dead provider cannot name it, so the list shows the start of what was said.
   const chats = page
     .getByRole("complementary", { name: "Today" })
@@ -107,7 +108,10 @@ test("a button on a job's page starts a new chat and says why it failed there", 
   // The seeded provider is not there, so the work fails before the chat has opened to follow it.
   await expect(page).toHaveURL(chatAddress, { timeout: 120_000 })
   await expect(
-    page.getByRole("main").getByText(/Write a resume for "Senior Frontend Engineer"/),
+    page
+      .getByRole("main")
+      .getByText(/Write a resume for "Senior Frontend Engineer"/)
+      .last(),
   ).toBeVisible()
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
   await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
@@ -126,6 +130,53 @@ test("the Today panel lists the chats, each a way back to it", async ({ page }) 
     "aria-current",
     "page",
   )
+})
+
+test("a chat is renamed in its header, and deleted once the user says so", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  // Unique to this run, so a chat a failed run left behind cannot stand in for this one.
+  const theme = `${info.project.name} ${Date.now()}`
+  await page.goto("/")
+  const field = page.getByRole("textbox", { name: "Message" })
+  await field.fill(`Plan my week, ${theme}`)
+  await field.press("Enter")
+  await expect(page).toHaveURL(chatAddress)
+  await expect(page.getByRole("alert").filter({ hasText: "provider" })).toBeVisible({
+    timeout: 120_000,
+  })
+
+  const heading = page.getByRole("heading", { level: 1 })
+  await heading.getByRole("button", { name: `Plan my week, ${theme}` }).click()
+  const name = page.getByRole("textbox", { name: "Chat name" })
+  await name.fill(`Week plan ${theme}`)
+  await name.press("Enter")
+  await expect(heading).toHaveText(`Week plan ${theme}`)
+  await page.reload()
+  await expect(heading).toHaveText(`Week plan ${theme}`)
+  const chats = page
+    .getByRole("complementary", { name: "Today" })
+    .getByRole("region", { name: "Chats" })
+  await expect(chats.locator('[aria-current="page"]')).toHaveText(new RegExp(`^Week plan ${theme}`))
+
+  // Asked first: keeping it changes nothing.
+  await page.getByRole("button", { name: "Delete chat" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep it" }).click()
+  await expect(page.getByRole("alertdialog")).toBeHidden()
+  await expect(heading).toHaveText(`Week plan ${theme}`)
+  await page.getByRole("button", { name: "Delete chat" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete chat" }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
+  await expect(chats.getByText(`Week plan ${theme}`)).toHaveCount(0)
+})
+
+test("New chat in a chat's header opens an empty chat", async ({ page }) => {
+  await page.goto(seededChat)
+  await page.getByRole("link", { name: "New chat" }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
 })
 
 test("an address that names no chat is not found", async ({ page }) => {

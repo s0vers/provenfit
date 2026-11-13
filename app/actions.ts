@@ -50,6 +50,7 @@ import {
   findThread,
   nameThread,
   newThread,
+  renameThread,
   rewindTo,
 } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
@@ -482,6 +483,30 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
     },
     reasonFor,
   )
+}
+
+/** Gives a chat the name the user chose. A name made for it later never replaces this one. */
+export async function renameChat(chat: string, title: string): Promise<Sent> {
+  const id = z.uuid().parse(chat)
+  const name = z.string().trim().min(1).max(80).safeParse(title)
+  if (!name.success) return { error: "A name is 1 to 80 characters." }
+  if (!(await renameThread(id, name.data))) return { error: deleted }
+  revalidatePath("/", "layout")
+  return { chat: id }
+}
+
+/**
+ * Deletes a chat and its messages, and opens a new chat in its place. A reply running in it is stopped first,
+ * so it does not go on calling the model for a chat that is gone; its task stays, with what it cost. Facts and
+ * written documents its skills stored stay too.
+ */
+export async function deleteChat(chat: string) {
+  const id = z.uuid().parse(chat)
+  const running = await runningTask(id)
+  if (running) stopTask(running)
+  await deleteThread(id)
+  revalidatePath("/", "layout")
+  redirect("/")
 }
 
 /** Stops the task working in a chat. What it already saved stays. */

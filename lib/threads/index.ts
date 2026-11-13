@@ -40,39 +40,52 @@ export async function newThread(kind: "general" | "report", title: string) {
   return thread.id
 }
 
-/** A chat: a conversation about nothing in particular, or a morning report. */
-export type Chat = { id: string; kind: "general" | "report"; title: string }
+/**
+ * A chat: a conversation about nothing in particular, or a morning report. Its label is its name, or the start of
+ * what was first said in it until it is named.
+ */
+export type Chat = { id: string; kind: "general" | "report"; title: string; label: string }
+
+// A chat's columns and its label, for one chat or the list. A button's words name the job by id for the agent;
+// the label leaves that out.
+const chats = `select threads.id, threads.kind, threads.title, threads.updated_at,
+         coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
+           ' \\(job [0-9a-f-]{36}, search "[^"]*"\\)', '', 'g'), 80), '') as label
+  from threads
+  left join lateral (
+    select text from messages where thread_id = threads.id and role = 'user'
+    order by created_at, ctid limit 1
+  ) asked on true
+  where threads.kind in ('general', 'report')`
 
 /** The chat with this id, or null when there is none, as after it was deleted. */
 export async function findThread(id: string): Promise<Chat | null> {
-  const [chat] = await query<Chat>(
-    "select id, kind, title from threads where id = $1 and kind in ('general', 'report')",
-    [id],
-  )
+  const [chat] = await query<Chat>(`${chats} and threads.id = $1`, [id])
   return chat ?? null
 }
 
-/** A chat as the list of chats shows it: its name, or the start of what was first said in it until it is named. */
-export type ListedChat = { id: string; kind: Chat["kind"]; label: string; updatedAt: Date }
+/** A chat as the list of chats shows it, with when it was last spoken in. */
+export type ListedChat = Omit<Chat, "title"> & { updatedAt: Date }
 
 /**
  * Every chat that holds a message, most recently active first. A chat made for a message that was never stored
- * holds nothing and is left out. A button's words name the job by id for the agent; the label leaves that out.
+ * holds nothing and is left out.
  */
 export async function listThreads(): Promise<ListedChat[]> {
-  const rows = await query<{ id: string; kind: Chat["kind"]; label: string; updated_at: Date }>(
-    `select threads.id, threads.kind, threads.updated_at,
-            coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
-              ' \\(job [0-9a-f-]{36}, search "[^"]*"\\)', '', 'g'), 80), '') as label
-     from threads
-     left join lateral (
-       select text from messages where thread_id = threads.id and role = 'user'
-       order by created_at, ctid limit 1
-     ) asked on true
-     where kind in ('general', 'report') and exists (select 1 from messages where thread_id = threads.id)
+  const rows = await query<Chat & { updated_at: Date }>(
+    `${chats} and exists (select 1 from messages where thread_id = threads.id)
      order by threads.updated_at desc`,
   )
-  return rows.map(({ updated_at, ...chat }) => ({ ...chat, updatedAt: updated_at }))
+  return rows.map(({ id, kind, label, updated_at }) => ({ id, kind, label, updatedAt: updated_at }))
+}
+
+/** Gives a chat the name the user chose. Its place in the list stays, since nothing was said in it. */
+export async function renameThread(id: string, title: string) {
+  const renamed = await query(
+    "update threads set title = $2 where id = $1 and kind in ('general', 'report') returning id",
+    [id, title],
+  )
+  return renamed.length > 0
 }
 
 /**
