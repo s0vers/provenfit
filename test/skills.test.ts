@@ -93,7 +93,8 @@ test("importing a resume saves its facts and hides contact details from the mode
     duplicate: false,
     leftOut: [],
   })
-  // The email, phone and link were found on this machine first, so the provider never saw them.
+  // The email, phone and link were found on this machine first, so the provider never saw them. The link is
+  // hidden for this call only: a page names other people's links too, so none is saved as the user's own.
   const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(sent).toContain("[EMAIL]")
   expect(sent).not.toContain("jordan.rivera@example.com")
@@ -104,7 +105,6 @@ test("importing a resume saves its facts and hides contact details from the mode
     email: "jordan.rivera@example.com",
     phone: "+1 (415) 555-0134",
     address: "Oakland, California",
-    links: ["https://github.com/jordanrivera"],
   })
   const rows = await query("select collection, text from chunks order by text")
   expect(rows).toEqual(extracted.facts.map((text) => ({ collection: "resume", text })))

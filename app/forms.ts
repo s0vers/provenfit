@@ -103,7 +103,7 @@ export const contactForm = {
         .regex(/^[+(\d][\d\s().-]{5,24}$/, "Enter a phone number, digits and + ( ) - only."),
     ]),
     address: z.string().max(120, "Keep the location under 120 characters."),
-    links: z.array(link).max(8, "Give at most eight links."),
+    links: z.array(link),
   }),
   read: (data: FormData) => ({
     name: text(data, "name"),

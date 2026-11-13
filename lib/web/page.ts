@@ -84,8 +84,16 @@ export async function pageHtml(bytes: Uint8Array, contentType: string | null) {
   return decodePage(bytes, contentType)
 }
 
+/**
+ * An address as people write it, such as `github.com/you`, with the `https://` a request needs. An address that
+ * already names its scheme, of any kind, is left alone, so a refusal of `ftp:` still says why.
+ */
+export const withScheme = (link: string) =>
+  /^[a-z][a-z\d+.-]*:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`
+
 /** The HTML of a public page, downloaded as it is served. Throws PageError with a message the user can act on. */
-export async function fetchHtml(link: string): Promise<{ url: URL; html: string }> {
+export async function fetchHtml(written: string): Promise<{ url: URL; html: string }> {
+  const link = withScheme(written)
   if (!URL.canParse(link)) throw new PageError("That is not a link.")
   const url = readableAddress(new URL(link))
   if (url.protocol !== "http:" && url.protocol !== "https:")

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 
+import { contactForm } from "@/app/forms"
 import { clearSetting, getSetting, setSetting, settingsForBrowser } from "@/lib/settings"
 
 test("a setting reads back as it was saved, and a second save replaces it", async () => {
@@ -26,4 +27,16 @@ test("the browser learns that a key is set but never its value", async () => {
   await clearSetting("apiKey")
   expect((await settingsForBrowser()).apiKey).toEqual({ set: false })
   expect(await getSetting("apiKey")).toBeNull()
+})
+
+test("the contact form takes as many links as the user has", () => {
+  const links = Array.from({ length: 9 }, (_, index) => `https://site${index}.example.com`)
+  const parsed = contactForm.schema.safeParse({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    links,
+  })
+  expect(parsed.success).toBe(true)
 })

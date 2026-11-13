@@ -26,8 +26,10 @@ export function placeholders(contact: Contact) {
     if (!trimmed) return
     swaps.push({ pattern: pattern ?? new RegExp(escape(trimmed), "gi"), value: trimmed, token })
   }
-  contact.links?.forEach((link, index) => add(link, `[LINK_${index + 1}]`))
+  // The email goes first: a link on the same domain, such as you.dev beside me@you.dev, would otherwise be
+  // swapped inside it, and the email would never be found whole.
   add(contact.email, "[EMAIL]")
+  contact.links?.forEach((link, index) => add(link, `[LINK_${index + 1}]`))
   add(contact.phone, "[PHONE]", contact.phone ? phonePattern(contact.phone) : undefined)
   add(contact.address, "[ADDRESS]")
   add(contact.name, "[NAME]")

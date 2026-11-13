@@ -38,21 +38,23 @@ const links = /\b(?:https?:\/\/|www\.)[^\s<>()]+|\b(?:linkedin\.com|github\.com)
 const phones = /(?:\+|\(\d)[\d\s().-]{7,}\d|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/g
 
 /**
- * The email, phone and links in a document, found on this machine. They are saved as the user's contact details
- * before the model is asked anything, so the model call that follows already hides them.
+ * The email, phone and links in a document, found on this machine. The email and phone are saved as the user's
+ * contact details before the model is asked anything, so the model call that follows already hides them. The
+ * links are returned, not saved: a page names other people's links too, and every saved link goes on the
+ * user's resume. The model call hides them for that call alone.
  */
 async function rememberContact(text: string) {
   const contact = (await getSetting("contact")) ?? {}
   const found = {
     email: contact.email ?? text.match(emails)?.[0],
     phone: contact.phone ?? text.match(phones)?.[0]?.trim(),
-    links: [...new Set([...(contact.links ?? []), ...(text.match(links) ?? [])])],
   }
   await setSetting("contact", { ...contact, ...found })
+  return [...new Set(text.match(links) ?? [])]
 }
 
 /** The model step on its own, which is what the skill's eval measures. It stores no facts. */
-export async function extractFacts(text: string, context: SkillContext) {
+export async function extractFacts(text: string, context: SkillContext, alsoHide?: string[]) {
   return generate({
     name: "import-document",
     tier: "mid",
@@ -61,6 +63,7 @@ export async function extractFacts(text: string, context: SkillContext) {
     prompt: text.slice(0, maxChars),
     timeoutMs: 90_000,
     ...context,
+    alsoHide,
   })
 }
 
@@ -94,8 +97,8 @@ export const importDocument = defineSkill({
         duplicate: true,
         leftOut: [],
       }
-    await rememberContact(text)
-    const read = await extractFacts(text, context)
+    const found = await rememberContact(text)
+    const read = await extractFacts(text, context, found)
     const { collection, contact } = read
     // A fact may only say what the document says. One that names a number, tool or employer the document does
     // not is left out and shown to the user, who can add it by hand if it is true.

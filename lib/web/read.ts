@@ -1,5 +1,5 @@
 import { pageText } from "./html"
-import { fetchHtml, PageError } from "./page"
+import { fetchHtml, PageError, withScheme } from "./page"
 import { pageRenderer, RenderError, type RenderPage } from "./render"
 
 // A page with less readable text than this is a shell that fills itself in with JavaScript.
@@ -18,7 +18,7 @@ type ReadPage = { url: URL; html: string; rendered: boolean }
  * for; left out, it is whether the page has text to read.
  */
 export async function readPage(
-  link: string,
+  written: string,
   {
     enough = readable,
     render = pageRenderer(),
@@ -29,6 +29,8 @@ export async function readPage(
     download?: typeof fetchHtml
   } = {},
 ): Promise<ReadPage> {
+  // The download and the browser read the same address, so the scheme is added once, here.
+  const link = withScheme(written)
   let downloaded: { url: URL; html: string } | undefined
   let refusal: PageError | undefined
   try {

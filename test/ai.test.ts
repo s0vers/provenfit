@@ -130,3 +130,8 @@ test("unattended work stops at the budget, and work the user asked for does not"
 
   await expect(generate({ ...request, unattended: false })).resolves.toEqual({ greeting: "Hello" })
 })
+
+test("an email on the domain of a link is hidden whole, not as a link inside it", () => {
+  const { hide } = placeholders({ email: "me@you.dev", links: ["you.dev"] })
+  expect(hide("Write to me@you.dev or see you.dev")).toBe("Write to [EMAIL] or see [LINK_1]")
+})

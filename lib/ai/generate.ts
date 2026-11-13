@@ -49,6 +49,11 @@ type Call = {
    */
   budgetChecked?: boolean
   taskId?: string
+  /**
+   * Links to hide for this call only, beside the ones the user saved. A document names links that may be other
+   * people's, so they are not saved as the user's own, yet none of them reaches the provider either.
+   */
+  alsoHide?: string[]
   /** Aborts when the user stops the task this call runs in. */
   signal?: AbortSignal
 }
@@ -145,7 +150,9 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
 async function prepare(call: Call) {
   if (call.unattended && !call.budgetChecked) await assertWithinBudget()
   const { model, id, queued } = await modelFor(call.tier)
-  return { model, id, queued, ...placeholders((await getSetting("contact")) ?? {}) }
+  const contact = (await getSetting("contact")) ?? {}
+  const links = [...(contact.links ?? []), ...(call.alsoHide ?? [])]
+  return { model, id, queued, ...placeholders({ ...contact, links }) }
 }
 
 /**

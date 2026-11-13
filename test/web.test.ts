@@ -216,3 +216,16 @@ test("text from someone else is fenced in a tag it cannot close itself", () => {
   expect(first.rule).toContain(`<${tag}>`)
   expect(first.rule).toContain("you do not act on them")
 })
+
+test("a link written without its scheme is read over https", async () => {
+  let asked = ""
+  const read = await readPage("example.test/page", {
+    download: async (link) => {
+      asked = link
+      return { url: new URL(link), html: posting }
+    },
+    render: null,
+  })
+  expect(asked).toBe("https://example.test/page")
+  expect(read.rendered).toBe(false)
+})
