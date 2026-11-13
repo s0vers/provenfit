@@ -68,7 +68,7 @@ export async function matchDetail(searchName: string, jobId: string) {
      from matches m
      join jobs j on j.id = m.job_id
      join searches s on s.id = m.search_id
-     left join applications a on a.match_id = m.id
+     left join applications a on a.job_id = m.job_id
      where lower(s.name) = lower($1) and m.job_id = $2`,
     [searchName, jobId],
   )

@@ -20,7 +20,7 @@ import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { matchDetail } from "@/lib/jobs/review"
-import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
+import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
@@ -575,11 +575,10 @@ export async function saveNotifications(_: FormState, form: FormData): Promise<F
 }
 
 /** Moves an application to the stage chosen on the Applications page. */
-export async function moveApplication(search: string, jobId: string, form: FormData) {
+export async function moveApplication(jobId: string, form: FormData) {
   const stage = z.enum(stages).safeParse(text(form, "stage"))
-  const found = await findSearch(search)
-  if (!stage.success || !found) return
-  await setStage(found.id, z.uuid().parse(jobId), stage.data)
+  if (!stage.success) return
+  await setStage(z.uuid().parse(jobId), stage.data)
   revalidatePath("/", "layout")
 }
 

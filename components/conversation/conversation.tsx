@@ -259,12 +259,12 @@ const written: Partial<Record<SkillResult["kind"], { kind: DocumentKind; name: s
 /** A document a writing skill produced, as a file the user can open or download from the reply. */
 function writtenFile(result: SkillResult, origin: string): Part | null {
   const document = written[result.kind]
-  if (!document || !("search" in result) || !("jobId" in result)) return null
+  if (!document || !("jobId" in result)) return null
   return {
     type: "file",
     mimeType: "application/pdf",
     filename: `${document.name} for ${result.company}.pdf`,
-    data: new URL(pdfPath(result.search, result.jobId, document.kind), origin).href,
+    data: new URL(pdfPath(result.jobId, document.kind), origin).href,
   }
 }
 

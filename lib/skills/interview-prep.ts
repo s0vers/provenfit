@@ -110,10 +110,9 @@ export const interviewPrep = defineSkill({
     })
     const questions = await prepareInterview(job, await findReview(job.id), facts, context)
     // Prep is kept on the application. Someone preparing has one, even if they wrote the documents elsewhere.
-    if (!(await savePrep(search.id, job.id, { questions }))) {
-      if (!(await setStage(search.id, job.id, "interview")))
-        throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
-      await savePrep(search.id, job.id, { questions })
+    if (!(await savePrep(job.id, { questions }))) {
+      await setStage(job.id, "interview")
+      await savePrep(job.id, { questions })
     }
     return {
       kind: "interview_prep",

@@ -15,8 +15,8 @@ const kinds: Record<string, DocumentKind> = {
 
 /** A written document. Every line shown is proven or claims nothing; what could not be proven is listed apart. */
 export function DocumentCard({ result }: { result: z.infer<typeof documentResult> }) {
-  const { kind, search, jobId, title, company, document, removed } = result
-  const pdf = pdfPath(search, jobId, kinds[kind])
+  const { kind, jobId, title, company, document, removed } = result
+  const pdf = pdfPath(jobId, kinds[kind])
   const proven = document.sections
     .flatMap((section) => section.lines)
     .filter((one) => one.evidence.length).length

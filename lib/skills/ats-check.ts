@@ -65,7 +65,7 @@ export const atsCheck = defineSkill({
     if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
-    const written = await findDocument(search.id, job.id, kind)
+    const written = await findDocument(job.id, kind)
     if (!written) throw new NotWritten(`No ${kind} has been written for that posting yet.`)
 
     const text = written.sections
@@ -86,7 +86,7 @@ export const atsCheck = defineSkill({
       total: keywords.length,
       keywords,
     }
-    await saveAtsResult(search.id, job.id, kind, result)
+    await saveAtsResult(job.id, kind, result)
     const { id, title, company } = job
     return { kind: "ats_check", jobId: id, title, company, document: kind, ...result }
   },

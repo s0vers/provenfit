@@ -113,7 +113,7 @@ const writer = (kind: DocumentKind, description: string) =>
       if (!job) throw new NoSuchJob("That posting is not stored.")
 
       const { id, title, company } = job
-      const stored = again ? null : await currentDocument(search.id, job.id, kind)
+      const stored = again ? null : await currentDocument(job.id, kind)
       if (stored)
         return { kind: names[kind], search: search.name, jobId: id, title, company, ...stored }
 
@@ -121,8 +121,7 @@ const writer = (kind: DocumentKind, description: string) =>
         limit: factsOffered[kind],
       })
       const { document, removed } = await writeDocument(kind, job, facts, context)
-      if (!(await saveDocument(search.id, job.id, kind, document, removed)))
-        throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
+      await saveDocument(job.id, kind, document, removed)
       return {
         kind: names[kind],
         search: search.name,

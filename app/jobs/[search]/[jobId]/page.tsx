@@ -59,7 +59,7 @@ export default async function Job({
         <StageSelect
           stage={stage ?? "reviewed"}
           stages={stageItems}
-          move={moveApplication.bind(null, search, job.id)}
+          move={moveApplication.bind(null, job.id)}
         />
       </div>
 
@@ -79,7 +79,7 @@ export default async function Job({
                 key={kind}
                 size="sm"
                 variant="secondary"
-                href={pdfPath(search, job.id, kind)}
+                href={pdfPath(job.id, kind)}
                 external
               >
                 {documentNames[kind]} (PDF)

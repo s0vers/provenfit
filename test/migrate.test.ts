@@ -32,7 +32,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("12")
+  expect(count).toBe("13")
 })
 
 test("a document must belong to a known collection", async () => {
@@ -131,5 +131,63 @@ test("moving rank and review onto the job keeps each job's best rank and newest 
     "id",
     "job_id",
     "search_id",
+  ])
+})
+
+test("a job's applications become one, keeping its latest stage and every document", async () => {
+  await old.query(`
+    insert into matches (search_id, job_id) values
+      ('11111111-1111-4111-8111-111111111112', '22222222-2222-4222-8222-222222222202');
+  `)
+  // The shape before: one application per match. Rebuilt here as 0012 left it.
+  await old.query(`
+    insert into applications (match_id, stage, resume, cover_letter, claim_check, ats_result,
+                              interview_prep, stale, updated_at)
+    select m.id, 'written', '{"sections":[{"heading":"older resume","lines":[]}]}',
+           '{"sections":[{"heading":"cover letter","lines":[]}]}',
+           '{"resume":{"removed":[{"text":"older","reason":"r"}]},"cover_letter":{"removed":[]}}',
+           '{"resume":{"found":1,"total":2,"keywords":[]}}', null, false, '2026-11-01'
+    from matches m join searches s on s.id = m.search_id
+    where s.name = 'Frontend' and m.job_id = '22222222-2222-4222-8222-222222222201';
+    insert into applications (match_id, stage, resume, claim_check, interview_prep, stale, updated_at)
+    select m.id, 'interview', '{"sections":[{"heading":"newer resume","lines":[]}]}',
+           '{"resume":{"removed":[]}}', '{"questions":[]}', true, '2026-11-05'
+    from matches m join searches s on s.id = m.search_id
+    where s.name = 'React' and m.job_id = '22222222-2222-4222-8222-222222222201';
+    insert into applications (match_id, stage)
+    select m.id, 'applied' from matches m join searches s on s.id = m.search_id
+    where s.name = 'React' and m.job_id = '22222222-2222-4222-8222-222222222202';
+  `)
+
+  await migrate({ pool: old, until: "0013-job-applications" })
+
+  const { rows } = await old.query(
+    `select j.title, a.stage, a.resume->'sections'->0->>'heading' as resume,
+            a.cover_letter->'sections'->0->>'heading' as cover_letter, a.claim_check, a.ats_result,
+            a.interview_prep is not null as prep, a.stale
+     from applications a join jobs j on j.id = a.job_id order by j.title`,
+  )
+  expect(rows).toEqual([
+    {
+      title: "Frontend",
+      stage: "interview",
+      resume: "newer resume",
+      cover_letter: "cover letter",
+      claim_check: { resume: { removed: [] }, cover_letter: { removed: [] } },
+      // The ATS result was for the older resume, which this one replaced, so it goes with it.
+      ats_result: null,
+      prep: true,
+      stale: true,
+    },
+    {
+      title: "React",
+      stage: "applied",
+      resume: null,
+      cover_letter: null,
+      claim_check: null,
+      ats_result: null,
+      prep: false,
+      stale: false,
+    },
   ])
 })

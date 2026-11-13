@@ -38,23 +38,13 @@ function ApplicationCard({ application }: { application: Application }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {written.map((kind) => (
-          <ButtonLink
-            key={kind}
-            size="sm"
-            variant="secondary"
-            href={pdfPath(search, jobId, kind)}
-            external
-          >
+          <ButtonLink key={kind} size="sm" variant="secondary" href={pdfPath(jobId, kind)} external>
             {documentNames[kind]}
           </ButtonLink>
         ))}
         {stale && <Badge variant="outline">Facts changed since it was written</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
-        <StageSelect
-          stage={stage}
-          stages={stageItems}
-          move={moveApplication.bind(null, search, jobId)}
-        />
+        <StageSelect stage={stage} stages={stageItems} move={moveApplication.bind(null, jobId)} />
       </div>
     </li>
   )

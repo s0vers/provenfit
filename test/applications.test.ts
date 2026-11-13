@@ -183,3 +183,16 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
     { name: "check-claims", tier: "mid" },
   ])
 })
+
+test("a job found by two searches has one application, whichever search the user tracked it from", async () => {
+  await runSkill("find_jobs", { search: "React", titles: ["Frontend Engineer"] }, context)
+  await track("Quillstack", "applied")
+  await runSkill(
+    "track_application",
+    { search: "React", jobId: ids.Quillstack, stage: "interview" },
+    context,
+  )
+
+  const applications = await listApplications()
+  expect(applications.map((one) => [one.company, one.stage])).toEqual([["Quillstack", "interview"]])
+})

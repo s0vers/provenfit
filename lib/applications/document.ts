@@ -12,9 +12,9 @@ export const documentNames: Record<DocumentKind, string> = {
   cover_letter: "Cover letter",
 }
 
-/** Where a stored document is served as a PDF. The search and the posting together name the application. */
-export const pdfPath = (search: string, jobId: string, kind: DocumentKind) =>
-  `/api/documents?${new URLSearchParams({ search, jobId, kind })}`
+/** Where a stored document is served as a PDF. A job has one application, so its id names it. */
+export const pdfPath = (jobId: string, kind: DocumentKind) =>
+  `/api/documents?${new URLSearchParams({ jobId, kind })}`
 
 const evidence = z.object({
   factId: z.string(),

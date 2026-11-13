@@ -329,8 +329,8 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
      returning id`,
   )
   await query(
-    `with match as (insert into matches (search_id, job_id) values ($1, $2) returning id)
-     insert into applications (match_id, stage) select id, 'written' from match`,
+    `with match as (insert into matches (search_id, job_id) values ($1, $2) returning job_id)
+     insert into applications (job_id, stage) select job_id, 'written' from match`,
     [search.id, job.id],
   )
   // A reply that has started writing and waits there, as a slow model does, until it is stopped.

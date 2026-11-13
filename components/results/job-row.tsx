@@ -42,13 +42,7 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
       />
       <div className="flex flex-wrap gap-1.5">
         {job.written.map((kind) => (
-          <ButtonLink
-            key={kind}
-            size="xs"
-            variant="outline"
-            href={pdfPath(search, jobId, kind)}
-            external
-          >
+          <ButtonLink key={kind} size="xs" variant="outline" href={pdfPath(jobId, kind)} external>
             {documentNames[kind]} PDF
           </ButtonLink>
         ))}

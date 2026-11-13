@@ -54,8 +54,8 @@ const supported = { verdicts: [{ line: 1, verdict: "supported", reason: "Stated.
 
 const context = { unattended: false }
 let jobId: string
-const pdf = (kind: "resume" | "cv" | "cover_letter", search = "Frontend") =>
-  GET(new Request(`http://localhost${pdfPath(search, jobId, kind)}`))
+const pdf = (kind: "resume" | "cv" | "cover_letter") =>
+  GET(new Request(`http://localhost${pdfPath(jobId, kind)}`))
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -155,14 +155,18 @@ test("a written document is served as a PDF, and one that is not written is not 
   expect(bytes.length).toBeGreaterThan(1000)
 
   expect((await pdf("cover_letter")).status).toBe(404)
-  expect((await pdf("resume", "Backend")).status).toBe(404)
+  // A link from before a job had one application names a search too. It still opens the document.
+  const old = await GET(
+    new Request(`http://localhost/api/documents?search=Backend&jobId=${jobId}&kind=resume`),
+  )
+  expect(old.status).toBe(200)
   expect((await GET(new Request("http://localhost/api/documents?kind=passwords"))).status).toBe(400)
 
   // The tool gives the same address the card links to, and refuses a document that does not exist.
-  expect(await callTool("make_pdf", { search: "frontend", jobId, kind: "resume" })).toEqual({
-    path: pdfPath("Frontend", jobId, "resume"),
+  expect(await callTool("make_pdf", { jobId, kind: "resume" })).toEqual({
+    path: pdfPath(jobId, "resume"),
   })
-  await expect(callTool("make_pdf", { search: "Frontend", jobId, kind: "cv" })).rejects.toThrow(
+  await expect(callTool("make_pdf", { jobId, kind: "cv" })).rejects.toThrow(
     "No cv has been written",
   )
 })

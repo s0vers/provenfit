@@ -33,7 +33,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Posting     | One job from one source                                                                                     |
 | Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it |
 | Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing          |
-| Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage            |
+| Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage |
 | Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
 | Question    | A gap question: an open requirement many matches share, asked of the user                                   |
 | Feedback    | The user's verdict on a match, a fact or a written line, with a reason                                      |
@@ -199,7 +199,7 @@ site/           the public homepage, a separate Next.js project
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker       |
 | `matches`        | Which search found which posting                                                                                            |
-| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                                                         |
+| `applications`   | One per job: its documents, claim check, ATS result, stage, stale marker                                                    |
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |

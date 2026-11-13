@@ -19,8 +19,7 @@ export const trackApplication = defineSkill({
     if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
-    if (!(await setStage(search.id, job.id, stage)))
-      throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
+    await setStage(job.id, stage)
     return { kind: "track_application", title: job.title, company: job.company, stage }
   },
 })
