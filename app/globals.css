@@ -5,8 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* v1 and site are separate projects; their class names must not reach this stylesheet. */
-@source not "../v1";
+/* site is a separate project; its class names must not reach this stylesheet. */
 @source not "../site";
 
 /*

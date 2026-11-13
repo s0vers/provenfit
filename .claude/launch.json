@@ -17,12 +17,6 @@
       "port": 7590
     },
     {
-      "name": "v1",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "v1", "run", "dev"],
-      "port": 7586
-    },
-    {
       "name": "site",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "site", "run", "dev", "--", "--port", "3001"],

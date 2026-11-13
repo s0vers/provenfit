@@ -4,7 +4,7 @@ import { activeLearnings } from "@/lib/learning/learnings"
 import type { Status } from "./requirement"
 import { mentions } from "./terms"
 
-export type Match = {
+type Match = {
   jobId: string
   title: string
   company: string
@@ -22,7 +22,7 @@ export type Match = {
 // One strong role should outweigh a thin likeness spread across many facts, so only the closest few count.
 const factsCompared = 3
 
-// How alike a posting must be to one the user rejected before that says anything about it. Measured in v1: 99%
+// How alike a posting must be to one the user rejected before that says anything about it. Measured on real postings: 99%
 // of postings from different companies sit below 0.80, and from 0.95 a posting is a repost of the same job.
 const rejectedFloor = 0.8
 const rejectedFull = 0.95

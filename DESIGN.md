@@ -1,4 +1,4 @@
-# Provenfit v2 design
+# Provenfit design
 
 The reference picture is [design/mockup-chat-first.html](design/mockup-chat-first.html), drawn at 1512 × 982. Open it
 before building any screen. The tokens live in [app/globals.css](app/globals.css), and the components in
@@ -119,7 +119,7 @@ secondary labels. An empty screen says in one line what will appear there and wh
 
 ## Logo
 
-The logo is the two-piece check from v1, in its own green (`#307c1b`, and `#a6e146` on dark). It is the brand and is
+The logo is the two-piece check, in its own green (`#307c1b`, and `#a6e146` on dark). It is the brand and is
 not a status, so it stays out of the two-colour rule and is never redrawn or recoloured. The round check beside an
 agent message is a separate mark and is not the logo.
 

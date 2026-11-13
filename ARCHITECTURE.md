@@ -1,7 +1,6 @@
-# Provenfit v2 architecture
+# Provenfit architecture
 
-v1 lives in `v1/` as a reference. Nothing in v2 imports from it. Code is ported by reading v1 and writing the v2
-version in its place, with its tests. The interface is described in [DESIGN.md](DESIGN.md).
+The interface is described in [DESIGN.md](DESIGN.md).
 
 ## Goal
 
@@ -87,8 +86,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
-  Every posting shows a link to the board it came from, as the boards ask. v1's Adzuna and BDJobs sources are not
-  carried over.
+  Every posting shows a link to the board it came from, as the boards ask.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
@@ -162,7 +160,7 @@ lib/
 test/           mirrors lib/
 evals/          one file per skill, run against the real provider with `pnpm eval`
 design/         mockups
-v1/             reference only
+site/           the public homepage, a separate Next.js project
 ```
 
 ## Data

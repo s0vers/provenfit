@@ -2,15 +2,17 @@
 
 Provenfit helps you find jobs you actually fit, and shows you why. It runs on your own computer, and your resume and everything it writes stay there. It is free and open source.
 
-## Status
+## Run it
 
-Version 2 is being rewritten from the ground up in this folder and does not run yet. [ARCHITECTURE.md](ARCHITECTURE.md) describes it.
+```bash
+docker compose up -d
+```
 
-Version 1 works and lives in [v1/](v1/). To use Provenfit today, follow [v1/README.md](v1/README.md) from inside that folder.
+Open http://localhost:7586 and the agent walks you through the rest. [ARCHITECTURE.md](ARCHITECTURE.md) describes how it works.
 
 ## Contributing
 
-[AGENTS.md](AGENTS.md) holds the rules for changes to v2, for people and coding agents alike.
+[AGENTS.md](AGENTS.md) holds the rules for changes, for people and coding agents alike.
 
 ## License
 

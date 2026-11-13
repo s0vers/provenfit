@@ -63,7 +63,7 @@ jobs:
           tags: provenfit:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # ARCHITECTURE.md sets the limit. v1's image grew to several gigabytes unnoticed.
+      # ARCHITECTURE.md sets the limit.
       - name: Image is under 400 MB
         run: |
           size=$(docker image inspect provenfit:local --format '{{.Size}}')

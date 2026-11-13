@@ -4,7 +4,6 @@
 .next
 node_modules
 .env*
-v1
 site
 design
 test

@@ -8,17 +8,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Provenfit v2
+# Provenfit
 
-A ground-up rewrite. [ARCHITECTURE.md](ARCHITECTURE.md) is the design: its rules, layout, tables, tools, skills and build order bind every change. When a change needs something the design lacks, change ARCHITECTURE.md in the same commit.
+[ARCHITECTURE.md](ARCHITECTURE.md) is the design: its rules, layout, tables, tools, skills and build order bind every change. When a change needs something the design lacks, change ARCHITECTURE.md in the same commit.
 
 Before building or changing any screen or component, read [DESIGN.md](DESIGN.md) and open `design/mockup-chat-first.html`. Build from `components/ui/` and the tokens it lists. After a change, run `pnpm e2e` against the running app and look at the pictures it saves in `e2e/shots/`, in light and in dark.
-
-## v1 is reference
-
-`v1/` is the previous app, kept to read. Port a behaviour by reading the v1 code and its tests, then writing the v2 version in its v2 home with its own tests. v2 code imports only from v2, and `v1/` stays as it is.
-
-Before porting, name what the v1 code is for. Port the purpose, and leave behind the flags, fallbacks and special cases whose reason you cannot name.
 
 ## Code rules
 

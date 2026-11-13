@@ -8,8 +8,7 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "next-env.d.ts",
-    // v1 is reference only and site is its own project; each has its own lint setup.
-    "v1/**",
+    // site is its own project, with its own lint setup.
     "site/**",
     // assistant-ui's components, kept as they ship so they can be updated from its registry.
     "components/assistant-ui/**",

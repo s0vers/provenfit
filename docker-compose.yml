@@ -1,4 +1,4 @@
-# Named provenfit-v2 so its volume can never be mistaken for v1's, which holds real data.
+# The database volume is named after the project, so renaming it would leave the stored data behind.
 name: provenfit-v2
 
 services:
