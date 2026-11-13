@@ -8,7 +8,7 @@ import { deleteSearch, findSearch, searchTotals, setSearchDaily } from "@/lib/jo
 import { ingest } from "@/lib/knowledge/ingest"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
-import { generalThread, messagesIn } from "@/lib/threads"
+import { messagesIn } from "@/lib/threads"
 import { callTool } from "@/lib/tools"
 import { isDue, runDailyIfDue } from "@/lib/worker/daily"
 
@@ -65,16 +65,34 @@ const job = (id: number, company: string) => ({
 
 /** ntfy as a recorder: what was posted, and to where. */
 function recordPushes() {
-  const pushes: { url: string; title: string | null; body: string }[] = []
+  const pushes: { url: string; title: string | null; click: string | null; body: string }[] = []
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     pushes.push({
       url: String(input),
       title: new Headers(init?.headers).get("Title"),
+      click: new Headers(init?.headers).get("Click"),
       body: String(init?.body),
     })
     return new Response("{}")
   })
   return pushes
+}
+
+/** The chats the daily runs made, oldest first, each with its title and what it holds. */
+async function reportChats() {
+  const chats = await query<{ id: string; title: string }>(
+    "select id, title from threads where kind = 'report' order by created_at",
+  )
+  return Promise.all(chats.map(async (chat) => ({ ...chat, messages: await messagesIn(chat.id) })))
+}
+
+/** The report of the only daily run, from the one chat it made. */
+async function onlyReport() {
+  const [chat, ...more] = await reportChats()
+  expect(more).toEqual([])
+  const [message] = chat.messages
+  if (message.result?.kind !== "daily_search") throw new Error("no report")
+  return message.result
 }
 
 // Half past eight this morning, UTC. A run is recorded at the real time, and "already ran today" compares the
@@ -123,14 +141,19 @@ test("without a budget the daily run still finds and ranks, reviews nothing, and
   expect(await runDailyIfDue(morning)).toBe(true)
 
   expect(model.doGenerateCalls).toHaveLength(0)
-  const [message] = await messagesIn(await generalThread())
-  expect(message.result).toEqual({
+  const [task] = await query("select kind, state, error, progress from tasks")
+  expect(task).toEqual({
     kind: "daily_search",
-    searches: [{ name: "Frontend", found: 5, fresh: 0, reviewed: [] }],
-    stopped: "No daily budget is set.",
+    state: "done",
+    error: null,
+    progress: {
+      kind: "daily_search",
+      searches: [{ name: "Frontend", found: 5, fresh: 0, reviewed: [] }],
+      stopped: "No daily budget is set.",
+    },
   })
-  const [task] = await query("select kind, state, error from tasks")
-  expect(task).toEqual({ kind: "daily_search", state: "done", error: null })
+  // Nothing new and nothing reviewed is not worth a chat of its own.
+  expect(await reportChats()).toEqual([])
   // It has run today, so the next check a minute later does nothing.
   expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
 })
@@ -141,11 +164,10 @@ test("with a budget it reviews the best three, and each review is recorded as un
 
   await runDailyIfDue(morning)
 
-  const [message] = await messagesIn(await generalThread())
-  if (message.result?.kind !== "daily_search") throw new Error("no report")
-  expect(message.result.stopped).toBeNull()
-  expect(message.result.searches[0].reviewed).toHaveLength(3)
-  expect(message.result.searches[0].reviewed[0].proof).toEqual(["proven"])
+  const report = await onlyReport()
+  expect(report.stopped).toBeNull()
+  expect(report.searches[0].reviewed).toHaveLength(3)
+  expect(report.searches[0].reviewed[0].proof).toEqual(["proven"])
   const [calls] = await query<{ calls: number; unattended: boolean; tasks: number }>(
     `select count(*)::int as calls, bool_and(unattended) as unattended,
             count(distinct task_id)::int as tasks from model_calls`,
@@ -160,10 +182,9 @@ test("the budget stops the reviews part way, and the run still finishes with its
 
   await runDailyIfDue(morning)
 
-  const [message] = await messagesIn(await generalThread())
-  if (message.result?.kind !== "daily_search") throw new Error("no report")
-  expect(message.result.searches[0].reviewed).toHaveLength(1)
-  expect(message.result.stopped).toBe("Today's budget is spent.")
+  const report = await onlyReport()
+  expect(report.searches[0].reviewed).toHaveLength(1)
+  expect(report.stopped).toBe("Today's budget is spent.")
   expect((await query("select state from tasks"))[0]).toEqual({ state: "done" })
 })
 
@@ -177,7 +198,7 @@ test("a run that fails is recorded as failed and not tried again that day", asyn
     state: "failed",
     error: "The provider is down.",
   })
-  expect(await messagesIn(await generalThread())).toEqual([])
+  expect(await reportChats()).toEqual([])
   expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
 })
 
@@ -194,6 +215,7 @@ test("a push goes to the ntfy topic the user set, and nowhere when they set none
       url: "https://ntfy.sh/a-name-nobody-would-guess",
       // A header cannot carry the dash as it is, so the title is sent encoded for ntfy to decode.
       title: `=?UTF-8?B?${Buffer.from(push.title).toString("base64")}?=`,
+      click: "http://localhost:7586",
       body: "Best: Frontend Engineer.",
     },
   ])
@@ -212,6 +234,37 @@ test("new postings from a daily run are announced, with the best reviewed one na
   expect(pushes).toHaveLength(1)
   expect(pushes[0].title).toBe("5 new postings, 3 reviewed")
   expect(pushes[0].body).toMatch(/^Best: Frontend Engineer at Company \d, 1 of 1 proven\.$/)
+  // Tapping it opens the chat that holds the report.
+  const [chat] = await reportChats()
+  expect(pushes[0].click).toBe(`http://localhost:7586/chat/${chat.id}`)
+})
+
+test("a morning report is a chat of its own, named with the day where the user is", async () => {
+  await setSetting("timeZone", "Pacific/Kiritimati")
+  await query("truncate jobs cascade")
+  answerReviews()
+
+  // 18:00 on the 13th in UTC is 08:00 on the 14th at UTC+14.
+  await runDailyIfDue(new Date("2026-11-13T18:00:00Z"))
+
+  const [chat, ...more] = await reportChats()
+  expect(more).toEqual([])
+  expect(chat.title).toBe("Morning report, 14 Nov")
+  expect(chat.messages.map((message) => message.result?.kind)).toEqual(["daily_search"])
+  // The run is not linked to the chat, so the chat can be deleted without touching the run's record.
+  expect(await query("select thread_id from tasks")).toEqual([{ thread_id: null }])
+})
+
+test("deleting a report chat does not make the day's run happen again", async () => {
+  await query("truncate jobs cascade")
+  answerReviews()
+  await runDailyIfDue(morning)
+  const [chat] = await reportChats()
+
+  await query("delete from threads where id = $1", [chat.id])
+
+  expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
+  expect(await reportChats()).toEqual([])
 })
 
 test("a paused search is left out of the daily run, and still runs when the user asks", async () => {

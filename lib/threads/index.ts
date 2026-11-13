@@ -40,6 +40,15 @@ export async function generalThread(): Promise<string> {
   return thread.id
 }
 
+/** Makes an empty chat of the given kind and returns its id. Its first message is stored straight after. */
+export async function newThread(kind: "general" | "report", title: string) {
+  const [thread] = await query<{ id: string }>(
+    "insert into threads (kind, title) values ($1, $2) returning id",
+    [kind, title],
+  )
+  return thread.id
+}
+
 export async function addMessage(
   threadId: string,
   role: Message["role"],

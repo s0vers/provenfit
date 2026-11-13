@@ -45,7 +45,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 ## Behaviour
 
 - **Unattended, every day:** each search the user has not paused finds postings, ranks them all, and reviews the
-  top few until the budget is reached. It then writes a morning report thread and sends a push notification if the user set one up.
+  top few until the budget is reached. A run that found or reviewed something then writes its report into a chat
+  of its own, titled "Morning report, 14 Nov" with the day where the user is, and sends a push notification that
+  opens it if the user set one up. A run with nothing new makes no chat.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
   estimated cost first.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.

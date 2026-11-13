@@ -1,7 +1,7 @@
 import { query } from "@/lib/db/client"
 import { getSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
-import { addMessage, generalThread } from "@/lib/threads"
+import { addMessage, newThread } from "@/lib/threads"
 import { callTool } from "@/lib/tools"
 
 // The run happens once the user's morning has started, so its report is fresh when they look.
@@ -30,11 +30,15 @@ export function isDue(now: Date, timeZone: string, lastRun: Date | null) {
   return hour >= hourOfDay && (!lastRun || localNow(timeZone, lastRun).date !== date)
 }
 
+/** The day it is where the user is, as "14 Nov", which names the morning report's chat. */
+const dayIn = (timeZone: string, now: Date) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone }).format(now)
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
- * Runs the daily search once if it is due, as a task, then puts its report in the conversation and sends a push
- * notification. A run that fails is recorded as failed and not tried again until tomorrow, so a broken provider
+ * Runs the daily search once if it is due, as a task, then puts its report in a chat of its own and sends a push
+ * notification that opens it. A run that fails is recorded as failed and not tried again until tomorrow, so a broken provider
  * cannot be asked over and over.
  */
 export async function runDailyIfDue(now = new Date()) {
@@ -55,12 +59,14 @@ export async function runDailyIfDue(now = new Date()) {
       "update tasks set state = 'done', finished_at = now(), progress = $2 where id = $1",
       [task.id, JSON.stringify(report)],
     )
-    // Nothing to report on a day with no saved searches.
-    if (!report.searches.length) return true
-    await addMessage(await generalThread(), "agent", "", report)
-
     const fresh = report.searches.reduce((sum, search) => sum + search.fresh, 0)
     const reviewed = report.searches.flatMap((search) => search.reviewed)
+    // A chat a day that says nothing new would bury the chats the user started, so a quiet day makes none.
+    // Its report stays on the task.
+    if (!fresh && !reviewed.length) return true
+    const chat = await newThread("report", `Morning report, ${dayIn(timeZone, now)}`)
+    await addMessage(chat, "agent", "", report)
+
     const best = reviewed
       .map((one) => ({ ...one, proven: one.proof.filter((status) => status === "proven").length }))
       .sort((a, b) => b.proven / b.proof.length - a.proven / a.proof.length)[0]
@@ -70,6 +76,7 @@ export async function runDailyIfDue(now = new Date()) {
         message: best
           ? `Best: ${best.title} at ${best.company}, ${best.proven} of ${best.proof.length} proven.`
           : (report.stopped ?? "Open Provenfit to see them."),
+        path: `/chat/${chat}`,
       })
   } catch (error) {
     await query(
