@@ -186,6 +186,8 @@ export async function sendMessage(chat: string | null, form: FormData): Promise<
   // Until a model is connected no model can answer. The message is read here for a key or a server address.
   if (!(await getSetting("provider"))) {
     if (into && !(await findThread(into))) return { error: deleted }
+    // Connecting GitHub needs no model, so a task can be running here even now.
+    if (into && (await runningTask(into))) return { error: busy }
     // The day's budget and the morning search follow the user's clock, which only the browser knows.
     const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))
     if (zone.success && !(await getSetting("timeZone"))) await setSetting("timeZone", zone.data)

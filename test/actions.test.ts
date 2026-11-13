@@ -17,7 +17,7 @@ import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
-import { watchTask } from "@/lib/worker/tasks"
+import { startTask, watchTask } from "@/lib/worker/tasks"
 
 // Server actions run outside a request here, where Next has no cache to revalidate.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
@@ -107,6 +107,19 @@ test("a first message before a model is connected makes one chat holding it and 
     ["user", "hi"],
     ["agent", expect.stringContaining("can't answer until a model is connected")],
   ])
+})
+
+test("a message sent before a model is connected waits for a task already running in its chat", async () => {
+  const chat = await newThread("general", "")
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const taskId = await startTask("skill", chat, () => held, String)
+
+  expect(await sendMessage(chat, words("hi"))).toEqual({
+    error: "Provenfit is still working on the last message.",
+  })
+  expect(await said(chat)).toEqual([])
+  release()
+  await ended({ taskId })
 })
 
 test("a message sent in a new chat makes the chat, and the reply carries on in it", async () => {
