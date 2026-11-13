@@ -45,6 +45,9 @@ beforeEach(async () => {
 
 test("a task reports what it writes and does, and a watcher that joins late starts from where it stands", async () => {
   const thread = await generalThread()
+  // The clock is set by hand, so the times a task reports can be checked to the second.
+  const began = 1_800_000_000_000
+  const clock = vi.spyOn(Date, "now").mockReturnValue(began)
   let carryOn = () => {}
   const paused = new Promise<void>((resolve) => (carryOn = resolve))
   const id = await startTask(
@@ -52,9 +55,11 @@ test("a task reports what it writes and does, and a watcher that joins late star
     thread,
     async (task) => {
       task.text("Looking")
+      clock.mockReturnValue(began + 2000)
       task.step("find_jobs")
       await paused
       task.saved()
+      clock.mockReturnValue(began + 9000)
       task.step(null)
       task.text("Found three.")
     },
@@ -68,14 +73,15 @@ test("a task reports what it writes and does, and a watcher that joins late star
   expect(await ended).toEqual([
     { type: "text", text: "Looking" },
     { type: "reasoning", text: "" },
-    { type: "step", name: "find_jobs", since: expect.any(Number), done: [] },
+    { type: "step", name: "find_jobs", since: began + 2000, started: began, done: [] },
     { type: "saved" },
     // A watcher that joined in the middle is still told every step that finished, and how long it took.
     {
       type: "step",
       name: null,
-      since: expect.any(Number),
-      done: [{ name: "find_jobs", seconds: expect.any(Number) }],
+      since: began + 9000,
+      started: began,
+      done: [{ name: "find_jobs", seconds: 7 }],
     },
     { type: "text", text: "Found three." },
     { type: "end", state: "done" },

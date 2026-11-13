@@ -10,9 +10,17 @@ export type TaskEvent =
    * The tool or skill running now, by name, or null between them. `detail` is what it is working on, such as
    * the page being read or the titles being searched for, so the user sees more than the name of a step.
    * `since` is when it began and `done` is every step finished before it, whole, so a watcher that joins late
-   * shows the same list and the same times as one that was there from the start.
+   * shows the same list and the same times as one that was there from the start. `started` is when the task
+   * began, for how long the whole turn has taken.
    */
-  | { type: "step"; name: string | null; detail?: string; since: number; done: DoneStep[] }
+  | {
+      type: "step"
+      name: string | null
+      detail?: string
+      since: number
+      started: number
+      done: DoneStep[]
+    }
   /** A message was stored in the conversation, so it can be shown before the task ends. */
   | { type: "saved" }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
@@ -37,6 +45,7 @@ type Live = {
   step: string | null
   detail?: string
   since: number
+  started: number
   done: DoneStep[]
   listeners: Set<(event: TaskEvent) => void>
 }
@@ -50,6 +59,7 @@ const stepOf = (task: Live): TaskEvent => ({
   name: task.step,
   detail: task.detail,
   since: task.since,
+  started: task.started,
   done: task.done,
 })
 
@@ -111,6 +121,7 @@ export async function startTask(
     reasoning: "",
     step: null,
     since: Date.now(),
+    started: Date.now(),
     done: [],
     listeners: new Set(),
   }

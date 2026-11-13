@@ -82,13 +82,14 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
       </div>
     )
   if (part.toolName === "working") {
-    const { done, now, detail, since } = part.args as {
+    const { done, now, detail, since, started } = part.args as {
       done: DoneStep[]
       now: string
       detail?: string
       since?: number
+      started?: number
     }
-    return <Activity done={done} now={now} detail={detail} since={since} />
+    return <Activity done={done} now={now} detail={detail} since={since} started={started} />
   }
   // A skill stored without a card to show, which only happens for a turn already over.
   if (isSkill(part.toolName)) return null
@@ -164,14 +165,16 @@ function Activity({
   now,
   detail,
   since,
+  started,
 }: {
   done: DoneStep[]
   now: string
   detail?: string
   since?: number
+  started?: number
 }) {
   const [open, setOpen] = useState(true)
-  const seconds = useSeconds()
+  const seconds = useSeconds(started)
   const label = stepLabels[now] ?? now
   const entries: RunActivityEntry[] = [
     ...done.map((step, index) => ({
@@ -250,6 +253,8 @@ type Working = {
   done: DoneStep[]
   /** When the step in progress began, by the server's clock. 0 before the task has said anything. */
   since: number
+  /** When the task began, by the same clock. */
+  started: number
 }
 
 /**
@@ -340,15 +345,17 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
         done: working.done,
         now: working.step ?? (working.text ? "writing" : "thinking"),
         ...(working.step && working.detail && { detail: working.detail }),
-        // Between steps the timer counts from when the line was drawn; the server times only its steps.
-        ...(working.step && working.since && { since: working.since }),
+        // The server's times, so a page opened in the middle of a turn counts from where the turn is. Until
+        // the task has said anything there are none, and the timers count from when the line was drawn.
+        ...(working.since && { since: working.since }),
+        ...(working.started && { started: working.started }),
       },
     })
   }
   return thread
 }
 
-const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0 }
+const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0, started: 0 }
 const blank = { result: null, tool: null, reasoning: null, file: null }
 
 export function Conversation({
@@ -396,6 +403,7 @@ export function Conversation({
           step: event.name,
           detail: event.detail,
           since: event.since,
+          started: event.started,
           done: event.done,
         }))
       else if (event.type === "saved") router.refresh()
