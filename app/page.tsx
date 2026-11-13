@@ -37,6 +37,7 @@ export default async function Home() {
         running={running}
         failed={failed}
         spent={spent}
+        github={(await getSetting("githubLogin")) !== null}
         connected={connected}
         origin={origin}
       />

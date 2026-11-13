@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import {
+  connectGithubInChat,
   editMessage,
   retryReply,
   sendMessage,
@@ -61,6 +62,17 @@ const after: Partial<Record<SkillResult["kind"], string[]>> = {
   ats_check: ["Rewrite the resume to cover what is absent", "I applied"],
   interview_prep: ["Ask me the first question"],
 }
+
+// The one way in that is a button of its own and not words for the agent: it starts the sign-in at once.
+const connectGithub = "Connect GitHub"
+// However it is put ("I want to connect GitHub", "log in to github"), a short message asking for it is that
+// request and nothing else. Anything longer, or asking to disconnect, is left for the agent to read.
+const asksToConnect = (text: string) =>
+  text.length <= 80 &&
+  !/\bdisconnect|\bdon'?t\b|\bnot\b/i.test(text) &&
+  /\b(?:connect|link|log ?in|sign ?in|login|add)\b.*\bgithub\b|\bgithub\b.*\b(?:connect|log ?in|sign ?in|login)\b/i.test(
+    text,
+  )
 
 /** The follow-ups for the last thing the agent showed in its latest turn, or none. */
 function nextSteps(messages: Shown[]) {
@@ -402,6 +414,7 @@ export function Conversation({
   running,
   failed,
   spent,
+  github,
   connected,
   origin,
 }: {
@@ -411,6 +424,8 @@ export function Conversation({
   failed: string | null
   /** What each finished turn used, shown under its reply. */
   spent: TurnSpent[]
+  /** Whether GitHub is connected. Until it is, the conversation offers a button that connects it. */
+  github: boolean
   /** Whether a model is connected. Until one is, the only thing to do is connect one. */
   connected: boolean
   /** Where this app is being served from, for links to the PDFs it writes. */
@@ -479,6 +494,11 @@ export function Conversation({
 
   /** Sends words as the user's next message. The composer and the buttons on cards both come through here. */
   const say = (text: string) => {
+    // Asking to connect GitHub, by the button or in the same words, starts the sign-in with no model asked.
+    if (asksToConnect(text))
+      return begin({ id: "sending", role: "user", text: connectGithub, ...blank }, () =>
+        connectGithubInChat(),
+      )
     const data = new FormData()
     data.set("text", text)
     data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -516,7 +536,13 @@ export function Conversation({
     isRunning: busy,
     convertMessage: (message: ThreadMessageLike) => message,
     // Ways in for an empty conversation. Once anything has been said they would sit on top of it.
-    suggestions: !connected || busy ? [] : shown.length === 0 ? suggestions : nextSteps(shown),
+    suggestions:
+      !connected || busy
+        ? []
+        : [
+            ...(shown.length === 0 ? suggestions : nextSteps(shown)),
+            ...(github ? [] : [{ prompt: connectGithub }]),
+          ],
     adapters: { attachments },
     onNew: async (message: AppendMessage) => {
       const text = message.content

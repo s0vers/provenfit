@@ -93,7 +93,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   step in progress shows a running time. Send becomes Stop.
 - **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
   and a button for every next step. Nothing about a job needs leaving the conversation.
-- **Next steps.** Under a reply, the usual things to do next as chips; one click sends it.
+- **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
+  connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
   each one editable and unticked with a click, a field to add more, and one button to search. Enter in that
   field adds the position as a row and stays in the field; only the button starts the search. The button

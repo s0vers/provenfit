@@ -253,6 +253,28 @@ export async function startGithub(): Promise<SkillResult | { error: string }> {
   }
 }
 
+/**
+ * Starts a sign-in to GitHub in the conversation, straight away: the button for it, and the same words typed,
+ * need no model to work out what was meant. The code to enter shows as the agent's card.
+ */
+export async function connectGithubInChat(): Promise<Sent> {
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  await addMessage(thread, "user", "Connect GitHub")
+  const taskId = await startTask(
+    "skill",
+    thread,
+    async (task) => {
+      task.step("connect_github")
+      const result = await runSkill("connect_github", {}, { unattended: false, taskId: task.id })
+      await addMessage(thread, "agent", "", result)
+    },
+    (error) => (error instanceof GitHubError ? error.message : "GitHub could not be reached."),
+  )
+  revalidatePath("/", "layout")
+  return { taskId }
+}
+
 /** Asked on a timer by the card showing a sign-in code: has the user entered it on GitHub yet? */
 export async function checkGithub(userCode: string): Promise<SignInState> {
   const code = z.string().min(1).max(20).safeParse(userCode)
