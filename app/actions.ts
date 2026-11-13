@@ -130,13 +130,17 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
   return { taskId }
 }
 
+// A job is named by its search and its id. Both arrive from the browser, so both are checked here.
+const jobNamed = z.object({ search: z.string().min(1).max(80), jobId: z.uuid() })
+
 /** What a job row shows when it is opened in place. */
 export type LoadedJob = Awaited<ReturnType<typeof loadJob>>
 
 /** One job's details for the row that was clicked: its review, what is written for it, and its posting. */
 export async function loadJob(search: string, jobId: string) {
-  if (!z.uuid().safeParse(jobId).success) return null
-  const found = await matchDetail(search.slice(0, 80), jobId)
+  const named = jobNamed.safeParse({ search, jobId })
+  if (!named.success) return null
+  const found = await matchDetail(named.data.search, named.data.jobId)
   if (!found) return null
   const { job, review, written } = found
   return {
@@ -169,13 +173,16 @@ export type JobAction = keyof typeof jobActions
  * is shown as the user's message and the result as the agent's card, as if it had been asked for in words.
  */
 export async function doWithJob(action: JobAction, search: string, jobId: string): Promise<Sent> {
-  const chosen = jobActions[action]
-  if (!chosen || !z.uuid().safeParse(jobId).success)
-    return { error: "That job could not be found." }
+  const asked = jobNamed
+    .extend({ action: z.enum(Object.keys(jobActions) as [JobAction, ...JobAction[]]) })
+    .safeParse({ action, search, jobId })
+  if (!asked.success) return { error: "That job could not be found." }
+  const chosen = jobActions[asked.data.action]
+  ;({ search, jobId } = asked.data)
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  const found = await matchDetail(search.slice(0, 80), jobId)
+  const found = await matchDetail(search, jobId)
   if (!found) return { error: "That job could not be found." }
   const { title, company } = found.job
   await addMessage(thread, "user", `${chosen.words} "${title}" at ${company}.`)
