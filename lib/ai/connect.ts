@@ -36,10 +36,24 @@ const keyIn = (text: string) =>
   shapes.map(([, shape]) => text.match(shape)?.[0]).find(Boolean) ??
   text.match(secret)?.[0]
 
-/** A message with any key in it shortened to its first and last characters, as it is stored and shown. */
+const every = (shape: RegExp, text: string) => text.match(new RegExp(shape.source, "g")) ?? []
+
+/**
+ * A message with every key in it shortened to its first and last characters, as it is stored and shown. A key
+ * that has a known shape is found wherever it is, an address included, since a token is often pasted inside
+ * one. Anything else long and unbroken is only a secret outside an address, where a long path is not one.
+ */
 export function hideKeys(text: string) {
-  const key = keyIn(text.replace(address, ""))
-  return key ? text.replaceAll(key, `${key.slice(0, 7)}…${key.slice(-4)}`) : text
+  const outside = text.replace(new RegExp(address.source, "gi"), " ")
+  const keys = new Set([
+    ...every(githubToken, text),
+    ...shapes.flatMap(([, shape]) => every(shape, text)),
+    ...every(secret, outside),
+  ])
+  // Longest first, so a key that contains another is shortened whole.
+  return [...keys]
+    .sort((a, b) => b.length - a.length)
+    .reduce((hidden, key) => hidden.replaceAll(key, `${key.slice(0, 7)}…${key.slice(-4)}`), text)
 }
 
 /** The model a local server serves: named after the word "model", or the one other word in the message. */

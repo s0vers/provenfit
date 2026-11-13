@@ -193,6 +193,15 @@ test("a GitHub token is found in what the user writes and shortened where it is 
   )
   expect(githubTokenIn("my username is s0vers")).toBeUndefined()
   expect(hideKeys(`here is my token ${token}`)).toBe("here is my token ghp_abc…6789")
+  // Pasted inside an address, as a clone command has it, and beside a second token or a provider's key.
+  expect(hideKeys(`git clone https://${token}@github.com/me/app.git`)).toBe(
+    "git clone https://ghp_abc…6789@github.com/me/app.git",
+  )
+  const other = `ghp_${"z".repeat(36)}`
+  const key = `sk-ant-api03-${"k".repeat(40)}`
+  expect(hideKeys(`not ${token} but ${other}, and ${key}`)).toBe(
+    "not ghp_abc…6789 but ghp_zzz…zzzz, and sk-ant-…kkkk",
+  )
 })
 
 test("with a token, the user's own private repositories are read; anyone else's stay public", async () => {
