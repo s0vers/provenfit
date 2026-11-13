@@ -168,6 +168,11 @@ test("with a budget it reviews the best three, and each review is recorded as un
   expect(report.stopped).toBeNull()
   expect(report.searches[0].reviewed).toHaveLength(3)
   expect(report.searches[0].reviewed[0].proof).toEqual(["proven"])
+  // Each reviewed job is named, so its row in the report opens in place.
+  const jobs = await query<{ id: string }>("select id from jobs where review is not null")
+  expect(report.searches[0].reviewed.map((one) => one.jobId).sort()).toEqual(
+    jobs.map((job) => job.id).sort(),
+  )
   const [calls] = await query<{ calls: number; unattended: boolean; tasks: number }>(
     `select count(*)::int as calls, bool_and(unattended) as unattended,
             count(distinct task_id)::int as tasks from model_calls`,

@@ -3,7 +3,12 @@ import type { z } from "zod"
 import { ProofCount, ProofStrip } from "@/components/proof"
 import type { dailySearchResult } from "@/lib/skills/results"
 
-/** The report of a run of every saved search: what each found and which postings it reviewed. */
+import { JobRow } from "./job-row"
+
+/**
+ * The report of a run of every saved search: what each found and which postings it reviewed. Each reviewed job
+ * opens in place like any job row; a report stored before reports named their jobs shows them as plain rows.
+ */
 export function DailySearchCard({ result }: { result: z.infer<typeof dailySearchResult> }) {
   const { searches, stopped } = result
   return (
@@ -17,18 +22,33 @@ export function DailySearchCard({ result }: { result: z.infer<typeof dailySearch
               {search.found} {search.found === 1 ? "posting" : "postings"} · {search.fresh} new
             </span>
           </header>
-          {search.reviewed.map((one, index) => (
-            <div key={index} className="flex items-center gap-3 border-t border-border py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{one.title}</span>
-                <span className="block truncate text-[13px] text-muted-foreground">
-                  {one.company}
+          {search.reviewed.map((one, index) =>
+            one.jobId ? (
+              <div key={one.jobId} className="border-t border-border">
+                <JobRow
+                  job={{
+                    jobId: one.jobId,
+                    title: one.title,
+                    company: one.company,
+                    location: "",
+                    proof: one.proof,
+                    note: null,
+                  }}
+                />
+              </div>
+            ) : (
+              <div key={index} className="flex items-center gap-3 border-t border-border py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{one.title}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">
+                    {one.company}
+                  </span>
                 </span>
-              </span>
-              <ProofStrip proof={one.proof} />
-              <ProofCount proof={one.proof} />
-            </div>
-          ))}
+                <ProofStrip proof={one.proof} />
+                <ProofCount proof={one.proof} />
+              </div>
+            ),
+          )}
         </div>
       ))}
       {stopped && (

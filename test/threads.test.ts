@@ -718,3 +718,23 @@ test("a reply in a job's chat is told which job, beside the facts, with its post
   const instructions = JSON.stringify(call.prompt.find((part) => part.role === "system"))
   expect(instructions).not.toContain(jobId)
 })
+
+test("a morning report stored before reports named their jobs still shows its card", async () => {
+  const chat = await newThread("report", "Morning report, 12 Nov")
+  const reviewed = { title: "Frontend Engineer", company: "Quillstack", proof: ["proven"] }
+  await query("insert into messages (thread_id, role, text, result) values ($1, 'agent', '', $2)", [
+    chat,
+    JSON.stringify({
+      kind: "daily_search",
+      searches: [{ name: "Frontend", found: 1, fresh: 1, reviewed: [reviewed] }],
+      stopped: null,
+    }),
+  ])
+
+  const [message] = await messagesIn(chat)
+
+  expect(message.result).toMatchObject({
+    kind: "daily_search",
+    searches: [{ reviewed: [reviewed] }],
+  })
+})

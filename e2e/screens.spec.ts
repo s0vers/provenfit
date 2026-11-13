@@ -358,6 +358,20 @@ test("a link to a job already found is added at once on the Jobs page, and nothi
   await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
 })
 
+test("a morning report's job opens in place, and one from an older report is a plain row", async ({
+  page,
+}) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333302")
+  const report = page.getByRole("main")
+  const row = report.getByRole("button", { name: /Senior Frontend Engineer/ })
+  await row.click()
+  await expect(row).toHaveAttribute("aria-expanded", "true")
+  await expect(report.getByText("Design system ownership")).toBeVisible()
+  // Stored with no job to open, it shows as it always did.
+  await expect(report.getByText("Design Systems Engineer")).toBeVisible()
+  await expect(report.getByRole("button", { name: /Design Systems Engineer/ })).toHaveCount(0)
+})
+
 test("a job's old address, under the search that found it, moves for good to the job's own", async ({
   request,
 }) => {

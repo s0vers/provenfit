@@ -37,6 +37,7 @@ export const dailySearch = defineSkill({
             { ...context, budgetChecked: true },
           )
           reviewed.push({
+            jobId: review.jobId,
             title: review.title,
             company: review.company,
             proof: review.requirements.map((one) => one.status),

@@ -121,6 +121,7 @@ values ('33333333-3333-4333-8333-333333333302', 'report', 'Morning report, 13 No
 insert into messages (thread_id, role, text, result, created_at)
 values ('33333333-3333-4333-8333-333333333302', 'agent', '',
         '{"kind":"daily_search","searches":[{"name":"Frontend","found":4,"fresh":2,"reviewed":[
-           {"title":"Senior Frontend Engineer","company":"Quillstack","proof":["proven","proven","proven","open","missing"]}]}],
+           {"jobId":"22222222-2222-4222-8222-222222222201","title":"Senior Frontend Engineer","company":"Quillstack","proof":["proven","proven","proven","open","missing"]},
+           {"title":"Design Systems Engineer","company":"Lumen Ledger","proof":["proven","open"]}]}],
           "stopped":null}'::jsonb,
         now() - interval '1 day');

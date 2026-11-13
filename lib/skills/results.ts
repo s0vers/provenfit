@@ -174,7 +174,13 @@ export const dailySearchResult = z.object({
       found: z.number(),
       fresh: z.number(),
       reviewed: z.array(
-        z.object({ title: z.string(), company: z.string(), proof: z.array(z.enum(statuses)) }),
+        z.object({
+          /** The job, so its row opens in place. A report stored before rows did has none. */
+          jobId: z.string().optional(),
+          title: z.string(),
+          company: z.string(),
+          proof: z.array(z.enum(statuses)),
+        }),
       ),
     }),
   ),
