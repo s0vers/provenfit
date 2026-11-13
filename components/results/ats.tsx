@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
-import type { atsCheckResult } from "@/lib/skills/results"
+import { documentNames } from "@/lib/applications/document"
 
-const documentNames = { resume: "Resume", cv: "CV" }
+import type { atsCheckResult } from "@/lib/skills/results"
 
 function Terms({ label, terms }: { label: string; terms: string[] }) {
   if (!terms.length) return null

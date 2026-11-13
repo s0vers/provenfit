@@ -6,7 +6,7 @@ import type { z } from "zod"
 
 import { loadJob, type LoadedJob } from "@/app/actions"
 import { ProofCount, ProofStrip } from "@/components/proof"
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import { documentNames, pdfPath } from "@/lib/applications/document"
 import type { pickJobsResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
 
@@ -14,12 +14,6 @@ import { JobActions } from "./job-actions"
 import { jobPath } from "./job-path"
 import { ReviewFindings } from "./review"
 import { ButtonLink } from "@/components/button-link"
-
-const documentNames: Record<DocumentKind, string> = {
-  resume: "Resume",
-  cv: "CV",
-  cover_letter: "Cover letter",
-}
 
 /** What opens under a job when it is clicked: what matches and what does not, what is written, what to do. */
 function JobDetails({ search, jobId, job }: { search: string; jobId: string; job: LoadedJob }) {

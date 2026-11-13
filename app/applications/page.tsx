@@ -9,19 +9,13 @@ import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { listApplications, type Application } from "@/lib/applications"
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import { documentNames, pdfPath } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
 import { ButtonLink } from "@/components/button-link"
 
 export const metadata = { title: "Applications · Provenfit" }
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
-
-const documentNames: Record<DocumentKind, string> = {
-  resume: "Resume",
-  cv: "CV",
-  cover_letter: "Cover letter",
-}
 
 function ApplicationCard({ application }: { application: Application }) {
   const { jobId, search, title, company, stage, written, proof, hasPrep, stale } = application

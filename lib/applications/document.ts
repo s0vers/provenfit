@@ -5,6 +5,13 @@ import { z } from "zod"
 export const documentKinds = ["resume", "cv", "cover_letter"] as const
 export type DocumentKind = (typeof documentKinds)[number]
 
+/** What each kind of document is called wherever one is listed or linked. */
+export const documentNames: Record<DocumentKind, string> = {
+  resume: "Resume",
+  cv: "CV",
+  cover_letter: "Cover letter",
+}
+
 /** Where a stored document is served as a PDF. The search and the posting together name the application. */
 export const pdfPath = (search: string, jobId: string, kind: DocumentKind) =>
   `/api/documents?${new URLSearchParams({ search, jobId, kind })}`

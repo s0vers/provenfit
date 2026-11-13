@@ -9,7 +9,7 @@ import { ReviewJobCard } from "@/components/results/review"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import { documentNames, pdfPath } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
 import { matchDetail } from "@/lib/jobs/review"
 import { ButtonLink } from "@/components/button-link"
@@ -17,11 +17,6 @@ import { ButtonLink } from "@/components/button-link"
 export const metadata = { title: "Job · Provenfit" }
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
-const documentNames: Record<DocumentKind, string> = {
-  resume: "Resume",
-  cv: "CV",
-  cover_letter: "Cover letter",
-}
 
 /**
  * One job in one search, on a page of its own: what is proven and what is not, what has been written for it,
