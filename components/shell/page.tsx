@@ -32,7 +32,8 @@ export function Page({
   return (
     <div className="flex h-dvh gap-2.5 p-2.5 text-sm">
       <Rail current={current} />
-      <main className="flex min-w-0 flex-1 flex-col rounded-pane bg-card shadow-raised">
+      {/* Clipped to its corners: a scroll bar or a pinned composer at an edge would otherwise square them off. */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-pane bg-card shadow-raised">
         <header className="flex h-17 flex-none items-center gap-3 border-b px-7">
           <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
           {detail && (
