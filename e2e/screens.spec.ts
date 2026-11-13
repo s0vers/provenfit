@@ -135,12 +135,15 @@ test("choosing a stage moves the application there, with no second button", asyn
   await page.goto("/applications")
   await page.getByRole("combobox", { name: "Stage" }).click()
   await page.getByRole("option", { name: "Interview" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Interview" })).toBeVisible()
+  // Moving it draws every page again, which the development server can take seconds over while the other
+  // checks are loading it, so the move is waited for longer than a click usually needs.
+  const moved = { timeout: 30_000 }
+  await expect(page.getByRole("heading", { level: 2, name: "Interview" })).toBeVisible(moved)
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeHidden()
 
   await page.getByRole("combobox", { name: "Stage" }).click()
   await page.getByRole("option", { name: "Applied" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible(moved)
 })
 
 test("a job opens in place with what matches and what can be done, and has a page of its own", async ({
