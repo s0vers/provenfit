@@ -134,6 +134,8 @@ export const importGithubResult = z.object({
       leftOut: z.array(leftOut).default([]),
     }),
   ),
+  /** Repositories the model could not be asked about this time. They are read again on the next import. */
+  failed: z.array(z.string()).default([]),
 })
 
 export const learnFromFeedbackResult = z.object({

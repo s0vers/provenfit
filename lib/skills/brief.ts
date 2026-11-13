@@ -21,6 +21,7 @@ export function brief(result: SkillResult): unknown {
     case "import_github":
       return {
         repositories: result.repos.length,
+        couldNotBeRead: result.failed.length,
         saved: result.repos.reduce((sum, repo) => sum + repo.added, 0),
       }
     case "connect_github":

@@ -208,7 +208,11 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       input: skill.input,
       run: (input) =>
         during(name, input, async () => {
-          const result = await runSkill(name, input, context)
+          // A skill with many parts says which one it is on, and the step shown to the user follows it.
+          const result = await runSkill(name, input, {
+            ...context,
+            progress: (detail) => run.step?.(name, detail),
+          })
           await addMessage(threadId, "agent", "", result)
           run.saved?.()
           return brief(result)

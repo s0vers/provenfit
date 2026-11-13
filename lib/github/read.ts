@@ -19,8 +19,9 @@ export type Repo = {
 const api = "https://api.github.com"
 const headers = { "User-Agent": "Provenfit/2.0 (personal job search)" }
 const timeoutMs = 20_000
-// The repositories a person pushed to most recently say the most about what they do now.
-const reposRead = 12
+// The repositories a person pushed to most recently say the most about what they do now. Each is read in a
+// model call of its own and only when it has changed, so this bounds a first import, not every later one.
+const reposRead = 30
 // The top of a README says what the project is; the rest is usually setup instructions.
 const readmeChars = 4000
 

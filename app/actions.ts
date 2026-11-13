@@ -314,7 +314,12 @@ export async function importMyGithub(): Promise<Sent> {
       const result = await runSkill(
         "import_github",
         { username },
-        { unattended: false, taskId: task.id, signal: task.signal },
+        {
+          unattended: false,
+          taskId: task.id,
+          signal: task.signal,
+          progress: (detail) => task.step("import_github", detail),
+        },
       )
       await addMessage(thread, "agent", "", result)
     },

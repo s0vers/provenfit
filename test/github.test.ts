@@ -149,9 +149,14 @@ test("importing GitHub saves each repository's facts in the github collection, o
         leftOut: [],
       },
     ],
+    failed: [],
   })
+  // Each repository is its own call, so one slow or failed answer costs one repository and not all of them.
+  const prompts = model.doGenerateCalls.map((call) => JSON.stringify(call.prompt))
+  expect(prompts.length).toBeGreaterThan(1)
+  for (const prompt of prompts) expect(prompt.match(/Repository: /g)).toHaveLength(1)
   // The model is given what GitHub states, including the stars it may repeat.
-  const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
+  const sent = prompts.find((prompt) => prompt.includes("Repository: jordanrivera/quill-ui"))
   expect(sent).toContain("Repository: jordanrivera/quill-ui")
   expect(sent).toContain("Stars: 120")
   expect(sent).toContain("tested with Playwright")
@@ -164,7 +169,7 @@ test("importing GitHub saves each repository's facts in the github collection, o
   // A second import of repositories that have not changed asks no model and stores nothing new.
   const unasked = answerModel(facts)
   const again = await runSkill("import_github", { username: "jordanrivera" }, context)
-  expect(again).toEqual({ kind: "import_github", username: "jordanrivera", repos: [] })
+  expect(again).toEqual({ kind: "import_github", username: "jordanrivera", repos: [], failed: [] })
   expect(unasked.doGenerateCalls).toHaveLength(0)
 })
 

@@ -36,6 +36,9 @@ const describe = (repo: Repo) =>
     .filter(Boolean)
     .join("\n")
 
+// How many repositories are read at the same moment. More than a few and a shared provider starts refusing.
+const atOnce = 3
+
 /** The model step on its own, which is what the skill's eval measures. It stores no facts. */
 export async function extractRepoFacts(repos: Repo[], context: SkillContext) {
   const read = await generate({
@@ -57,18 +60,34 @@ export const importGithub = defineSkill({
   input: z.object({ username: z.string().min(1) }),
   run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
     const repos = await readRepos(username)
-    if (!repos.length) return { kind: "import_github", username, repos: [] }
+    if (!repos.length) return { kind: "import_github", username, repos: [], failed: [] }
     // A repository that reads the same as last time is already stored, so the model is not shown it again.
     const changed = []
     for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
-    if (!changed.length) return { kind: "import_github", username, repos: [] }
-    const factsFor = await extractRepoFacts(changed, context)
-    const saved = []
-    for (const repo of changed) {
+    if (!changed.length) return { kind: "import_github", username, repos: [], failed: [] }
+
+    const saved: z.infer<typeof importGithubResult>["repos"] = []
+    const failed: string[] = []
+    let read = 0
+    let lastError: unknown
+    // One repository to a model call, a few at a time. A dozen in one call is a prompt of twelve thousand
+    // tokens, which a slow provider takes minutes to start answering and which loses every repository when it
+    // fails. This way each is saved as it is read, the user sees which one is being read, and a failure costs one.
+    const readOne = async (repo: Repo) => {
+      context.progress?.(`${repo.fullName.split("/").at(-1)}, ${++read} of ${changed.length}`)
+      let written: string[]
+      try {
+        written = (await extractRepoFacts([repo], context)).get(repo.fullName.toLowerCase()) ?? []
+      } catch (error) {
+        if (context.signal?.aborted) throw error
+        lastError = error
+        failed.push(repo.fullName)
+        return
+      }
       const facts: string[] = []
       const leftOut: { text: string; missing: string[] }[] = []
       // A fact may only say what the repository shows, so one naming anything else is left out.
-      for (const fact of factsFor.get(repo.fullName.toLowerCase()) ?? []) {
+      for (const fact of written) {
         const missing = ungrounded(fact, [describe(repo)])
         if (missing.length) leftOut.push({ text: fact, missing })
         else facts.push(fact)
@@ -85,7 +104,18 @@ export const importGithub = defineSkill({
       if (facts.length || leftOut.length)
         saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate, leftOut })
     }
+    const waiting = [...changed]
+    await Promise.all(
+      Array.from({ length: Math.min(atOnce, waiting.length) }, async () => {
+        for (let repo = waiting.shift(); repo; repo = waiting.shift()) await readOne(repo)
+      }),
+    )
+    // Nothing could be read at all: that is the provider failing, and the user is told so in its words.
+    if (failed.length === changed.length) throw lastError
+    // Shown in the order GitHub gave them, most recently worked on first, whichever finished first.
+    const order = new Map(changed.map((repo, index) => [repo.fullName, index]))
+    saved.sort((one, other) => order.get(one.fullName)! - order.get(other.fullName)!)
     if (saved.some((repo) => repo.added)) await afterFactsChanged()
-    return { kind: "import_github", username, repos: saved }
+    return { kind: "import_github", username, repos: saved, failed }
   },
 })

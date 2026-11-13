@@ -40,6 +40,11 @@ export function ImportGithubCard({ result }: { result: z.infer<typeof importGith
           <LeftOutList leftOut={repo.leftOut} />
         </div>
       ))}
+      {result.failed.length > 0 && (
+        <p className="border-t border-border py-2.5 text-[13px] text-open-ink">
+          Not read this time, so ask again for these: {result.failed.join(", ")}
+        </p>
+      )}
     </section>
   )
 }
