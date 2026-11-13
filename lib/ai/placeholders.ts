@@ -1,10 +1,4 @@
-export type Contact = {
-  name?: string
-  email?: string
-  phone?: string
-  address?: string
-  links?: string[]
-}
+import type { Contact } from "@/lib/settings"
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
@@ -18,8 +12,9 @@ const phonePattern = (phone: string) => {
 /**
  * Swaps the user's contact details for placeholders before text goes to a model, and back afterwards.
  * Only the details given here are hidden. A name is matched in full, so a first name on its own stays.
+ * `alsoHide` is links to hide beside the user's own, numbered after them.
  */
-export function placeholders(contact: Contact) {
+export function placeholders(contact: Contact, alsoHide: string[] = []) {
   const swaps: { pattern: RegExp; value: string; token: string }[] = []
   const add = (value: string | undefined, token: string, pattern?: RegExp) => {
     const trimmed = value?.trim()
@@ -29,7 +24,8 @@ export function placeholders(contact: Contact) {
   // The email goes first: a link on the same domain, such as you.dev beside me@you.dev, would otherwise be
   // swapped inside it, and the email would never be found whole.
   add(contact.email, "[EMAIL]")
-  contact.links?.forEach((link, index) => add(link, `[LINK_${index + 1}]`))
+  const links = [...(contact.links ?? []).map((link) => link.url), ...alsoHide]
+  links.forEach((link, index) => add(link, `[LINK_${index + 1}]`))
   add(contact.phone, "[PHONE]", contact.phone ? phonePattern(contact.phone) : undefined)
   add(contact.address, "[ADDRESS]")
   add(contact.name, "[NAME]")

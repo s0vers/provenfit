@@ -1,4 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test"
+import { extractText } from "unpdf"
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { GET } from "@/app/api/documents/route"
@@ -131,6 +132,24 @@ test("the ATS check finds a posting's terms in the resume and says which missing
     "select (ats_result->'resume'->>'found')::int as stored from applications",
   )
   expect(stored).toBe(1)
+})
+
+test("a document's header lists only the links on the resume, as a resume writes them", async () => {
+  await setSetting("contact", {
+    name: "Jordan Rivera",
+    links: [
+      { url: "https://www.you.dev/", kind: "site", onResume: true },
+      { url: "github.com/jordan-hidden", kind: "github", onResume: false },
+    ],
+  })
+  answerWith(written, supported)
+  await runSkill("build_resume", { jobId }, context)
+
+  const bytes = new Uint8Array(await (await pdf("resume")).arrayBuffer())
+  const { text } = await extractText(bytes, { mergePages: true })
+  expect(text).toContain("you.dev")
+  expect(text).not.toContain("www.you.dev")
+  expect(text).not.toContain("jordan-hidden")
 })
 
 test("the ATS check refuses a document that has not been written", async () => {

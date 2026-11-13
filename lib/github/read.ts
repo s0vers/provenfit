@@ -1,4 +1,5 @@
 import { getSetting } from "@/lib/settings"
+import { usernameShape } from "@/lib/settings/links"
 
 import { chooseRepositoriesUrl, githubAccess } from "./app"
 import { GitHubError } from "./token"
@@ -24,8 +25,6 @@ const timeoutMs = 20_000
 const reposRead = 30
 // The top of a README says what the project is; the rest is usually setup instructions.
 const readmeChars = 4000
-
-const usernameShape = /^[a-z\d](?:[a-z\d-]{0,38})$/i
 
 async function ask(path: string, accept: string, token: string | null) {
   const response = await fetch(`${api}${path}`, {

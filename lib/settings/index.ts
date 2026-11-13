@@ -2,6 +2,8 @@ import { z } from "zod"
 
 import { query } from "@/lib/db/client"
 
+import { linkList } from "./links"
+
 const isTimeZone = (value: string) => {
   try {
     new Intl.DateTimeFormat("en", { timeZone: value })
@@ -63,7 +65,7 @@ const definitions = {
       email: z.string().optional(),
       phone: z.string().optional(),
       address: z.string().optional(),
-      links: z.array(z.string()).optional(),
+      links: linkList.optional(),
     }),
     secret: false,
   },
@@ -71,6 +73,8 @@ const definitions = {
 
 type SettingKey = keyof typeof definitions
 export type SettingValue<K extends SettingKey> = z.infer<(typeof definitions)[K]["schema"]>
+/** The details that go at the top of a written document, and that no model is ever shown. */
+export type Contact = SettingValue<"contact">
 export type BrowserSettings = {
   [K in SettingKey]: (typeof definitions)[K]["secret"] extends true
     ? { set: boolean }

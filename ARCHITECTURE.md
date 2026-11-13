@@ -214,6 +214,7 @@ site/           the public homepage, a separate Next.js project
 | Table            | Holds                                                                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
+|                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |

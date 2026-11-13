@@ -151,8 +151,7 @@ async function prepare(call: Call) {
   if (call.unattended && !call.budgetChecked) await assertWithinBudget()
   const { model, id, queued } = await modelFor(call.tier)
   const contact = (await getSetting("contact")) ?? {}
-  const links = [...(contact.links ?? []), ...(call.alsoHide ?? [])]
-  return { model, id, queued, ...placeholders({ ...contact, links }) }
+  return { model, id, queued, ...placeholders(contact, call.alsoHide) }
 }
 
 /**

@@ -9,6 +9,7 @@ import { costUsd } from "@/lib/ai/prices"
 import { modelFor, NotConfigured } from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
+import { newLink } from "@/lib/settings/links"
 
 const reply = (text: string) => ({
   content: [{ type: "text" as const, text }],
@@ -46,7 +47,7 @@ test("contact details are swapped for placeholders and put back", () => {
     name: "Jordan Rivera",
     email: "jordan@example.com",
     phone: "+1 415 555 0134",
-    links: ["https://github.com/jordanr"],
+    links: [newLink("https://github.com/jordanr")],
   })
   const hidden = hide(
     "JORDAN RIVERA, jordan@example.com, (415) 555-0134 and +1-415-555-0134, https://github.com/jordanr",
@@ -116,6 +117,18 @@ test("a call hides contact details from the model, restores them, and records it
   })
 })
 
+test("a call still runs with links stored before they had kinds, and hides them", async () => {
+  await query("insert into settings (key, value) values ('contact', $1)", [
+    JSON.stringify({ links: ["github.com/jordanr", "you.dev"] }),
+  ])
+  const mock = await useMock('{"greeting":"See [LINK_2]"}')
+
+  const result = await generate({ ...request, prompt: "My site is you.dev.", unattended: false })
+
+  expect(result).toEqual({ greeting: "See you.dev" })
+  expect(JSON.stringify(mock.doGenerateCalls[0].prompt)).not.toContain("you.dev")
+})
+
 test("unattended work stops at the budget, and work the user asked for does not", async () => {
   await useMock('{"greeting":"Hello"}')
 
@@ -132,6 +145,6 @@ test("unattended work stops at the budget, and work the user asked for does not"
 })
 
 test("an email on the domain of a link is hidden whole, not as a link inside it", () => {
-  const { hide } = placeholders({ email: "me@you.dev", links: ["you.dev"] })
+  const { hide } = placeholders({ email: "me@you.dev", links: [newLink("you.dev")] })
   expect(hide("Write to me@you.dev or see you.dev")).toBe("Write to [EMAIL] or see [LINK_1]")
 })

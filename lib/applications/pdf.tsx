@@ -1,6 +1,7 @@
 import { Document, Font, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer"
 
-import type { Contact } from "@/lib/ai/placeholders"
+import type { Contact } from "@/lib/settings"
+import { shownLink } from "@/lib/settings/links"
 
 import type { DocumentKind, WrittenDocument } from "./document"
 
@@ -41,7 +42,8 @@ const styles = StyleSheet.create({
  * model that wrote it never saw them.
  */
 export function renderPdf(kind: DocumentKind, document: WrittenDocument, contact: Contact) {
-  const details = [contact.email, contact.phone, contact.address, ...(contact.links ?? [])].filter(
+  const links = (contact.links ?? []).filter((link) => link.onResume).map((link) => link.url)
+  const details = [contact.email, contact.phone, contact.address, ...links.map(shownLink)].filter(
     Boolean,
   )
   const letter = kind === "cover_letter"

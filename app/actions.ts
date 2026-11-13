@@ -43,6 +43,7 @@ import {
 } from "@/lib/github/app"
 import { GitHubError, keepGithubToken } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
+import { newLink, sameLinkAt } from "@/lib/settings/links"
 import { runSkill } from "@/lib/skills"
 import type { SkillResult } from "@/lib/skills/results"
 import {
@@ -732,12 +733,14 @@ export async function saveContact(_: FormState, form: FormData): Promise<FormSta
   const checked = check(contactForm, form)
   if (!checked.ok) return { errors: checked.errors }
   const { name, email, phone, address, links } = checked.values
+  // An address already stored keeps its kind and whether it is on the resume.
+  const stored = (await getSetting("contact"))?.links ?? []
   await setSetting("contact", {
     name: name || undefined,
     email: email || undefined,
     phone: phone || undefined,
     address: address || undefined,
-    links,
+    links: links.map((url) => stored[sameLinkAt(stored, url)] ?? newLink(url)),
   })
   revalidatePath("/profile")
   return { saved: true }

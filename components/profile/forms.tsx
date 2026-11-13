@@ -8,8 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-
-type Contact = { name?: string; email?: string; phone?: string; address?: string; links?: string[] }
+import type { Contact } from "@/lib/settings"
 
 export function ContactForm({ contact }: { contact: Contact | null }) {
   return (
@@ -53,7 +52,7 @@ export function ContactForm({ contact }: { contact: Contact | null }) {
             <Input
               {...control}
               spellCheck={false}
-              defaultValue={contact?.links?.join(", ") ?? ""}
+              defaultValue={contact?.links?.map((link) => link.url).join(", ") ?? ""}
               placeholder="github.com/you, linkedin.com/in/you"
             />
           )}
