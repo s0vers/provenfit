@@ -140,7 +140,7 @@ export async function listApplications(): Promise<Application[]> {
             a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep,
             a.stale,
             (select array_agg(one->>'status' order by position)
-               from jsonb_array_elements(m.review->'requirements') with ordinality as each(one, position)) as proof
+               from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position)) as proof
      from applications a
      join matches m on m.id = a.match_id
      join jobs j on j.id = m.job_id

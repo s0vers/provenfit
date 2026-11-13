@@ -31,7 +31,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Fact        | One statement about the user, with its source and collection                                                |
 | Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several          |
 | Posting     | One job from one source                                                                                     |
-| Match       | A posting judged for one search: ranked cheaply, then reviewed requirement by requirement                   |
+| Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it |
 | Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing          |
 | Application | What the user makes for a chosen match: resume, CV, cover letter, claim check, ATS result, stage            |
 | Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
@@ -197,8 +197,8 @@ site/           the public homepage, a separate Next.js project
 | `searches`       | Named searches: criteria, schedule, resume template                                                                         |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding                                                                        |
-| `matches`        | A posting judged for one search: rank, why the rank was moved, review, evidence, stale marker                               |
+| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker       |
+| `matches`        | Which search found which posting                                                                                            |
 | `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                                                         |
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |

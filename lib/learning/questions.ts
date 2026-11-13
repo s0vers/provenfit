@@ -1,5 +1,5 @@
 import { query } from "@/lib/db/client"
-import { rankAllSearches } from "@/lib/jobs/matches"
+import { rankJobs } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
 
 type Question = { id: string; requirement: string; askedBy: number }
@@ -13,8 +13,8 @@ export async function refreshQuestions() {
   await query("update questions set asked_by = 0 where answer is null")
   await query(
     `insert into questions (requirement, asked_by)
-     select min(one->>'text'), count(distinct m.id)
-     from matches m, jsonb_array_elements(m.review->'requirements') one
+     select min(one->>'text'), count(distinct j.id)
+     from jobs j, jsonb_array_elements(j.review->'requirements') one
      where one->>'status' = 'open'
      group by lower(one->>'text')
      on conflict (requirement) do update set asked_by = excluded.asked_by
@@ -38,12 +38,12 @@ export async function openQuestions(limit: number): Promise<Question[]> {
  */
 export async function afterFactsChanged() {
   await query(
-    `update matches set stale = true
+    `update jobs set review_stale = true
      where review is not null
        and exists (select 1 from jsonb_array_elements(review->'requirements') one
                    where one->>'status' = 'open')`,
   )
-  await rankAllSearches()
+  await rankJobs()
 }
 
 /**
@@ -52,7 +52,7 @@ export async function afterFactsChanged() {
  */
 export async function afterFactRetired(factId: string) {
   await query(
-    `update matches set stale = true
+    `update jobs set review_stale = true
      where review is not null
        and exists (select 1 from jsonb_array_elements(review->'requirements') one,
                                  jsonb_array_elements(one->'evidence') cited

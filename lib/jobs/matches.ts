@@ -31,23 +31,31 @@ const rejectedStrength = 0.5
 const avoided = 0.6
 const preferred = 1.2
 
-/** Puts postings into a search as matches. One already there is left as it is. */
+/** Records that a search found these postings. One it found before is left as it is. */
 export async function addMatches(searchId: string, jobIds: string[]) {
   if (!jobIds.length) return
   await query(
-    `insert into matches (search_id, job_id, rank)
-     select $1, * , 0 from unnest($2::uuid[]) on conflict (search_id, job_id) do nothing`,
+    `insert into matches (search_id, job_id)
+     select $1, * from unnest($2::uuid[]) on conflict (search_id, job_id) do nothing`,
     [searchId, jobIds],
   )
 }
 
+/** The postings a search has found. */
+export async function jobsFoundBy(searchId: string) {
+  const rows = await query<{ job_id: string }>("select job_id from matches where search_id = $1", [
+    searchId,
+  ])
+  return rows.map((row) => row.job_id)
+}
+
 /**
- * Ranks every match of a search. The base is how close the posting is to the user's facts: its mean likeness to
- * the closest few. That is then moved by what the user has said: down when the posting is much like one they
- * rejected at another company, and down or up when it mentions a term of a learning they approved. Each move
- * is written to the match as a note, so the list can say why. It asks no model, so it runs after every change.
+ * Ranks the given jobs, or every job. The base is how close the posting is to the user's facts: its mean
+ * likeness to the closest few. That is then moved by what the user has said: down when the posting is much like
+ * one they rejected at another company, and down or up when it mentions a term of a learning they approved. Each
+ * move is written to the job as a note, so the list can say why. It asks no model, so it runs after every change.
  */
-export async function rankMatches(searchId: string) {
+export async function rankJobs(jobIds?: string[]) {
   const rows = await query<{
     id: string
     text: string
@@ -56,14 +64,13 @@ export async function rankMatches(searchId: string) {
     rejected_title: string | null
     rejected_company: string | null
   }>(
-    `select m.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
+    `select j.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
             coalesce((select avg(one) from (
               select 1 - (c.embedding <=> j.embedding) as one
               from chunks c where c.retired_at is null
               order by c.embedding <=> j.embedding limit $2) closest), 0)::float8 as likeness,
             r.likeness::float8 as rejected_likeness, r.title as rejected_title, r.company as rejected_company
-     from matches m
-     join jobs j on j.id = m.job_id
+     from jobs j
      left join lateral (
        -- One company's postings share its boilerplate whatever the role, so only other companies count.
        select 1 - (rj.embedding <=> j.embedding) as likeness, rj.title, rj.company
@@ -74,8 +81,8 @@ export async function rankMatches(searchId: string) {
          and rj.id <> j.id and lower(rj.company) <> lower(j.company)
        order by rj.embedding <=> j.embedding limit 1
      ) r on true
-     where m.search_id = $1`,
-    [searchId, factsCompared],
+     where $1::uuid[] is null or j.id = any($1)`,
+    [jobIds ?? null, factsCompared],
   )
   if (!rows.length) return
   const learnings = await activeLearnings()
@@ -101,29 +108,24 @@ export async function rankMatches(searchId: string) {
     return { id: row.id, rank: Math.min(rank, 1), note }
   })
   await query(
-    `update matches m set rank = v.rank, note = v.note
-     from unnest($1::uuid[], $2::real[], $3::text[]) as v(id, rank, note) where m.id = v.id`,
+    `update jobs j set rank = v.rank, note = v.note
+     from unnest($1::uuid[], $2::real[], $3::text[]) as v(id, rank, note) where j.id = v.id`,
     [ranked.map((one) => one.id), ranked.map((one) => one.rank), ranked.map((one) => one.note)],
   )
-}
-
-export async function rankAllSearches() {
-  const searches = await query<{ id: string }>("select id from searches")
-  for (const search of searches) await rankMatches(search.id)
 }
 
 /** A search's best matches, closest first. A posting the user rejected is not among them. */
 export async function topMatches(searchId: string, limit: number): Promise<Match[]> {
   const rows = await query<Omit<Match, "jobId"> & { job_id: string }>(
     `select j.id as job_id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
-            m.rank::float8 as rank, m.note,
+            j.rank::float8 as rank, j.note,
             (select array_agg(one->>'status' order by position)
-               from jsonb_array_elements(m.review->'requirements') with ordinality as each(one, position)) as proof
+               from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position)) as proof
      from matches m join jobs j on j.id = m.job_id
      where m.search_id = $1 and j.closed_at is null
        and not exists (select 1 from feedback f
                        where f.subject_kind = 'match' and f.subject_id = m.id and f.verdict = 'unfit')
-     order by m.rank desc, j.first_seen_at desc, j.id
+     order by j.rank desc, j.first_seen_at desc, j.id
      limit $2`,
     [searchId, limit],
   )

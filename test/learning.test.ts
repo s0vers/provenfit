@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
-import { rankAllSearches } from "@/lib/jobs/matches"
+import { rankJobs } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
 import { keptRate } from "@/lib/learning/feedback"
 import {
@@ -142,7 +142,7 @@ test("a reason becomes a proposed learning that changes nothing until the user a
   expect(await quillstack()).toMatchObject({ rank: before.rank, note: null })
 
   await decideLearning(result.proposed.id, true)
-  await rankAllSearches()
+  await rankJobs()
   expect((await quillstack()).rank).toBeCloseTo(before.rank * 0.6, 5)
   expect((await quillstack()).note).toBe('Mentions "on-call": Avoid on-call roles')
   const [stored] = await listLearnings()
@@ -154,11 +154,11 @@ test("a reason becomes a proposed learning that changes nothing until the user a
 
   // Switched off, edited to words the posting does not use, or deleted: each takes the effect away.
   await setLearningEnabled(stored.id, false)
-  await rankAllSearches()
+  await rankJobs()
   expect((await quillstack()).note).toBeNull()
   await setLearningEnabled(stored.id, true)
   await editLearning(stored.id, "Avoid night shifts", ["night shift"])
-  await rankAllSearches()
+  await rankJobs()
   expect((await quillstack()).note).toBeNull()
   await deleteLearning(stored.id)
   expect(await listLearnings()).toEqual([])
@@ -169,7 +169,7 @@ test("a declined learning, and a reason about one company only, change nothing",
   const first = await reject("Ottervale", "Too much React")
   if (first.kind !== "learn_from_feedback" || !first.proposed) throw new Error("no proposal")
   await decideLearning(first.proposed.id, false)
-  await rankAllSearches()
+  await rankJobs()
   expect((await picked()).every((match) => match.note === null)).toBe(true)
   // A decision is final here; it cannot be flipped by deciding again.
   await decideLearning(first.proposed.id, true)
@@ -221,7 +221,7 @@ test("an open requirement becomes a question, a yes becomes a fact, and the revi
     },
   ])
   const [{ stale }] = await query<{ stale: boolean }>(
-    "select stale from matches where review is not null",
+    "select review_stale as stale from jobs where review is not null",
   )
   expect(stale).toBe(true)
   // An answered question is not asked again, even though the old review still lists it as open.
@@ -267,7 +267,9 @@ test("retiring a fact marks the reviews that cite it as out of date, and no othe
   await runSkill("review_job", { search: "Frontend", jobId: ids.Lumen }, context)
   const [{ id: cited }] = await query<{ id: string }>("select id from chunks")
   const stale = () =>
-    query<{ stale: boolean }>("select stale from matches where review is not null order by stale")
+    query<{ stale: boolean }>(
+      "select review_stale as stale from jobs where review is not null order by stale",
+    )
 
   await afterFactRetired("00000000-0000-4000-8000-000000000000")
   expect((await stale()).map((row) => row.stale)).toEqual([false, false])

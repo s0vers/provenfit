@@ -26,16 +26,16 @@ export async function rejectMatch(searchId: string, jobId: string, reason: strin
 }
 
 /**
- * Of the matches Provenfit reviewed, the share the user did not reject, from 0 to 1. Null until something has
- * been reviewed. It should climb as learnings are approved.
+ * Of the jobs Provenfit reviewed, the share the user did not reject, from 0 to 1. Null until something has been
+ * reviewed. It should climb as learnings are approved.
  */
 export async function keptRate(): Promise<number | null> {
   const [row] = await query<{ reviewed: number; rejected: number }>(
     `select count(*)::int as reviewed,
             count(*) filter (where exists (
-              select 1 from feedback f
-              where f.subject_kind = 'match' and f.subject_id = m.id and f.verdict = 'unfit'))::int as rejected
-     from matches m where m.review is not null`,
+              select 1 from feedback f join matches m on m.id = f.subject_id
+              where f.subject_kind = 'match' and m.job_id = j.id and f.verdict = 'unfit'))::int as rejected
+     from jobs j where j.review is not null`,
   )
   return row.reviewed ? (row.reviewed - row.rejected) / row.reviewed : null
 }

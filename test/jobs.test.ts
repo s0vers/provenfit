@@ -165,4 +165,13 @@ test("a posting is stored once, and seeing it again only moves its last-seen tim
     },
     { title: "Senior Frontend Engineer", company: "Quillstack", fresh: true, tags: ["react"] },
   ])
+  // The date a posting states is its date, for the date sort and Posted within.
+  expect(
+    await query(
+      "select title, to_char(posted_at at time zone 'UTC', 'YYYY-MM-DD') as posted from jobs order by title",
+    ),
+  ).toEqual([
+    { title: "Front-end Developer", posted: "2026-10-26" },
+    { title: "Senior Frontend Engineer", posted: "2026-11-01" },
+  ])
 })

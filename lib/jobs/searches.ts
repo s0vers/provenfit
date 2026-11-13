@@ -72,8 +72,8 @@ export async function deleteSearch(id: string) {
 /** How many postings each search holds and how many of them are reviewed, by search id. */
 export async function searchTotals() {
   const rows = await query<{ search_id: string; matches: number; reviewed: number }>(
-    `select search_id, count(*)::int as matches, count(review)::int as reviewed
-     from matches group by search_id`,
+    `select m.search_id, count(*)::int as matches, count(j.review)::int as reviewed
+     from matches m join jobs j on j.id = m.job_id group by m.search_id`,
   )
   return new Map(rows.map(({ search_id, ...totals }) => [search_id, totals]))
 }

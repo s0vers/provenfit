@@ -108,12 +108,7 @@ export const interviewPrep = defineSkill({
     const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
       limit: factsOffered,
     })
-    const questions = await prepareInterview(
-      job,
-      await findReview(search.id, job.id),
-      facts,
-      context,
-    )
+    const questions = await prepareInterview(job, await findReview(job.id), facts, context)
     // Prep is kept on the application. Someone preparing has one, even if they wrote the documents elsewhere.
     if (!(await savePrep(search.id, job.id, { questions }))) {
       if (!(await setStage(search.id, job.id, "interview")))

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { rankMatches, topMatches } from "@/lib/jobs/matches"
+import { jobsFoundBy, rankJobs, topMatches } from "@/lib/jobs/matches"
 import { findSearch } from "@/lib/jobs/searches"
 
 import { defineSkill } from "./define"
@@ -18,7 +18,7 @@ export const pickJobs = defineSkill({
   run: async ({ search: name }): Promise<z.infer<typeof pickJobsResult>> => {
     const search = await findSearch(name)
     if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
-    await rankMatches(search.id)
+    await rankJobs(await jobsFoundBy(search.id))
     const matches = await topMatches(search.id, shown)
     return {
       kind: "pick_jobs",

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { addMatches, rankMatches } from "@/lib/jobs/matches"
+import { addMatches, rankJobs } from "@/lib/jobs/matches"
 import { savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
 import { searchSources, sourceIds } from "@/lib/jobs/sources"
@@ -40,7 +40,7 @@ export const findJobs = defineSkill({
     )
     const { saved, jobIds } = await savePostings(postings)
     await addMatches(search.id, jobIds)
-    await rankMatches(search.id)
+    await rankJobs(jobIds)
     return {
       kind: "find_jobs",
       search: search.name,

@@ -32,17 +32,23 @@ from (values
   ('22222222-2222-4222-8222-222222222204', 4, 'Frontend Engineer, Payments', 'Northwind Atlas')
 ) as job(id, n, title, company);
 
-insert into matches (search_id, job_id, rank, review, reviewed_at, note) values
-  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222201', 0.91,
+update jobs set rank = seeded.rank, review = seeded.review::jsonb, reviewed_at = seeded.reviewed_at, note = seeded.note
+from (values
+  ('22222222-2222-4222-8222-222222222201'::uuid, 0.91,
    '{"summary":"Strong on design systems and mentoring; Kubernetes is not shown.","requirements":[
      {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"f1","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
      {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"f2","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
      {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"f3","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
      {"text":"Kubernetes","must":false,"status":"open","reason":"No fact mentions it.","evidence":[]},
      {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}', now(), null),
-  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222202', 0.84, null, null, null),
-  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222203', 0.62, null, null, 'Ranked lower: mentions on-call'),
-  ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222204', 0.58, null, null, null);
+  ('22222222-2222-4222-8222-222222222202', 0.84, null, null::timestamptz, null),
+  ('22222222-2222-4222-8222-222222222203', 0.62, null, null::timestamptz, 'Ranked lower: mentions on-call'),
+  ('22222222-2222-4222-8222-222222222204', 0.58, null, null::timestamptz, null)
+) as seeded(id, rank, review, reviewed_at, note)
+where jobs.id = seeded.id;
+
+insert into matches (search_id, job_id)
+select '11111111-1111-4111-8111-111111111111', id from jobs;
 
 insert into applications (match_id, stage)
 select id, 'applied' from matches where job_id = '22222222-2222-4222-8222-222222222201';

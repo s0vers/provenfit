@@ -13,6 +13,14 @@ const textToEmbed = (posting: Posting) =>
     embeddedChars,
   )
 
+/** The date a posting states, when it states one that reads as a time. A board's own text is not trusted. */
+const statedDate = (postedAt: string) => {
+  const date = new Date(postedAt)
+  return /^\d{4}-\d{2}-\d{2}/.test(postedAt) && !Number.isNaN(date.getTime())
+    ? date.toISOString()
+    : null
+}
+
 const keyOf = (posting: { source: string; externalId: string }) =>
   `${posting.source}\n${posting.externalId}`
 
@@ -40,8 +48,9 @@ export async function savePostings(postings: Posting[]) {
   for (const [index, found] of fresh.entries()) {
     const { source, externalId, url, title, company, location } = found
     const [row] = await query<{ id: string }>(
-      `insert into jobs (source, external_id, url, title, company, location, posting, embedding)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
+      // A date not yet come is the day the job was first seen, so the age and the date sort never run ahead.
+      `insert into jobs (source, external_id, url, title, company, location, posting, embedding, posted_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, least(coalesce($9::timestamptz, now()), now()))
        on conflict (source, external_id) do update set last_seen_at = now()
        returning id`,
       [
@@ -53,6 +62,7 @@ export async function savePostings(postings: Posting[]) {
         location,
         JSON.stringify(found),
         JSON.stringify(vectors[index]),
+        statedDate(found.postedAt),
       ],
     )
     jobIds.push(row.id)

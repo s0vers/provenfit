@@ -107,7 +107,7 @@ test("a review proves each requirement with the fact and document behind it", as
   expect(judged).toContain("Requirement 1 (required): GraphQL")
   expect(judged).toContain("F1: Built GraphQL data layers at Ledgerly")
 
-  // The review is stored on the match, so the match now carries its proof.
+  // The review is stored on the job, so the job now carries its proof.
   const picked = await runSkill("pick_jobs", { search: "Frontend" }, context)
   expect(picked.kind === "pick_jobs" && picked.matches[0].proof).toEqual([
     "proven",
@@ -178,7 +178,7 @@ test("a posting already reviewed is shown again without a model, until the facts
   expect(asked.doGenerateCalls).toHaveLength(2)
 
   // Out of date, it runs again without being asked.
-  await query("update matches set stale = true")
+  await query("update jobs set review_stale = true")
   const stale = answerWith(verdicts)
   await runSkill("review_job", { search: "Frontend", jobId }, context)
   expect(stale.doGenerateCalls).toHaveLength(2)
@@ -203,4 +203,27 @@ test("a requirement that names what the posting does not is not reviewed", async
   expect(result.kind === "review_job" && result.requirements.map((one) => one.text)).toEqual([
     "GraphQL",
   ])
+})
+
+test("a job found by two searches is reviewed once, and both searches show that review", async () => {
+  await runSkill("find_jobs", { search: "React", titles: ["Frontend Engineer"] }, context)
+  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 1 }])
+  const model = answerWith({
+    summary: "One proven.",
+    verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL." }],
+  })
+
+  const first = await runSkill("review_job", { search: "Frontend", jobId }, context)
+  const second = await runSkill("review_job", { search: "React", jobId }, context)
+
+  expect(model.doGenerateCalls).toHaveLength(2)
+  expect(second).toMatchObject({ summary: first.kind === "review_job" ? first.summary : "" })
+  for (const search of ["Frontend", "React"]) {
+    const picked = await runSkill("pick_jobs", { search }, context)
+    expect(picked.kind === "pick_jobs" && picked.matches[0].proof).toEqual([
+      "proven",
+      "open",
+      "open",
+    ])
+  }
 })

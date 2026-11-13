@@ -21,33 +21,28 @@ export async function findJob(jobId: string): Promise<StoredJob | null> {
   return job ?? null
 }
 
-/** Stores a review on the match it belongs to. Returns false when the posting is not in that search. */
-export async function saveReview(searchId: string, jobId: string, found: Review) {
-  const rows = await query(
-    `update matches set review = $3, reviewed_at = now(), stale = false
-     where search_id = $1 and job_id = $2 returning id`,
-    [searchId, jobId, JSON.stringify(found)],
+/** Stores a job's review, replacing the one it had. */
+export async function saveReview(jobId: string, found: Review) {
+  await query(
+    "update jobs set review = $2, reviewed_at = now(), review_stale = false where id = $1",
+    [jobId, JSON.stringify(found)],
   )
-  return rows.length > 0
 }
 
-/** The stored review of a posting in a search, or null when it has not been reviewed. */
-export async function findReview(searchId: string, jobId: string): Promise<Review | null> {
-  const [row] = await query<{ review: unknown }>(
-    "select review from matches where search_id = $1 and job_id = $2",
-    [searchId, jobId],
-  )
+/** The stored review of a job, or null when it has not been reviewed. */
+export async function findReview(jobId: string): Promise<Review | null> {
+  const [row] = await query<{ review: unknown }>("select review from jobs where id = $1", [jobId])
   return row?.review ? review.parse(row.review) : null
 }
 
 /**
- * The stored review of a posting when it is still good: written since the facts it rests on last changed. A
- * review is paid for, so one that is current is shown again instead of being run again.
+ * The stored review of a job when it is still good: written since the facts it rests on last changed. A review
+ * is paid for, so one that is current is shown again instead of being run again.
  */
-export async function currentReview(searchId: string, jobId: string): Promise<Review | null> {
+export async function currentReview(jobId: string): Promise<Review | null> {
   const [row] = await query<{ review: unknown }>(
-    "select review from matches where search_id = $1 and job_id = $2 and not stale",
-    [searchId, jobId],
+    "select review from jobs where id = $1 and not review_stale",
+    [jobId],
   )
   return row?.review ? review.parse(row.review) : null
 }
@@ -67,10 +62,11 @@ export async function matchDetail(searchName: string, jobId: string) {
     cover_letter: boolean
     has_prep: boolean
   }>(
-    `select m.review, m.stale, m.note, a.stage,
+    `select j.review, j.review_stale as stale, j.note, a.stage,
             a.resume is not null as resume, a.cv is not null as cv,
             a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep
      from matches m
+     join jobs j on j.id = m.job_id
      join searches s on s.id = m.search_id
      left join applications a on a.match_id = m.id
      where lower(s.name) = lower($1) and m.job_id = $2`,

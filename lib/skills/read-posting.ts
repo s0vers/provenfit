@@ -6,7 +6,7 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
-import { addMatches, rankMatches } from "@/lib/jobs/matches"
+import { addMatches, rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
 import { savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
@@ -140,7 +140,7 @@ export const readPosting = defineSkill({
       },
     ])
     await addMatches(search.id, jobIds)
-    await rankMatches(search.id)
+    await rankJobs(jobIds)
     const { title, company, location, remote, salary } = fields
     return {
       kind: "read_posting",

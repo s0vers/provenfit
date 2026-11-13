@@ -24,7 +24,7 @@ import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
-import { rankAllSearches } from "@/lib/jobs/matches"
+import { rankJobs } from "@/lib/jobs/matches"
 import {
   decideLearning,
   deleteLearning,
@@ -518,7 +518,7 @@ export async function stopWork(taskId: string) {
 
 // What the user has taught changes the order of every list, so each of these ranks again. Ranking is free.
 async function learningsChanged() {
-  await rankAllSearches()
+  await rankJobs()
   revalidatePath("/", "layout")
 }
 
@@ -613,7 +613,7 @@ export async function changeProfileFact(
 export async function removeProfileFact(id: string) {
   if (!(await removeFact(z.uuid().parse(id)))) return
   await afterFactRetired(id)
-  await rankAllSearches()
+  await rankJobs()
   revalidatePath("/", "layout")
 }
 

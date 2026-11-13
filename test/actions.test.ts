@@ -329,7 +329,7 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
      returning id`,
   )
   await query(
-    `with match as (insert into matches (search_id, job_id, rank) values ($1, $2, 0.9) returning id)
+    `with match as (insert into matches (search_id, job_id) values ($1, $2) returning id)
      insert into applications (match_id, stage) select id, 'written' from match`,
     [search.id, job.id],
   )
@@ -400,7 +400,7 @@ test("a turn a job's button starts is named too", async () => {
                array_fill(0.03::float8, array[768])::vector)
        returning id
      )
-     insert into matches (search_id, job_id, rank) select search.id, job.id, 0.9 from search, job`,
+     insert into matches (search_id, job_id) select search.id, job.id from search, job`,
   )
   const [{ id }] = await query<{ id: string }>("select id from jobs")
 

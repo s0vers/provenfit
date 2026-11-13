@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
-import { rankMatches } from "@/lib/jobs/matches"
+import { rankJobs } from "@/lib/jobs/matches"
 import { findJob } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
 import { rejectMatch } from "@/lib/learning/feedback"
@@ -79,7 +79,7 @@ export const learnFromFeedback = defineSkill({
     const proposed = reason ? await proposeFrom(job, reason, context) : null
     const learningId = proposed ? await proposeLearning(proposed, feedbackId) : null
     // With or without a reason, postings much like this one now rank lower.
-    await rankMatches(search.id)
+    await rankJobs()
     return {
       kind: "learn_from_feedback",
       title: job.title,
