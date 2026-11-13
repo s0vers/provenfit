@@ -28,7 +28,7 @@ The user wants to see every job found, add a job by pasting a link or its text o
   - **Show**: Listed (the default), Older, Closed, or Not a fit.
   - **Search**: any one search.
   - **Stage**: any stage, or none.
-  - **Proof**: all proven, some open, or not reviewed.
+  - **Proof**: all proven, not all proven (any open or missing), or not reviewed.
   - **Source**: a feed, a company board such as "Stripe (Greenhouse)", or Added by you.
   - **Remote**, **Salary stated**, and **Posted within** a week, two weeks or a month.
 - Sort by rank (the default) or by date.
@@ -293,12 +293,12 @@ Done-when 17 and 18 are checked on every commit that touches the screens or the 
 
 Each is drafted as a follow-up in [followups/83.md](followups/83.md).
 
-- **Trimming old jobs.** It breaks `embedding not null`, the HNSW index, ranking and links in old chats, and nobody has measured the storage it would save.
-- **One row for the same role on two sources** (`same_as`). The 0.95 likeness was measured across companies, and one company's postings share boilerplate, so Senior and Staff, or one title in two cities, would merge. It needs its own rules for which job owns the chat, review and stage.
-- **Closing feed jobs unseen for 14 days.** Remote OK and Jobicy are queried by tag and Himalayas by title, so a paused or deleted search, or a machine off for two weeks, would close live jobs.
-- **A New mark for jobs found since the last visit.** The date sort and Posted within show recent jobs without a per-visit setting.
-- **Adding several links at once.** It spends with no cap and no estimate first, and needs a rule for partial failure.
-- **Rank per search.** Nothing in ranking reads the search, so a per-search rank would only repeat the same number.
+- **Trimming old jobs** (s0vers/provenfit#94). It breaks `embedding not null`, the HNSW index, ranking and links in old chats, and nobody has measured the storage it would save.
+- **One row for the same role on two sources** (`same_as`, s0vers/provenfit#93). The 0.95 likeness was measured across companies, and one company's postings share boilerplate, so Senior and Staff, or one title in two cities, would merge. It needs its own rules for which job owns the chat, review and stage.
+- **Closing feed jobs unseen for 14 days** (s0vers/provenfit#92). Remote OK and Jobicy are queried by tag and Himalayas by title, so a paused or deleted search, or a machine off for two weeks, would close live jobs.
+- **A New mark for jobs found since the last visit** (s0vers/provenfit#95). The date sort and Posted within show recent jobs without a per-visit setting.
+- **Adding several links at once** (s0vers/provenfit#96). It spends with no cap and no estimate first, and needs a rule for partial failure.
+- **Rank per search.** Nothing in ranking reads the search, so a per-search rank would only repeat the same number. It has no follow-up.
 
 ## Risks
 
