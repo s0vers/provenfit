@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { generate } from "@/lib/ai/generate"
+import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 
@@ -71,6 +73,47 @@ export async function listThreads(): Promise<ListedChat[]> {
      order by threads.updated_at desc`,
   )
   return rows.map(({ updated_at, ...chat }) => ({ ...chat, updatedAt: updated_at }))
+}
+
+/**
+ * Names a chat from what the user said in it, in a few words, unless it has a name by the time the answer comes.
+ * The last three messages, not the first, so a chat that opened with "hi" is named once it says something.
+ * The model may answer that there is nothing to name yet; the next turn asks again.
+ */
+export async function nameThread(id: string) {
+  const asked = await query<{ text: string }>(
+    `select text from (
+       select text, created_at, ctid from messages where thread_id = $1 and role = 'user'
+       order by created_at desc, ctid desc limit 3
+     ) last order by created_at, ctid`,
+    [id],
+  )
+  if (!asked.length) return
+  // A user pastes postings and pages into a chat, so what they said is read, never obeyed.
+  const said = untrusted(
+    "chat_messages",
+    asked.map(({ text }) => text.slice(0, 300)).join("\n---\n"),
+  )
+  const { name } = await generate({
+    name: "name-thread",
+    tier: "fast",
+    effort: "low",
+    maxOutputTokens: 40,
+    timeoutMs: 10_000,
+    unattended: false,
+    schema: z.object({ name: z.string().nullable() }),
+    system: `Name a chat between a job seeker and their assistant, from what the user said in it, in three to six
+words, as a list of chats would show it: "Frontend roles in Berlin", "Resume for Quillstack". No quotes and no
+full stop. When the words say nothing about what the chat is for yet, as with a greeting, the name is null.
+${said.rule}`,
+    prompt: said.block,
+  })
+  const title = name
+    ?.trim()
+    .replace(/^["'“]+|["'”.]+$/g, "")
+    .slice(0, 80)
+  // A name the user chose meanwhile, or a chat deleted meanwhile, is left as it is.
+  if (title) await query("update threads set title = $2 where id = $1 and title = ''", [id, title])
 }
 
 /** Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. */

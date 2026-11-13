@@ -2,7 +2,14 @@ import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
 
-import { doWithJob, editMessage, retryReply, sendMessage, type Sent } from "@/app/actions"
+import {
+  connectGithubInChat,
+  doWithJob,
+  editMessage,
+  retryReply,
+  sendMessage,
+  type Sent,
+} from "@/app/actions"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
@@ -22,29 +29,40 @@ vi.mock("@/lib/knowledge/embed", () => ({
   embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
 }))
 
-/** A model that answers every turn with these words, as a stream. */
-function answering(text: string) {
-  const model = new MockLanguageModelV4({
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: [
-          { type: "text-start" as const, id: "1" },
-          { type: "text-delta" as const, id: "1", delta: text },
-          { type: "text-end" as const, id: "1" },
-          {
-            type: "finish" as const,
-            finishReason: { unified: "stop" as const, raw: undefined },
-            usage: {
-              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
-              outputTokens: { total: 5, text: 5, reasoning: 0 },
-            },
-          },
-        ],
-      }),
-    }),
+/** These words as a model's streamed answer. */
+const streamOf = (text: string) => ({
+  stream: simulateReadableStream({
+    chunks: [
+      { type: "text-start" as const, id: "1" },
+      { type: "text-delta" as const, id: "1", delta: text },
+      { type: "text-end" as const, id: "1" },
+      {
+        type: "finish" as const,
+        finishReason: { unified: "stop" as const, raw: undefined },
+        usage: {
+          inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 5, text: 5, reasoning: 0 },
+        },
+      },
+    ],
+  }),
+})
+
+/**
+ * Models for the two calls a turn makes: the reply, which answers every turn with `text`, and the naming of the
+ * chat on the fast tier, which answers what `name` gives it, each time it is asked.
+ */
+function answering(text: string, name: () => Promise<string | null> = async () => null) {
+  const replies = new MockLanguageModelV4({ doStream: async () => streamOf(text) })
+  const namer = new MockLanguageModelV4({
+    doStream: async () => streamOf(JSON.stringify({ name: await name() })),
   })
-  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
-  return model
+  vi.spyOn(provider, "modelFor").mockImplementation(async (tier) =>
+    tier === "fast"
+      ? { model: namer, id: "claude-haiku-5-5" }
+      : { model: replies, id: "claude-sonnet-5-5" },
+  )
+  return { replies, namer }
 }
 
 const words = (text: string) => {
@@ -64,6 +82,13 @@ const said = async (chat: string) =>
   (await messagesIn(chat)).map((message) => [message.role, message.text])
 
 const chats = async () => (await query("select id from threads")).length
+
+const titleOf = async (chat: string) =>
+  (await query<{ title: string }>("select title from threads where id = $1", [chat]))[0].title
+
+/** How many times naming has been asked and has finished, whether it named the chat or not. */
+const namings = async () =>
+  (await query("select 1 from model_calls where name = 'name-thread'")).length
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -141,5 +166,105 @@ test("Try again and Edit act only on the chat they are pressed in", async () => 
   expect(await said(two)).toEqual([
     ["user", "First question"],
     ["agent", "First answer"],
+  ])
+})
+
+test("a chat is named from its first message, beside the reply", async () => {
+  await setSetting("provider", "anthropic")
+  const { namer } = answering("Here are three.", async () => "Frontend roles in Berlin")
+
+  const sent = await sendMessage(null, words("Find me frontend roles in Berlin"))
+  await ended(sent)
+
+  await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Frontend roles in Berlin"))
+  expect(JSON.stringify(namer.doStreamCalls[0].prompt)).toContain(
+    "Find me frontend roles in Berlin",
+  )
+  // Counted in the day's spend, but not under the turn, which ended without waiting for it.
+  const [call] = await query("select tier, task_id from model_calls where name = 'name-thread'")
+  expect(call).toEqual({ tier: "fast", task_id: null })
+})
+
+test("a name the user chose while naming was asked is kept", async () => {
+  await setSetting("provider", "anthropic")
+  const { promise: asked, resolve: answer } = Promise.withResolvers<string>()
+  const { namer } = answering("Sure.", () => asked)
+
+  const sent = await sendMessage(null, words("Help with my resume"))
+  await vi.waitFor(() => expect(namer.doStreamCalls).toHaveLength(1))
+  await query("update threads set title = 'Mine' where id = $1", [sent.chat])
+  answer("Resume help")
+  await ended(sent)
+
+  await vi.waitFor(async () => expect(await namings()).toBe(1))
+  expect(await titleOf(sent.chat!)).toBe("Mine")
+})
+
+test("naming that fails leaves the reply as it is, and the next turn names the chat", async () => {
+  await setSetting("provider", "anthropic")
+  let fails = true
+  answering("Done.", async () => {
+    if (fails) throw new Error("The fast model is down.")
+    return "Cover letter for Quillstack"
+  })
+
+  const first = await sendMessage(null, words("Write a cover letter for Quillstack"))
+  await ended(first)
+  await vi.waitFor(async () => expect(await namings()).toBe(1))
+  expect(await titleOf(first.chat!)).toBe("")
+  expect(await said(first.chat!)).toEqual([
+    ["user", "Write a cover letter for Quillstack"],
+    ["agent", "Done."],
+  ])
+
+  fails = false
+  await ended(await sendMessage(first.chat!, words("Make it shorter")))
+  await vi.waitFor(async () =>
+    expect(await titleOf(first.chat!)).toBe("Cover letter for Quillstack"),
+  )
+})
+
+test("a greeting is not named, and naming is asked again on the next turn", async () => {
+  await setSetting("provider", "anthropic")
+  const { namer } = answering("Hello.")
+
+  const sent = await sendMessage(null, words("hi"))
+  await ended(sent)
+  await vi.waitFor(async () => expect(await namings()).toBe(1))
+  expect(await titleOf(sent.chat!)).toBe("")
+
+  await ended(await sendMessage(sent.chat!, words("ok")))
+  await vi.waitFor(async () => expect(await namings()).toBe(2))
+  expect(namer.doStreamCalls).toHaveLength(2)
+})
+
+test("naming is sent the last three things the user said", async () => {
+  await setSetting("provider", "anthropic")
+  const { namer } = answering("Noted.")
+  const chat = await newThread("general", "")
+  for (const text of ["hi", "ok", "thanks"]) await addMessage(chat, "user", text)
+
+  await ended(await sendMessage(chat, words("Find remote design system roles")))
+  await vi.waitFor(async () => expect(await namings()).toBe(1))
+
+  const [, asked] = namer.doStreamCalls[0].prompt
+  const block = JSON.stringify(asked.content)
+  expect(block).toContain(String.raw`\nok\n---\nthanks\n---\nFind remote design system roles\n`)
+  expect(block).not.toContain(String.raw`\nhi\n`)
+})
+
+test("a turn started by a button, with no model asked to reply, is named too", async () => {
+  await setSetting("provider", "anthropic")
+  answering("", async () => "Connecting GitHub")
+  // GitHub is not reached here, so the sign-in fails; the chat is named all the same.
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"))
+
+  const sent = await connectGithubInChat(null)
+  await ended(sent)
+
+  await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Connecting GitHub"))
+  expect(await said(sent.chat!)).toEqual([["user", "Connect GitHub"]])
+  expect(await query("select state, error from tasks")).toEqual([
+    { state: "failed", error: "GitHub could not be reached." },
   ])
 })

@@ -59,6 +59,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
   opened in the middle of a turn shows the same steps and times.
+- **Naming a chat:** while a chat has no name, each turn also asks the fast tier to name it in a few words from
+  the user's last three messages. It runs beside the turn's task, so the turn never waits on it, and it is
+  recorded with no task. A name the user chose is never replaced, and a failure is tried again next turn.
 - **Taking a turn again:** the user can edit a message they sent, or ask for the last answer again. Editing
   removes that message and everything said after it, and the new words are answered in its place. Asking
   again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,

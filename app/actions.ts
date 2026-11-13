@@ -48,6 +48,7 @@ import {
   documentUnread,
   dropLastReply,
   findThread,
+  nameThread,
   newThread,
   rewindTo,
 } from "@/lib/threads"
@@ -119,7 +120,8 @@ async function startInChat(
   work: (thread: string, task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
 ): Promise<Sent> {
-  if (chat && !(await findThread(chat))) return { error: deleted }
+  const found = chat ? await findThread(chat) : null
+  if (chat && !found) return { error: deleted }
   // A task that a restart cut off is closed here, or it would hold the chat busy for good.
   if (chat && (await runningTask(chat))) return { error: busy }
   const thread = chat ?? (await newThread("general", ""))
@@ -140,6 +142,10 @@ async function startInChat(
     if (chatGone(error)) return { error: deleted }
     throw error
   }
+  // Named beside the task, not in it, so Stop and the busy chat never wait on a name. A failure leaves the
+  // chat unnamed, and the next turn tries again.
+  if (taskId && !found?.title && (await getSetting("provider")))
+    void nameThread(thread).catch(() => {})
   revalidatePath("/", "layout")
   return taskId ? { chat: thread, taskId } : declined
 }
