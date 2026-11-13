@@ -505,9 +505,12 @@ export function Conversation({
         }
       >
         <div className="flex min-h-0 flex-1 flex-col">
-          <Thread components={components} />
+          {/* The thread fills its parent, so it has one of its own and the failure under it stays in the pane. */}
+          <div className="min-h-0 flex-1">
+            <Thread components={components} />
+          </div>
           {failure && !busy && (
-            <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 rounded-card border-transparent bg-open-wash text-open-ink">
+            <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
               <AlertDescription className="text-open-ink">{failure}</AlertDescription>
               <AlertAction>
                 <Button

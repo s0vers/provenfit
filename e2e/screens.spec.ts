@@ -68,6 +68,8 @@ test("a message is shown at once, and a reply that fails says why and offers ano
   // The first reply after a start also loads the embedding model, which can take a while.
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
   await expect(failure).toBeVisible({ timeout: 120_000 })
+  // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
+  await expect(failure).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
   await expect(field).toBeFocused()
