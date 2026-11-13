@@ -147,7 +147,8 @@ export const reviewJob = defineSkill({
 
     const { id, title, company, location, url } = job
     const stored = again ? null : await currentReview(search.id, job.id)
-    if (stored) return { kind: "review_job", jobId: id, title, company, location, url, ...stored }
+    const head = { kind: "review_job" as const, search: search.name, jobId: id, title, company }
+    if (stored) return { ...head, location, url, ...stored }
 
     const found = await reviewPosting(
       job,
@@ -158,6 +159,6 @@ export const reviewJob = defineSkill({
       throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
     // What this review left open may be worth asking the user about.
     await refreshQuestions()
-    return { kind: "review_job", jobId: id, title, company, location, url, ...found }
+    return { ...head, location, url, ...found }
   },
 })

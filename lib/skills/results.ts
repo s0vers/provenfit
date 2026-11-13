@@ -32,6 +32,15 @@ export const findJobsResult = z.object({
   failed: z.array(z.object({ source: z.string(), reason: z.string() })),
 })
 
+/** Positions the agent suggests searching for, shown as a list the user edits and confirms. */
+export const proposeSearchResult = z.object({
+  kind: z.literal("propose_search"),
+  search: z.string(),
+  titles: z.array(z.string()),
+  /** Empty when the user named no country. */
+  country: z.string(),
+})
+
 export const pickJobsResult = z.object({
   kind: z.literal("pick_jobs"),
   search: z.string(),
@@ -56,6 +65,8 @@ export const pickJobsResult = z.object({
 
 export const reviewJobResult = z.object({
   kind: z.literal("review_job"),
+  /** The search the job was reviewed for, which with jobId addresses its page. Empty on reviews stored before it was kept. */
+  search: z.string().default(""),
   jobId: z.string(),
   title: z.string(),
   company: z.string(),
@@ -199,6 +210,7 @@ export const interviewPrepResult = z.object({
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
   findJobsResult,
+  proposeSearchResult,
   pickJobsResult,
   reviewJobResult,
   documentResult,

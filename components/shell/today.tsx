@@ -1,6 +1,7 @@
-import { MatchRow } from "@/components/results/jobs"
+import { MatchRow } from "@/components/results/job-row"
 import { NeedsYou } from "@/components/shell/needs-you"
-import { spentToday } from "@/lib/ai/budget"
+import { CostMeter } from "@/components/assistant-ui/elements/cost-meter"
+import { spendByModel, spentToday } from "@/lib/ai/budget"
 import { responseRate } from "@/lib/applications"
 import { topMatches } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
@@ -28,8 +29,9 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 /** The side panel: how Provenfit is doing, what today cost, and the best matches of each search. */
 export async function Today() {
-  const [spent, budget, searches, kept, responses] = await Promise.all([
+  const [spent, spend, budget, searches, kept, responses] = await Promise.all([
     spentToday(),
+    spendByModel(),
     getSetting("dailyBudgetUsd"),
     listSearches(),
     keptRate(),
@@ -62,6 +64,22 @@ export async function Today() {
           {dollars(spent)}
         </Stat>
       </dl>
+      {/* What today cost and in what: each model's tokens in and out, in assistant-ui's cost meter. */}
+      {spend.models.length > 0 && (
+        <CostMeter
+          className="mt-2"
+          runCost={dollars(spent)}
+          sessionCost={dollars(spend.ever)}
+          lines={spend.models.map((one) => ({
+            // A gateway names a model its own way, such as "nghi/claude-opus-5.5"; the model is the last part.
+            model: one.model.split("/").at(-1)!,
+            inputTokens: one.read,
+            outputTokens: one.written,
+            cost: dollars(one.cost),
+            share: spent > 0 ? one.cost / spent : 1 / spend.models.length,
+          }))}
+        />
+      )}
       <NeedsYou />
       {found.map(({ search, matches }) => (
         <section key={search.id}>
@@ -70,7 +88,7 @@ export async function Today() {
           </h3>
           <div className="flex flex-col gap-2">
             {matches.map((match) => (
-              <MatchRow key={match.jobId} match={match} card />
+              <MatchRow key={match.jobId} match={match} search={search.name} card />
             ))}
           </div>
         </section>

@@ -72,6 +72,7 @@ export async function writeDocument(
   const written = await generate({
     name: names[kind].replace("_", "-").replace("_", "-"),
     tier: "mid",
+    effort: "medium",
     schema: draft,
     system: `${instructions[kind]}\n\n${described.rule}`,
     prompt: [

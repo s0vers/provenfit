@@ -4,6 +4,9 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { GitHubError } from "@/lib/github/read"
+import { githubLogin, githubTokenIn } from "@/lib/github/token"
+import { hideKeys } from "@/lib/ai/connect"
+import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { callTool } from "@/lib/tools"
 
@@ -179,4 +182,55 @@ test("a fact about a repository that names what it does not show is left out", a
     added: 1,
     leftOut: [{ text: invented, missing: ["Kubernetes", "2"] }],
   })
+})
+
+const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+
+test("a GitHub token is found in what the user writes and shortened where it is stored", () => {
+  expect(githubTokenIn(`here is my token ${token} thanks`)).toBe(token)
+  expect(githubTokenIn("github_pat_11ABCDEFG0abcdefghijklmnopqrstuvwxyz_0123456789")).toMatch(
+    /^github_pat_/,
+  )
+  expect(githubTokenIn("my username is s0vers")).toBeUndefined()
+  expect(hideKeys(`here is my token ${token}`)).toBe("here is my token ghp_abc…6789")
+})
+
+test("with a token, the user's own private repositories are read; anyone else's stay public", async () => {
+  await query("truncate settings")
+  const asked: { path: string; authorised: boolean }[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input)
+    const headers = new Headers(init?.headers)
+    asked.push({
+      path: url.replace("https://api.github.com", ""),
+      authorised: headers.get("Authorization") === `Bearer ${token}`,
+    })
+    if (url.endsWith("/user")) return Response.json({ login: "JordanRivera" })
+    if (url.includes("/user/repos"))
+      return Response.json([
+        { ...listed[0], full_name: "jordanrivera/secret-api", private: true },
+        listed[0],
+      ])
+    if (url.includes("/users/someoneelse/repos")) return Response.json([listed[3]])
+    return new Response("Not Found", { status: 404 })
+  })
+
+  expect(await githubLogin(token)).toBe("JordanRivera")
+  await setSetting("githubToken", token)
+  await setSetting("githubLogin", "JordanRivera")
+
+  // Their own account, whatever the case of the name: every repository, private ones marked.
+  const { repos } = await callTool("read_github", { username: "jordanrivera" })
+  expect(repos.map((repo) => [repo.fullName, repo.private])).toEqual([
+    ["jordanrivera/secret-api", true],
+    ["jordanrivera/quill-ui", false],
+  ])
+  expect(asked.find((one) => one.path.startsWith("/user/repos"))).toMatchObject({
+    path: expect.stringContaining("visibility=all"),
+    authorised: true,
+  })
+
+  // Someone else's account is read the public way.
+  await callTool("read_github", { username: "someoneelse" })
+  expect(asked.some((one) => one.path.startsWith("/users/someoneelse/repos"))).toBe(true)
 })

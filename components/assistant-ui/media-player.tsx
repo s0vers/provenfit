@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react"
 import { PauseIcon, PlayIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { field, inkButton, mono, paper } from "./surfaces"
+import { field, inkButton, mono, paper } from "@/components/assistant-ui/elements/surfaces"
 
 export interface AudioPlayerProps extends Omit<ComponentProps<"div">, "children"> {
   src: string

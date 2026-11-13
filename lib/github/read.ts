@@ -1,3 +1,5 @@
+import { getSetting } from "@/lib/settings"
+
 export type Repo = {
   /** Owner and name, such as "jordanrivera/quill-ui". */
   fullName: string
@@ -7,6 +9,8 @@ export type Repo = {
   stars: number
   url: string
   readme: string
+  /** Only the user and those they chose can see it. Read only when the user connected GitHub with a token. */
+  private: boolean
 }
 
 const api = "https://api.github.com"
@@ -21,11 +25,15 @@ export class GitHubError extends Error {}
 
 const usernameShape = /^[a-z\d](?:[a-z\d-]{0,38})$/i
 
-async function ask(path: string, accept: string) {
+async function ask(path: string, accept: string, token: string | null) {
   const response = await fetch(`${api}${path}`, {
-    headers: { ...headers, Accept: accept },
+    headers: { ...headers, Accept: accept, ...(token && { Authorization: `Bearer ${token}` }) },
     signal: AbortSignal.timeout(timeoutMs),
   })
+  if (response.status === 401)
+    throw new GitHubError(
+      "GitHub no longer accepts the saved token. Send a new one, or disconnect GitHub in Settings.",
+    )
   // Without a sign-in GitHub allows 60 requests an hour from one address.
   if (response.status === 403 || response.status === 429)
     throw new GitHubError(
@@ -43,19 +51,27 @@ type ListedRepo = {
   html_url: string
   fork: boolean
   archived: boolean
+  private?: boolean
 }
 
 /**
- * A person's own public repositories, most recently pushed first, each with the top of its README. Forks and
- * archived repositories are left out: a fork is mostly someone else's work.
+ * A person's own repositories, most recently pushed first, each with the top of its README. Forks and archived
+ * repositories are left out: a fork is mostly someone else's work. Without a token these are the public ones.
+ * When the user has connected GitHub with a token and asks for their own account, their private repositories
+ * are read too.
  */
 export async function readRepos(username: string): Promise<Repo[]> {
   const name = username.trim().replace(/^@/, "")
   if (!usernameShape.test(name)) throw new GitHubError("That is not a GitHub username.")
 
+  const [token, login] = await Promise.all([getSetting("githubToken"), getSetting("githubLogin")])
+  const ownAccount = token !== null && login?.toLowerCase() === name.toLowerCase()
   const listed = await ask(
-    `/users/${name}/repos?type=owner&sort=pushed&per_page=100`,
+    ownAccount
+      ? "/user/repos?affiliation=owner&visibility=all&sort=pushed&per_page=100"
+      : `/users/${name}/repos?type=owner&sort=pushed&per_page=100`,
     "application/vnd.github+json",
+    token,
   )
   if (listed.status === 404) throw new GitHubError(`There is no GitHub user called "${name}".`)
   if (!listed.ok) throw new GitHubError(`GitHub answered ${listed.status}.`)
@@ -65,7 +81,11 @@ export async function readRepos(username: string): Promise<Repo[]> {
 
   return Promise.all(
     own.map(async (repo) => {
-      const readme = await ask(`/repos/${repo.full_name}/readme`, "application/vnd.github.raw")
+      const readme = await ask(
+        `/repos/${repo.full_name}/readme`,
+        "application/vnd.github.raw",
+        token,
+      )
       return {
         fullName: repo.full_name,
         description: repo.description ?? "",
@@ -73,6 +93,7 @@ export async function readRepos(username: string): Promise<Repo[]> {
         topics: repo.topics ?? [],
         stars: repo.stargazers_count,
         url: repo.html_url,
+        private: repo.private ?? false,
         // A repository with no README is still worth its description and language.
         readme: readme.ok ? (await readme.text()).slice(0, readmeChars) : "",
       }

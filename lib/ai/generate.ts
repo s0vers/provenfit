@@ -33,6 +33,12 @@ type Call = {
    * and low enough that a model stuck repeating itself stops before it has cost much.
    */
   maxOutputTokens?: number
+  /**
+   * How hard the model thinks before it answers, where the provider lets a call say. Left out, it follows
+   * the tier below. Thinking is time the user waits and tokens they pay for, so it is spent where a wrong
+   * answer costs most: a review, not a chat reply or copying facts out of a document.
+   */
+  effort?: "low" | "medium" | "high"
   /** True for work nobody asked for just now, such as the daily search. Only this work is held to the budget. */
   unattended: boolean
   /**
@@ -47,6 +53,8 @@ type Call = {
 }
 
 const outputCeiling = 8000
+
+const effortOf = (call: Call) => call.effort ?? (call.tier === "smart" ? "medium" : "low")
 
 /**
  * A call ends when the model has sent nothing for the call's time, or when the user stops it, whichever comes
@@ -144,6 +152,7 @@ export async function generate<S extends z.ZodType>(
         system: call.system && hide(call.system),
         prompt: hide(call.prompt),
         output: Output.object({ schema: call.schema }),
+        providerOptions: { anthropic: { effort: effortOf(call) } },
         maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
         // Retries happen here, where each try is recorded.
         maxRetries: 0,
@@ -233,6 +242,7 @@ export async function converse(
         : undefined,
       prompt,
       tools,
+      providerOptions: { anthropic: { effort: effortOf(call) } },
       stopWhen: stepCountIs(maxRounds),
       maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
       maxRetries: 0,

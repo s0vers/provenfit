@@ -30,6 +30,12 @@ export function brief(result: SkillResult): unknown {
         new: result.fresh,
         failed: result.failed,
       }
+    case "propose_search":
+      return {
+        search: result.search,
+        suggested: result.titles,
+        shown: "as a list the user edits and confirms; wait for them",
+      }
     case "pick_jobs":
       return {
         search: result.search,

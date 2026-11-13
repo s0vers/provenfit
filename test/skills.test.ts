@@ -216,3 +216,25 @@ test("an uploaded text file is read, and an empty one is refused", async () => {
   )
   await expect(documentText(new File(["  "], "empty.md"))).rejects.toThrow(UnreadableDocument)
 })
+
+test("suggested positions are shown as a list to confirm, and nothing is searched or stored", async () => {
+  const before = await query("select count(*) from searches")
+  const result = await runSkill(
+    "propose_search",
+    {
+      search: "Full-stack",
+      titles: ["Full-Stack Engineer", " Frontend Engineer ", "Full-Stack Engineer"],
+    },
+    { unattended: false },
+  )
+  expect(result).toEqual({
+    kind: "propose_search",
+    search: "Full-stack",
+    titles: ["Full-Stack Engineer", "Frontend Engineer"],
+    country: "",
+  })
+  expect(await query("select count(*) from searches")).toEqual(before)
+  await expect(
+    runSkill("propose_search", { search: "x", titles: ["only one"] }, { unattended: false }),
+  ).rejects.toThrow()
+})

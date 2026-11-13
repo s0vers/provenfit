@@ -6,8 +6,11 @@ export type TaskEvent =
   | { type: "text"; text: string }
   /** The reasoning the model has shown so far, whole, for the same reason. */
   | { type: "reasoning"; text: string }
-  /** The tool or skill running now, by name, or null between them. */
-  | { type: "step"; name: string | null }
+  /**
+   * The tool or skill running now, by name, or null between them. `detail` is what it is working on, such as
+   * the page being read or the titles being searched for, so the user sees more than the name of a step.
+   */
+  | { type: "step"; name: string | null; detail?: string }
   /** A message was stored in the conversation, so it can be shown before the task ends. */
   | { type: "saved" }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
@@ -18,7 +21,7 @@ export type TaskHandle = {
   signal: AbortSignal
   text: (text: string) => void
   reasoning: (text: string) => void
-  step: (name: string | null) => void
+  step: (name: string | null, detail?: string) => void
   saved: () => void
 }
 
@@ -27,6 +30,7 @@ type Live = {
   text: string
   reasoning: string
   step: string | null
+  detail?: string
   listeners: Set<(event: TaskEvent) => void>
 }
 
@@ -102,9 +106,10 @@ export async function startTask(
       task.reasoning = text
       tell({ type: "reasoning", text })
     },
-    step: (name) => {
+    step: (name, detail) => {
       task.step = name
-      tell({ type: "step", name })
+      task.detail = detail
+      tell({ type: "step", name, detail })
     },
     saved: () => tell({ type: "saved" }),
   })
@@ -135,7 +140,7 @@ export async function watchTask(id: string, listener: (event: TaskEvent) => void
   if (task) {
     listener({ type: "text", text: task.text })
     listener({ type: "reasoning", text: task.reasoning })
-    listener({ type: "step", name: task.step })
+    listener({ type: "step", name: task.step, detail: task.detail })
     task.listeners.add(listener)
     return () => void task.listeners.delete(listener)
   }

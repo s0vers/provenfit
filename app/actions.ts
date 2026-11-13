@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import {
@@ -18,6 +19,7 @@ import { connectProvider, reasonFor } from "@/lib/ai/check"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
+import { matchDetail } from "@/lib/jobs/review"
 import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
@@ -30,6 +32,8 @@ import {
   setLearningEnabled,
 } from "@/lib/learning/learnings"
 import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
+import { hideKeys } from "@/lib/ai/connect"
+import { githubLogin, githubTokenIn } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
@@ -101,10 +105,69 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
     revalidatePath("/", "layout")
     return {}
   }
-  await addMessage(thread, "user", message)
+  // A GitHub token is taken out here, by rule: checked with GitHub, saved, and shortened in what is stored,
+  // so it never reaches a model. The reply that follows is told GitHub is connected and reads the repositories.
+  const token = githubTokenIn(message)
+  if (token) {
+    const login = await githubLogin(token)
+    await addMessage(thread, "user", hideKeys(message))
+    if (!login) {
+      await addMessage(
+        thread,
+        "agent",
+        "GitHub did not accept that token. Check that it has not expired and can read repositories, then send it again.",
+      )
+      revalidatePath("/")
+      return {}
+    }
+    await setSetting("githubToken", token)
+    await setSetting("githubLogin", login)
+  } else await addMessage(thread, "user", message)
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
-  revalidatePath("/")
+  revalidatePath("/", "layout")
   return { taskId }
+}
+
+/** What a job row shows when it is opened in place. */
+export type LoadedJob = Awaited<ReturnType<typeof loadJob>>
+
+/** One job's details for the row that was clicked: its review, what is written for it, and its posting. */
+export async function loadJob(search: string, jobId: string) {
+  if (!z.uuid().safeParse(jobId).success) return null
+  const found = await matchDetail(search.slice(0, 80), jobId)
+  if (!found) return null
+  const { job, review, written } = found
+  return {
+    title: job.title,
+    company: job.company,
+    url: job.url,
+    // Enough of the posting to recognise it; the whole of it is on its page and on the board.
+    description: job.description.slice(0, 1200),
+    review,
+    written,
+  }
+}
+
+/**
+ * Says something in the conversation on the user's behalf and takes them there. A button on a page uses it to
+ * start work that runs, and shows its result, in the conversation.
+ */
+export async function askInChat(message: string) {
+  if (await getSetting("provider")) {
+    const thread = await generalThread()
+    if (!(await runningTask(thread))) {
+      await addMessage(thread, "user", message.slice(0, 2000))
+      await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+    }
+  }
+  redirect("/")
+}
+
+/** Forgets the GitHub token. Facts already read from repositories stay until the user removes them. */
+export async function disconnectGithub() {
+  await clearSetting("githubToken")
+  await clearSetting("githubLogin")
+  revalidatePath("/", "layout")
 }
 
 /**
@@ -161,7 +224,7 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
     "import",
     thread,
     async (task) => {
-      task.step("import_document")
+      task.step("import_document", file.name)
       const result = await runSkill(
         "import_document",
         { name: file.name, text: content, origin: "upload" },

@@ -8,6 +8,7 @@ import {
   type ThreadMessageLike,
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react"
+import { CheckIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -19,8 +20,10 @@ import {
   uploadDocument,
   type Sent,
 } from "@/app/actions"
+import { RunActivity, type RunActivityEntry } from "@/components/assistant-ui/elements/run-activity"
+import { ThinkingIndicator } from "@/components/assistant-ui/elements/thinking-indicator"
 import { Thread } from "@/components/assistant-ui/elements/thread.aui"
-import { ToolFallback } from "@/components/assistant-ui/elements/tool-fallback.aui"
+import { ToolCall } from "@/components/assistant-ui/elements/tool-call"
 import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -28,9 +31,11 @@ import { hideKeys } from "@/lib/ai/connect"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
+import { workingOn } from "@/lib/threads/working-on"
 import type { TaskEvent } from "@/lib/worker/tasks"
 
-import { isSkill, skillSteps } from "./steps"
+import { SendContext } from "./send"
+import { isSkill, stepLabels, toolDone } from "./steps"
 
 // Ways in for someone looking at an empty conversation. Each is sent as if typed.
 const suggestions = [
@@ -39,6 +44,29 @@ const suggestions = [
   { prompt: "Review a job I found" },
   { prompt: "What can you do?" },
 ]
+
+// What a user most often does after each kind of result, offered as one click under the reply. They are
+// the user's own next message, so nothing here does anything the conversation could not be asked to do.
+const after: Partial<Record<SkillResult["kind"], string[]>> = {
+  import_document: ["Find jobs that fit me", "What do you know about me now?"],
+  import_github: ["Find jobs that fit me"],
+  find_jobs: ["Show me the best matches"],
+  pick_jobs: ["Review the best match", "Review the top three"],
+  review_job: ["Write a resume for it", "Write a cover letter for it", "It is not a fit"],
+  read_posting: ["Review it against my background"],
+  build_resume: ["Run the ATS check on it", "Write a cover letter too", "I applied"],
+  build_cv: ["Write a cover letter too", "I applied"],
+  write_cover_letter: ["I applied", "Prepare me for the interview"],
+  ats_check: ["Rewrite the resume to cover what is absent", "I applied"],
+  interview_prep: ["Ask me the first question"],
+}
+
+/** The follow-ups for the last thing the agent showed in its latest turn, or none. */
+function nextSteps(messages: Shown[]) {
+  const turn = messages.slice(messages.findLastIndex((message) => message.role === "user") + 1)
+  const kind = turn.findLast((message) => message.result)?.result?.kind
+  return (kind ? (after[kind] ?? []) : []).map((prompt) => ({ prompt }))
+}
 
 /**
  * How a call shows in a reply. A finished skill is its result card, the same card the pages use, and a skill
@@ -53,25 +81,111 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
         <ResultCard result={finished.data} />
       </div>
     )
-  if (isSkill(part.toolName)) return <Step label={skillSteps[part.toolName]} />
-  return <ToolFallback {...part} />
+  if (part.toolName === "working") {
+    const { done, now, detail } = part.args as { done: Done[]; now: string; detail?: string }
+    return <Activity done={done} now={now} detail={detail} />
+  }
+  // A skill stored without a card to show, which only happens for a turn already over.
+  if (isSkill(part.toolName)) return null
+  return <ToolRow {...part} />
+}
+
+const asText = (value: unknown) =>
+  value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2)
+
+/**
+ * One tool the agent called, in assistant-ui's tool-call element: what it did in words, what it did it to
+ * (the page, the account, the question), and on opening, exactly what was asked and what came back.
+ */
+const ToolRow: ToolCallMessagePartComponent = (part) => {
+  const [open, setOpen] = useState(false)
+  const active = stepLabels[part.toolName] ?? `Using ${part.toolName}`
+  return (
+    <ToolCall
+      label={toolDone[part.toolName] ?? `Used ${part.toolName}`}
+      activeLabel={active}
+      query={workingOn(part.args) ?? ""}
+      request={asText(part.args)}
+      result={asText(part.result)}
+      running={part.result === undefined}
+      failed={part.isError}
+      open={open}
+      onOpenChange={setOpen}
+    />
+  )
+}
+
+type Done = { name: string; detail?: string; seconds: number | null }
+
+const elapsed = (seconds: number) =>
+  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+
+/** Counts the seconds since it was first drawn, for the step in progress and for the run as a whole. */
+function useSeconds() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const tick = setInterval(() => setSeconds((before) => before + 1), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  return seconds
+}
+
+/** The step in progress: assistant-ui's thinking indicator, with what the step is working on under it. */
+function Current({ label, detail }: { label: string; detail?: string }) {
+  const seconds = useSeconds()
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <ThinkingIndicator label={label} elapsed={seconds >= 3 ? elapsed(seconds) : undefined} />
+      {detail && <p className="truncate text-[13px] text-muted-foreground">{detail}</p>}
+    </div>
+  )
 }
 
 /**
- * What the agent is doing right now, with how long it has been at it once that is worth saying. A model can
- * take a minute to answer, and a line that only shimmers looks the same working as stuck.
+ * Everything the agent has done in the turn it is working on, and what it is doing now, in assistant-ui's
+ * run-activity element. One reply can be a lookup, a search, a ranking and a review, each a wait of its own,
+ * and a single "Thinking" line that turns into an answer hides all of it. The list is open while the agent
+ * works, so each step and the page or file it is reading can be seen as it happens.
  */
-function Step({ label }: { label: string }) {
-  const [seconds, setSeconds] = useState(0)
-  useEffect(() => {
-    const tick = setInterval(() => setSeconds((now) => now + 1), 1000)
-    return () => clearInterval(tick)
-  }, [])
+function Activity({ done, now, detail }: { done: Done[]; now: string; detail?: string }) {
+  const [open, setOpen] = useState(true)
+  const seconds = useSeconds()
+  const label = stepLabels[now] ?? now
+  const entries: RunActivityEntry[] = [
+    ...done.map((step, index) => ({
+      id: `done-${index}`,
+      kind: "tool" as const,
+      label: stepLabels[step.name] ?? step.name,
+      content: (
+        <div className="flex min-w-0 items-baseline gap-2 text-[13px] text-muted-foreground">
+          <CheckIcon aria-hidden="true" className="size-3.5 flex-none translate-y-0.5 text-proof" />
+          <span className="flex-none">{stepLabels[step.name] ?? step.name}</span>
+          {step.detail && <span className="min-w-0 truncate opacity-80">{step.detail}</span>}
+          {step.seconds !== null && step.seconds >= 1 && (
+            <span className="ml-auto flex-none text-xs tabular-nums opacity-70">
+              {elapsed(step.seconds)}
+            </span>
+          )}
+        </div>
+      ),
+    })),
+    {
+      id: "now",
+      kind: "tool",
+      label,
+      // Keyed by the step, so its timer starts again when the step changes.
+      content: <Current key={`${done.length}-${now}`} label={label} detail={detail} />,
+    },
+  ]
   return (
-    <p role="status" className="flex items-baseline gap-2 text-[13px] text-muted-foreground">
-      <span className="shimmer">{label}</span>
-      {seconds >= 5 && <span className="text-xs tabular-nums opacity-70">{seconds}s</span>}
-    </p>
+    <RunActivity
+      status="running"
+      statusLabel={done.length ? `Working, step ${done.length + 1}` : "Working"}
+      durationLabel={seconds >= 3 ? elapsed(seconds) : undefined}
+      entries={entries}
+      open={open}
+      onOpenChange={setOpen}
+    />
   )
 }
 
@@ -98,7 +212,17 @@ function writtenFile(result: SkillResult, origin: string): Part | null {
   }
 }
 
-type Working = { text: string; reasoning: string; step: string | null }
+type Working = {
+  text: string
+  reasoning: string
+  step: string | null
+  /** What the step in progress is working on, such as the page being read. */
+  detail?: string
+  /** The steps already finished in this turn, oldest first. */
+  done: Done[]
+  /** When the step in progress began, to say how long it took once it ends. 0 when this page did not see it begin. */
+  since: number
+}
 
 /**
  * Our stored messages as assistant-ui reads them. Everything the agent did in one turn (the tools it called,
@@ -172,17 +296,25 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
   if (working) {
     const content = reply("working")
     if (working.reasoning) content.push({ type: "reasoning", text: working.reasoning })
-    // Before the model has written or called anything there is still something to show: that it is thinking.
-    const step = working.step ?? (working.text || working.reasoning ? null : "thinking")
     // What the model wrote comes first: it says what it is about to do, then does it.
     if (working.text) content.push({ type: "text", text: working.text })
-    if (step)
-      content.push({ type: "tool-call", toolCallId: `step-${step}`, toolName: step, args: {} })
+    // Then everything done so far and what is happening now. Between steps the model is deciding what to do
+    // next or writing its answer, and that is said too.
+    content.push({
+      type: "tool-call",
+      toolCallId: "working",
+      toolName: "working",
+      args: {
+        done: working.done,
+        now: working.step ?? (working.text ? "writing" : "thinking"),
+        ...(working.step && working.detail && { detail: working.detail }),
+      },
+    })
   }
   return thread
 }
 
-const idle: Working = { text: "", reasoning: "", step: null }
+const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0 }
 const blank = { result: null, tool: null, reasoning: null, file: null }
 
 export function Conversation({
@@ -219,8 +351,26 @@ export function Conversation({
       const event = JSON.parse(message.data) as TaskEvent
       if (event.type === "text") setProgress((now) => ({ ...now, text: event.text }))
       else if (event.type === "reasoning") setProgress((now) => ({ ...now, reasoning: event.text }))
-      else if (event.type === "step") setProgress((now) => ({ ...now, step: event.name }))
-      else if (event.type === "saved") router.refresh()
+      else if (event.type === "step") {
+        const at = Date.now()
+        // A step that ends joins the list of what was done, with how long it took when that is known.
+        setProgress((now) => ({
+          ...now,
+          step: event.name,
+          detail: event.detail,
+          since: at,
+          done: now.step
+            ? [
+                ...now.done,
+                {
+                  name: now.step,
+                  detail: now.detail,
+                  seconds: now.since ? Math.round((at - now.since) / 1000) : null,
+                },
+              ]
+            : now.done,
+        }))
+      } else if (event.type === "saved") router.refresh()
       else {
         // Closed here, or the browser would connect again and be told the same ending.
         events.close()
@@ -247,6 +397,17 @@ export function Conversation({
     } finally {
       setSending(null)
     }
+  }
+
+  /** Sends words as the user's next message. The composer and the buttons on cards both come through here. */
+  const say = (text: string) => {
+    const data = new FormData()
+    data.set("text", text)
+    data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
+    // A key pasted to connect a model is shown shortened from the first moment, as it will be stored.
+    return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, () =>
+      sendMessage({}, data),
+    )
   }
 
   const attachments = useMemo<AttachmentAdapter>(
@@ -277,7 +438,7 @@ export function Conversation({
     isRunning: busy,
     convertMessage: (message: ThreadMessageLike) => message,
     // Ways in for an empty conversation. Once anything has been said they would sit on top of it.
-    suggestions: connected && shown.length === 0 && !busy ? suggestions : [],
+    suggestions: !connected || busy ? [] : shown.length === 0 ? suggestions : nextSteps(shown),
     adapters: { attachments },
     onNew: async (message: AppendMessage) => {
       const text = message.content
@@ -305,13 +466,7 @@ export function Conversation({
         )
       }
       if (!text) return
-      const data = new FormData()
-      data.set("text", text)
-      data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
-      // A key pasted to connect a model is shown shortened from the first moment, as it will be stored.
-      return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, () =>
-        sendMessage({}, data),
-      )
+      return say(text)
     },
     onCancel: async () => {
       if (task) await stopWork(task)
@@ -331,19 +486,25 @@ export function Conversation({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <Thread components={components} />
-        {failure && !busy && (
-          <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 rounded-card border-transparent bg-open-wash text-open-ink">
-            <AlertDescription className="text-open-ink">{failure}</AlertDescription>
-            <AlertAction>
-              <Button size="xs" variant="secondary" onClick={() => begin(null, () => retryReply())}>
-                Try again
-              </Button>
-            </AlertAction>
-          </Alert>
-        )}
-      </div>
+      <SendContext value={busy ? null : say}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Thread components={components} />
+          {failure && !busy && (
+            <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 rounded-card border-transparent bg-open-wash text-open-ink">
+              <AlertDescription className="text-open-ink">{failure}</AlertDescription>
+              <AlertAction>
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={() => begin(null, () => retryReply())}
+                >
+                  Try again
+                </Button>
+              </AlertAction>
+            </Alert>
+          )}
+        </div>
+      </SendContext>
     </AssistantRuntimeProvider>
   )
 }

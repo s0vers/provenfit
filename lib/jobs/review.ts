@@ -51,3 +51,40 @@ export async function currentReview(searchId: string, jobId: string): Promise<Re
   )
   return row?.review ? review.parse(row.review) : null
 }
+
+/**
+ * Everything known about one job in one search, for the page that shows it: the posting, its review, where
+ * its application stands and what has been written for it. Null when the job is not in that search.
+ */
+export async function matchDetail(searchName: string, jobId: string) {
+  const [row] = await query<{
+    review: unknown
+    stale: boolean
+    note: string | null
+    stage: string | null
+    resume: boolean
+    cv: boolean
+    cover_letter: boolean
+    has_prep: boolean
+  }>(
+    `select m.review, m.stale, m.note, a.stage,
+            a.resume is not null as resume, a.cv is not null as cv,
+            a.cover_letter is not null as cover_letter, a.interview_prep is not null as has_prep
+     from matches m
+     join searches s on s.id = m.search_id
+     left join applications a on a.match_id = m.id
+     where lower(s.name) = lower($1) and m.job_id = $2`,
+    [searchName, jobId],
+  )
+  const job = row && (await findJob(jobId))
+  if (!row || !job) return null
+  return {
+    job,
+    review: row.review ? review.parse(row.review) : null,
+    stale: row.stale,
+    note: row.note,
+    stage: row.stage,
+    written: (["resume", "cv", "cover_letter"] as const).filter((kind) => row[kind]),
+    hasPrep: row.has_prep,
+  }
+}

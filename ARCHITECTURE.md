@@ -52,7 +52,15 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
-  Stop ends it and keeps what was written and stored so far. One task runs per thread at a time.
+  Stop ends it and keeps what was written and stored so far. One task runs per thread at a time. Each step
+  says what it is working on, such as the page being read or the titles searched for, and the conversation
+  shows every step of the turn as it happens, with how long each took.
+- **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
+  place with what matches, what is written for it and buttons for every next step; each button is the user's
+  next message. A job also has a page of its own, as another way in, never the only one. Under a reply the
+  usual next steps are offered as one click.
+- **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
+  document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
 - **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the
   download, or serves a shell with nothing to read, the page is loaded in the renderer and read from there. The
   renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
@@ -143,7 +151,7 @@ lib/
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve
   web/          safe fetching of pages we did not choose, the browser renderer, robots.txt, HTML to text
-  github/       reading a user's public repositories
+  github/       reading a user's repositories, and the token that opens private ones
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
   learning/     feedback, learnings, questions, stale marking
@@ -203,7 +211,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 | `search_jobs`   | Query the job sources                                               |
 | `retrieve`      | Search the knowledge collections                                    |
 | `ingest`        | Store a document and its facts in one collection                    |
-| `read_github`   | Read a user's own public repositories and the top of each README    |
+| `read_github`   | Read a user's repositories, private too with a token, and READMEs   |
 | `save_jobs`     | Store postings, skipping ones already seen                          |
 | `connect_board` | Find a company's jobs from any address of it and read them at once  |
 | `make_pdf`      | Render a document to PDF from one of the built-in templates         |
@@ -219,6 +227,7 @@ prompts and the steps for one user-facing job.
 | --------------------- | ------------------------------------------------------------------------------ |
 | `import_document`     | Turn an upload or a chat answer into facts in the right collection             |
 | `import_github`       | Turn the user's repositories into facts in `github`                            |
+| `propose_search`      | Suggest positions to search for, as a list the user edits and confirms         |
 | `find_jobs`           | Plan a search, run the sources, store new postings                             |
 | `read_posting`        | Turn a pasted link or pasted text into a structured posting                    |
 | `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply                |
@@ -256,9 +265,11 @@ are open is worked out from what is stored (`lib/threads/setup.ts`) and told to 
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Every
 step can be changed later on the Profile, Searches and Settings pages.
 
-GitHub sign-in uses the device flow: onboarding shows a short code and a github.com link, the user approves in their
-browser, and then chooses public repositories only or private too. It needs one GitHub OAuth app whose public client
-ID ships in the code.
+GitHub is read without a sign-in for public repositories. For private ones the user pastes a GitHub personal
+access token into the conversation. Like the model key it is read by rule (`lib/github/token.ts`), checked with
+GitHub, saved in settings, and stored in the conversation shortened, so it never reaches a model. With it,
+`import_github` for the user's own account reads their private repositories too; Settings shows the account and
+disconnects it. Sign-in by the device flow, which needs a registered GitHub OAuth app, is not built.
 
 ## Docker
 

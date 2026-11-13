@@ -6,6 +6,7 @@ import { importGithub } from "./import-github"
 import { interviewPrep } from "./interview-prep"
 import { learnFromFeedback } from "./learn-from-feedback"
 import { pickJobs } from "./pick-jobs"
+import { proposeSearch } from "./propose-search"
 import { askGaps, reevaluate } from "./reevaluate"
 import { readPosting } from "./read-posting"
 import { reviewJob } from "./review-job"
@@ -27,6 +28,7 @@ export const skills = {
   interview_prep: interviewPrep,
   learn_from_feedback: learnFromFeedback,
   pick_jobs: pickJobs,
+  propose_search: proposeSearch,
   reevaluate,
   read_posting: readPosting,
   review_job: reviewJob,

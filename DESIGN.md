@@ -69,6 +69,9 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | Nothing to show yet             | `Empty` with a title and one line saying what will appear and how               |
 | A name for an icon-only control | `Tooltip`, and an `aria-label` on the control                                   |
 | The conversation                | assistant-ui's `Thread` and elements in `components/assistant-ui/`              |
+| What the agent is doing         | assistant-ui's `RunActivity` with `ThinkingIndicator`, one row per step         |
+| A tool the agent called         | assistant-ui's `ToolCall`: what it did, to what, and on opening the exchange    |
+| What was spent                  | assistant-ui's `CostMeter`: tokens in and out and cost for each model           |
 | Icons                           | `lucide-react`. The rail's own icons and the logo are in `components/icons.tsx` |
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
@@ -85,8 +88,14 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
     and what came back;
   - reasoning a model showed is the reasoning element, folded;
   - a written resume, CV or cover letter is a file that opens the PDF.
-- **Working.** While the agent works: its reasoning and reply as they are written, and the skill or tool
-  running. Send becomes Stop.
+- **Working.** While the agent works: its reasoning and reply as they are written, and a list of every step
+  of the turn, each with what it is working on (the page, the account, the titles) and how long it took. The
+  step in progress shows a running time. Send becomes Stop.
+- **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
+  and a button for every next step. Nothing about a job needs leaving the conversation.
+- **Next steps.** Under a reply, the usual things to do next as chips; one click sends it.
+- **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
+  each one editable and unticked with a click, a field to add more, and one button to search.
 - **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.

@@ -31,6 +31,9 @@ const definitions = {
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
   // The ntfy topic address notifications are posted to. Anyone who knows it can read them.
   pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },
+  // A GitHub personal access token, so the user's private repositories can be read, and whose it is.
+  githubToken: { schema: z.string().min(1), secret: true },
+  githubLogin: { schema: z.string().min(1), secret: false },
   // The getting-started steps the user turned down, so the agent does not bring them up again.
   setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
   // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.

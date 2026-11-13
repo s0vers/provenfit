@@ -28,8 +28,13 @@ export const providerLabels: Record<NonNullable<ProviderChoice["provider"]>, str
   "openai-compatible": "your own model server",
 }
 
+// A GitHub token is a secret too, and is shortened in the conversation the same way.
+const githubToken = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/
+
 const keyIn = (text: string) =>
-  shapes.map(([, shape]) => text.match(shape)?.[0]).find(Boolean) ?? text.match(secret)?.[0]
+  text.match(githubToken)?.[0] ??
+  shapes.map(([, shape]) => text.match(shape)?.[0]).find(Boolean) ??
+  text.match(secret)?.[0]
 
 /** A message with any key in it shortened to its first and last characters, as it is stored and shown. */
 export function hideKeys(text: string) {

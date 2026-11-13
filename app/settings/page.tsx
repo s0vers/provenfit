@@ -1,8 +1,10 @@
 import { connection } from "next/server"
 
+import { disconnectGithub } from "@/app/actions"
 import { BudgetForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
 import { Page } from "@/components/shell/page"
 import { ThemeChoice } from "@/components/theme"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { settingsForBrowser } from "@/lib/settings"
 
@@ -45,6 +47,31 @@ export default async function Settings() {
         </CardHeader>
         <CardContent>
           <NotifyForm key={settings.pushUrl ?? ""} settings={settings} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>GitHub</CardTitle>
+        </CardHeader>
+        <CardContent className="flex items-center gap-3 text-sm">
+          {settings.githubLogin ? (
+            <>
+              <p className="min-w-0 flex-1">
+                Connected as <span className="font-medium">{settings.githubLogin}</span>. Private
+                repositories can be read.
+              </p>
+              <form action={disconnectGithub}>
+                <Button type="submit" variant="secondary" size="sm">
+                  Disconnect
+                </Button>
+              </form>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              Not connected, so only public repositories are read. To include private ones, paste a
+              GitHub personal access token into the chat.
+            </p>
+          )}
         </CardContent>
       </Card>
       <Card>

@@ -28,6 +28,7 @@ const repos: Repo[] = [
     readme: `# quill-ui
 Accessible React components for product teams. 42 components, each tested with Playwright and audited
 against WCAG 2.2. Used in production by Ledgerly.`,
+    private: false,
   },
   {
     fullName: "jordanrivera/dotfiles",
@@ -37,6 +38,7 @@ against WCAG 2.2. Used in production by Ledgerly.`,
     stars: 0,
     url: "https://github.com/jordanrivera/dotfiles",
     readme: "",
+    private: false,
   },
 ]
 

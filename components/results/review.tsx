@@ -1,11 +1,12 @@
 import type { z } from "zod"
 
 import { ProofCount, ProofStrip, StatusTag } from "@/components/proof"
+import { JobActions } from "@/components/results/job-actions"
 import type { reviewJobResult } from "@/lib/skills/results"
 
 /** The evidence table: every requirement with its status and, when proven, the fact and document that prove it. */
 export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResult> }) {
-  const { title, company, location, url, summary, requirements } = result
+  const { search, jobId, title, company, location, url, summary, requirements } = result
   const proof = requirements.map((one) => one.status)
   return (
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
@@ -48,6 +49,12 @@ export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResu
           </li>
         ))}
       </ul>
+      {/* What to do with the job now that it is reviewed, without typing or leaving the conversation. */}
+      {search && (
+        <div className="border-t border-border py-2.5">
+          <JobActions search={search} job={{ id: jobId, title, company }} reviewed />
+        </div>
+      )}
     </section>
   )
 }

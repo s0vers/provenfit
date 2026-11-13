@@ -5,7 +5,8 @@ import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { addMessage, messagesIn, type Message } from "./index"
-import { setupNote } from "./setup"
+import { githubNote, setupNote } from "./setup"
+import { workingOn } from "./working-on"
 
 // Enough of the conversation for the reply to follow it, without sending a long thread on every turn.
 const remembered = 20
@@ -21,7 +22,8 @@ username, call import_github.
 Never invent experience, skills or jobs. When you do not know, say so and ask.
 
 To look for jobs, call find_jobs with a short name for the search and the job titles employers would use, then
-call pick_jobs with the same name. To check one posting against the facts, call review_job with its jobId
+call pick_jobs with the same name. When the user wants jobs but has not said which titles, never ask them to
+type titles: call propose_search with titles their facts support, and search once they confirm the list. To check one posting against the facts, call review_job with its jobId
 and the search name; it costs money, so review only what the user asks about. When the user gives a link to a
 job or pastes a posting, call read_posting, then review_job with the jobId and search it returns.
 When the user says a
@@ -102,7 +104,7 @@ export type ReplyRun = {
   signal?: AbortSignal
   text?: (text: string) => void
   reasoning?: (text: string) => void
-  step?: (name: string | null) => void
+  step?: (name: string | null, detail?: string) => void
   saved?: () => void
 }
 
@@ -133,7 +135,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       : "Known facts: none stored yet."
   // While a new user is getting started, the model is told which steps are still open. It goes with the
   // facts, not in the instructions, so the instructions stay the same on every turn and stay cached.
-  const given = [facts, await setupNote()].filter(Boolean).join("\n\n")
+  const given = [facts, await githubNote(), await setupNote()].filter(Boolean).join("\n\n")
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
   // A model that loses its place asks for the same thing again. The first answer is given back, not paid for
@@ -142,7 +144,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   const during = async (name: string, input: unknown, work: () => Promise<unknown>) => {
     const call = `${name} ${JSON.stringify(input)}`
     if (answered.has(call)) return answered.get(call)
-    run.step?.(name)
+    run.step?.(name, workingOn(input))
     try {
       const answer = await work()
       answered.set(call, answer)

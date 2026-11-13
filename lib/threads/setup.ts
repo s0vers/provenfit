@@ -69,7 +69,7 @@ const asks: Record<SetupStep, string> = {
   background:
     "nothing is known about them yet. Ask them to attach a resume with the paperclip, to tell you about their work, or to give a GitHub username.",
   search:
-    "they have no search. Ask what jobs they want: the titles, and a country unless they want remote work. Then call find_jobs and pick_jobs.",
+    "they have no search. Do not ask them to type job titles: call propose_search with the titles their facts support, and say in a sentence that they can edit the list. Once they confirm it, call find_jobs and pick_jobs.",
   budget:
     "there is no daily budget, so nothing runs on its own. Say that with a budget you search and review new jobs every morning, and ask how many dollars a day you may spend; a dollar or two is usual. Then call save_settings with dailyBudgetUsd.",
   notifications:
@@ -94,6 +94,19 @@ export async function openSetup(): Promise<SetupStep[]> {
   return (Object.keys(asks) as SetupStep[]).filter(
     (step) => !done[step] && !skipped?.includes(step),
   )
+}
+
+/**
+ * Whether GitHub is connected, said to the model on every turn so it knows what import_github can read and
+ * how the user can give it more. The token itself is never part of this.
+ */
+export async function githubNote() {
+  const login = await getSetting("githubLogin")
+  return login
+    ? `GitHub: connected as ${login}. import_github with username ${login} reads their private repositories too.`
+    : `GitHub: not connected, so import_github reads public repositories only. To include private ones the user
+pastes a GitHub personal access token here (from github.com/settings/tokens, with read access to repositories).
+It is kept on this computer, shortened in this conversation, and never sent to a model.`
 }
 
 /**

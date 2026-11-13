@@ -1,8 +1,10 @@
+import Link from "next/link"
 import { connection } from "next/server"
 
 import { moveApplication } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ProofCount, ProofStrip } from "@/components/proof"
+import { jobPath } from "@/components/results/job-actions"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,18 +24,17 @@ const documentNames: Record<DocumentKind, string> = {
 }
 
 function ApplicationCard({ application }: { application: Application }) {
-  const { jobId, search, title, company, url, stage, written, proof, hasPrep, stale } = application
-  const Title = url ? "a" : "div"
+  const { jobId, search, title, company, stage, written, proof, hasPrep, stale } = application
   return (
     <li className="rounded-card bg-card p-5 shadow-card">
       <div className="flex items-center gap-3">
-        <Title
-          {...(url && { href: url, target: "_blank", rel: "noreferrer" })}
+        <Link
+          href={jobPath(search, jobId)}
           className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <h3 className="truncate text-sm font-medium">{title}</h3>
           <p className="truncate text-[13px] text-muted-foreground">{company}</p>
-        </Title>
+        </Link>
         {proof?.length ? (
           <>
             <ProofStrip proof={proof} />
