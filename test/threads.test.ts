@@ -7,7 +7,13 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { addMessage, dropLastReply, generalThread, messagesIn, rewindTo } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { connectFromMessage, openingOnce, openSetup, setupNote } from "@/lib/threads/setup"
+import {
+  connectFromMessage,
+  openingOnce,
+  openSetup,
+  setupNote,
+  stepRaised,
+} from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { costUsd } from "@/lib/ai/prices"
@@ -484,19 +490,44 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
 
 test("each getting-started step is brought up in one reply and then left alone", async () => {
   await query("truncate documents, chunks, searches cascade")
-  // Every step is open. Each note raises the next one, once.
-  const first = await setupNote()
+  // Every step is open. Each reply that is written raises the next one, once.
+  const raise = async () => {
+    const { note, raising } = await setupNote()
+    if (raising) await stepRaised(raising)
+    return note
+  }
+  const first = await raise()
   expect(first).toContain("- background:")
   expect(first).not.toContain("- search:")
-  const second = await setupNote()
+  const second = await raise()
   expect(second).toContain("- search:")
   // The one already raised is now only something to stay quiet about.
   expect(second).toContain("Say nothing about these unless the user brings one up")
   expect(second).not.toContain("- background:")
-  await setupNote()
-  await setupNote()
+  await raise()
+  await raise()
   // All four have been raised, so nothing more is brought up however many replies follow.
-  const later = await setupNote()
+  const later = await raise()
   expect(later).not.toContain("bring up this one step")
   expect(later).toContain("Say nothing about these")
+})
+
+test("a step a failed reply was to bring up is brought up by the reply that follows", async () => {
+  await query("truncate documents, chunks, searches cascade")
+  const thread = await generalThread()
+  await addMessage(thread, "user", "Hello")
+  const down = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new Error("The provider is down")
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: down, id: "claude-sonnet-5-5" })
+  await expect(reply(thread)).rejects.toThrow()
+  // Nothing was said, so nothing was raised.
+  expect(await getSetting("setupRaised")).toBeNull()
+
+  const up = new MockLanguageModelV4({ doStream: stream("Hello. Do you have a resume?") })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: up, id: "claude-sonnet-5-5" })
+  await reply(thread)
+  expect(await getSetting("setupRaised")).toEqual(["background"])
 })

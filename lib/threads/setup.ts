@@ -114,11 +114,12 @@ It is kept on this computer, shortened in this conversation, and never sent to a
 /**
  * What the model is told while a new user is still getting started, or nothing once every step is done or
  * turned down. It is worked out from what is stored, so the user can do the steps in any order, in the
- * conversation or on the pages, and is never asked for what they already gave.
+ * conversation or on the pages, and is never asked for what they already gave. `raising` is the step this
+ * note tells the model to bring up, which the caller records with `stepRaised` once the reply is written.
  */
-export async function setupNote() {
+export async function setupNote(): Promise<{ note: string; raising: SetupStep | null }> {
   const open = await openSetup()
-  if (!open.length) return ""
+  if (!open.length) return { note: "", raising: null }
   const raised = (await getSetting("setupRaised")) ?? []
   const next = open.find((step) => !raised.includes(step))
   // Each step is brought up in one reply and then left alone. A model told only "do not repeat yourself"
@@ -127,9 +128,20 @@ export async function setupNote() {
   const waiting = quiet.length
     ? `\nStill open, and already raised or for later: ${quiet.join(", ")}. Say nothing about these unless the user brings one up; then: ${quiet.map((step) => `${step}: ${asks[step]}`).join(" ")}`
     : ""
-  if (!next) return `Getting started.${waiting}`
-  await setSetting("setupRaised", [...raised, next])
-  return `Getting started: the user is new. After doing what they asked, bring up this one step in a sentence or
+  if (!next) return { note: `Getting started.${waiting}`, raising: null }
+  return {
+    note: `Getting started: the user is new. After doing what they asked, bring up this one step in a sentence or
 two, this once. When they say no or later to it, call save_settings with it in "skipped".
-- ${next}: ${asks[next]}${waiting}`
+- ${next}: ${asks[next]}${waiting}`,
+    raising: next,
+  }
+}
+
+/**
+ * Records that a reply brought a step up. It is called when the reply has been written, not when it is asked
+ * for: a reply that fails or is stopped said nothing, and the step must come up in the one that follows.
+ */
+export async function stepRaised(step: SetupStep) {
+  const raised = (await getSetting("setupRaised")) ?? []
+  if (!raised.includes(step)) await setSetting("setupRaised", [...raised, step])
 }
