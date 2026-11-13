@@ -9,6 +9,7 @@ import { topMatches } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 import { keptRate } from "@/lib/learning/feedback"
 import { getSetting } from "@/lib/settings"
+import { cn } from "@/lib/utils"
 
 // A glance, not a list: the Searches page holds the rest.
 const matchesPerSearch = 5
@@ -29,10 +30,25 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-/** A part of the panel under the numbers: its name, then what is in it, scrolling on its own. */
-function Area({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * A part of the panel under the numbers: its name, then what is in it, scrolling on its own. Jobs takes three
+ * parts of the height to Chats' two: a job card is several lines tall, and with the cost meter showing an even
+ * split left room for barely more than one.
+ */
+function Area({
+  title,
+  large,
+  children,
+}: {
+  title: string
+  large?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <section aria-label={title} className="flex min-h-0 flex-1 basis-0 flex-col">
+    <section
+      aria-label={title}
+      className={cn("flex min-h-0 basis-0 flex-col", large ? "flex-[3]" : "flex-[2]")}
+    >
       <h3 className="mt-5 mb-1 flex-none px-5.5 text-[13px] font-medium text-muted-foreground">
         {title}
       </h3>
@@ -106,7 +122,7 @@ export async function Today({
           />
         )}
       </div>
-      <Area title="Jobs">
+      <Area title="Jobs" large>
         <NeedsYou />
         {found.map(({ search, matches }) => (
           <section key={search.id} className="mb-4 last:mb-0">

@@ -135,6 +135,16 @@ test("a button on a job's page runs in the job's chat and stays, and only Discus
   await expect(page).toHaveURL(chatAt)
 })
 
+test("Jobs takes three parts of the Today panel to Chats' two", async ({ page }) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333301")
+  const panel = page.getByRole("complementary", { name: "Today" })
+  const jobs = await panel.getByRole("region", { name: "Jobs" }).boundingBox()
+  const chats = await panel.getByRole("region", { name: "Chats" }).boundingBox()
+  // The areas' own headings are the same height, so the shares hold to within a few pixels.
+  expect(jobs!.height / chats!.height).toBeGreaterThan(1.35)
+  expect(jobs!.height / chats!.height).toBeLessThan(1.65)
+})
+
 test("the Today panel lists the chats, each a way back to it", async ({ page }) => {
   await page.goto("/")
   const chats = page
