@@ -203,3 +203,31 @@ test("a page opened after a task failed is told why, until something more is sai
   await follow(fine).ended
   expect(await lastFailure(thread)).toBeNull()
 })
+
+test("two replies asked for at once in one conversation start one task and store one message", async () => {
+  const thread = await generalThread()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // What each send stores goes in after its task is claimed, so the send that loses stores nothing.
+  const send = () =>
+    startTask("reply", thread, () => held, reason, {
+      first: async () => {
+        await addMessage(thread, "user", "Find me frontend jobs.")
+        return true
+      },
+    })
+  const ids = await Promise.all([send(), send()])
+  const started = ids.filter((id) => id !== null)
+  expect(started).toHaveLength(1)
+  expect((await messagesIn(thread)).filter((message) => message.role === "user")).toHaveLength(1)
+  release()
+  await follow(started[0]!).ended
+})
+
+test("a task whose first step declines is never started and leaves no row", async () => {
+  const thread = await generalThread()
+  const id = await startTask("reply", thread, async () => {}, reason, { first: async () => false })
+  expect(id).toBeNull()
+  expect(await query("select 1 from tasks")).toHaveLength(0)
+  expect(await runningTask(thread)).toBeNull()
+})

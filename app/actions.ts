@@ -109,6 +109,12 @@ async function say(thread: string, said: string, file?: { name: string; type: st
   return token !== "refused"
 }
 
+/** Stores what a button said on the user's behalf, as the step a task takes before its work starts. */
+const userSaid = async (thread: string, words: string) => {
+  await addMessage(thread, "user", words)
+  return true
+}
+
 /**
  * Adds the user's message to the general conversation and starts the agent's answer as a task. It returns as
  * soon as the task has started; the conversation follows the task from there.
@@ -128,12 +134,12 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
     revalidatePath("/", "layout")
     return {}
   }
-  if (!(await say(thread, message))) {
-    revalidatePath("/")
-    return {}
-  }
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  let heard = true
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
+    first: async () => (heard = await say(thread, message)),
+  })
   revalidatePath("/", "layout")
+  if (!taskId) return heard ? { error: busy } : {}
   return { taskId }
 }
 
@@ -192,7 +198,6 @@ export async function doWithJob(action: JobAction, search: string, jobId: string
   const found = await matchDetail(search, jobId)
   if (!found) return { error: "That job could not be found." }
   const { title, company } = found.job
-  await addMessage(thread, "user", `${chosen.words} "${title}" at ${company}.`)
   const taskId = await startTask(
     "skill",
     thread,
@@ -206,9 +211,10 @@ export async function doWithJob(action: JobAction, search: string, jobId: string
       await addMessage(thread, "agent", "", result)
     },
     reasonFor,
+    { first: () => userSaid(thread, `${chosen.words} "${title}" at ${company}.`) },
   )
   revalidatePath("/", "layout")
-  return { taskId }
+  return taskId ? { taskId } : { error: busy }
 }
 
 /** The same from a page outside the conversation: the work starts, and the user is taken to it. */
@@ -233,8 +239,11 @@ export async function askInChat(message: string): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  if (await say(thread, said.data))
-    await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  let heard = true
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
+    first: async () => (heard = await say(thread, said.data)),
+  })
+  if (!taskId && heard) return { error: busy }
   redirect("/")
 }
 
@@ -260,7 +269,6 @@ export async function startGithub(): Promise<SkillResult | { error: string }> {
 export async function connectGithubInChat(): Promise<Sent> {
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  await addMessage(thread, "user", "Connect GitHub")
   const taskId = await startTask(
     "skill",
     thread,
@@ -270,9 +278,10 @@ export async function connectGithubInChat(): Promise<Sent> {
       await addMessage(thread, "agent", "", result)
     },
     (error) => (error instanceof GitHubError ? error.message : "GitHub could not be reached."),
+    { first: () => userSaid(thread, "Connect GitHub") },
   )
   revalidatePath("/", "layout")
-  return { taskId }
+  return taskId ? { taskId } : { error: busy }
 }
 
 /** Asked on a timer by the card showing a sign-in code: has the user entered it on GitHub yet? */
@@ -305,7 +314,6 @@ export async function importMyGithub(): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  await addMessage(thread, "user", "Read my GitHub repositories.")
   const taskId = await startTask(
     "skill",
     thread,
@@ -324,9 +332,10 @@ export async function importMyGithub(): Promise<Sent> {
       await addMessage(thread, "agent", "", result)
     },
     (error) => (error instanceof GitHubError ? error.message : reasonFor(error)),
+    { first: () => userSaid(thread, "Read my GitHub repositories.") },
   )
   revalidatePath("/", "layout")
-  return { taskId }
+  return taskId ? { taskId } : { error: busy }
 }
 
 /**
@@ -339,11 +348,20 @@ export async function editMessage(id: string, _: Sent, form: FormData): Promise<
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  if (!(await rewindTo(thread, z.uuid().parse(id)))) return { error: "That message is gone." }
+  const source = z.uuid().parse(id)
+  let outcome: Sent = { error: busy }
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
+    first: async () => {
+      if (!(await rewindTo(thread, source))) {
+        outcome = { error: "That message is gone." }
+        return false
+      }
+      outcome = {}
+      return say(thread, message)
+    },
+  })
   revalidatePath("/")
-  if (!(await say(thread, message))) return {}
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
-  return { taskId }
+  return taskId ? { taskId } : outcome
 }
 
 /** Answers the user's last message again, in place of the answer it got or after a reply that failed. */
@@ -354,9 +372,13 @@ export async function retryReply(): Promise<Sent> {
   // The document is not kept, so there is nothing here to read again and nothing to answer about.
   if (await documentUnread(thread))
     return { error: "That document was not read. Attach it and send it again." }
-  await dropLastReply(thread)
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
-  return { taskId }
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor, {
+    first: async () => {
+      await dropLastReply(thread)
+      return true
+    },
+  })
+  return taskId ? { taskId } : { error: busy }
 }
 
 /**
@@ -378,12 +400,6 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
     return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
   }
   const said = text(form, "text")
-  // The document is read whatever GitHub makes of a token sent with it.
-  await say(thread, said || `Uploaded ${file.name}`, {
-    name: file.name,
-    type: file.type || "application/octet-stream",
-  })
-  revalidatePath("/")
   const taskId = await startTask(
     "import",
     thread,
@@ -403,8 +419,19 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
       }
     },
     reasonFor,
+    {
+      // The document is read whatever GitHub makes of a token sent with it.
+      first: async () => {
+        await say(thread, said || `Uploaded ${file.name}`, {
+          name: file.name,
+          type: file.type || "application/octet-stream",
+        })
+        return true
+      },
+    },
   )
-  return { taskId }
+  revalidatePath("/")
+  return taskId ? { taskId } : { error: busy }
 }
 
 /** Stops the task working on the conversation. What it already saved stays. */

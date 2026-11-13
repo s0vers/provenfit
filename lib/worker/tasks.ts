@@ -140,22 +140,50 @@ export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
   }))
 }
 
+// Postgres's code for a unique violation: here, another task already running in the conversation.
+const alreadyRunning = (error: unknown) => (error as { code?: string }).code === "23505"
+
 /**
- * Starts work for a conversation without waiting for it, and returns its id. The work carries on when the
- * request that started it has been answered, so it survives the user leaving the page. `reason` puts a failure
- * into words the user can act on.
+ * Starts work for a conversation without waiting for it, and returns its id, or null when it did not start. The
+ * work carries on when the request that started it has been answered, so it survives the user leaving the page.
+ * `reason` puts a failure into words the user can act on.
+ *
+ * The task is claimed before anything is stored. `first` then stores what the work answers, such as the user's
+ * message, and may decline, which gives the claim back. So when two requests arrive together, the one that
+ * finds the conversation busy stores nothing.
  */
 export async function startTask(
   kind: string,
   threadId: string,
   work: (task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
-) {
-  const [{ id }] = await query<{ id: string }>(
-    `insert into tasks (kind, thread_id, state, started_at) values ($1, $2, 'running', now())
-     returning id`,
-    [kind, threadId],
-  )
+): Promise<string>
+export async function startTask(
+  kind: string,
+  threadId: string,
+  work: (task: TaskHandle) => Promise<void>,
+  reason: (error: unknown) => string,
+  options: { first: () => Promise<boolean> },
+): Promise<string | null>
+export async function startTask(
+  kind: string,
+  threadId: string,
+  work: (task: TaskHandle) => Promise<void>,
+  reason: (error: unknown) => string,
+  { first }: { first?: () => Promise<boolean> } = {},
+): Promise<string | null> {
+  let id: string
+  try {
+    ;[{ id }] = await query<{ id: string }>(
+      `insert into tasks (kind, thread_id, state, started_at) values ($1, $2, 'running', now())
+       returning id`,
+      [kind, threadId],
+    )
+  } catch (error) {
+    // A caller with no `first` stored nothing to give back and has no busy answer to give, so it is an error.
+    if (first && alreadyRunning(error)) return null
+    throw error
+  }
   const task: Live = {
     controller: new AbortController(),
     text: "",
@@ -166,7 +194,21 @@ export async function startTask(
     done: [],
     listeners: new Set(),
   }
+  // Held before `first` runs, so a page that looks for the running task meanwhile does not close it as cut off.
   live.set(id, task)
+  const giveBack = async () => {
+    live.delete(id)
+    await query("delete from tasks where id = $1", [id])
+  }
+  try {
+    if (first && !(await first())) {
+      await giveBack()
+      return null
+    }
+  } catch (error) {
+    await giveBack()
+    throw error
+  }
   const tell = (event: TaskEvent) => task.listeners.forEach((listener) => listener(event))
 
   const finish = async (state: "done" | "failed" | "cancelled", error?: string) => {
