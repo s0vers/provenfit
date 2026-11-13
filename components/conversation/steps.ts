@@ -9,6 +9,7 @@ export const skillSteps: Record<string, string> = {
   ats_check: "Running the ATS check",
   build_cv: "Writing the CV",
   build_resume: "Writing the resume",
+  connect_github: "Starting the GitHub sign-in",
   daily_search: "Running your searches",
   find_jobs: "Searching the boards",
   import_document: "Reading what you shared",

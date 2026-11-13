@@ -23,6 +23,12 @@ export function brief(result: SkillResult): unknown {
         repositories: result.repos.length,
         saved: result.repos.reduce((sum, repo) => sum + repo.added, 0),
       }
+    case "connect_github":
+      // The code is on the card. The model is told only what happens next, so it does not read the code out.
+      return {
+        shown: "a code for the user to enter on GitHub",
+        next: "their repositories are read as soon as they have entered it; say only that",
+      }
     case "find_jobs":
       return {
         search: result.search,

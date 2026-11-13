@@ -179,25 +179,25 @@ site/           the public homepage, a separate Next.js project
 
 ## Data
 
-| Table            | Holds                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, contact details, |
-|                  | the GitHub token and whose it is, and the getting-started steps skipped and already raised     |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                  |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace             |
-| `searches`       | Named searches: criteria, schedule, resume template                                            |
-| `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read      |
-| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it    |
-| `jobs`           | Postings, one shape for every source, with embedding                                           |
-| `matches`        | A posting judged for one search: rank, why the rank was moved, review, evidence, stale marker  |
-| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                            |
-| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                            |
-| `feedback`       | What it was about, the verdict, the reason, when                                               |
-| `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off |
-| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general          |
-| `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file |
-| `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                |
-| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in               |
+| Table            | Holds                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, contact details,                              |
+|                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
+| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
+| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |
+| `searches`       | Named searches: criteria, schedule, resume template                                                                         |
+| `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
+| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
+| `jobs`           | Postings, one shape for every source, with embedding                                                                        |
+| `matches`        | A posting judged for one search: rank, why the rank was moved, review, evidence, stale marker                               |
+| `applications`   | Documents for a match, claim check, ATS result, stage, stale marker                                                         |
+| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
+| `feedback`       | What it was about, the verdict, the reason, when                                                                            |
+| `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
+| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general                                       |
+| `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
+| `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                                             |
+| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in                                            |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 
@@ -240,6 +240,7 @@ prompts and the steps for one user-facing job.
 | --------------------- | ------------------------------------------------------------------------------ |
 | `import_document`     | Turn an upload or a chat answer into facts in the right collection             |
 | `import_github`       | Turn the user's repositories into facts in `github`                            |
+| `connect_github`      | Start a sign-in to GitHub: a code the user enters on GitHub's own site         |
 | `propose_search`      | Suggest positions to search for, as a list the user edits and confirms         |
 | `find_jobs`           | Plan a search, run the sources, store new postings                             |
 | `read_posting`        | Turn a pasted link or pasted text into a structured posting                    |
@@ -278,11 +279,23 @@ are open is worked out from what is stored (`lib/threads/setup.ts`) and told to 
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step is brought up in one reply, recorded once that reply is written, and then left alone unless the user returns to it. Every
 step can be changed later on the Profile, Searches and Settings pages.
 
-GitHub is read without a sign-in for public repositories. For private ones the user pastes a GitHub personal
-access token into the conversation. Like the model key it is read by rule (`lib/github/token.ts`), checked with
-GitHub, saved in settings, and stored in the conversation shortened, so it never reaches a model. With it,
-`import_github` for the user's own account reads their private repositories too; Settings shows the account and
-disconnects it. Sign-in by the device flow, which needs a registered GitHub OAuth app, is not built.
+GitHub is read without a sign-in for public repositories. For private ones the user signs in to GitHub from
+the conversation or the Settings page, with no token to make or paste. Provenfit shows a code; the user enters
+it on GitHub's own site and picks the repositories Provenfit may read (`lib/github/app.ts`). This is GitHub's
+device flow for a GitHub App. It needs no client secret, so the app's public client id ships with the code and
+every user signs in with their own account. The app asks to read contents and metadata and nothing else, and
+reaches only the repositories the user picked, wherever they live: their own account, an organisation, or
+someone else's repository they work on.
+
+The page showing the code asks the server on a timer whether it has been entered. What GitHub needs to finish
+the sign-in is kept in the settings, so nothing waits in the background and a restart loses nothing. Access
+from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
+Settings shows the account, links to where the repositories are chosen, and disconnects it.
+
+A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
+Like the model key it is read by rule (`lib/github/token.ts`), checked with GitHub, saved in settings, and
+stored in the conversation shortened, so it never reaches a model. With either, `import_github` for the user's
+own account reads their private repositories too.
 
 ## Docker
 

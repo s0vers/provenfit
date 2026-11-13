@@ -1,6 +1,9 @@
 import { connection } from "next/server"
 
 import { disconnectGithub } from "@/app/actions"
+import { ButtonLink } from "@/components/button-link"
+import { GithubConnect } from "@/components/settings/github-connect"
+import { chooseRepositoriesUrl } from "@/lib/github/app"
 import { BudgetForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
 import { Page } from "@/components/shell/page"
 import { ThemeChoice } from "@/components/theme"
@@ -53,13 +56,19 @@ export default async function Settings() {
         <CardHeader>
           <CardTitle>GitHub</CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center gap-3 text-sm">
+        <CardContent className="flex flex-wrap items-center gap-3 text-sm">
           {settings.githubLogin ? (
             <>
               <p className="min-w-0 flex-1">
                 Connected as <span className="font-medium">{settings.githubLogin}</span>. Private
                 repositories can be read.
               </p>
+              {/* Signed in through Provenfit's GitHub App, where the user picks what may be read. */}
+              {settings.githubTokenExpiresAt && (
+                <ButtonLink size="sm" variant="secondary" href={chooseRepositoriesUrl()} external>
+                  Choose repositories
+                </ButtonLink>
+              )}
               <form action={disconnectGithub}>
                 <Button type="submit" variant="secondary" size="sm">
                   Disconnect
@@ -67,10 +76,12 @@ export default async function Settings() {
               </form>
             </>
           ) : (
-            <p className="text-muted-foreground">
-              Not connected, so only public repositories are read. To include private ones, paste a
-              GitHub personal access token into the chat.
-            </p>
+            <>
+              <p className="w-full text-muted-foreground">
+                Not connected, so only public repositories are read.
+              </p>
+              <GithubConnect />
+            </>
           )}
         </CardContent>
       </Card>

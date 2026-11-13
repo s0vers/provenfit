@@ -107,9 +107,10 @@ export async function githubNote() {
   const login = await getSetting("githubLogin")
   return login
     ? `GitHub: connected as ${login}. import_github with username ${login} reads their private repositories too.`
-    : `GitHub: not connected, so import_github reads public repositories only. To include private ones the user
-pastes a GitHub personal access token here (from github.com/settings/tokens, with read access to repositories).
-It is kept on this computer, shortened in this conversation, and never sent to a model.`
+    : `GitHub: not connected, so import_github reads public repositories only. To include private ones, call
+connect_github: it shows the user a code to enter on GitHub, where they pick the repositories Provenfit may
+read. A user who would sooner paste a personal access token here can; it is kept on this computer, shortened in
+this conversation, and never sent to a model.`
 }
 
 /**

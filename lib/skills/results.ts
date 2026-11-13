@@ -206,6 +206,16 @@ export const interviewPrepResult = z.object({
   ),
 })
 
+/** A sign-in to GitHub the user finishes on GitHub's own site, by typing this code there. */
+export const connectGithubResult = z.object({
+  kind: z.literal("connect_github"),
+  userCode: z.string(),
+  verificationUri: z.string(),
+  expiresAt: z.string(),
+  /** Where the user picks the repositories Provenfit may read, once they are signed in. */
+  chooseUrl: z.string(),
+})
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
@@ -217,6 +227,7 @@ export const skillResult = z.discriminatedUnion("kind", [
   atsCheckResult,
   readPostingResult,
   importGithubResult,
+  connectGithubResult,
   learnFromFeedbackResult,
   askGapsResult,
   reevaluateResult,

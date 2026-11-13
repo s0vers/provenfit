@@ -34,6 +34,22 @@ const definitions = {
   // A GitHub personal access token, so the user's private repositories can be read, and whose it is.
   githubToken: { schema: z.string().min(1), secret: true },
   githubLogin: { schema: z.string().min(1), secret: false },
+  // Access from signing in runs out after eight hours. This renews it, once, and when the access runs out.
+  githubRefreshToken: { schema: z.string().min(1), secret: true },
+  githubTokenExpiresAt: { schema: z.iso.datetime(), secret: false },
+  // A sign-in the user has started and not finished: the code they were shown, and what GitHub needs to be
+  // asked whether they have entered it. Kept here so it outlives a restart.
+  githubSignIn: {
+    schema: z.object({
+      userCode: z.string(),
+      verificationUri: z.string(),
+      expiresAt: z.iso.datetime(),
+      deviceCode: z.string(),
+      interval: z.number(),
+      askedAt: z.iso.datetime(),
+    }),
+    secret: true,
+  },
   // The getting-started steps the user turned down, so the agent does not bring them up again.
   setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
   // The getting-started steps the agent has already brought up, so each is raised once and never nagged about.

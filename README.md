@@ -92,7 +92,11 @@ Paste one of these into the conversation and Provenfit works out the rest. It tr
 | A model on your computer, e.g. Ollama | Its address and the model's name, such as `http://host.docker.internal:11434/v1 llama3.3` |
 | A gateway in front of a provider      | The gateway's address and your key                                                        |
 
-A pasted key is stored in the settings and shortened in the conversation, so it is never part of what a model is sent. The same is true of a GitHub personal access token, which you can paste to include your private repositories.
+A pasted key is stored in the settings and shortened in the conversation, so it is never part of what a model is sent.
+
+### Private GitHub repositories
+
+Public repositories are read from your username alone. For private ones, say "connect GitHub" or use the button in Settings: Provenfit shows a code, you enter it on GitHub's own site and pick the repositories it may read. There is no token to create. Access is read-only and limited to the repositories you picked, and you can change them or disconnect at any time.
 
 Some skills are reduced on a small local model, and say so where they run.
 

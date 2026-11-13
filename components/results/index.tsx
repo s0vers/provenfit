@@ -1,6 +1,7 @@
 import type { SkillResult } from "@/lib/skills/results"
 
 import { AtsCheckCard } from "./ats"
+import { ConnectGithubCard } from "./connect-github"
 import { DailySearchCard } from "./daily"
 import { DocumentCard } from "./document"
 import { ImportGithubCard } from "./github"
@@ -18,6 +19,8 @@ export function ResultCard({ result }: { result: SkillResult }) {
       return <ImportDocumentCard result={result} />
     case "import_github":
       return <ImportGithubCard result={result} />
+    case "connect_github":
+      return <ConnectGithubCard result={result} />
     case "find_jobs":
       return <FindJobsCard result={result} />
     case "propose_search":

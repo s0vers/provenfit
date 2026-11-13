@@ -3,8 +3,8 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { GitHubError } from "@/lib/github/read"
-import { githubLogin, githubTokenIn, keepGithubToken } from "@/lib/github/token"
+import { checkGithubSignIn, githubAccess, githubApp, startGithubSignIn } from "@/lib/github/app"
+import { GitHubError, githubLogin, githubTokenIn, keepGithubToken } from "@/lib/github/token"
 import { hideKeys } from "@/lib/ai/connect"
 import { getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
@@ -270,4 +270,94 @@ test("a token on its way into the conversation is saved when GitHub accepts it a
     token: "none",
   })
   expect(asked).not.toHaveBeenCalled()
+})
+
+test("signing in by code saves access when the user has entered it, and renews it before it runs out", async () => {
+  await query("truncate settings")
+  // Without the app's public id there is nothing to sign in to, and the user is told what works instead.
+  await expect(startGithubSignIn()).rejects.toThrow("personal access token")
+
+  githubApp.clientId = "Iv23testclient"
+  const answers: Record<string, unknown>[] = [
+    { error: "authorization_pending" },
+    { error: "slow_down", interval: 10 },
+    {
+      access_token: "ghu_first",
+      expires_in: 28_800,
+      refresh_token: "ghr_first",
+      refresh_token_expires_in: 15_897_600,
+    },
+  ]
+  const asked: { url: string; body: string }[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input)
+    asked.push({ url, body: String(init?.body ?? "") })
+    if (url.endsWith("/login/device/code"))
+      return Response.json({
+        device_code: "device-1",
+        user_code: "WDJB-MJHT",
+        verification_uri: "https://github.com/login/device",
+        expires_in: 900,
+        interval: 5,
+      })
+    if (url.endsWith("/login/oauth/access_token")) {
+      if (String(init?.body).includes("grant_type=refresh_token"))
+        return Response.json({
+          access_token: "ghu_second",
+          expires_in: 28_800,
+          refresh_token: "ghr_second",
+        })
+      return Response.json(answers.shift())
+    }
+    if (url.endsWith("/user")) return Response.json({ login: "JordanRivera" })
+    if (url.includes("/user/installations")) return Response.json({ total_count: 1 })
+    return new Response("Not Found", { status: 404 })
+  })
+
+  const began = 1_800_000_000_000
+  const shown = await startGithubSignIn(began)
+  expect(shown).toEqual({
+    userCode: "WDJB-MJHT",
+    verificationUri: "https://github.com/login/device",
+    expiresAt: new Date(began + 900_000).toISOString(),
+  })
+  // No secret is sent: the app's public id and the code are all GitHub is given.
+  expect(asked[0].body).toBe("client_id=Iv23testclient")
+
+  expect(await checkGithubSignIn("WDJB-MJHT", began + 6000)).toEqual({
+    state: "waiting",
+    interval: 5,
+  })
+  // Asked again sooner than GitHub allows, it is answered here and GitHub is not asked.
+  const before = asked.length
+  expect(await checkGithubSignIn("WDJB-MJHT", began + 8000)).toEqual({
+    state: "waiting",
+    interval: 5,
+  })
+  expect(asked).toHaveLength(before)
+  // Told to slow down, the longer wait is kept.
+  expect(await checkGithubSignIn("WDJB-MJHT", began + 12_000)).toEqual({
+    state: "waiting",
+    interval: 10,
+  })
+  expect(await checkGithubSignIn("WDJB-MJHT", began + 23_000)).toEqual({
+    state: "connected",
+    login: "JordanRivera",
+    chosen: true,
+  })
+  expect(await getSetting("githubToken")).toBe("ghu_first")
+  expect(await getSetting("githubLogin")).toBe("JordanRivera")
+  // The sign-in is over, so its code means nothing any more, and a card still showing it says who is connected.
+  expect(await checkGithubSignIn("WDJB-MJHT", began + 40_000)).toEqual({
+    state: "over",
+    login: "JordanRivera",
+  })
+
+  // Hours later the access is still good and is used as it is; near its end it is renewed, once.
+  expect(await githubAccess(began + 3_600_000)).toBe("ghu_first")
+  expect(await githubAccess(began + 28_700_000)).toBe("ghu_second")
+  expect(await getSetting("githubRefreshToken")).toBe("ghr_second")
+  expect(asked.at(-1)?.body).toContain("refresh_token=ghr_first")
+  expect(asked.at(-1)?.body).not.toContain("client_secret")
+  githubApp.clientId = ""
 })

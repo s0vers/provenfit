@@ -32,9 +32,16 @@ import {
   setLearningEnabled,
 } from "@/lib/learning/learnings"
 import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
-import { keepGithubToken } from "@/lib/github/token"
+import {
+  checkGithubSignIn,
+  forgetGithub,
+  hasChosenRepositories,
+  type SignInState,
+} from "@/lib/github/app"
+import { GitHubError, keepGithubToken } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
+import type { SkillResult } from "@/lib/skills/results"
 import { addMessage, documentUnread, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup, welcomeConnected } from "@/lib/threads/setup"
@@ -231,11 +238,68 @@ export async function askInChat(message: string): Promise<Sent> {
   redirect("/")
 }
 
-/** Forgets the GitHub token. Facts already read from repositories stay until the user removes them. */
+/** Forgets the GitHub connection. Facts already read from repositories stay until the user removes them. */
 export async function disconnectGithub() {
-  await clearSetting("githubToken")
-  await clearSetting("githubLogin")
+  await forgetGithub()
   revalidatePath("/", "layout")
+}
+
+/** Starts a sign-in to GitHub from a page, and answers with the code to show, or why there is none. */
+export async function startGithub(): Promise<SkillResult | { error: string }> {
+  try {
+    return await runSkill("connect_github", {}, { unattended: false })
+  } catch (error) {
+    return { error: error instanceof GitHubError ? error.message : "GitHub could not be reached." }
+  }
+}
+
+/** Asked on a timer by the card showing a sign-in code: has the user entered it on GitHub yet? */
+export async function checkGithub(userCode: string): Promise<SignInState> {
+  const code = z.string().min(1).max(20).safeParse(userCode)
+  if (!code.success) return { state: "over", login: null }
+  try {
+    const now = await checkGithubSignIn(code.data)
+    if (now.state === "connected") revalidatePath("/", "layout")
+    return now
+  } catch {
+    // GitHub not answering for a moment is not the end of the sign-in. The card asks again.
+    return { state: "waiting", interval: 5 }
+  }
+}
+
+/** Whether Provenfit may read any repository yet, asked after the user comes back from choosing them. */
+export async function githubRepositoriesChosen() {
+  const token = await getSetting("githubToken")
+  return token !== null && (await hasChosenRepositories(token))
+}
+
+/**
+ * Reads the signed-in user's repositories, straight away, as their next message in the conversation. The card
+ * that finished the sign-in asks for it, so there is nothing for a model to decide.
+ */
+export async function importMyGithub(): Promise<Sent> {
+  const username = await getSetting("githubLogin")
+  if (!username) return { error: "GitHub is not connected." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  await addMessage(thread, "user", "Read my GitHub repositories.")
+  const taskId = await startTask(
+    "skill",
+    thread,
+    async (task) => {
+      task.step("import_github", `github.com/${username}`)
+      const result = await runSkill(
+        "import_github",
+        { username },
+        { unattended: false, taskId: task.id, signal: task.signal },
+      )
+      await addMessage(thread, "agent", "", result)
+    },
+    (error) => (error instanceof GitHubError ? error.message : reasonFor(error)),
+  )
+  revalidatePath("/", "layout")
+  return { taskId }
 }
 
 /**
