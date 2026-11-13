@@ -1,3 +1,4 @@
+import { NoAnswer } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { retrieve } from "@/lib/knowledge/retrieve"
 import { runSkill, skills } from "@/lib/skills"
@@ -18,7 +19,8 @@ What you know about the user is stored as facts. The facts closest to their mess
 "Known facts". Say nothing about their background that is not in those facts or in what retrieve returns; call
 retrieve when you need facts on something else. When the user tells you something about their work, skills or what they want, call
 import_document with their words so it is saved, then tell them what you saved. When they give a GitHub
-username, call import_github.
+username, call import_github. When they give a link to their own website, portfolio or profile, call fetch_page
+with it, then import_document with what the page says about them.
 Never invent experience, skills or jobs. When you do not know, say so and ask.
 
 To look for jobs, call find_jobs with a short name for the search and the job titles employers would use, then
@@ -35,6 +37,9 @@ search name. A skill's full result appears to the user as a card, and you are gi
 of it, so do not describe what the card shows, and never list again the jobs or facts a card already lists; say in
 a sentence what you found and what they could do next.
 Never call the same tool twice with the same input.
+In the conversation below, a line in square brackets such as [ran find_jobs: ...] or [used fetch_page] is the
+app's record of work already done. Never write such a line yourself: it does nothing and the user would see it.
+To do something, call the tool; to say something, say it in words.
 Answer what the user just said and stop. An offer or a question you already made earlier in the conversation
 is not repeated: the user has seen it, and will take it up if they want it.
 
@@ -97,6 +102,19 @@ export const chatCall = (facts: string, transcript: string) => ({
   maxOutputTokens: 1200,
   timeoutMs: 120_000,
 })
+
+/**
+ * Whether what the model wrote is only a record line such as `[import_document: {"saved":8}]`. The
+ * conversation it is given marks past work that way, and a model sometimes writes the mark in place of
+ * calling the tool: nothing was done, and the line means nothing to the user.
+ */
+const recordOnly = (text: string, names: string[]) => {
+  const named = text.trim().match(/^\[(?:ran |used )?([a-z_]+)\b[^\]]*\]$/)?.[1]
+  return named !== undefined && names.includes(named)
+}
+
+const doTheWork = `Your last answer was only a line in square brackets. That is the app's record of work already
+done; writing one does nothing. Call the tool now, or answer the user in words.`
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
 type ReplyRun = {
@@ -200,20 +218,34 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     addMessage(threadId, "agent", written.trim(), undefined, {
       reasoning: reasoned.trim() || undefined,
     })
-  try {
-    written = await converse({
-      ...chatCall(given, transcript),
+  const ask = (conversation: string) =>
+    converse({
+      ...chatCall(given, conversation),
       callables,
       ...context,
       onText: (text) => {
         written = text
-        run.text?.(text)
+        // A record line is never shown, not even while it is being written.
+        run.text?.(text.trimStart().startsWith("[") ? "" : text)
       },
       onReasoning: (text) => {
         reasoned = text
         run.reasoning?.(text)
       },
     })
+  const names = Object.keys(callables)
+  try {
+    written = await ask(transcript)
+    // Asked once more, told what went wrong. If it does the same again the turn fails and says so, which is
+    // better than showing the line as the agent's answer.
+    if (recordOnly(written, names)) {
+      written = ""
+      written = await ask(`${transcript}\n\n${doTheWork}`)
+      if (recordOnly(written, names)) {
+        written = ""
+        throw new NoAnswer("The model wrote a record line in place of an answer.")
+      }
+    }
   } catch (error) {
     if (!run.signal?.aborted) throw error
     if (written.trim()) await said()

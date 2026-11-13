@@ -595,3 +595,36 @@ test("a cleared conversation is greeted once, and not after the user has spoken"
   await welcomeConnected(thread, "anthropic")
   expect((await messagesIn(thread)).map((message) => message.role)).toEqual(["user"])
 })
+
+test("a record line written in place of doing the work is never shown as the answer", async () => {
+  // What a model once answered to a link: the mark the conversation uses for past work, with nothing done.
+  const line = '[import_document: {"saved":8}]'
+  const thread = await generalThread()
+  await addMessage(thread, "user", "This is my portfolio website https://example.com/")
+
+  const once = new MockLanguageModelV4({ doStream: [stream(line), stream("I read your site.")] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: once, id: "claude-sonnet-5-5" })
+  const shown: string[] = []
+  await reply(thread, { text: (text) => shown.push(text) })
+  // It is asked again and told why, and only the real answer is stored or shown.
+  expect(once.doStreamCalls).toHaveLength(2)
+  expect(JSON.stringify(once.doStreamCalls[1].prompt)).toContain("writing one does nothing")
+  expect((await messagesIn(thread)).map((message) => message.text)).toEqual([
+    "This is my portfolio website https://example.com/",
+    "I read your site.",
+  ])
+  expect(shown.join("")).not.toContain("import_document")
+
+  // A model that does it twice fails the turn, with a reason, and still nothing is stored.
+  const twice = new MockLanguageModelV4({ doStream: [stream(line), stream("[used fetch_page]")] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: twice, id: "claude-sonnet-5-5" })
+  const failed = await reply(thread).catch((error: unknown) => error)
+  expect(reasonFor(failed)).toBe("The model did not do what was asked. Try again.")
+  expect(await messagesIn(thread)).toHaveLength(2)
+
+  // Square brackets in an ordinary answer are the user's placeholders or the agent's own words.
+  const fine = new MockLanguageModelV4({ doStream: stream("[NAME], your resume is ready.") })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: fine, id: "claude-sonnet-5-5" })
+  await reply(thread)
+  expect((await messagesIn(thread)).at(-1)?.text).toBe("[NAME], your resume is ready.")
+})

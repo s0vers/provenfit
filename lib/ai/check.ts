@@ -7,9 +7,15 @@ import { buildModel, NotConfigured, type ProviderChoice } from "./provider"
 // A gateway can queue a request behind others, so the one call that tries it is given time.
 const timeoutMs = 45_000
 
+/** The model answered, but with nothing that can be shown as an answer or acted on. */
+export class NoAnswer extends Error {
+  override name = "NoAnswer"
+}
+
 /** Why a model call failed, in words the user can act on. */
 export function reasonFor(error: unknown): string {
   if (error instanceof NotConfigured) return error.message
+  if (error instanceof NoAnswer) return "The model did not do what was asked. Try again."
   if (APICallError.isInstance(error)) {
     if (error.statusCode === 401 || error.statusCode === 403)
       return "The provider did not accept that key."
