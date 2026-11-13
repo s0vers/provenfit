@@ -106,11 +106,25 @@ export async function rewindTo(threadId: string, messageId: string) {
   return removed.length > 0
 }
 
-/** Removes what the agent said after the user's last message, before it answers that message again. */
+/**
+ * Removes what the agent said after the user's last message, before it answers that message again. When that
+ * message carried a document, the card of what was read from it stays: the document was read once, is not
+ * read again, and the answer that follows is about what the card shows.
+ */
 export async function dropLastReply(threadId: string) {
   await query(
-    `delete from messages where thread_id = $1 and role = 'agent' and created_at >
-       (select max(created_at) from messages where thread_id = $1 and role = 'user')`,
+    `with asked as (
+       select created_at, file is not null as attached from messages
+       where thread_id = $1 and role = 'user' order by created_at desc, ctid desc limit 1
+     ), read as (
+       select messages.id from messages, asked
+       where thread_id = $1 and role = 'agent' and messages.created_at > asked.created_at
+         and asked.attached and result->>'kind' = 'import_document'
+       order by messages.created_at, messages.ctid limit 1
+     )
+     delete from messages using asked
+     where thread_id = $1 and role = 'agent' and messages.created_at > asked.created_at
+       and messages.id not in (select id from read)`,
     [threadId],
   )
 }

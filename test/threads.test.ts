@@ -429,6 +429,33 @@ test("a conversation can be taken again from a message, or from the last answer"
   await dropLastReply(thread)
   expect(await texts()).toEqual(["Find me jobs", "Which titles?", "Backend"])
 
+  // A document sent with words is read first and then answered. Asking again keeps what was read from it.
+  await addMessage(thread, "user", "What do you make of this?", undefined, {
+    file: { name: "resume.pdf", type: "application/pdf" },
+  })
+  const read = {
+    kind: "import_document" as const,
+    name: "resume.pdf",
+    collection: "resume" as const,
+    facts: ["Led the design system at Ledgerly."],
+    added: 1,
+    duplicate: false,
+    leftOut: [],
+  }
+  await addMessage(thread, "agent", "", read)
+  await addMessage(thread, "agent", "A strong resume.")
+  await dropLastReply(thread)
+  const kept = await messagesIn(thread)
+  expect(kept.map((message) => message.text)).toEqual([
+    "Find me jobs",
+    "Which titles?",
+    "Backend",
+    "What do you make of this?",
+    "",
+  ])
+  expect(kept.at(-1)?.result).toEqual(read)
+  await rewindTo(thread, kept.at(-2)!.id)
+
   // Editing a message removes it and all that followed, so the new words are answered in its place.
   expect(await rewindTo(thread, edited)).toBe(true)
   expect(await texts()).toEqual(["Find me jobs", "Which titles?"])
