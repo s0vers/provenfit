@@ -9,7 +9,7 @@ const readable = (html: string) => pageText(html, thinChars + 100).length >= thi
 // A missing page is missing in a browser too. Any other refusal may be aimed at a client that is not a browser.
 const gone = new Set([404, 410])
 
-export type ReadPage = { url: URL; html: string; rendered: boolean }
+type ReadPage = { url: URL; html: string; rendered: boolean }
 
 /**
  * The HTML of a public page as a person would see it. The page is downloaded first, which is quick and works

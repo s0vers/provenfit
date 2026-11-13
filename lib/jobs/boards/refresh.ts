@@ -9,7 +9,7 @@ export type Board = { system: System; slug: string; name: string }
 const held = globalThis as { provenfitBoardsSeeded?: Promise<void> }
 
 /** Adds the boards from the committed lists that the database does not have yet. */
-export function seedBoards() {
+function seedBoards() {
   held.provenfitBoardsSeeded ??= (async () => {
     for (const system of hosted) {
       const listed = await readBoardList(system)

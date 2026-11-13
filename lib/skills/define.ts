@@ -16,10 +16,7 @@ export type SkillContext = {
  * A named workflow: the prompts and steps for one user-facing job. Its result has one shape with a `kind`, and
  * one component renders that kind wherever it appears.
  */
-export type Skill<
-  I extends z.ZodType = z.ZodType,
-  R extends z.infer<typeof skillResult> = never,
-> = {
+type Skill<I extends z.ZodType = z.ZodType, R extends z.infer<typeof skillResult> = never> = {
   name: R["kind"]
   description: string
   input: I

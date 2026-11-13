@@ -79,21 +79,3 @@ export const SettingsIcon = (props: Props) => (
     <path d="M10 2.5v2.200M10 15.300v2.200M2.5 10h2.200M15.300 10h2.200M4.700 4.700l1.600 1.600M13.700 13.700l1.600 1.600M4.700 15.300l1.600-1.600M13.700 6.300l1.600-1.600" />
   </Icon>
 )
-
-export const AttachIcon = (props: Props) => (
-  <Icon {...props}>
-    <path d="M13.5 9.500l-4.200 4.200a2.300 2.300 0 01-3.300-3.300l5.300-5.300a3.500 3.500 0 015 5l-5.500 5.500" />
-  </Icon>
-)
-
-export const SendIcon = (props: Props) => (
-  <Icon {...props}>
-    <path d="M10 15.500V4.500M5.500 9L10 4.500 14.500 9" />
-  </Icon>
-)
-
-export const StopIcon = (props: Props) => (
-  <Icon {...props}>
-    <rect x="5.500" y="5.500" width="9" height="9" rx="2" fill="currentColor" />
-  </Icon>
-)

@@ -5,7 +5,7 @@ import { pool, query } from "@/lib/db/client"
 import type { Collection } from "./collections"
 import { embed } from "./embed"
 
-export type NewDocument = {
+type NewDocument = {
   collection: Collection
   /** Where it came from: "upload", "github", "chat" or "question". */
   origin: string

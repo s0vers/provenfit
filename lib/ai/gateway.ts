@@ -3,7 +3,7 @@ import type { ProviderChoice, Tier } from "./provider"
 const timeoutMs = 15_000
 
 /** A gateway's address without a trailing slash or the "/v1" its endpoints start with. */
-export const gatewayRoot = (address: string) => address.replace(/\/+$/, "").replace(/\/v1$/, "")
+const gatewayRoot = (address: string) => address.replace(/\/+$/, "").replace(/\/v1$/, "")
 
 /** The models a gateway says it serves, or none when it has no list or does not answer. */
 async function modelsAt(root: string, apiKey: string): Promise<string[]> {

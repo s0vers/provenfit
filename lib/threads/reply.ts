@@ -99,7 +99,7 @@ export const chatCall = (facts: string, transcript: string) => ({
 })
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
-export type ReplyRun = {
+type ReplyRun = {
   /** The task the reply runs in, so what it spends is recorded under it. */
   id?: string
   signal?: AbortSignal

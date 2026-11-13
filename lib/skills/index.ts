@@ -36,7 +36,7 @@ export const skills = {
   write_cover_letter: writeCoverLetter,
 } as const
 
-export type SkillName = keyof typeof skills
+type SkillName = keyof typeof skills
 
 export class UnknownSkill extends Error {}
 

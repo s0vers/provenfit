@@ -107,7 +107,7 @@ export function ValidatedForm({
 }
 
 /** What a control needs to be tied to its field: its name, its label, and whether it is wrong. */
-export type ControlProps = {
+type ControlProps = {
   id: string
   name: string
   "aria-invalid": boolean

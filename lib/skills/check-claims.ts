@@ -16,7 +16,7 @@ export const draft = z.object({
     }),
   ),
 })
-export type Draft = z.infer<typeof draft>
+type Draft = z.infer<typeof draft>
 
 const system = `You check a document written about a job candidate, one line at a time.
 

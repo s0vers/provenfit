@@ -2,7 +2,7 @@ import { query } from "@/lib/db/client"
 import { rankAllSearches } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
 
-export type Question = { id: string; requirement: string; askedBy: number }
+type Question = { id: string; requirement: string; askedBy: number }
 
 /**
  * Rebuilds the gap questions from the reviews as they stand: one per requirement that is open in some review,

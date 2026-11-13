@@ -18,8 +18,8 @@ export type Message = {
   createdAt: string
 }
 
-export type ToolUse = { name: string; input: unknown; output: unknown; failed?: boolean }
-export type AttachedFile = { name: string; type: string }
+type ToolUse = { name: string; input: unknown; output: unknown; failed?: boolean }
+type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
   name: z.string(),

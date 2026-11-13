@@ -2,7 +2,7 @@ import { query } from "@/lib/db/client"
 
 import { review, type Review } from "./requirement"
 
-export type StoredJob = {
+type StoredJob = {
   id: string
   title: string
   company: string

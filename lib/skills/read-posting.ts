@@ -61,7 +61,7 @@ export async function readHeader(text: string, context: SkillContext) {
   }
 }
 
-export class UnreadablePosting extends Error {}
+class UnreadablePosting extends Error {}
 
 type Read = { fields: PostingFields; url: string; externalId: string; closed: boolean }
 

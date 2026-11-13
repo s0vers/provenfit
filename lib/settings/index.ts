@@ -51,7 +51,7 @@ const definitions = {
   },
 } as const
 
-export type SettingKey = keyof typeof definitions
+type SettingKey = keyof typeof definitions
 export type SettingValue<K extends SettingKey> = z.infer<(typeof definitions)[K]["schema"]>
 export type BrowserSettings = {
   [K in SettingKey]: (typeof definitions)[K]["secret"] extends true

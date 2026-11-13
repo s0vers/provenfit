@@ -11,7 +11,7 @@ export const criteria = z.object({
   sources: z.array(z.enum(sourceIds)),
   country: z.string().min(1).optional(),
 })
-export type Criteria = z.infer<typeof criteria>
+type Criteria = z.infer<typeof criteria>
 
 export type Search = {
   id: string

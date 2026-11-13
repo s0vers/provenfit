@@ -102,7 +102,7 @@ async function careersPages(page: { url: URL; html: string }) {
 
 export class NotABoard extends Error {}
 
-export type FoundBoard = { system: System; slug: string; name?: string; listings?: Listing[] }
+type FoundBoard = { system: System; slug: string; name?: string; listings?: Listing[] }
 
 /**
  * The job board behind any address of a company: a board link itself, a careers page, or the company's home

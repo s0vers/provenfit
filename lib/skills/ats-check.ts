@@ -46,7 +46,7 @@ export async function readKeywords(
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
-export class NotWritten extends Error {}
+class NotWritten extends Error {}
 
 export const atsCheck = defineSkill({
   name: "ats_check",

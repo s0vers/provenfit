@@ -16,7 +16,7 @@ export type TaskEvent =
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
 
 /** What the work inside a task is given: its id for the record of what it spent, and ways to report and to stop. */
-export type TaskHandle = {
+type TaskHandle = {
   id: string
   signal: AbortSignal
   text: (text: string) => void

@@ -1,7 +1,7 @@
 import { publicFetch } from "./public-fetch"
 
 /** What a site's robots.txt asks of Provenfit, and the sitemaps it names. */
-export type SiteRules = { allow: string[]; disallow: string[]; sitemaps: string[] }
+type SiteRules = { allow: string[]; disallow: string[]; sitemaps: string[] }
 
 // The name Provenfit's requests carry, as a robots.txt would write it.
 const agent = "provenfit"
