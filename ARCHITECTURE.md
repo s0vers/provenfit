@@ -111,7 +111,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
   the facts closest to the user's message are put in front of it; a long message is carried into later turns
   shortened; a tool call repeated with the same input is answered from the first; and the instructions and tool
-  list are marked for the provider's prompt cache. The conversation runs on the middle tier.
+  list are marked for the provider's prompt cache, except through a gateway, which was measured to charge for
+  writing the cache and never read it back. The tool list itself is kept short, since without a cache it is
+  read again on every round. The conversation runs on the middle tier.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a

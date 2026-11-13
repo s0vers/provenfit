@@ -275,11 +275,15 @@ export async function converse(
       model,
       // Every round of a conversation sends the instructions and the tool list again. Marking them lets a
       // provider that caches prompts charge a fraction for the repeats; the others ignore the mark.
+      // A gateway is left out: the user's one charged for writing the cache on some calls and never once read
+      // it back, even between the rounds of a single turn seconds apart, so the mark only cost more there.
       instructions: system
         ? {
             role: "system",
             content: system,
-            providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+            ...(!queued && {
+              providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+            }),
           }
         : undefined,
       prompt,
