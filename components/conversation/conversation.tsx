@@ -246,7 +246,8 @@ export function Conversation({
     messages: toThread(shown, busy ? progress : null, origin),
     isRunning: busy,
     convertMessage: (message: ThreadMessageLike) => message,
-    suggestions: connected ? suggestions : [],
+    // Ways in for an empty conversation. Once anything has been said they would sit on top of it.
+    suggestions: connected && shown.length === 0 && !busy ? suggestions : [],
     adapters: { attachments },
     onNew: async (message: AppendMessage) => {
       const text = message.content
