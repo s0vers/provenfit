@@ -109,7 +109,8 @@ export async function rewindTo(threadId: string, messageId: string) {
 /**
  * Removes what the agent said after the user's last message, before it answers that message again. When that
  * message carried a document, the card of what was read from it stays: the document was read once, is not
- * read again, and the answer that follows is about what the card shows.
+ * read again, and the answer that follows is about what the card shows. The morning report stays too: it was
+ * put there by the daily search, not said in answer to anything.
  */
 export async function dropLastReply(threadId: string) {
   await query(
@@ -124,7 +125,26 @@ export async function dropLastReply(threadId: string) {
      )
      delete from messages using asked
      where thread_id = $1 and role = 'agent' and messages.created_at > asked.created_at
-       and messages.id not in (select id from read)`,
+       and messages.id not in (select id from read)
+       and result->>'kind' is distinct from 'daily_search'`,
     [threadId],
   )
+}
+
+/**
+ * Whether the user's last message carried a document that was never read, because reading it failed or was
+ * stopped. The document itself is not kept, so an answer cannot be tried again without it.
+ */
+export async function documentUnread(threadId: string) {
+  const [last] = await query<{ unread: boolean }>(
+    `select file is not null and not exists (
+       select 1 from messages card
+       where card.thread_id = $1 and card.created_at > asked.created_at
+         and card.result->>'kind' = 'import_document'
+     ) as unread
+     from messages asked where thread_id = $1 and role = 'user'
+     order by created_at desc, ctid desc limit 1`,
+    [threadId],
+  )
+  return last?.unread ?? false
 }

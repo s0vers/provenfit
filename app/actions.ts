@@ -35,7 +35,7 @@ import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learn
 import { keepGithubToken } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
-import { addMessage, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
+import { addMessage, documentUnread, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup, welcomeConnected } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
@@ -260,6 +260,9 @@ export async function retryReply(): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
+  // The document is not kept, so there is nothing here to read again and nothing to answer about.
+  if (await documentUnread(thread))
+    return { error: "That document was not read. Attach it and send it again." }
   await dropLastReply(thread)
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   return { taskId }

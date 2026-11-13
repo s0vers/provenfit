@@ -5,7 +5,14 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { checkProvider, reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { addMessage, dropLastReply, generalThread, messagesIn, rewindTo } from "@/lib/threads"
+import {
+  addMessage,
+  documentUnread,
+  dropLastReply,
+  generalThread,
+  messagesIn,
+  rewindTo,
+} from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import {
   connectFromMessage,
@@ -443,9 +450,18 @@ test("a conversation can be taken again from a message, or from the last answer"
     duplicate: false,
     leftOut: [],
   }
+  // Until its card is there the document has not been read, and it is not kept to be read again.
+  expect(await documentUnread(thread)).toBe(true)
   await addMessage(thread, "agent", "", read)
+  expect(await documentUnread(thread)).toBe(false)
   await addMessage(thread, "agent", "A strong resume.")
+  // The morning report arrives on its own and is not part of any answer.
+  const report = { kind: "daily_search" as const, searches: [], stopped: null }
+  await addMessage(thread, "agent", "", report)
   await dropLastReply(thread)
+  const morning = (await messagesIn(thread)).at(-1)!
+  expect(morning.result).toEqual(report)
+  await rewindTo(thread, morning.id)
   const kept = await messagesIn(thread)
   expect(kept.map((message) => message.text)).toEqual([
     "Find me jobs",
