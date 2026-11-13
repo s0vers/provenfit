@@ -30,7 +30,7 @@ export class NotConfigured extends Error {}
 export function buildModel(
   choice: ProviderChoice,
   tier: Tier,
-): { model: LanguageModel; id: string } {
+): { model: LanguageModel; id: string; queued?: boolean } {
   const { provider, apiKey, baseUrl, models } = choice
   if (!provider) throw new NotConfigured("No AI provider is chosen.")
 
@@ -56,7 +56,8 @@ export function buildModel(
   // A gateway speaks Anthropic's format at its own address, with the key in the same header Anthropic uses,
   // which is how gateways tell Claude's own clients to connect.
   if (provider === "anthropic" && baseUrl)
-    return { model: createAnthropic({ apiKey, baseURL: `${baseUrl}/v1` })(id), id }
+    // A gateway shares its capacity among its users, so a request may wait its turn before it is answered.
+    return { model: createAnthropic({ apiKey, baseURL: `${baseUrl}/v1` })(id), id, queued: true }
   return { model: create[provider]({ apiKey })(id), id }
 }
 

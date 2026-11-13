@@ -152,7 +152,8 @@ test("an unknown skill and a wrong input are refused", async () => {
 
 test("in a conversation the agent saves what the user says and shows the result as a card", async () => {
   const model = new MockLanguageModelV4({
-    // The conversation's two rounds are streamed; the skill it calls in between asks for one value.
+    // Every answer is read as a stream: the conversation's first round, the value the skill it calls asks
+    // for, then the conversation's second round.
     doStream: [
       streamed(
         calls("import_document", {
@@ -161,15 +162,17 @@ test("in a conversation the agent saves what the user says and shows the result 
           origin: "chat",
         }),
       ),
+      streamed(
+        says(
+          JSON.stringify({
+            collection: "other",
+            facts: ["Used GraphQL at Ledgerly for two years."],
+            contact: { name: "", address: "" },
+          }),
+        ),
+      ),
       streamed(says("Saved. I now know you used GraphQL at Ledgerly for two years.")),
     ],
-    doGenerate: says(
-      JSON.stringify({
-        collection: "other",
-        facts: ["Used GraphQL at Ledgerly for two years."],
-        contact: { name: "", address: "" },
-      }),
-    ),
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
   const thread = await generalThread()
@@ -200,7 +203,7 @@ test("in a conversation the agent saves what the user says and shows the result 
   ])
   expect(messages[1].result).toMatchObject({ collection: "other", added: 1 })
   // The model is told the outcome in a few fields. The facts themselves are on the card, not in its next prompt.
-  const second = JSON.stringify(model.doStreamCalls[1].prompt)
+  const second = JSON.stringify(model.doStreamCalls[2].prompt)
   expect(second).toContain('"saved":1')
   expect(second).not.toContain("Used GraphQL at Ledgerly for two years.")
   const [{ count }] = await query<{ count: string }>("select count(*) from chunks")

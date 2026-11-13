@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: ["test/**/*.test.ts"],
       globalSetup: "test/create-database.ts",
-      setupFiles: "test/migrate-database.ts",
+      setupFiles: ["test/whole-answers.ts", "test/migrate-database.ts"],
       fileParallelism: false,
     },
   }

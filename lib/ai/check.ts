@@ -1,4 +1,4 @@
-import { APICallError, generateText } from "ai"
+import { APICallError, streamText } from "ai"
 
 import { clearSetting, setSetting } from "@/lib/settings"
 
@@ -32,13 +32,15 @@ export async function checkProvider(
   try {
     const { model, id } = buildModel(choice, "fast")
     tried = id
-    await generateText({
+    // Read as a stream, as every later call is, so the check tries the same thing that will be used.
+    const answer = streamText({
       model,
       prompt: "Reply with the single word: ok",
-      maxOutputTokens: 16,
+      maxOutputTokens: 64,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(timeoutMs),
     })
+    for await (const part of answer.stream) if (part.type === "error") throw part.error
     return { ok: true }
   } catch (error) {
     // What was tried and what came back, for whoever reads the server's log. The key is never written here.

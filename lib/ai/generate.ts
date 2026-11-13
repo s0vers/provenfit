@@ -1,6 +1,5 @@
 import {
   APICallError,
-  generateText,
   Output,
   stepCountIs,
   streamText,
@@ -24,6 +23,10 @@ type Call = {
   tier: Tier
   system?: string
   prompt: string
+  /**
+   * How long the model may stay silent. An answer is read as it is written, so a long answer that keeps
+   * arriving is not cut off, and one that stops arriving is given up on after this long.
+   */
   timeoutMs: number
   /**
    * The most the model may write in one answer. Left out, it is the ceiling below: high enough for a full CV,
@@ -45,10 +48,29 @@ type Call = {
 
 const outputCeiling = 8000
 
-/** A call ends when it runs out of time or when the user stops it, whichever comes first. */
-const signalFor = (call: Call) => {
-  const timeout = AbortSignal.timeout(call.timeoutMs)
-  return call.signal ? AbortSignal.any([timeout, call.signal]) : timeout
+/**
+ * A call ends when the model has sent nothing for the call's time, or when the user stops it, whichever comes
+ * first. `heard` is called for each piece that arrives and starts the wait again.
+ */
+function patience(call: Call, queued = false) {
+  // Measured on a real gateway, the same small request was answered in 3 seconds and in 88, with nothing
+  // sent while it waited its turn. Such a provider is given four times as long before it is given up on.
+  const quietMs = call.timeoutMs * (queued ? 4 : 1)
+  const silence = new AbortController()
+  let timer: ReturnType<typeof setTimeout>
+  const heard = () => {
+    clearTimeout(timer)
+    timer = setTimeout(
+      () => silence.abort(new DOMException("The model stopped answering.", "TimeoutError")),
+      quietMs,
+    )
+  }
+  heard()
+  return {
+    signal: call.signal ? AbortSignal.any([silence.signal, call.signal]) : silence.signal,
+    heard,
+    done: () => clearTimeout(timer),
+  }
 }
 
 const usageOf = (usage: LanguageModelUsage): Usage => ({
@@ -98,21 +120,26 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
 /** What every model call starts with: the budget check, the model, and the user's contact details to hide. */
 async function prepare(call: Call) {
   if (call.unattended && !call.budgetChecked) await assertWithinBudget()
-  const { model, id } = await modelFor(call.tier)
-  return { model, id, ...placeholders((await getSetting("contact")) ?? {}) }
+  const { model, id, queued } = await modelFor(call.tier)
+  return { model, id, queued, ...placeholders((await getSetting("contact")) ?? {}) }
 }
 
 /**
  * Asks a model for one value of a given shape. It holds unattended work to the budget, hides the user's contact
  * details from the provider, tries once more after a timeout or a busy provider, and records every try.
+ *
+ * The answer is read as a stream although only the whole of it is used. A request that waits for a whole
+ * answer holds one connection silent until the end, and gateways and proxies drop or never finish those;
+ * a stream is what every provider's own clients use.
  */
 export async function generate<S extends z.ZodType>(
   call: Call & { schema: S },
 ): Promise<z.infer<S>> {
-  const { model, id, hide, restore } = await prepare(call)
+  const { model, id, queued, hide, restore } = await prepare(call)
   for (let attempt = 1; ; attempt++) {
+    const waiting = patience(call, queued)
     try {
-      const result = await generateText({
+      const result = streamText({
         model,
         system: call.system && hide(call.system),
         prompt: hide(call.prompt),
@@ -120,13 +147,22 @@ export async function generate<S extends z.ZodType>(
         maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
         // Retries happen here, where each try is recorded.
         maxRetries: 0,
-        abortSignal: signalFor(call),
+        abortSignal: waiting.signal,
       })
-      await record(call, id, usageOf(result.usage))
-      return mapStrings(result.output, restore) as z.infer<S>
+      for await (const part of result.stream) {
+        waiting.heard()
+        // A stream reports a failure as a part and does not throw, so it is thrown here.
+        if (part.type === "error") throw part.error
+        if (part.type === "abort") throw waiting.signal.reason
+      }
+      const output = await result.output
+      await record(call, id, usageOf(await result.totalUsage))
+      return mapStrings(output, restore) as z.infer<S>
     } catch (error) {
       await record(call, id, null, error)
       if (attempt === 2 || !worthRetrying(error)) throw error
+    } finally {
+      waiting.done()
     }
   }
 }
@@ -157,7 +193,7 @@ export async function converse(
     onReasoning?: (text: string) => void
   },
 ) {
-  const { model, id, hide, restore } = await prepare(call)
+  const { model, id, queued, hide, restore } = await prepare(call)
   const tools: ToolSet = Object.fromEntries(
     Object.entries(call.callables).map(([name, callable]) => [
       name,
@@ -168,7 +204,8 @@ export async function converse(
       }),
     ]),
   )
-  const signal = signalFor(call)
+  const waiting = patience(call, queued)
+  const { signal } = waiting
   const system = call.system && hide(call.system)
   const prompt = hide(call.prompt)
   let written = ""
@@ -202,6 +239,7 @@ export async function converse(
       abortSignal: signal,
     })
     for await (const part of result.stream) {
+      waiting.heard()
       if (part.type === "text-delta") {
         written += part.text
         arrived += part.text.length
@@ -233,5 +271,7 @@ export async function converse(
     const charged = Object.values(spent).some(Boolean)
     await record(call, id, charged ? spent : null, error)
     throw error
+  } finally {
+    waiting.done()
   }
 }
