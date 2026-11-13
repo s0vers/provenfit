@@ -68,9 +68,15 @@ test("a task reports what it writes and does, and a watcher that joins late star
   expect(await ended).toEqual([
     { type: "text", text: "Looking" },
     { type: "reasoning", text: "" },
-    { type: "step", name: "find_jobs" },
+    { type: "step", name: "find_jobs", since: expect.any(Number), done: [] },
     { type: "saved" },
-    { type: "step", name: null },
+    // A watcher that joined in the middle is still told every step that finished, and how long it took.
+    {
+      type: "step",
+      name: null,
+      since: expect.any(Number),
+      done: [{ name: "find_jobs", seconds: expect.any(Number) }],
+    },
     { type: "text", text: "Found three." },
     { type: "end", state: "done" },
   ])

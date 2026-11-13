@@ -9,11 +9,16 @@ export type TaskEvent =
   /**
    * The tool or skill running now, by name, or null between them. `detail` is what it is working on, such as
    * the page being read or the titles being searched for, so the user sees more than the name of a step.
+   * `since` is when it began and `done` is every step finished before it, whole, so a watcher that joins late
+   * shows the same list and the same times as one that was there from the start.
    */
-  | { type: "step"; name: string | null; detail?: string }
+  | { type: "step"; name: string | null; detail?: string; since: number; done: DoneStep[] }
   /** A message was stored in the conversation, so it can be shown before the task ends. */
   | { type: "saved" }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
+
+/** A step a task has finished, and how long it took. */
+export type DoneStep = { name: string; detail?: string; seconds: number }
 
 /** What the work inside a task is given: its id for the record of what it spent, and ways to report and to stop. */
 type TaskHandle = {
@@ -31,12 +36,22 @@ type Live = {
   reasoning: string
   step: string | null
   detail?: string
+  since: number
+  done: DoneStep[]
   listeners: Set<(event: TaskEvent) => void>
 }
 
 // In development Next can load this module once per route, and they must all see the same running tasks.
 const shared = globalThis as { provenfitTasks?: Map<string, Live> }
 const live = (shared.provenfitTasks ??= new Map<string, Live>())
+
+const stepOf = (task: Live): TaskEvent => ({
+  type: "step",
+  name: task.step,
+  detail: task.detail,
+  since: task.since,
+  done: task.done,
+})
 
 const restarted = "Provenfit restarted before this finished."
 
@@ -95,6 +110,8 @@ export async function startTask(
     text: "",
     reasoning: "",
     step: null,
+    since: Date.now(),
+    done: [],
     listeners: new Set(),
   }
   live.set(id, task)
@@ -122,9 +139,20 @@ export async function startTask(
       tell({ type: "reasoning", text })
     },
     step: (name, detail) => {
+      const now = Date.now()
+      if (task.step)
+        task.done = [
+          ...task.done,
+          {
+            name: task.step,
+            detail: task.detail,
+            seconds: Math.round((now - task.since) / 1000),
+          },
+        ]
       task.step = name
       task.detail = detail
-      tell({ type: "step", name, detail })
+      task.since = now
+      tell(stepOf(task))
     },
     saved: () => tell({ type: "saved" }),
   })
@@ -155,7 +183,7 @@ export async function watchTask(id: string, listener: (event: TaskEvent) => void
   if (task) {
     listener({ type: "text", text: task.text })
     listener({ type: "reasoning", text: task.reasoning })
-    listener({ type: "step", name: task.step, detail: task.detail })
+    listener(stepOf(task))
     task.listeners.add(listener)
     return () => void task.listeners.delete(listener)
   }

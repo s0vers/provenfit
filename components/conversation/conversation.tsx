@@ -32,7 +32,7 @@ import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
-import type { TaskEvent } from "@/lib/worker/tasks"
+import type { DoneStep, TaskEvent } from "@/lib/worker/tasks"
 
 import { SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
@@ -82,8 +82,13 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
       </div>
     )
   if (part.toolName === "working") {
-    const { done, now, detail } = part.args as { done: Done[]; now: string; detail?: string }
-    return <Activity done={done} now={now} detail={detail} />
+    const { done, now, detail, since } = part.args as {
+      done: DoneStep[]
+      now: string
+      detail?: string
+      since?: number
+    }
+    return <Activity done={done} now={now} detail={detail} since={since} />
   }
   // A skill stored without a card to show, which only happens for a turn already over.
   if (isSkill(part.toolName)) return null
@@ -115,24 +120,31 @@ const ToolRow: ToolCallMessagePartComponent = (part) => {
   )
 }
 
-type Done = { name: string; detail?: string; seconds: number | null }
-
 const elapsed = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 
-/** Counts the seconds since it was first drawn, for the step in progress and for the run as a whole. */
-function useSeconds() {
+/**
+ * Counts the seconds since `since`, for the step in progress, or since it was first drawn, for the run as a
+ * whole. A page opened while a step is running starts from how long the step has already taken.
+ */
+function useSeconds(since?: number) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
-    const tick = setInterval(() => setSeconds((before) => before + 1), 1000)
-    return () => clearInterval(tick)
-  }, [])
+    const began = since ?? Date.now()
+    const count = () => setSeconds(Math.max(0, Math.round((Date.now() - began) / 1000)))
+    const first = setTimeout(count, 0)
+    const tick = setInterval(count, 1000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(tick)
+    }
+  }, [since])
   return seconds
 }
 
 /** The step in progress: assistant-ui's thinking indicator, with what the step is working on under it. */
-function Current({ label, detail }: { label: string; detail?: string }) {
-  const seconds = useSeconds()
+function Current({ label, detail, since }: { label: string; detail?: string; since?: number }) {
+  const seconds = useSeconds(since)
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <ThinkingIndicator label={label} elapsed={seconds >= 3 ? elapsed(seconds) : undefined} />
@@ -147,7 +159,17 @@ function Current({ label, detail }: { label: string; detail?: string }) {
  * and a single "Thinking" line that turns into an answer hides all of it. The list is open while the agent
  * works, so each step and the page or file it is reading can be seen as it happens.
  */
-function Activity({ done, now, detail }: { done: Done[]; now: string; detail?: string }) {
+function Activity({
+  done,
+  now,
+  detail,
+  since,
+}: {
+  done: DoneStep[]
+  now: string
+  detail?: string
+  since?: number
+}) {
   const [open, setOpen] = useState(true)
   const seconds = useSeconds()
   const label = stepLabels[now] ?? now
@@ -161,7 +183,7 @@ function Activity({ done, now, detail }: { done: Done[]; now: string; detail?: s
           <CheckIcon aria-hidden="true" className="size-3.5 flex-none translate-y-0.5 text-proof" />
           <span className="flex-none">{stepLabels[step.name] ?? step.name}</span>
           {step.detail && <span className="min-w-0 truncate opacity-80">{step.detail}</span>}
-          {step.seconds !== null && step.seconds >= 1 && (
+          {step.seconds >= 1 && (
             <span className="ml-auto flex-none text-xs tabular-nums opacity-70">
               {elapsed(step.seconds)}
             </span>
@@ -174,7 +196,9 @@ function Activity({ done, now, detail }: { done: Done[]; now: string; detail?: s
       kind: "tool",
       label,
       // Keyed by the step, so its timer starts again when the step changes.
-      content: <Current key={`${done.length}-${now}`} label={label} detail={detail} />,
+      content: (
+        <Current key={`${done.length}-${now}`} label={label} detail={detail} since={since} />
+      ),
     },
   ]
   return (
@@ -223,8 +247,8 @@ type Working = {
   /** What the step in progress is working on, such as the page being read. */
   detail?: string
   /** The steps already finished in this turn, oldest first. */
-  done: Done[]
-  /** When the step in progress began, to say how long it took once it ends. 0 when this page did not see it begin. */
+  done: DoneStep[]
+  /** When the step in progress began, by the server's clock. 0 before the task has said anything. */
   since: number
 }
 
@@ -316,6 +340,8 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
         done: working.done,
         now: working.step ?? (working.text ? "writing" : "thinking"),
         ...(working.step && working.detail && { detail: working.detail }),
+        // Between steps the timer counts from when the line was drawn; the server times only its steps.
+        ...(working.step && working.since && { since: working.since }),
       },
     })
   }
@@ -362,26 +388,17 @@ export function Conversation({
       const event = JSON.parse(message.data) as TaskEvent
       if (event.type === "text") setProgress((now) => ({ ...now, text: event.text }))
       else if (event.type === "reasoning") setProgress((now) => ({ ...now, reasoning: event.text }))
-      else if (event.type === "step") {
-        const at = Date.now()
-        // A step that ends joins the list of what was done, with how long it took when that is known.
+      else if (event.type === "step")
+        // The server keeps the list of what was done and when the step began, so a page opened in the middle
+        // of a turn shows the same steps and times as one that watched it all.
         setProgress((now) => ({
           ...now,
           step: event.name,
           detail: event.detail,
-          since: at,
-          done: now.step
-            ? [
-                ...now.done,
-                {
-                  name: now.step,
-                  detail: now.detail,
-                  seconds: now.since ? Math.round((at - now.since) / 1000) : null,
-                },
-              ]
-            : now.done,
+          since: event.since,
+          done: event.done,
         }))
-      } else if (event.type === "saved") router.refresh()
+      else if (event.type === "saved") router.refresh()
       else {
         // Closed here, or the browser would connect again and be told the same ending.
         events.close()
