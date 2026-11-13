@@ -64,6 +64,22 @@ test("a known model is priced and an unknown one is not", () => {
   expect(costUsd("llama-on-my-laptop", usage)).toBeNull()
 })
 
+test("a long prompt and an announced price change are charged at their own rates", () => {
+  const prompt = (inputTokens: number) => ({
+    inputTokens,
+    outputTokens: 1000,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+  })
+  expect(costUsd("claude-haiku-5-5", prompt(100_000))).toBeCloseTo(0.0105)
+  // One token over, and the whole call costs five times as much.
+  expect(costUsd("claude-haiku-5-5", prompt(100_001))).toBeCloseTo(0.0525, 4)
+  const before = new Date("2026-11-30T23:59:59Z")
+  const after = new Date("2026-12-01T00:00:00Z")
+  expect(costUsd("gemini-4-argon", prompt(1000), before)).toBeCloseTo(0.012)
+  expect(costUsd("gemini-4-argon", prompt(1000), after)).toBeCloseTo(0.024)
+})
+
 test("the model comes from settings, and a missing piece is named", async () => {
   await expect(modelFor("fast")).rejects.toThrow(NotConfigured)
   await setSetting("provider", "anthropic")
