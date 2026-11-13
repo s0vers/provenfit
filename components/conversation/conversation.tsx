@@ -180,7 +180,7 @@ function Activity({
       label: stepLabels[step.name] ?? step.name,
       content: (
         <div className="flex min-w-0 items-baseline gap-2 text-[13px] text-muted-foreground">
-          <CheckIcon aria-hidden="true" className="size-3.5 flex-none translate-y-0.5 text-proof" />
+          <CheckIcon aria-hidden="true" className="size-3.5 flex-none translate-y-0.5" />
           <span className="flex-none">{stepLabels[step.name] ?? step.name}</span>
           {step.detail && <span className="min-w-0 truncate opacity-80">{step.detail}</span>}
           {step.seconds >= 1 && (
