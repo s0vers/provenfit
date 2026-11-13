@@ -236,10 +236,13 @@ prompts and the steps for one user-facing job.
 
 ## Onboarding
 
-Getting started happens in the conversation. A first visit opens it on the agent's first message and one form,
-for the AI provider and key, which are tested with one real call before they are saved. The key is the only thing
-asked for in a form: typed into the conversation it would be stored as a message and sent to the provider. The
-browser's time zone is saved with it, so it is never asked for.
+Getting started happens in the conversation, in the user's own words, with no form. A first visit opens it on
+the agent asking for a model. The user pastes an API key, or writes the address and model name of a model on
+their computer. No model can read that message, since none is connected, so Provenfit reads it by rule
+(`lib/ai/connect.ts`): the shape of a key says which provider it is for. The choice is tried with one real call
+and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and
+nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
+the message, so it is never asked for.
 
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps

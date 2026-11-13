@@ -7,7 +7,8 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { openSetup, welcomeOnce } from "@/lib/threads/setup"
+import { connectFromMessage, openingOnce, openSetup } from "@/lib/threads/setup"
+import { hideKeys, providerIn } from "@/lib/ai/connect"
 import { getSetting, setSetting } from "@/lib/settings"
 import { saveSearch } from "@/lib/jobs/searches"
 import { callTool } from "@/lib/tools"
@@ -184,11 +185,11 @@ test("a document the user attaches is kept with their message", async () => {
 test("a new user is welcomed once and asked for what is still open, one step at a time", async () => {
   await query("truncate documents, chunks, searches cascade")
   const thread = await generalThread()
-  await welcomeOnce(thread)
-  await welcomeOnce(thread)
+  await openingOnce(thread)
+  await openingOnce(thread)
   const [first, ...rest] = await messagesIn(thread)
   expect(first).toMatchObject({ role: "agent" })
-  expect(first.text).toContain("attach your resume")
+  expect(first.text).toContain("paste an API key")
   expect(rest).toEqual([])
   expect(await openSetup()).toEqual(["background", "search", "budget", "notifications"])
 
@@ -232,4 +233,81 @@ test("a topic address saved in the conversation is tried at once", async () => {
   expect(sent.mock.calls[0][0]).toBe("https://ntfy.sh/a-private-topic")
   await expect(callTool("save_settings", { pushUrl: "not an address" })).rejects.toThrow()
   await setSetting("pushUrl", "https://ntfy.sh/a-private-topic")
+})
+
+const key = "sk-ant-api03-Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MA"
+
+test("a model is recognised from what the user writes, by rule and without a model", () => {
+  expect(providerIn(`here is my key ${key} thanks`)).toEqual({
+    choice: { provider: "anthropic", apiKey: key, baseUrl: null, models: null },
+  })
+  expect(providerIn("sk-proj-abcdefghij1234567890ABCDEFGH")).toMatchObject({
+    choice: { provider: "openai" },
+  })
+  expect(providerIn("AIzaSyA1234567890abcdefghijklmnopqrstuv")).toMatchObject({
+    choice: { provider: "google" },
+  })
+  // A key that does not say whose it is needs the provider named beside it.
+  expect(providerIn("my gemini key is 9f8e7d6c5b4a39281706f5e4d3c2b1a0")).toMatchObject({
+    choice: { provider: "google", apiKey: "9f8e7d6c5b4a39281706f5e4d3c2b1a0" },
+  })
+  expect(providerIn("9f8e7d6c5b4a39281706f5e4d3c2b1a0")).toMatchObject({
+    missing: expect.stringContaining("Which provider"),
+  })
+  expect(providerIn("I run ollama at http://localhost:11434/v1, the model is qwen2.5:7b")).toEqual({
+    choice: {
+      provider: "openai-compatible",
+      apiKey: null,
+      baseUrl: "http://localhost:11434/v1",
+      models: { smart: "qwen2.5:7b", mid: "qwen2.5:7b", fast: "qwen2.5:7b" },
+    },
+  })
+  expect(providerIn("http://localhost:11434/v1 llama3.3")).toMatchObject({
+    choice: { models: { fast: "llama3.3" } },
+  })
+  expect(providerIn("http://localhost:11434/v1")).toMatchObject({
+    missing: expect.stringContaining("Which model"),
+  })
+  expect(providerIn("Hello, what can you do?")).toBeNull()
+  expect(hideKeys(`my key ${key}`)).toBe("my key sk-ant-…g5MA")
+  expect(hideKeys("Find jobs at https://example.com/a-very-long-path-1234567890-abcdef")).toContain(
+    "a-very-long-path-1234567890-abcdef",
+  )
+})
+
+test("a key pasted into the conversation connects the model and is stored shortened", async () => {
+  const thread = await generalThread()
+  await openingOnce(thread)
+  // The one real call that tries a key is answered here: refused the first time, accepted the second.
+  const refused = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw new Error("refused")
+    },
+  })
+  const accepted = new MockLanguageModelV4({ doGenerate: answer("ok") })
+  const check = vi
+    .spyOn(provider, "buildModel")
+    .mockReturnValueOnce({ model: refused, id: "claude-haiku-5-5" })
+    .mockReturnValueOnce({ model: accepted, id: "claude-haiku-5-5" })
+
+  await connectFromMessage(thread, "hi there")
+  expect(check).not.toHaveBeenCalled()
+  expect((await messagesIn(thread)).at(-1)?.text).toContain(
+    "can't answer until a model is connected",
+  )
+
+  await connectFromMessage(thread, `my key is ${key}`)
+  expect((await messagesIn(thread)).at(-1)?.text).toBe(
+    "The provider could not be reached. Check it and send it again.",
+  )
+  expect(await getSetting("provider")).toBeNull()
+
+  await connectFromMessage(thread, `my key is ${key}`)
+  expect(await getSetting("provider")).toBe("anthropic")
+  expect(await getSetting("apiKey")).toBe(key)
+  const said = await messagesIn(thread)
+  expect(said.at(-1)?.text).toContain("You're connected to Anthropic.")
+  // The key is in the settings and nowhere in the conversation, so no later turn sends it to a model.
+  expect(JSON.stringify(said)).not.toContain(key)
+  expect(said.at(-2)?.text).toBe("my key is sk-ant-…g5MA")
 })

@@ -14,7 +14,7 @@ import {
   searchForm,
   type FormState,
 } from "@/app/forms"
-import { checkProvider, reasonFor } from "@/lib/ai/check"
+import { connectProvider, reasonFor } from "@/lib/ai/check"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
@@ -33,11 +33,13 @@ import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, generalThread } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { openSetup, welcomeOnce } from "@/lib/threads/setup"
+import { connectFromMessage, openSetup, welcomeConnected } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import { runningTask, startTask, stopTask } from "@/lib/worker/tasks"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
+
+const isTimeZone = (zone: string) => Intl.supportedValuesOf("timeZone").includes(zone)
 
 /** Checks the provider with one real call, and saves it only when that call is answered. */
 export async function saveProvider(_: FormState, form: FormData): Promise<FormState> {
@@ -51,25 +53,14 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   // A local server serves one model, so it stands in for all three tiers.
   const models = local && model ? { smart: model, mid: model, fast: model } : null
 
-  const answered = await checkProvider({
+  const answered = await connectProvider({
     provider,
     apiKey,
     baseUrl: local ? baseUrl || null : null,
     models,
   })
   if (!answered.ok) return { error: answered.reason }
-
-  await setSetting("provider", provider)
-  if (apiKey) await setSetting("apiKey", apiKey)
-  else await clearSetting("apiKey")
-  if (local && baseUrl) await setSetting("baseUrl", baseUrl)
-  else await clearSetting("baseUrl")
-  if (models) await setSetting("models", models)
-  else await clearSetting("models")
-  // The day's budget and the morning search follow the user's clock, which the browser knows.
-  if (checked.values.timeZone && !(await getSetting("timeZone")))
-    await setSetting("timeZone", checked.values.timeZone)
-  await welcomeOnce(await generalThread())
+  await welcomeConnected(await generalThread(), provider)
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -87,6 +78,7 @@ export async function saveBudget(_: FormState, form: FormData): Promise<FormStat
 export type Sent = { taskId?: string; error?: string }
 
 const busy = "Provenfit is still working on the last message."
+const connectFirst = "Connect a model first: paste your API key in a message."
 
 /**
  * Adds the user's message to the general conversation and starts the agent's answer as a task. It returns as
@@ -97,6 +89,15 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
   if (!message) return {}
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
+  // Until a model is connected no model can answer. The message is read here for a key or a server address.
+  if (!(await getSetting("provider"))) {
+    // The day's budget and the morning search follow the user's clock, which only the browser knows.
+    const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))
+    if (zone.success && !(await getSetting("timeZone"))) await setSetting("timeZone", zone.data)
+    await connectFromMessage(thread, message)
+    revalidatePath("/", "layout")
+    return {}
+  }
   await addMessage(thread, "user", message)
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   revalidatePath("/")
@@ -105,6 +106,7 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
 
 /** Answers the conversation as it stands again, after a reply failed. Nothing new is added to it first. */
 export async function retryReply(): Promise<Sent> {
+  if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
@@ -115,6 +117,7 @@ export async function retryReply(): Promise<Sent> {
 export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   const file = form.get("file")
   if (!(file instanceof File) || !file.size) return {}
+  if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
   await addMessage(thread, "user", `Uploaded ${file.name}`, undefined, {

@@ -1,5 +1,7 @@
 import { APICallError, generateText } from "ai"
 
+import { clearSetting, setSetting } from "@/lib/settings"
+
 import { buildModel, NotConfigured, type ProviderChoice } from "./provider"
 
 const timeoutMs = 20_000
@@ -38,4 +40,18 @@ export async function checkProvider(
   } catch (error) {
     return { ok: false, reason: reasonFor(error) }
   }
+}
+
+/** Checks a choice of model with one real call and saves it only when that call is answered. */
+export async function connectProvider(choice: ProviderChoice) {
+  const answered = await checkProvider(choice)
+  if (!answered.ok || !choice.provider) return answered
+  await setSetting("provider", choice.provider)
+  if (choice.apiKey) await setSetting("apiKey", choice.apiKey)
+  else await clearSetting("apiKey")
+  if (choice.baseUrl) await setSetting("baseUrl", choice.baseUrl)
+  else await clearSetting("baseUrl")
+  if (choice.models) await setSetting("models", choice.models)
+  else await clearSetting("models")
+  return answered
 }

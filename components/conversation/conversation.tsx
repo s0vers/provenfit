@@ -17,6 +17,7 @@ import { ToolFallback } from "@/components/assistant-ui/elements/tool-fallback.a
 import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { hideKeys } from "@/lib/ai/connect"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
@@ -160,10 +161,13 @@ const blank = { result: null, tool: null, reasoning: null, file: null }
 export function Conversation({
   messages,
   running,
+  connected,
   origin,
 }: {
   messages: Stored[]
   running: string | null
+  /** Whether a model is connected. Until one is, the only thing to do is connect one. */
+  connected: boolean
   /** Where this app is being served from, for links to the PDFs it writes. */
   origin: string
 }) {
@@ -242,7 +246,7 @@ export function Conversation({
     messages: toThread(shown, busy ? progress : null, origin),
     isRunning: busy,
     convertMessage: (message: ThreadMessageLike) => message,
-    suggestions,
+    suggestions: connected ? suggestions : [],
     adapters: { attachments },
     onNew: async (message: AppendMessage) => {
       const text = message.content
@@ -271,7 +275,11 @@ export function Conversation({
       if (!text) return
       const data = new FormData()
       data.set("text", text)
-      return begin({ id: "sending", role: "user", text, ...blank }, () => sendMessage({}, data))
+      data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
+      // A key pasted to connect a model is shown shortened from the first moment, as it will be stored.
+      return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, () =>
+        sendMessage({}, data),
+      )
     },
     onCancel: async () => {
       if (task) await stopWork(task)

@@ -1,17 +1,55 @@
+import { connectProvider } from "@/lib/ai/check"
+import { hideKeys, providerIn, providerLabels } from "@/lib/ai/connect"
+import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
 import { listFacts } from "@/lib/knowledge/facts"
 import { getSetting, type SetupStep } from "@/lib/settings"
 
 import { addMessage, messagesIn } from "./index"
 
-/** What the agent says once a model is connected, before anything has been said. It costs no model call. */
-const welcome = `You're connected.
+// Before a model is connected the agent cannot write, so what it says until then is fixed here.
+const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
+
+I run on this computer and think with an AI model you choose. To connect one, paste an API key from Anthropic, OpenAI or Google here. I keep it on this computer and shorten it in this conversation.
+
+For a model running on your own computer, send its address and the model's name instead.`
+
+const askAgain =
+  "I can't answer until a model is connected. Paste an API key from Anthropic, OpenAI or Google, or send the address and model name of a model on your computer."
+
+const connected = (provider: NonNullable<ProviderChoice["provider"]>) =>
+  `You're connected to ${providerLabels[provider]}.
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
 
-/** Opens an empty conversation with the agent's first message, so a new user is asked for something to do. */
-export async function welcomeOnce(threadId: string) {
-  if (!(await messagesIn(threadId, 1)).length) await addMessage(threadId, "agent", welcome)
+/** Opens an empty conversation with the agent asking for a model, so a first visit starts in the conversation. */
+export async function openingOnce(threadId: string) {
+  if (!(await messagesIn(threadId, 1)).length) await addMessage(threadId, "agent", opening)
+}
+
+/** After a model is connected on the Settings page, a conversation that had only asked for one moves on. */
+export async function welcomeConnected(
+  threadId: string,
+  provider: NonNullable<ProviderChoice["provider"]>,
+) {
+  if ((await messagesIn(threadId, 2)).length < 2)
+    await addMessage(threadId, "agent", connected(provider))
+}
+
+/**
+ * Answers a message sent before any model is connected. The message is read by rule for a key or a server
+ * address, which is tried with one real call and saved when it is answered. The message is stored with the key
+ * shortened, so the key is in the settings and nowhere else, and is never part of what a model is sent.
+ */
+export async function connectFromMessage(threadId: string, text: string) {
+  await addMessage(threadId, "user", hideKeys(text))
+  const found = providerIn(text)
+  const say = (words: string) => addMessage(threadId, "agent", words)
+  if (!found) return say(askAgain)
+  if ("missing" in found) return say(found.missing)
+  const answered = await connectProvider(found.choice)
+  if (!answered.ok) return say(`${answered.reason} Check it and send it again.`)
+  return say(connected(found.choice.provider!))
 }
 
 // What the agent is told about each step that is still open: why it matters and how to finish it.
