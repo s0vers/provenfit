@@ -506,11 +506,6 @@ export function Conversation({
     }
   }
 
-  // Taking an answer again acts on a stored message, so a new chat has nothing to take again.
-  const again = (start: (chat: string) => Promise<Sent>) => {
-    if (chat) return begin(null, () => start(chat))
-  }
-
   /** Sends words as the user's next message. The composer and the buttons on cards both come through here. */
   const say = (text: string) => {
     // Asking to connect GitHub, by the button or in the same words, starts the sign-in with no model asked.
@@ -599,17 +594,20 @@ export function Conversation({
     onCancel: async () => {
       if (task) await stopWork(task)
     },
-    onReload: async () => again(retryReply),
-    onEdit: async (message: AppendMessage) => {
-      const text = message.content
-        .flatMap((part) => (part.type === "text" ? [part.text] : []))
-        .join("\n")
-        .trim()
-      if (!text || !message.sourceId) return
-      const data = new FormData()
-      data.set("text", text)
-      return again((id) => editMessage(id, message.sourceId!, data))
-    },
+    // Taking an answer again acts on a stored message, so a new chat offers neither, not even under its greeting.
+    ...(chat && {
+      onReload: async () => begin(null, () => retryReply(chat)),
+      onEdit: async (message: AppendMessage) => {
+        const text = message.content
+          .flatMap((part) => (part.type === "text" ? [part.text] : []))
+          .join("\n")
+          .trim()
+        if (!text || !message.sourceId) return
+        const data = new FormData()
+        data.set("text", text)
+        return begin(null, () => editMessage(chat, message.sourceId!, data))
+      },
+    }),
   })
 
   return (
@@ -632,11 +630,18 @@ export function Conversation({
           {failure && !busy && (
             <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
               <AlertDescription className="text-open-ink">{failure}</AlertDescription>
-              <AlertAction>
-                <Button size="xs" variant="secondary" onClick={() => again(retryReply)}>
-                  Try again
-                </Button>
-              </AlertAction>
+              {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
+              {chat && (
+                <AlertAction>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => begin(null, () => retryReply(chat))}
+                  >
+                    Try again
+                  </Button>
+                </AlertAction>
+              )}
             </Alert>
           )}
         </div>
