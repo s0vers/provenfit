@@ -1,19 +1,12 @@
 import { connection } from "next/server"
 
 import { moveApplication } from "@/app/actions"
+import { StageSelect } from "@/components/applications/stage-select"
 import { ProofCount, ProofStrip } from "@/components/proof"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { listApplications, type Application } from "@/lib/applications"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
@@ -62,25 +55,11 @@ function ApplicationCard({ application }: { application: Application }) {
         ))}
         {stale && <Badge variant="outline">Facts changed since it was written</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
-        <form action={moveApplication.bind(null, search, jobId)} className="ml-auto flex gap-2">
-          <Select name="stage" defaultValue={stage} items={stageItems}>
-            <SelectTrigger size="sm" aria-label="Stage">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {stageItems.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Button type="submit" size="sm" variant="secondary">
-            Move
-          </Button>
-        </form>
+        <StageSelect
+          stage={stage}
+          stages={stageItems}
+          move={moveApplication.bind(null, search, jobId)}
+        />
       </div>
     </li>
   )

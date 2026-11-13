@@ -101,3 +101,17 @@ test("a new search needs a name and a job title", async ({ page }) => {
   await expect(page.getByText("Give the search a name.")).toBeVisible()
   await expect(page.getByText("Give at least one job title.")).toBeVisible()
 })
+
+test("choosing a stage moves the application there, with no second button", async ({ page }) => {
+  // It changes the one seeded application, so one theme does it, and it is put back at the end.
+  test.skip(test.info().project.name !== "light", "moved once")
+  await page.goto("/applications")
+  await page.getByRole("combobox", { name: "Stage" }).click()
+  await page.getByRole("option", { name: "Interview" }).click()
+  await expect(page.getByRole("heading", { level: 2, name: "Interview" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeHidden()
+
+  await page.getByRole("combobox", { name: "Stage" }).click()
+  await page.getByRole("option", { name: "Applied" }).click()
+  await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible()
+})
