@@ -41,7 +41,9 @@ export default async function Profile() {
           <CardTitle>Contact</CardTitle>
         </CardHeader>
         <CardContent>
-          <ContactForm contact={contact} />
+          {/* A form starts from what is stored. Keyed by it, the form starts again when that changes
+              elsewhere, such as when a resume read in the conversation fills in an email. */}
+          <ContactForm key={JSON.stringify(contact)} contact={contact} />
         </CardContent>
       </Card>
 
