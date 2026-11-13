@@ -35,7 +35,7 @@ Never call the same tool twice with the same input.
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
 // The tools a conversation may use. ingest and save_jobs are left out: skills call those after checking the input.
-const chatTools: ToolName[] = [
+export const chatTools: ToolName[] = [
   "retrieve",
   "fetch_page",
   "scrape",
@@ -74,6 +74,20 @@ const shortened = (output: unknown): unknown => {
   if (text.length <= keptChars) return output
   return `${text.slice(0, keptChars)}… (${text.length - keptChars} more characters)`
 }
+
+/**
+ * What the model is asked for one turn: the instructions, then the facts and the conversation so far. The
+ * conversation chooses which skill to run and says a sentence about it. The skills do the reading and writing
+ * on tiers of their own, so the middle tier is enough here and is sent on every message.
+ */
+export const chatCall = (facts: string, transcript: string) => ({
+  name: "chat",
+  tier: "mid" as const,
+  system,
+  prompt: `${facts}\n\n${transcript}\n\nWrite Provenfit's next message.`,
+  maxOutputTokens: 1200,
+  timeoutMs: 120_000,
+})
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
 export type ReplyRun = {
@@ -175,15 +189,8 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     })
   try {
     written = await converse({
-      name: "chat",
-      // The conversation chooses which skill to run and says a sentence about it. The skills do the reading and
-      // writing on tiers of their own, so the middle tier is enough here and is sent on every message.
-      tier: "mid",
-      system,
-      prompt: `${facts}\n\n${transcript}\n\nWrite Provenfit's next message.`,
+      ...chatCall(facts, transcript),
       callables,
-      maxOutputTokens: 1200,
-      timeoutMs: 120_000,
       ...context,
       onText: (text) => {
         written = text
