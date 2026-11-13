@@ -1,4 +1,5 @@
 import { MatchRow } from "@/components/results/job-row"
+import { Chats } from "@/components/shell/chats"
 import { NeedsYou } from "@/components/shell/needs-you"
 import { CostMeter } from "@/components/assistant-ui/elements/cost-meter"
 import { spendByModel, spentToday } from "@/lib/ai/budget"
@@ -7,6 +8,8 @@ import { topMatches } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 import { keptRate } from "@/lib/learning/feedback"
 import { getSetting } from "@/lib/settings"
+import { listThreads } from "@/lib/threads"
+import { runningThreads } from "@/lib/worker/tasks"
 
 // A glance, not a list: the Searches page holds the rest.
 const matchesPerSearch = 5
@@ -27,16 +30,36 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-/** The side panel: how Provenfit is doing, what today cost, and the best matches of each search. */
-export async function Today() {
-  const [spent, spend, budget, searches, kept, responses] = await Promise.all([
-    spentToday(),
-    spendByModel(),
-    getSetting("dailyBudgetUsd"),
-    listSearches(),
-    keptRate(),
-    responseRate(),
-  ])
+/** A part of the panel under the numbers: its name, then what is in it, scrolling on its own. */
+function Area({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="flex min-h-0 flex-1 basis-0 flex-col">
+      <h3 className="mt-5 mb-1 flex-none px-5.5 text-[13px] font-medium text-muted-foreground">
+        {title}
+      </h3>
+      {/* Padded inside the scrolling, so the cards' shadows are not clipped at its edges. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1.5 pb-3">{children}</div>
+    </section>
+  )
+}
+
+/**
+ * The side panel: how Provenfit is doing and what today cost, fixed at the top; under it the jobs (what needs the
+ * user, and the best matches of each search) and the chats, each scrolling on its own.
+ */
+export async function Today({ chat }: { chat: string | null }) {
+  const [spent, spend, budget, searches, kept, responses, chats, running, timeZone] =
+    await Promise.all([
+      spentToday(),
+      spendByModel(),
+      getSetting("dailyBudgetUsd"),
+      listSearches(),
+      keptRate(),
+      responseRate(),
+      listThreads(),
+      runningThreads(),
+      getSetting("timeZone"),
+    ])
   const found = (
     await Promise.all(
       searches.map(async (search) => ({
@@ -49,55 +72,66 @@ export async function Today() {
   return (
     <aside
       aria-label="Today"
-      className="hidden w-98 flex-none flex-col overflow-y-auto rounded-pane bg-card p-5 shadow-raised xl:flex"
+      className="hidden w-98 flex-none flex-col overflow-hidden rounded-pane bg-card shadow-raised xl:flex"
     >
-      <h2 className="mb-4.5 flex h-7 flex-none items-center text-lg font-semibold tracking-tight">
-        Today
-      </h2>
-      <dl className="flex gap-2">
-        <Stat label="Kept rate">{kept === null ? "–" : `${Math.round(kept * 100)}%`}</Stat>
-        <Stat label="Responses">
-          {responses ? `${responses.responded} of ${responses.sent}` : "–"}
-        </Stat>
-        {/* The budget goes in the label: beside the amount it was cut off as soon as it had cents. */}
-        <Stat label={budget === null ? "Spent" : `Spent of ${round(budget)}`}>
-          {dollars(spent)}
-        </Stat>
-      </dl>
-      {/* What today cost and in what: each model's tokens in and out, in assistant-ui's cost meter. */}
-      {spend.models.length > 0 && (
-        <CostMeter
-          className="mt-2"
-          runCost={dollars(spent)}
-          sessionCost={dollars(spend.ever)}
-          lines={spend.models.map((one) => ({
-            // A gateway names a model its own way, such as "nghi/claude-opus-5.5"; the model is the last part.
-            model: one.model.split("/").at(-1)!,
-            inputTokens: one.read,
-            outputTokens: one.written,
-            cost: dollars(one.cost),
-            share: spent > 0 ? one.cost / spent : 1 / spend.models.length,
-          }))}
+      <div className="flex-none px-5 pt-5">
+        <h2 className="mb-4.5 flex h-7 items-center text-lg font-semibold tracking-tight">Today</h2>
+        <dl className="flex gap-2">
+          <Stat label="Kept rate">{kept === null ? "–" : `${Math.round(kept * 100)}%`}</Stat>
+          <Stat label="Responses">
+            {responses ? `${responses.responded} of ${responses.sent}` : "–"}
+          </Stat>
+          {/* The budget goes in the label: beside the amount it was cut off as soon as it had cents. */}
+          <Stat label={budget === null ? "Spent" : `Spent of ${round(budget)}`}>
+            {dollars(spent)}
+          </Stat>
+        </dl>
+        {/* What today cost and in what: each model's tokens in and out, in assistant-ui's cost meter. */}
+        {spend.models.length > 0 && (
+          <CostMeter
+            className="mt-2"
+            runCost={dollars(spent)}
+            sessionCost={dollars(spend.ever)}
+            lines={spend.models.map((one) => ({
+              // A gateway names a model its own way, such as "nghi/claude-opus-5.5"; the model is the last part.
+              model: one.model.split("/").at(-1)!,
+              inputTokens: one.read,
+              outputTokens: one.written,
+              cost: dollars(one.cost),
+              share: spent > 0 ? one.cost / spent : 1 / spend.models.length,
+            }))}
+          />
+        )}
+      </div>
+      <Area title="Jobs">
+        <NeedsYou />
+        {found.map(({ search, matches }) => (
+          <section key={search.id} className="mb-4 last:mb-0">
+            <h4 className="mb-2.5 px-0.5 text-[13px] font-medium text-muted-foreground">
+              {search.name}
+            </h4>
+            <div className="flex flex-col gap-2">
+              {matches.map((match) => (
+                <MatchRow key={match.jobId} match={match} search={search.name} card />
+              ))}
+            </div>
+          </section>
+        ))}
+        {found.length === 0 && (
+          <p className="px-0.5 text-[13px] text-muted-foreground">
+            The best matches of each search appear here once a search has run.
+          </p>
+        )}
+      </Area>
+      <Area title="Chats">
+        <Chats
+          chats={chats}
+          running={running}
+          current={chat}
+          now={new Date()}
+          timeZone={timeZone ?? "UTC"}
         />
-      )}
-      <NeedsYou />
-      {found.map(({ search, matches }) => (
-        <section key={search.id}>
-          <h3 className="mt-5.5 mb-2.5 px-0.5 text-[13px] font-medium text-muted-foreground">
-            {search.name}
-          </h3>
-          <div className="flex flex-col gap-2">
-            {matches.map((match) => (
-              <MatchRow key={match.jobId} match={match} search={search.name} card />
-            ))}
-          </div>
-        </section>
-      ))}
-      {found.length === 0 && (
-        <p className="mt-6 px-0.5 text-[13px] text-muted-foreground">
-          The best matches of each search appear here once a search has run.
-        </p>
-      )}
+      </Area>
     </aside>
   )
 }

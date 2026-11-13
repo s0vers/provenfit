@@ -98,3 +98,13 @@ select id, 'agent', '',
        '{"kind":"propose_search","search":"Frontend roles","titles":["Frontend Engineer","React Developer"],"country":""}'::jsonb,
        now() + interval '2500 milliseconds'
 from threads where id = '33333333-3333-4333-8333-333333333301';
+
+-- A morning report from yesterday, a chat of its own named with its day.
+insert into threads (id, kind, title, updated_at)
+values ('33333333-3333-4333-8333-333333333302', 'report', 'Morning report, 13 Nov', now() - interval '1 day');
+insert into messages (thread_id, role, text, result, created_at)
+values ('33333333-3333-4333-8333-333333333302', 'agent', '',
+        '{"kind":"daily_search","searches":[{"name":"Frontend","found":4,"fresh":2,"reviewed":[
+           {"title":"Senior Frontend Engineer","company":"Quillstack","proof":["proven","proven","proven","open","missing"]}]}],
+          "stopped":null}'::jsonb,
+        now() - interval '1 day');

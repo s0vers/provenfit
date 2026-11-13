@@ -29,7 +29,7 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
   const origin = `${asked.get("x-forwarded-proto") ?? "http"}://${asked.get("host") ?? "localhost:7586"}`
 
   return (
-    <Page current="chat" title={chat ? "Chat" : "New chat"} fill aside={<Today />}>
+    <Page current="chat" title={chat ? "Chat" : "New chat"} fill aside={<Today chat={id} />}>
       <Conversation
         // A chat's task, progress and failure belong to it, so another chat starts from nothing.
         key={id ?? "new"}

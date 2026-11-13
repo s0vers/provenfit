@@ -10,6 +10,7 @@ import {
   documentUnread,
   dropLastReply,
   findThread,
+  listThreads,
   newThread,
   messagesIn,
   rewindTo,
@@ -75,6 +76,30 @@ test("each new chat is a chat of its own, and its messages come back oldest firs
     "third",
   ])
   expect((await messagesIn(thread, 2)).map((message) => message.text)).toEqual(["second", "third"])
+})
+
+test("chats are listed by their last message, named by their first words until they have a name", async () => {
+  const older = await newThread("general", "")
+  await addMessage(older, "user", "Find me frontend jobs in Berlin")
+  const report = await newThread("report", "Morning report, 13 Nov")
+  await addMessage(report, "agent", "")
+  // A button names the job by id for the agent. The list leaves that out.
+  const job = await newThread("general", "")
+  await addMessage(
+    job,
+    "user",
+    '"Senior Frontend Engineer" at Quillstack (job 22222222-2222-4222-8222-222222222201, search "Frontend") is not a fit for me.',
+  )
+  // Made for a message that was never stored.
+  await newThread("general", "")
+  // Spoken in again, so it moves to the top.
+  await addMessage(older, "agent", "Here are three.")
+
+  expect((await listThreads()).map(({ kind, label }) => [kind, label])).toEqual([
+    ["general", "Find me frontend jobs in Berlin"],
+    ["general", '"Senior Frontend Engineer" at Quillstack is not a fit for me.'],
+    ["report", "Morning report, 13 Nov"],
+  ])
 })
 
 test("a reply is stored and reported as it is written, and the model is sent the conversation so far", async () => {

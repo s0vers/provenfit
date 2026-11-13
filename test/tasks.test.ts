@@ -9,6 +9,7 @@ import { reply } from "@/lib/threads/reply"
 import {
   lastFailure,
   runningTask,
+  runningThreads,
   startTask,
   stopTask,
   watchTask,
@@ -248,6 +249,32 @@ test("replies run in two chats at once, and stopping one leaves the other runnin
   release()
   await follow(second).ended
   expect(await taskRow(second)).toMatchObject({ state: "done" })
+})
+
+test("the chats listed as replying are those with a task this process holds, and nothing else is touched", async () => {
+  const [held, cutOff] = [await newThread("general", ""), await newThread("general", "")]
+  let release = () => {}
+  const work = () => new Promise<void>((resolve) => (release = resolve))
+  const id = await startTask("reply", held, work, reason)
+  // Left running by a process that stopped, and the worker's daily run, which belongs to no chat.
+  await query("insert into tasks (kind, thread_id, state) values ('reply', $1, 'running')", [
+    cutOff,
+  ])
+  const [daily] = await query<{ id: string }>(
+    "insert into tasks (kind, state) values ('daily_search', 'running') returning id",
+  )
+
+  expect([...(await runningThreads())]).toEqual([held])
+  // Reading the list closes nothing: the cut-off row waits for its chat to be opened, and the daily run is
+  // the worker's.
+  expect(await query("select kind, state from tasks where id <> $1 order by kind", [id])).toEqual([
+    { kind: "daily_search", state: "running" },
+    { kind: "reply", state: "running" },
+  ])
+  expect(await taskRow(daily.id)).toMatchObject({ state: "running" })
+
+  release()
+  await follow(id).ended
 })
 
 test("a task whose first step declines is never started and leaves no row", async () => {

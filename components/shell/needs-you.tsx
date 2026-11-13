@@ -49,11 +49,11 @@ export async function NeedsYou() {
   const proposed = learnings.filter((learning) => learning.state === "proposed")
   if (!proposed.length && !questions.length) return null
   return (
-    <section>
-      <h3 className="mt-5.5 mb-2.5 flex items-center gap-2 px-0.5 text-[13px] font-medium text-muted-foreground">
+    <section className="mb-4">
+      <h4 className="mb-2.5 flex items-center gap-2 px-0.5 text-[13px] font-medium text-muted-foreground">
         <span className="size-1.5 rounded-full bg-open" aria-hidden="true" />
         Needs you
-      </h3>
+      </h4>
       <ul className="flex flex-col gap-2">
         {proposed.map((learning) => (
           <Ask

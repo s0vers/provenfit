@@ -67,7 +67,8 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await field.fill("Is anyone there?")
   await field.press("Enter")
 
-  await expect(page.getByText("Is anyone there?").last()).toBeVisible()
+  const pane = page.getByRole("main")
+  await expect(pane.getByText("Is anyone there?").last()).toBeVisible()
   await expect(page).toHaveURL(chatAddress)
   // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
   // The first reply after a start also loads the embedding model, which can take a while.
@@ -75,14 +76,19 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(failure).toBeVisible({ timeout: 120_000 })
   // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
   await expect(failure).toBeInViewport({ ratio: 1 })
-  await expect(page.getByText("Is anyone there?")).toHaveCount(1)
+  await expect(pane.getByText("Is anyone there?")).toHaveCount(1)
+  // The dead provider cannot name it, so the list shows the start of what was said.
+  const chats = page
+    .getByRole("complementary", { name: "Today" })
+    .getByRole("region", { name: "Chats" })
+  await expect(chats.locator('[aria-current="page"]')).toHaveText(/^Is anyone there\?/)
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
 
   // A new chat stored nothing until it was spoken in, so it opens empty again.
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
-  await expect(page.getByText("Is anyone there?")).toHaveCount(0)
+  await expect(pane.getByText("Is anyone there?")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "What do you know about me?" })).toBeVisible()
 })
 
@@ -100,9 +106,26 @@ test("a button on a job's page starts a new chat and says why it failed there", 
   await page.getByRole("button", { name: "Resume", exact: true }).click()
   // The seeded provider is not there, so the work fails before the chat has opened to follow it.
   await expect(page).toHaveURL(chatAddress, { timeout: 120_000 })
-  await expect(page.getByText(/Write a resume for "Senior Frontend Engineer"/)).toBeVisible()
+  await expect(
+    page.getByRole("main").getByText(/Write a resume for "Senior Frontend Engineer"/),
+  ).toBeVisible()
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
   await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
+})
+
+test("the Today panel lists the chats, each a way back to it", async ({ page }) => {
+  await page.goto("/")
+  const chats = page
+    .getByRole("complementary", { name: "Today" })
+    .getByRole("region", { name: "Chats" })
+  await expect(chats.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
+  await chats.getByRole("link", { name: /Morning report, 13 Nov/ }).click()
+  await expect(page).toHaveURL(/\/chat\/33333333-3333-4333-8333-333333333302$/)
+  await expect(page.getByText("Senior Frontend Engineer").first()).toBeVisible()
+  await expect(chats.getByRole("link", { name: /Morning report, 13 Nov/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
 })
 
 test("an address that names no chat is not found", async ({ page }) => {

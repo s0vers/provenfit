@@ -50,6 +50,29 @@ export async function findThread(id: string): Promise<Chat | null> {
   return chat ?? null
 }
 
+/** A chat as the list of chats shows it: its name, or the start of what was first said in it until it is named. */
+export type ListedChat = { id: string; kind: Chat["kind"]; label: string; updatedAt: Date }
+
+/**
+ * Every chat that holds a message, most recently active first. A chat made for a message that was never stored
+ * holds nothing and is left out. A button's words name the job by id for the agent; the label leaves that out.
+ */
+export async function listThreads(): Promise<ListedChat[]> {
+  const rows = await query<{ id: string; kind: Chat["kind"]; label: string; updated_at: Date }>(
+    `select threads.id, threads.kind, threads.updated_at,
+            coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
+              ' \\(job [0-9a-f-]{36}, search "[^"]*"\\)', '', 'g'), 80), '') as label
+     from threads
+     left join lateral (
+       select text from messages where thread_id = threads.id and role = 'user'
+       order by created_at, ctid limit 1
+     ) asked on true
+     where kind in ('general', 'report') and exists (select 1 from messages where thread_id = threads.id)
+     order by threads.updated_at desc`,
+  )
+  return rows.map(({ updated_at, ...chat }) => ({ ...chat, updatedAt: updated_at }))
+}
+
 /** Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. */
 export async function deleteThread(id: string) {
   await query("delete from threads where id = $1 and kind in ('general', 'report')", [id])

@@ -90,6 +90,14 @@
   .job .head > div { flex: 1; min-width: 0; }
   .ask { border-radius: 16px; box-shadow: var(--card); padding: 14px 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
   .ask > div { flex: 1; min-width: 0; }
+  .area { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .area > .label { flex: none; }
+  .area .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -20px; padding: 2px 20px 8px; }
+  .row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 12px; }
+  .row.on { background: #ECEBE6; }
+  .row .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); border-right-color: transparent; }
 </style>
 </head>
 <body>
@@ -175,7 +183,10 @@
       <div class="stat"><div class="muted small">Spend</div><div class="n">$0.84</div></div>
     </div>
 
-    <div class="label">New matches · Frontend engineer</div>
+    <section class="area">
+    <div class="label">Jobs</div>
+    <div class="scroll">
+    <div class="label" style="margin-top: 4px">Frontend engineer</div>
     <div class="job on">
       <div class="head"><div><div class="strong">Quillstack</div><div class="muted small">Senior Frontend Engineer</div></div><span class="tag ok">5 of 5</span></div>
       <div class="strip"><i></i><i></i><i></i><i></i><i></i></div>
@@ -198,6 +209,20 @@
       <div><div class="strong">Avoid on-call roles?</div><div class="muted small">Learned from Ironbark</div></div>
       <button class="btn primary sm">Accept</button><button class="btn sm">Decline</button>
     </div>
+    </div>
+    </section>
+
+    <section class="area">
+    <div class="label">Chats</div>
+    <div class="scroll">
+      <div class="row on"><span class="name">Quillstack resume and cover letter</span><span class="when">now</span></div>
+      <div class="row"><span class="name">Frontend roles in Berlin</span><i class="spin"></i><span class="when">12m</span></div>
+      <div class="row"><span class="name">Morning report, 13 Nov</span><span class="when">2h</span></div>
+      <div class="row"><span class="name">Importing my GitHub projects</span><span class="when">1d</span></div>
+      <div class="row"><span class="name">What do you know about me?</span><span class="when">3d</span></div>
+      <div class="row"><span class="name">Morning report, 12 Nov</span><span class="when">4d</span></div>
+    </div>
+    </section>
   </aside>
 
 </div>

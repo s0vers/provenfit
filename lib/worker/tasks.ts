@@ -85,6 +85,18 @@ export async function runningTask(threadId: string) {
 }
 
 /**
+ * The chats a task is working in now, for the list of chats. It only reads: a row this process does not hold is
+ * left for `runningTask` to close when its chat is opened, and a row with no chat, such as the worker's daily
+ * run, is never touched from here.
+ */
+export async function runningThreads() {
+  const rows = await query<{ id: string; thread_id: string }>(
+    "select id, thread_id from tasks where state = 'running' and thread_id is not null",
+  )
+  return new Set(rows.filter(({ id }) => live.has(id)).map((row) => row.thread_id))
+}
+
+/**
  * Why the conversation's last task failed, when nothing has been said since, or null. A page opened after the
  * failure, as when a button on another page started the work, was not there to be told, so it asks.
  */
