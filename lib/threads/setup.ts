@@ -105,7 +105,8 @@ export async function setupNote() {
   const open = await openSetup()
   if (!open.length) return ""
   return `Getting started: the user is new, and the steps below are still open, in order. After doing what they
-asked, bring up the first open step in a sentence or two, one step at a time, and never ask for one twice.
-When they say no or later to a step, call save_settings with it in "skipped" and go on to the next.
+asked, bring up the first open step in a sentence or two, one step at a time. A step you already raised in
+the conversation below is not raised again, in any words: wait for the user to come back to it. When they say
+no or later to a step, call save_settings with it in "skipped" and go on to the next.
 ${open.map((step) => `- ${step}: ${asks[step]}`).join("\n")}`
 }

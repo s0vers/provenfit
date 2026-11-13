@@ -32,6 +32,8 @@ To write for a posting, call build_resume, build_cv or write_cover_letter with i
 search name. A skill's full result appears to the user as a card, and you are given only a short account
 of it, so do not describe what the card shows; say in a sentence what you found and what they could do next.
 Never call the same tool twice with the same input.
+Answer what the user just said and stop. An offer or a question you already made earlier in the conversation
+is not repeated: the user has seen it, and will take it up if they want it.
 
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
