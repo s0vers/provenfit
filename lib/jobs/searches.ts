@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { query } from "@/lib/db/client"
+import { getSetting } from "@/lib/settings"
 
 import { sourceIds } from "./sources"
 
@@ -57,6 +58,16 @@ export async function saveSearch(name: string, wanted: Criteria): Promise<Search
     [name.trim(), JSON.stringify(criteria.parse(wanted)), firstTemplate],
   )
   return fromRow(row)
+}
+
+/**
+ * Whether the daily run has a search to run but cannot, for want of a budget. A search with no boards only holds
+ * jobs the user added, so it gives the run nothing to do. Worked out from what is stored, not from a failed run,
+ * so it is known before the first morning.
+ */
+export async function dailySearchNeedsBudget() {
+  const [searches, budget] = await Promise.all([listSearches(), getSetting("dailyBudgetUsd")])
+  return budget === null && searches.some((one) => one.daily && one.criteria.sources.length > 0)
 }
 
 /** Includes a search in the daily run or leaves it out. */

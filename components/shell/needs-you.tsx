@@ -1,8 +1,12 @@
 import { answerGap, decideProposal } from "@/app/actions"
 import { Submit } from "@/components/submit"
 import { Button } from "@/components/ui/button"
+import { dailySearchNeedsBudget } from "@/lib/jobs/searches"
 import { listLearnings } from "@/lib/learning/learnings"
 import { openQuestions } from "@/lib/learning/questions"
+import { getSetting } from "@/lib/settings"
+
+import { BudgetAsk } from "./budget-ask"
 
 // A few a day, so answering stays a small thing to do.
 const questionsShown = 3
@@ -41,13 +45,20 @@ function Ask({
 }
 
 /**
- * What is waiting on the user: learnings to accept or decline, and the gap questions most reviews share. Each
- * is answered with one press, and nothing proposed here is used until it is accepted.
+ * What is waiting on the user: a daily search that cannot run for want of a budget, learnings to accept or
+ * decline, and the gap questions most reviews share. Each is answered in place, and nothing proposed here is
+ * used until it is accepted. Whether the search is off is worked out from what is stored, so it shows whether
+ * or not a run has tried and failed.
  */
 export async function NeedsYou() {
-  const [learnings, questions] = await Promise.all([listLearnings(), openQuestions(questionsShown)])
+  const [learnings, questions, searchOff, timeZone] = await Promise.all([
+    listLearnings(),
+    openQuestions(questionsShown),
+    dailySearchNeedsBudget(),
+    getSetting("timeZone"),
+  ])
   const proposed = learnings.filter((learning) => learning.state === "proposed")
-  if (!proposed.length && !questions.length) return null
+  if (!searchOff && !proposed.length && !questions.length) return null
   return (
     <section className="mb-4">
       <h4 className="mb-2.5 flex items-center gap-2 px-0.5 text-[13px] font-medium text-muted-foreground">
@@ -55,6 +66,7 @@ export async function NeedsYou() {
         Needs you
       </h4>
       <ul className="flex flex-col gap-2">
+        {searchOff && <BudgetAsk timeZone={timeZone} />}
         {proposed.map((learning) => (
           <Ask
             key={learning.id}

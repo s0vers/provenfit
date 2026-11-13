@@ -125,7 +125,9 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **What a reply used.** Under each reply, one quiet line in the mono face: tokens in, tokens out, the cost
   when the model has a price, and how long the turn took.
 - **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
-- **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form.
+- **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form,
+  but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
+  and Save, the Settings page's own form, and goes once a budget is saved.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
 
 ## Shape, depth and type

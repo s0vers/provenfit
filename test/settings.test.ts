@@ -1,6 +1,8 @@
 import { expect, test } from "vitest"
 
 import { contactForm } from "@/app/forms"
+import { query } from "@/lib/db/client"
+import { dailySearchNeedsBudget, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { clearSetting, getSetting, setSetting, settingsForBrowser } from "@/lib/settings"
 
 test("a setting reads back as it was saved, and a second save replaces it", async () => {
@@ -39,4 +41,26 @@ test("the contact form takes as many links as the user has", () => {
     links,
   })
   expect(parsed.success).toBe(true)
+})
+
+test("the daily search waits on a budget only while a search that looks somewhere runs daily", async () => {
+  await query("truncate searches, settings cascade")
+  expect(await dailySearchNeedsBudget()).toBe(false)
+
+  // A search of only the jobs the user added gives the daily run nothing to do.
+  await saveSearch("Mine", { titles: ["Engineer"], sources: [] })
+  expect(await dailySearchNeedsBudget()).toBe(false)
+
+  const looking = await saveSearch("Frontend", {
+    titles: ["Frontend Engineer"],
+    sources: ["remotive"],
+  })
+  expect(await dailySearchNeedsBudget()).toBe(true)
+
+  await setSearchDaily(looking.id, false)
+  expect(await dailySearchNeedsBudget()).toBe(false)
+  await setSearchDaily(looking.id, true)
+
+  await setSetting("dailyBudgetUsd", 2)
+  expect(await dailySearchNeedsBudget()).toBe(false)
 })
