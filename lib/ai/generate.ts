@@ -99,8 +99,22 @@ const nothing = (): Usage => ({
 // a token, the usual rule of thumb, so that stopping a reply does not make it look free.
 const roughTokens = (characters: number) => Math.ceil(characters / 4)
 
+/**
+ * A gateway in trouble can answer with a notice of its own, in the place of the model's words and with a
+ * status that says all is well: "Temporary server-side issue on this turn — just resend. No need to /compact,
+ * /clear or switch model." Taken as an answer it would be shown to the user as what the agent said, or fail
+ * to parse as the value that was asked for.
+ */
+export class ProviderNotice extends Error {
+  override name = "ProviderNotice"
+}
+const notice = /temporary server-side issue|no need to \/compact|just resend/i
+const isNotice = (text: string) => text.length < 600 && notice.test(text)
+
 const worthRetrying = (error: unknown) =>
-  (error instanceof Error && error.name === "TimeoutError") ||
+  (error instanceof Error &&
+    // An answer that is not the value asked for is, in practice, such a notice or a cut-off reply.
+    ["TimeoutError", "ProviderNotice", "AI_NoObjectGeneratedError"].includes(error.name)) ||
   (APICallError.isInstance(error) && error.isRetryable === true)
 
 async function record(call: Call, model: string, usage: Usage | null, error?: unknown) {
@@ -270,6 +284,7 @@ export async function converse(
       else if (part.type === "error") throw part.error
       else if (part.type === "abort") throw signal.reason
     }
+    if (isNotice(written)) throw new ProviderNotice(written)
     await record(call, id, spent)
     return restore(written)
   } catch (error) {

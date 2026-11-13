@@ -2,7 +2,7 @@ import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
 
-import { checkProvider } from "@/lib/ai/check"
+import { checkProvider, reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { addMessage, dropLastReply, generalThread, messagesIn, rewindTo } from "@/lib/threads"
@@ -460,4 +460,24 @@ test("text with a null character in it is stored, without the character", async 
     input: { url: "https://example.com/" },
     output: "pagetext",
   })
+})
+
+test("a gateway's own notice is not taken for the agent's answer", async () => {
+  const said =
+    "Hệ thống đang xử lý sự cố tạm thời ở lượt này. | Temporary server-side issue on this turn — just resend. No need to /compact, /clear or switch model."
+  const model = new MockLanguageModelV4({ doStream: stream(said) })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await generalThread()
+  await addMessage(thread, "user", "Review the best match")
+
+  await expect(reply(thread)).rejects.toThrow("Temporary server-side issue")
+  // Nothing the gateway said is stored as what the agent said, and the failure says what to do.
+  expect((await messagesIn(thread)).map((message) => message.text)).toEqual([
+    "Review the best match",
+  ])
+  const [call] = await query<{ error: string | null }>("select error from model_calls")
+  expect(call.error).toContain("Temporary server-side issue")
+  expect(reasonFor(new (await import("@/lib/ai/generate")).ProviderNotice(said))).toBe(
+    "The provider had a temporary problem and sent no answer. Try again.",
+  )
 })

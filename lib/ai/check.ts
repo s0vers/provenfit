@@ -16,6 +16,10 @@ export function reasonFor(error: unknown): string {
     if (error.statusCode === 404) return "The provider does not know that model."
     return `The provider answered ${error.statusCode ?? "with an error"}.`
   }
+  if (error instanceof Error && error.name === "ProviderNotice")
+    return "The provider had a temporary problem and sent no answer. Try again."
+  if (error instanceof Error && error.name === "AI_NoObjectGeneratedError")
+    return "The provider's answer could not be read. Try again."
   if (error instanceof Error && error.name === "TimeoutError")
     return "The provider did not answer in time."
   return "The provider could not be reached."
