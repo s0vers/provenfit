@@ -2,9 +2,20 @@
 
 import { createContext } from "react"
 
+import type { Sent } from "@/app/actions"
+
 /**
- * Sends words into the conversation as if the user had typed them. A card shown in a reply uses it to turn a
- * button into the user's next message, so answering never needs the composer. It is null outside the
- * conversation and while the agent is busy, and a card shows no button then.
+ * How a card shown in a reply acts in the conversation, so answering never needs the composer. It is null
+ * outside the conversation and while the agent is busy, and a card then falls back or shows no button.
  */
-export const SendContext = createContext<((text: string) => void) | null>(null)
+export type Chat = {
+  /** Sends words as the user's next message, to be answered like any other. */
+  say: (text: string) => void
+  /**
+   * Starts work the server already knows how to do, showing `shown` as what the user asked for. A button that
+   * names a job and a skill has nothing for a model to decide, so it does not wait for one.
+   */
+  run: (shown: string, start: () => Promise<Sent>) => void
+}
+
+export const SendContext = createContext<Chat | null>(null)

@@ -14,7 +14,7 @@ import type { proposeSearchResult } from "@/lib/skills/results"
  * add more, then start the search with one button. Typing titles from nothing is the hard way to begin.
  */
 export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSearchResult> }) {
-  const send = useContext(SendContext)
+  const chat = useContext(SendContext)
   const [titles, setTitles] = useState(() =>
     result.titles.map((title) => ({ title, wanted: true })),
   )
@@ -70,12 +70,12 @@ export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSe
           className="h-9"
         />
       </div>
-      {send && (
+      {chat && (
         <Button
           className="mt-3"
           disabled={!chosen.length}
           onClick={() =>
-            send(
+            chat.say(
               `Search "${result.search}" for these positions: ${chosen.join(", ")}.${
                 country.trim() ? ` Country: ${country.trim()}.` : " Anywhere, remote included."
               }`,

@@ -36,6 +36,8 @@ const definitions = {
   githubLogin: { schema: z.string().min(1), secret: false },
   // The getting-started steps the user turned down, so the agent does not bring them up again.
   setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
+  // The getting-started steps the agent has already brought up, so each is raised once and never nagged about.
+  setupRaised: { schema: z.array(z.enum(setupSteps)), secret: false },
   // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.
   contact: {
     schema: z.object({

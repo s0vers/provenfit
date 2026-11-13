@@ -4,7 +4,7 @@ import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
 import { listFacts } from "@/lib/knowledge/facts"
-import { getSetting, type SetupStep } from "@/lib/settings"
+import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
 import { addMessage, messagesIn } from "./index"
 
@@ -117,9 +117,17 @@ It is kept on this computer, shortened in this conversation, and never sent to a
 export async function setupNote() {
   const open = await openSetup()
   if (!open.length) return ""
-  return `Getting started: the user is new, and the steps below are still open, in order. After doing what they
-asked, bring up the first open step in a sentence or two, one step at a time. A step you already raised in
-the conversation below is not raised again, in any words: wait for the user to come back to it. When they say
-no or later to a step, call save_settings with it in "skipped" and go on to the next.
-${open.map((step) => `- ${step}: ${asks[step]}`).join("\n")}`
+  const raised = (await getSetting("setupRaised")) ?? []
+  const next = open.find((step) => !raised.includes(step))
+  // Each step is brought up in one reply and then left alone. A model told only "do not repeat yourself"
+  // repeated itself in nearly every reply, so which steps were raised is kept here and not left to it.
+  const quiet = open.filter((step) => step !== next)
+  const waiting = quiet.length
+    ? `\nStill open, and already raised or for later: ${quiet.join(", ")}. Say nothing about these unless the user brings one up; then: ${quiet.map((step) => `${step}: ${asks[step]}`).join(" ")}`
+    : ""
+  if (!next) return `Getting started.${waiting}`
+  await setSetting("setupRaised", [...raised, next])
+  return `Getting started: the user is new. After doing what they asked, bring up this one step in a sentence or
+two, this once. When they say no or later to it, call save_settings with it in "skipped".
+- ${next}: ${asks[next]}${waiting}`
 }

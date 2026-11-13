@@ -148,6 +148,59 @@ export async function loadJob(search: string, jobId: string) {
   }
 }
 
+/** What a button on a job can start, and the skill and words for each. */
+const jobActions = {
+  review: { skill: "review_job", words: "Review" },
+  review_again: { skill: "review_job", words: "Review again", input: { again: true } },
+  resume: { skill: "build_resume", words: "Write a resume for" },
+  cover_letter: { skill: "write_cover_letter", words: "Write a cover letter for" },
+  cv: { skill: "build_cv", words: "Write a CV for" },
+  ats: { skill: "ats_check", words: "Run the ATS check on my resume for" },
+  prep: { skill: "interview_prep", words: "Prepare me for an interview for" },
+  applied: { skill: "track_application", words: "I applied to", input: { stage: "applied" } },
+} as const
+export type JobAction = keyof typeof jobActions
+
+/**
+ * Does one thing with one job, straight away. The button that asks for it names the job and the skill, so
+ * there is nothing for a model to decide, and waiting for one to decide it was most of the wait. The request
+ * is shown as the user's message and the result as the agent's card, as if it had been asked for in words.
+ */
+export async function doWithJob(action: JobAction, search: string, jobId: string): Promise<Sent> {
+  const chosen = jobActions[action]
+  if (!chosen || !z.uuid().safeParse(jobId).success)
+    return { error: "That job could not be found." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  const found = await matchDetail(search.slice(0, 80), jobId)
+  if (!found) return { error: "That job could not be found." }
+  const { title, company } = found.job
+  await addMessage(thread, "user", `${chosen.words} "${title}" at ${company}.`)
+  const taskId = await startTask(
+    "skill",
+    thread,
+    async (task) => {
+      task.step(chosen.skill, title)
+      const result = await runSkill(
+        chosen.skill,
+        { search, jobId, ...("input" in chosen ? chosen.input : {}) },
+        { unattended: false, taskId: task.id, signal: task.signal },
+      )
+      await addMessage(thread, "agent", "", result)
+    },
+    reasonFor,
+  )
+  revalidatePath("/", "layout")
+  return { taskId }
+}
+
+/** The same from a page outside the conversation: the work starts, and the user is taken to it. */
+export async function doWithJobFromPage(action: JobAction, search: string, jobId: string) {
+  await doWithJob(action, search, jobId)
+  redirect("/")
+}
+
 /**
  * Says something in the conversation on the user's behalf and takes them there. A button on a page uses it to
  * start work that runs, and shows its result, in the conversation.

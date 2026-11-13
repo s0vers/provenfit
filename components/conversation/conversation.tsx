@@ -191,6 +191,10 @@ function Activity({ done, now, detail }: { done: Done[]; now: string; detail?: s
 
 const components = { ToolFallback: ToolPart }
 
+// A message a button sent names its job by id, so the agent knows exactly which is meant. The id is for the
+// agent; the user is shown the words.
+const plain = (text: string) => text.replace(/ \(job [0-9a-f-]{36}, search "[^"]*"\)/g, "")
+
 type Shown = Pick<Stored, "id" | "role" | "text" | "result" | "tool" | "reasoning" | "file">
 type Part = Exclude<ThreadMessageLike["content"], string>[number]
 
@@ -252,7 +256,7 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
               content:
                 message.text === `Uploaded ${message.file.name}`
                   ? []
-                  : [{ type: "text", text: message.text }],
+                  : [{ type: "text", text: plain(message.text) }],
               // A document the user sent shows as the attachment it was, not as a line of text about it.
               attachments: [
                 {
@@ -265,7 +269,11 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
                 },
               ],
             }
-          : { id: message.id, role: "user", content: [{ type: "text", text: message.text }] },
+          : {
+              id: message.id,
+              role: "user",
+              content: [{ type: "text", text: plain(message.text) }],
+            },
       )
       continue
     }
@@ -486,7 +494,16 @@ export function Conversation({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <SendContext value={busy ? null : say}>
+      <SendContext
+        value={
+          busy
+            ? null
+            : {
+                say,
+                run: (text, start) => begin({ id: "sending", role: "user", text, ...blank }, start),
+              }
+        }
+      >
         <div className="flex min-h-0 flex-1 flex-col">
           <Thread components={components} />
           {failure && !busy && (
