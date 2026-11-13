@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import type { z } from "zod"
 
 import { MatchRow } from "./job-row"
 import type { findJobsResult, pickJobsResult, readPostingResult } from "@/lib/skills/results"
+import { ButtonLink } from "@/components/button-link"
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -61,14 +61,9 @@ export function ReadPostingCard({ result }: { result: z.infer<typeof readPosting
         </div>
         {closed && <Badge className="bg-open-wash text-open-ink">Closed</Badge>}
         {url && (
-          <Button
-            size="sm"
-            variant="secondary"
-            nativeButton={false}
-            render={<a href={url} target="_blank" rel="noreferrer" />}
-          >
+          <ButtonLink size="sm" variant="secondary" href={url} external>
             Posting
-          </Button>
+          </ButtonLink>
         )}
       </header>
     </section>

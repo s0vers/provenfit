@@ -6,7 +6,7 @@ import { Page } from "@/components/shell/page"
 import { Today } from "@/components/shell/today"
 import { getSetting } from "@/lib/settings"
 import { generalThread, messagesIn } from "@/lib/threads"
-import { openingOnce } from "@/lib/threads/setup"
+import { openingOnce, welcomeConnected } from "@/lib/threads/setup"
 import { runningTask } from "@/lib/worker/tasks"
 
 export default async function Home() {
@@ -14,8 +14,11 @@ export default async function Home() {
   await connection()
   const thread = await generalThread()
   // Nothing works without a model, so a first visit opens the conversation on the agent asking for one.
-  const connected = (await getSetting("provider")) !== null
+  const provider = await getSetting("provider")
+  const connected = provider !== null
   if (!connected) await openingOnce(thread)
+  // Connected with nothing said yet, as after the conversation is cleared: the agent still speaks first.
+  else if (provider) await welcomeConnected(thread, provider)
   const [messages, running] = await Promise.all([messagesIn(thread), runningTask(thread)])
 
   // The address the browser used, so links to written PDFs work however the app is reached.

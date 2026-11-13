@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import type { z } from "zod"
 
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import type { documentResult } from "@/lib/skills/results"
+import { ButtonLink } from "@/components/button-link"
 
 const names = { build_resume: "Resume", build_cv: "CV", write_cover_letter: "Cover letter" }
 const kinds: Record<string, DocumentKind> = {
@@ -28,14 +28,9 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
             {title} · {company}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          nativeButton={false}
-          render={<a href={pdf} target="_blank" rel="noreferrer" />}
-        >
+        <ButtonLink size="sm" variant="secondary" href={pdf} external>
           PDF
-        </Button>
+        </ButtonLink>
         <Badge className="bg-proof-wash text-proof tabular-nums">
           {proven} {proven === 1 ? "line" : "lines"} proven
         </Badge>

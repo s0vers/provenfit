@@ -115,3 +115,37 @@ test("choosing a stage moves the application there, with no second button", asyn
   await page.getByRole("option", { name: "Applied" }).click()
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible()
 })
+
+test("a job opens in place with what matches and what can be done, and has a page of its own", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const panel = page.getByRole("complementary", { name: "Today" })
+  const row = panel.getByRole("button", { name: /Senior Frontend Engineer/ }).first()
+  await row.click()
+  await expect(row).toHaveAttribute("aria-expanded", "true")
+  // The review, the buttons for every next step, and the ways out, all without leaving the page.
+  await expect(panel.getByText("Design system ownership")).toBeVisible()
+  for (const name of [
+    "Review again",
+    "Resume",
+    "Cover letter",
+    "ATS check",
+    "I applied",
+    "Not a fit",
+  ])
+    await expect(panel.getByRole("button", { name, exact: true }).first()).toBeVisible()
+  await panel.getByRole("link", { name: "Open as a page" }).first().click()
+  await expect(page).toHaveURL(/\/jobs\/Frontend\//)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer" }),
+  ).toBeVisible()
+  await expect(page.getByText("What matches and what does not")).toBeVisible()
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze()
+  expect(
+    violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target.join(" ")) })),
+  ).toEqual([])
+})

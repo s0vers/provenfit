@@ -4,14 +4,14 @@ import { connection } from "next/server"
 import { moveApplication } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ProofCount, ProofStrip } from "@/components/proof"
-import { jobPath } from "@/components/results/job-actions"
+import { jobPath } from "@/components/results/job-path"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { listApplications, type Application } from "@/lib/applications"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
+import { ButtonLink } from "@/components/button-link"
 
 export const metadata = { title: "Applications · Provenfit" }
 
@@ -44,15 +44,15 @@ function ApplicationCard({ application }: { application: Application }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {written.map((kind) => (
-          <Button
+          <ButtonLink
             key={kind}
             size="sm"
             variant="secondary"
-            nativeButton={false}
-            render={<a href={pdfPath(search, jobId, kind)} target="_blank" rel="noreferrer" />}
+            href={pdfPath(search, jobId, kind)}
+            external
           >
             {documentNames[kind]}
-          </Button>
+          </ButtonLink>
         ))}
         {stale && <Badge variant="outline">Facts changed since it was written</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}

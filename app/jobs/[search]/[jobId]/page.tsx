@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
 import { z } from "zod"
@@ -9,11 +8,11 @@ import { JobActions } from "@/components/results/job-actions"
 import { ReviewJobCard } from "@/components/results/review"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
 import { matchDetail } from "@/lib/jobs/review"
+import { ButtonLink } from "@/components/button-link"
 
 export const metadata = { title: "Job · Provenfit" }
 
@@ -49,20 +48,16 @@ export default async function Job({
       wide
       actions={
         job.url && (
-          <Button
-            variant="secondary"
-            nativeButton={false}
-            render={<a href={job.url} target="_blank" rel="noreferrer" />}
-          >
+          <ButtonLink variant="secondary" href={job.url} external>
             Open the posting
-          </Button>
+          </ButtonLink>
         )
       }
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/searches" />}>
+        <ButtonLink variant="ghost" size="sm" href="/searches">
           ← {search}
-        </Button>
+        </ButtonLink>
         {note && <Badge variant="outline">{note}</Badge>}
         {stale && <Badge variant="outline">Your facts changed since this review</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
@@ -85,15 +80,15 @@ export default async function Job({
         <Group title="Written for this job">
           <div className="flex flex-wrap gap-2">
             {written.map((kind) => (
-              <Button
+              <ButtonLink
                 key={kind}
                 size="sm"
                 variant="secondary"
-                nativeButton={false}
-                render={<a href={pdfPath(search, job.id, kind)} target="_blank" rel="noreferrer" />}
+                href={pdfPath(search, job.id, kind)}
+                external
               >
                 {documentNames[kind]} (PDF)
-              </Button>
+              </ButtonLink>
             ))}
           </div>
         </Group>

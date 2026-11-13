@@ -33,7 +33,9 @@ export async function welcomeConnected(
   threadId: string,
   provider: NonNullable<ProviderChoice["provider"]>,
 ) {
-  if ((await messagesIn(threadId, 2)).length < 2)
+  const said = await messagesIn(threadId, 2)
+  // Nothing said yet, or only the request for a model: either way the agent's next words are these, once.
+  if (said.length < 2 && said[0]?.text !== connected(provider))
     await addMessage(threadId, "agent", connected(provider))
 }
 

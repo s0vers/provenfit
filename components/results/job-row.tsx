@@ -1,18 +1,18 @@
 "use client"
 
 import { ChevronDownIcon } from "lucide-react"
-import Link from "next/link"
 import { useState, useTransition } from "react"
 import type { z } from "zod"
 
 import { loadJob, type LoadedJob } from "@/app/actions"
 import { ProofCount, ProofStrip, StatusTag } from "@/components/proof"
-import { Button } from "@/components/ui/button"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import type { pickJobsResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
 
-import { JobActions, jobPath } from "./job-actions"
+import { JobActions } from "./job-actions"
+import { jobPath } from "./job-path"
+import { ButtonLink } from "@/components/button-link"
 
 const documentNames: Record<DocumentKind, string> = {
   resume: "Resume",
@@ -62,34 +62,24 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
       />
       <div className="flex flex-wrap gap-1.5">
         {job.written.map((kind) => (
-          <Button
+          <ButtonLink
             key={kind}
             size="xs"
             variant="outline"
-            nativeButton={false}
-            render={<a href={pdfPath(search, jobId, kind)} target="_blank" rel="noreferrer" />}
+            href={pdfPath(search, jobId, kind)}
+            external
           >
             {documentNames[kind]} PDF
-          </Button>
+          </ButtonLink>
         ))}
         {job.url && (
-          <Button
-            size="xs"
-            variant="outline"
-            nativeButton={false}
-            render={<a href={job.url} target="_blank" rel="noreferrer" />}
-          >
+          <ButtonLink size="xs" variant="outline" href={job.url} external>
             Open the posting
-          </Button>
+          </ButtonLink>
         )}
-        <Button
-          size="xs"
-          variant="outline"
-          nativeButton={false}
-          render={<Link href={jobPath(search, jobId)} />}
-        >
+        <ButtonLink size="xs" variant="outline" href={jobPath(search, jobId)}>
           Open as a page
-        </Button>
+        </ButtonLink>
       </div>
     </div>
   )

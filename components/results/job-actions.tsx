@@ -6,10 +6,6 @@ import { askInChat, doWithJob, doWithJobFromPage, type JobAction } from "@/app/a
 import { SendContext } from "@/components/conversation/send"
 import { Button } from "@/components/ui/button"
 
-/** Where a job's own page is, for someone who wants it on a screen of its own. */
-export const jobPath = (search: string, jobId: string) =>
-  `/jobs/${encodeURIComponent(search)}/${jobId}`
-
 const actions: { label: string; action: JobAction; words: string }[] = [
   { label: "Resume", action: "resume", words: "Write a resume for" },
   { label: "Cover letter", action: "cover_letter", words: "Write a cover letter for" },
