@@ -75,9 +75,8 @@ export async function rankJobs(jobIds?: string[]) {
        -- One company's postings share its boilerplate whatever the role, so only other companies count.
        select 1 - (rj.embedding <=> j.embedding) as likeness, rj.title, rj.company
        from feedback f
-       join matches rm on rm.id = f.subject_id
-       join jobs rj on rj.id = rm.job_id
-       where f.subject_kind = 'match' and f.verdict = 'unfit'
+       join jobs rj on rj.id = f.subject_id
+       where f.subject_kind = 'job' and f.verdict = 'unfit'
          and rj.id <> j.id and lower(rj.company) <> lower(j.company)
        order by rj.embedding <=> j.embedding limit 1
      ) r on true
@@ -124,7 +123,7 @@ export async function topMatches(searchId: string, limit: number): Promise<Match
      from matches m join jobs j on j.id = m.job_id
      where m.search_id = $1 and j.closed_at is null
        and not exists (select 1 from feedback f
-                       where f.subject_kind = 'match' and f.subject_id = m.id and f.verdict = 'unfit')
+                       where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit')
      order by j.rank desc, j.first_seen_at desc, j.id
      limit $2`,
     [searchId, limit],

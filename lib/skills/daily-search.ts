@@ -18,7 +18,7 @@ const unreviewed = (searchId: string) =>
     `select m.job_id from matches m join jobs j on j.id = m.job_id
      where m.search_id = $1 and j.review is null and j.closed_at is null
        and not exists (select 1 from feedback f
-                       where f.subject_kind = 'match' and f.subject_id = m.id and f.verdict = 'unfit')
+                       where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit')
      order by j.rank desc, j.first_seen_at desc, j.id limit $2`,
     [searchId, reviewsPerSearch],
   )

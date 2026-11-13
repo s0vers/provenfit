@@ -36,7 +36,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage |
 | Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
 | Question    | A gap question: an open requirement many matches share, asked of the user                                   |
-| Feedback    | The user's verdict on a match, a fact or a written line, with a reason                                      |
+| Feedback    | The user's verdict on a job, a fact or a written line, with a reason; one verdict on a job holds everywhere |
 | Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted             |
 | Thread      | A conversation with the agent: a chat (general or a morning report), or about a match, question or learning |
 | Task        | One run of a skill, with its progress and cost                                                              |
@@ -323,7 +323,7 @@ own account reads their private repositories too.
 
 Two numbers, shown in the Today panel:
 
-- **Kept rate:** of the matches Provenfit reviewed and recommended, the share the user did not reject.
+- **Kept rate:** of the jobs Provenfit reviewed, the share the user did not reject. A job in two searches counts once.
 - **Response rate:** of the applications the user sent, the share that reached an interview.
 
 Tracked without being shown: claim-check pass rate, share of requirements proven, cost per reviewed match, and

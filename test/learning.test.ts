@@ -277,3 +277,37 @@ test("retiring a fact marks the reviews that cite it as out of date, and no othe
   await afterFactRetired(cited)
   expect((await stale()).map((row) => row.stale)).toEqual([true, true])
 })
+
+test("Not a fit said in one search holds in every search, and in the daily run", async () => {
+  await runSkill("find_jobs", { search: "React", titles: ["Frontend Engineer"] }, context)
+  await reject("Quillstack")
+
+  const inReact = await runSkill("pick_jobs", { search: "React" }, context)
+  expect(
+    inReact.kind === "pick_jobs" && inReact.matches.map((match) => match.company).sort(),
+  ).toEqual(["Lumen", "Ottervale"])
+  // The daily run reviews the best of each search, leaving out what the user turned down.
+  await query("insert into settings (key, value) values ('dailyBudgetUsd', '5')")
+  const reviewed: string[] = []
+  vi.spyOn(provider, "modelFor").mockImplementation(async () => {
+    throw new Error("no model in this test")
+  })
+  const review = await import("@/lib/skills/review-job")
+  vi.spyOn(review.reviewJob, "run").mockImplementation(async ({ jobId }) => {
+    reviewed.push(Object.entries(ids).find(([, id]) => id === jobId)![0])
+    return {
+      kind: "review_job",
+      search: "",
+      jobId,
+      title: "",
+      company: "",
+      location: "",
+      url: "",
+      summary: "",
+      requirements: [],
+    }
+  })
+  await runSkill("daily_search", {}, { unattended: true })
+  expect(reviewed).not.toContain("Quillstack")
+  expect(reviewed.length).toBeGreaterThan(0)
+})

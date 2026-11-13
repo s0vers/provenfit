@@ -12,6 +12,7 @@ import { oneRunningTask } from "./0010-one-running-task"
 import { severalChats } from "./0011-several-chats"
 import { jobRankReview } from "./0012-job-rank-review"
 import { jobApplications } from "./0013-job-applications"
+import { jobFeedback } from "./0014-job-feedback"
 
 // In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
@@ -28,4 +29,5 @@ export const migrations: Migration[] = [
   severalChats,
   jobRankReview,
   jobApplications,
+  jobFeedback,
 ]

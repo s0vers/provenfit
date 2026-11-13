@@ -4,7 +4,7 @@ import { generate } from "@/lib/ai/generate"
 import { rankJobs } from "@/lib/jobs/matches"
 import { findJob } from "@/lib/jobs/review"
 import { findSearch } from "@/lib/jobs/searches"
-import { rejectMatch } from "@/lib/learning/feedback"
+import { rejectJob } from "@/lib/learning/feedback"
 import { proposeLearning } from "@/lib/learning/learnings"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -73,8 +73,7 @@ export const learnFromFeedback = defineSkill({
     if (!search) throw new NoSuchSearch(`There is no search called "${name}".`)
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
-    const feedbackId = await rejectMatch(search.id, job.id, reason ?? null)
-    if (!feedbackId) throw new NoSuchJob(`That posting is not in the search "${search.name}".`)
+    const feedbackId = await rejectJob(job.id, reason ?? null)
 
     const proposed = reason ? await proposeFrom(job, reason, context) : null
     const learningId = proposed ? await proposeLearning(proposed, feedbackId) : null

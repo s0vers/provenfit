@@ -32,7 +32,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("13")
+  expect(count).toBe("14")
 })
 
 test("a document must belong to a known collection", async () => {
@@ -190,4 +190,36 @@ test("a job's applications become one, keeping its latest stage and every docume
       stale: false,
     },
   ])
+})
+
+test("Not a fit moves onto the job: one verdict per job, the newest reason kept, its learning kept", async () => {
+  await old.query(`
+    insert into feedback (id, subject_kind, subject_id, verdict, reason, created_at)
+    select '44444444-4444-4444-8444-444444444401', 'match', m.id, 'unfit', 'on-call', '2026-11-01'
+    from matches m join searches s on s.id = m.search_id
+    where s.name = 'Frontend' and m.job_id = '22222222-2222-4222-8222-222222222201';
+    insert into feedback (id, subject_kind, subject_id, verdict, reason, created_at)
+    select '44444444-4444-4444-8444-444444444402', 'match', m.id, 'unfit', null, '2026-11-05'
+    from matches m join searches s on s.id = m.search_id
+    where s.name = 'React' and m.job_id = '22222222-2222-4222-8222-222222222201';
+    -- Left behind by a search that was deleted: it points at no match.
+    insert into feedback (subject_kind, subject_id, verdict) values
+      ('match', '55555555-5555-4555-8555-555555555555', 'unfit');
+    insert into learnings (feedback_id, statement, terms) values
+      ('44444444-4444-4444-8444-444444444401', 'Avoid on-call roles', '{on-call}');
+  `)
+
+  await migrate({ pool: old, until: "0014-job-feedback" })
+
+  const feedback = await old.query("select id, subject_kind, subject_id, reason from feedback")
+  expect(feedback.rows).toEqual([
+    {
+      id: "44444444-4444-4444-8444-444444444402",
+      subject_kind: "job",
+      subject_id: "22222222-2222-4222-8222-222222222201",
+      reason: "on-call",
+    },
+  ])
+  const learnings = await old.query("select feedback_id from learnings")
+  expect(learnings.rows).toEqual([{ feedback_id: "44444444-4444-4444-8444-444444444402" }])
 })
