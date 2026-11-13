@@ -103,12 +103,13 @@ const roughTokens = (characters: number) => Math.ceil(characters / 4)
  * A gateway in trouble can answer with a notice of its own, in the place of the model's words and with a
  * status that says all is well: "Temporary server-side issue on this turn — just resend. No need to /compact,
  * /clear or switch model." Taken as an answer it would be shown to the user as what the agent said, or fail
- * to parse as the value that was asked for.
+ * to parse as the value that was asked for. It is known by the phrases only such a notice uses: "just resend"
+ * alone is something the agent may well say about an email.
  */
 export class ProviderNotice extends Error {
   override name = "ProviderNotice"
 }
-const notice = /temporary server-side issue|no need to \/compact|just resend/i
+const notice = /temporary server-side issue|no need to \/compact/i
 const isNotice = (text: string) => text.length < 600 && notice.test(text)
 
 const worthRetrying = (error: unknown) =>

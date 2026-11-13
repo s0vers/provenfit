@@ -513,6 +513,13 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
   expect(reasonFor(new (await import("@/lib/ai/generate")).ProviderNotice(said))).toBe(
     "The provider had a temporary problem and sent no answer. Try again.",
   )
+
+  // The agent's own short answer may use a phrase from the notice and is still its answer.
+  const advice = "No reply yet? Just resend the application email on Monday."
+  const fine = new MockLanguageModelV4({ doStream: stream(advice) })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: fine, id: "claude-sonnet-5-5" })
+  await reply(thread)
+  expect((await messagesIn(thread)).at(-1)?.text).toBe(advice)
 })
 
 test("each getting-started step is brought up in one reply and then left alone", async () => {
