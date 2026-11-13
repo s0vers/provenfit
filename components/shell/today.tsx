@@ -57,11 +57,9 @@ export async function Today() {
         <Stat label="Responses">
           {responses ? `${responses.responded} of ${responses.sent}` : "–"}
         </Stat>
-        <Stat label="Spend">
+        {/* The budget goes in the label: beside the amount it was cut off as soon as it had cents. */}
+        <Stat label={budget === null ? "Spent" : `Spent of ${round(budget)}`}>
           {dollars(spent)}
-          {budget !== null && (
-            <span className="text-xs font-normal text-muted-foreground"> of {round(budget)}</span>
-          )}
         </Stat>
       </dl>
       <NeedsYou />

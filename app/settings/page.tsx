@@ -1,10 +1,8 @@
-import Link from "next/link"
 import { connection } from "next/server"
 
 import { BudgetForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
 import { Page } from "@/components/shell/page"
 import { ThemeChoice } from "@/components/theme"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { settingsForBrowser } from "@/lib/settings"
 
@@ -15,17 +13,7 @@ export default async function Settings() {
   const settings = await settingsForBrowser()
 
   return (
-    <Page
-      current="settings"
-      title="Settings"
-      actions={
-        settings.provider !== null && (
-          <Button variant="secondary" nativeButton={false} render={<Link href="/" />}>
-            Open chat
-          </Button>
-        )
-      }
-    >
+    <Page current="settings" title="Settings">
       <Card>
         <CardHeader>
           <CardTitle>Model</CardTitle>

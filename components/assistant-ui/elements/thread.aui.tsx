@@ -736,15 +736,9 @@ const AssistantMessage: FC = () => {
                   </div>
                 )
               case "indicator":
-                return (
-                  <span
-                    data-slot="aui_assistant-message-indicator"
-                    className="animate-pulse font-sans"
-                    aria-label="Assistant is working"
-                  >
-                    {"●"}
-                  </span>
-                )
+                // Provenfit always says what the agent is doing in words, with a timer, so a bare pulsing
+                // dot under that line adds nothing.
+                return null
               default:
                 return null
             }
