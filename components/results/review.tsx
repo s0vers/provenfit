@@ -4,8 +4,44 @@ import { ProofCount, ProofStrip, StatusTag } from "@/components/proof"
 import { JobActions } from "@/components/results/job-actions"
 import type { reviewJobResult } from "@/lib/skills/results"
 
-/** The evidence table: every requirement with its status and, when proven, the fact and document that prove it. */
-export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResult> }) {
+type Review = z.infer<typeof reviewJobResult>
+
+/**
+ * What a review found: its summary, then every requirement with its status and, when proven, the fact and
+ * document that prove it. The card below and a job opened in place both show a review through this.
+ */
+export function ReviewFindings({
+  summary,
+  requirements,
+}: Pick<Review, "summary" | "requirements">) {
+  return (
+    <>
+      <p className="py-2 text-sm">{summary}</p>
+      <ul>
+        {requirements.map((one, index) => (
+          <li key={index} className="flex items-start gap-3 border-t border-border py-2.5">
+            <StatusTag status={one.status} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{one.text}</p>
+              {one.evidence.length ? (
+                one.evidence.map((fact) => (
+                  <p key={fact.factId} className="text-[13px] text-muted-foreground">
+                    {fact.text} <span className="whitespace-nowrap">· {fact.source.name}</span>
+                  </p>
+                ))
+              ) : (
+                <p className="text-[13px] text-muted-foreground">{one.reason}</p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** A review as a card of its own: the job it is about, what was found, and what to do next. */
+export function ReviewJobCard({ result }: { result: Review }) {
   const { search, jobId, title, company, location, url, summary, requirements } = result
   const proof = requirements.map((one) => one.status)
   return (
@@ -29,26 +65,7 @@ export function ReviewJobCard({ result }: { result: z.infer<typeof reviewJobResu
           </>
         )}
       </header>
-      <p className="py-2 text-sm">{summary}</p>
-      <ul>
-        {requirements.map((one, index) => (
-          <li key={index} className="flex items-start gap-3 border-t border-border py-2.5">
-            <StatusTag status={one.status} />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{one.text}</p>
-              {one.evidence.length ? (
-                one.evidence.map((fact) => (
-                  <p key={fact.factId} className="text-[13px] text-muted-foreground">
-                    {fact.text} <span className="whitespace-nowrap">· {fact.source.name}</span>
-                  </p>
-                ))
-              ) : (
-                <p className="text-[13px] text-muted-foreground">{one.reason}</p>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <ReviewFindings summary={summary} requirements={requirements} />
       {/* What to do with the job now that it is reviewed, without typing or leaving the conversation. */}
       {search && (
         <div className="border-t border-border py-2.5">

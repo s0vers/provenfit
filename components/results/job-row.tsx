@@ -5,13 +5,14 @@ import { useState, useTransition } from "react"
 import type { z } from "zod"
 
 import { loadJob, type LoadedJob } from "@/app/actions"
-import { ProofCount, ProofStrip, StatusTag } from "@/components/proof"
+import { ProofCount, ProofStrip } from "@/components/proof"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import type { pickJobsResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
 import { jobPath } from "./job-path"
+import { ReviewFindings } from "./review"
 import { ButtonLink } from "@/components/button-link"
 
 const documentNames: Record<DocumentKind, string> = {
@@ -27,24 +28,9 @@ function JobDetails({ search, jobId, job }: { search: string; jobId: string; job
   return (
     <div className="flex flex-col gap-3">
       {job.review ? (
-        <>
-          <p className="text-sm">{job.review.summary}</p>
-          <ul>
-            {job.review.requirements.map((one, index) => (
-              <li key={index} className="flex items-start gap-3 border-t border-border py-2">
-                <StatusTag status={one.status} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{one.text}</p>
-                  <p className="text-[13px] text-muted-foreground">
-                    {one.evidence.length
-                      ? one.evidence.map((fact) => fact.text).join(" ")
-                      : one.reason}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
+        <div>
+          <ReviewFindings summary={job.review.summary} requirements={job.review.requirements} />
+        </div>
       ) : (
         <p className="text-[13px] text-muted-foreground">
           Not reviewed yet. A review checks each thing the posting asks for against your facts.
