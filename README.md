@@ -116,6 +116,9 @@ Update to the latest version:
 git pull && docker compose up -d --build
 ```
 
+An update can move your data into a new shape as it starts, as the one that gave each job one review, one
+application and one chat did. Back up first, as below, so you can go back.
+
 Back up the database to a file:
 
 ```bash
