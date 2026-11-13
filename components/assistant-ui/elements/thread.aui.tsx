@@ -902,6 +902,8 @@ const UserActionBar: FC = () => {
 const EditComposer: FC = () => {
   return (
     <MessagePrimitive.Root
+      // The message being edited may sit behind the composer pinned to the bottom, so it is brought into view.
+      ref={(wrapper: HTMLDivElement | null) => wrapper?.scrollIntoView({ block: "center" })}
       data-slot="aui_edit-composer-wrapper"
       className="flex flex-col px-2 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
     >

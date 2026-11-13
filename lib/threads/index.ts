@@ -91,3 +91,26 @@ export async function messagesIn(threadId: string, limit?: number): Promise<Mess
     createdAt: created_at.toISOString(),
   }))
 }
+
+/**
+ * Removes a message and everything said after it, so the conversation can be taken again from that point.
+ * What a skill stored on the way, such as facts or a written resume, is kept: only the conversation goes back.
+ */
+export async function rewindTo(threadId: string, messageId: string) {
+  const removed = await query(
+    `delete from messages where thread_id = $1 and created_at >=
+       (select created_at from messages where id = $2 and thread_id = $1)
+     returning id`,
+    [threadId, messageId],
+  )
+  return removed.length > 0
+}
+
+/** Removes what the agent said after the user's last message, before it answers that message again. */
+export async function dropLastReply(threadId: string) {
+  await query(
+    `delete from messages where thread_id = $1 and role = 'agent' and created_at >
+       (select max(created_at) from messages where thread_id = $1 and role = 'user')`,
+    [threadId],
+  )
+}

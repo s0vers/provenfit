@@ -32,7 +32,7 @@ import {
 import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
-import { addMessage, generalThread } from "@/lib/threads"
+import { addMessage, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup, welcomeConnected } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
@@ -106,23 +106,45 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
   return { taskId }
 }
 
-/** Answers the conversation as it stands again, after a reply failed. Nothing new is added to it first. */
+/**
+ * Replaces a message the user sent with new words and answers from there. Everything said after the old
+ * message is removed from the conversation, as it answered words that are no longer there.
+ */
+export async function editMessage(id: string, _: Sent, form: FormData): Promise<Sent> {
+  const message = text(form, "text")
+  if (!message) return {}
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  if (!(await rewindTo(thread, z.uuid().parse(id)))) return { error: "That message is gone." }
+  await addMessage(thread, "user", message)
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  revalidatePath("/")
+  return { taskId }
+}
+
+/** Answers the user's last message again, in place of the answer it got or after a reply that failed. */
 export async function retryReply(): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
+  await dropLastReply(thread)
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   return { taskId }
 }
 
-/** Reads an uploaded document and starts a task that saves its facts and shows them in the conversation. */
+/**
+ * Reads an uploaded document and starts a task that saves its facts and shows them in the conversation.
+ * Words sent with the document are part of the same message and are answered once the document is read.
+ */
 export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   const file = form.get("file")
   if (!(file instanceof File) || !file.size) return {}
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  await addMessage(thread, "user", `Uploaded ${file.name}`, undefined, {
+  const said = text(form, "text")
+  await addMessage(thread, "user", said || `Uploaded ${file.name}`, undefined, {
     file: { name: file.name, type: file.type || "application/octet-stream" },
   })
   revalidatePath("/")
@@ -143,8 +165,9 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
         { unattended: false, taskId: task.id, signal: task.signal },
       )
       await addMessage(thread, "agent", "", result)
-      // A new user who starts with a resume is taken on to the next step; later, the card is the answer.
-      if ((await openSetup()).length) {
+      // Words sent with the document are answered. So is a new user's first resume, to take them on to the
+      // next step; otherwise the card is the answer.
+      if (said || (await openSetup()).length) {
         task.saved()
         await reply(thread, task)
       }

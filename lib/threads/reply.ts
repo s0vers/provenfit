@@ -53,7 +53,7 @@ const rememberedChars = 1200
 const factsGiven = 6
 
 const messageLine = (
-  message: Pick<Message, "role" | "text" | "result" | "tool">,
+  message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
   latest: boolean,
 ) => {
   // What a tool returned was read by the model in the turn it was called; later turns only need to know it ran.
@@ -66,7 +66,9 @@ const messageLine = (
     latest || message.text.length <= rememberedChars
       ? message.text
       : `${message.text.slice(0, rememberedChars)} [the rest of this message is left out]`
-  return `${speaker}:${ran} ${text}`.trim()
+  // The document itself is read by import_document; the model only needs to know one came with the words.
+  const attached = message.file ? ` [attached ${message.file.name}]` : ""
+  return `${speaker}:${ran}${attached} ${text}`.trim()
 }
 
 // Enough of a tool's answer to see what it found, without storing whole pages in the conversation.

@@ -76,10 +76,16 @@ const AttachmentUI: FC = () => {
   const { isComposer, src, isImage, name, typeLabel, isUploading, isError, errorMessage } =
     useAttachmentState()
 
-  // A document sent in a message is named. A bare tile says a file was sent but not which.
-  if (!isComposer && !isImage)
+  // A document is named, in the composer and on the message it was sent with. A bare tile says a file is
+  // there but not which.
+  if (!isImage)
     return (
-      <AttachmentPrimitive.Root className="aui-attachment-root flex max-w-full items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
+      <AttachmentPrimitive.Root
+        className={cn(
+          "aui-attachment-root relative flex max-w-full items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm",
+          isComposer && "pe-9",
+        )}
+      >
         <FileText
           aria-hidden="true"
           className="size-4 flex-none stroke-[1.5] text-muted-foreground"
@@ -88,6 +94,7 @@ const AttachmentUI: FC = () => {
           <span className="sr-only">{typeLabel} attachment </span>
           <AttachmentPrimitive.Name />
         </span>
+        {isComposer && <AttachmentRemove name={name} centered />}
       </AttachmentPrimitive.Root>
     )
 
@@ -148,13 +155,16 @@ const AttachmentUI: FC = () => {
   )
 }
 
-const AttachmentRemove: FC<{ name: string }> = ({ name }) => {
+const AttachmentRemove: FC<{ name: string; centered?: boolean }> = ({ name, centered }) => {
   return (
     <AttachmentPrimitive.Remove
       render={
         <TooltipIconButton
           tooltip={`Remove ${name}`}
-          className="aui-attachment-tile-remove absolute end-1 top-1 size-5 rounded-full bg-black/50! text-white after:absolute after:-inset-1.5 hover:bg-black/70! hover:text-white! active:scale-[0.96] motion-reduce:transition-none"
+          className={cn(
+            "aui-attachment-tile-remove absolute end-1 size-5 rounded-full bg-black/50! text-white after:absolute after:-inset-1.5 hover:bg-black/70! hover:text-white! active:scale-[0.96] motion-reduce:transition-none",
+            centered ? "end-2 top-1/2 -translate-y-1/2" : "top-1",
+          )}
           side="top"
         />
       }

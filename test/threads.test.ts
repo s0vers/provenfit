@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { checkProvider } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { addMessage, generalThread, messagesIn } from "@/lib/threads"
+import { addMessage, dropLastReply, generalThread, messagesIn, rewindTo } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openingOnce, openSetup } from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
@@ -408,4 +408,36 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
   // A gateway's name for a model is priced as the model behind it.
   const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 }
   expect(costUsd("nghl/claude-opus-5.5", usage)).toBe(costUsd("claude-opus-5-5", usage))
+})
+
+test("a conversation can be taken again from a message, or from the last answer", async () => {
+  const thread = await generalThread()
+  const texts = async () => (await messagesIn(thread)).map((message) => message.text)
+  await addMessage(thread, "user", "Find me jobs")
+  await addMessage(thread, "agent", "Which titles?")
+  const edited = await addMessage(thread, "user", "Backend")
+  await addMessage(thread, "agent", "Looking for backend jobs.")
+  await addMessage(thread, "agent", "Found three.")
+
+  // Asking again removes the answer, and only the answer, to the last thing the user said.
+  await dropLastReply(thread)
+  expect(await texts()).toEqual(["Find me jobs", "Which titles?", "Backend"])
+
+  // Editing a message removes it and all that followed, so the new words are answered in its place.
+  expect(await rewindTo(thread, edited)).toBe(true)
+  expect(await texts()).toEqual(["Find me jobs", "Which titles?"])
+  expect(await rewindTo(thread, edited)).toBe(false)
+})
+
+test("words sent with a document reach the model as one message with the document named", async () => {
+  const model = new MockLanguageModelV4({ doStream: stream("It looks strong.") })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await generalThread()
+  await addMessage(thread, "user", "Is this a good resume?", undefined, {
+    file: { name: "resume.pdf", type: "application/pdf" },
+  })
+  await reply(thread)
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+    "User: [attached resume.pdf] Is this a good resume?",
+  )
 })

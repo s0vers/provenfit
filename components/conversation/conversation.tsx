@@ -11,7 +11,14 @@ import {
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { retryReply, sendMessage, stopWork, uploadDocument, type Sent } from "@/app/actions"
+import {
+  editMessage,
+  retryReply,
+  sendMessage,
+  stopWork,
+  uploadDocument,
+  type Sent,
+} from "@/app/actions"
 import { Thread } from "@/components/assistant-ui/elements/thread.aui"
 import { ToolFallback } from "@/components/assistant-ui/elements/tool-fallback.aui"
 import { ResultCard } from "@/components/results"
@@ -104,7 +111,11 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
           ? {
               id: message.id,
               role: "user",
-              content: [],
+              // Words sent with a document show under it. Sent alone, the document is the whole message.
+              content:
+                message.text === `Uploaded ${message.file.name}`
+                  ? []
+                  : [{ type: "text", text: message.text }],
               // A document the user sent shows as the attachment it was, not as a line of text about it.
               attachments: [
                 {
@@ -254,7 +265,7 @@ export function Conversation({
         .flatMap((part) => (part.type === "text" ? [part.text] : []))
         .join("\n")
         .trim()
-      // A document is read on its own; anything typed with it is sent as the next message.
+      // A document and the words typed with it are one message.
       const file = (message.attachments ?? [])
         .map((attachment) => files.current.get(attachment.id))
         .find(Boolean)
@@ -262,11 +273,12 @@ export function Conversation({
       if (file) {
         const data = new FormData()
         data.set("file", file)
+        data.set("text", text)
         return begin(
           {
             id: "sending",
             role: "user",
-            text: "",
+            text: text || `Uploaded ${file.name}`,
             ...blank,
             file: { name: file.name, type: file.type },
           },
@@ -286,6 +298,16 @@ export function Conversation({
       if (task) await stopWork(task)
     },
     onReload: async () => begin(null, () => retryReply()),
+    onEdit: async (message: AppendMessage) => {
+      const text = message.content
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join("\n")
+        .trim()
+      if (!text || !message.sourceId) return
+      const data = new FormData()
+      data.set("text", text)
+      return begin(null, () => editMessage(message.sourceId!, {}, data))
+    },
   })
 
   return (
