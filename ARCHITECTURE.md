@@ -63,6 +63,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
   starts and read as text, and a Google Docs or Drive share link is read from the address that serves its
   content. These follow what Firecrawl's open-source scraper does, written here from scratch.
+- **Finding a company's jobs:** the address is read for the hosted board the company uses, wherever the page
+  writes it: a link, an embedded frame, or the script that draws the board. Failing that, the links most likely
+  to be its careers page are followed, two at most, taken from the page or else from the site's sitemap.
+  Failing that, a careers page that declares its jobs as `JobPosting` data, as careers pages do for search
+  engines, becomes a board of its own, read again each day: up to forty job pages, four at a time, each stored
+  once whatever tracking its link carries. No model is asked. A page Provenfit picks for itself is read only if
+  the site's `robots.txt` allows it; an address the user gives is read because they asked.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
@@ -70,7 +77,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   what is wrong under each field; the server action checks the same schema again.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
-  company job boards on Greenhouse, Lever and Ashby. The user can connect a company by pasting its careers link.
+  company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
+  it: its website, its careers page or one of its postings.
   Every posting shows a link to the board it came from, as the boards ask. v1's Adzuna and BDJobs sources are not
   carried over.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
@@ -134,7 +142,7 @@ lib/
   settings/     typed read and write of everything the user configures
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve
-  web/          safe fetching of pages we did not choose, the browser renderer, HTML to text
+  web/          safe fetching of pages we did not choose, the browser renderer, robots.txt, HTML to text
   github/       reading a user's public repositories
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
@@ -157,7 +165,7 @@ v1/             reference only
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                  |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace             |
 | `searches`       | Named searches: criteria, schedule, resume template                                            |
-| `boards`         | Company job boards: system, slug, name, whether the user connected it, when it was last read   |
+| `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read      |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it    |
 | `jobs`           | Postings, one shape for every source, with embedding                                           |
 | `matches`        | A posting judged for one search: rank, why the rank was moved, review, evidence, stale marker  |
@@ -197,7 +205,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 | `ingest`        | Store a document and its facts in one collection                    |
 | `read_github`   | Read a user's own public repositories and the top of each README    |
 | `save_jobs`     | Store postings, skipping ones already seen                          |
-| `connect_board` | Connect a company job board from a link to it and read it at once   |
+| `connect_board` | Find a company's jobs from any address of it and read them at once  |
 | `make_pdf`      | Render a document to PDF from one of the built-in templates         |
 | `notify`        | Send a push notification through ntfy                               |
 

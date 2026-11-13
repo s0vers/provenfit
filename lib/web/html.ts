@@ -59,6 +59,21 @@ export function* elements(html: string, tags: string[]): Generator<Element> {
   }
 }
 
+/** Every web link on a page with the words it shows, resolved against the page's own address. */
+export function links(html: string, page: URL): { url: URL; text: string }[] {
+  const found: { url: URL; text: string }[] = []
+  for (const anchor of elements(html, ["a"])) {
+    const href = anchor.open.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+    const address = decodeEntities(href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim()
+    if (!address || !URL.canParse(address, page)) continue
+    const url = new URL(address, page)
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue
+    url.hash = ""
+    found.push({ url, text: htmlToText(anchor.body) })
+  }
+  return found
+}
+
 function withoutElements(html: string, tags: string[]) {
   let out = ""
   let from = 0

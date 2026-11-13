@@ -111,6 +111,23 @@ function isPage(value: unknown, page: URL | undefined) {
   }
 }
 
+const declared = (html: string) =>
+  [...elements(html, ["script"])]
+    .filter((script) => /application\/ld\+json/i.test(script.open))
+    .flatMap((script) => [...jobPostings(parseBlock(script.body))])
+
+const closed = (job: Node) => new Date(str(job.validThrough) || NaN).getTime() < Date.now()
+
+/** Every open JobPosting a page declares that links to a page of its own, as a careers page listing jobs does. */
+export function jobPostingsFromJsonLd(
+  html: string,
+  page: URL,
+): { url: string; posting: PostingFields }[] {
+  return declared(html)
+    .filter((job) => !closed(job) && URL.canParse(str(job.url), page))
+    .map((job) => ({ url: new URL(str(job.url), page).href, posting: fields(job) }))
+}
+
 /**
  * The page's schema.org JobPosting, read from its JSON-LD: the one whose url is the page, else the one with the
  * longest description. closed is true when its validThrough date has passed.
@@ -119,15 +136,12 @@ export function jobPostingFromJsonLd(
   html: string,
   page?: URL,
 ): { posting: PostingFields; closed: boolean } | null {
-  const jobs = [...elements(html, ["script"])]
-    .filter((script) => /application\/ld\+json/i.test(script.open))
-    .flatMap((script) => [...jobPostings(parseBlock(script.body))])
+  const jobs = declared(html)
   const job =
     jobs.find((candidate) => isPage(candidate.url, page)) ??
     jobs
       .map((candidate) => ({ candidate, length: fields(candidate).description.length }))
       .sort((a, b) => b.length - a.length)[0]?.candidate
   if (!job) return null
-  const until = new Date(str(job.validThrough) || NaN)
-  return { posting: fields(job), closed: until.getTime() < Date.now() }
+  return { posting: fields(job), closed: closed(job) }
 }

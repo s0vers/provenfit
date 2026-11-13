@@ -1,11 +1,15 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
-import { boardFromLink } from "@/lib/jobs/boards/connect"
+import { boardFromLink, boardInPage } from "@/lib/jobs/boards/find"
 import { parseBoardList } from "@/lib/jobs/boards/list"
 import { refreshBoards } from "@/lib/jobs/boards/refresh"
+import { samePage } from "@/lib/jobs/boards/site"
 import * as http from "@/lib/jobs/http"
 import { callTool } from "@/lib/tools"
+import * as page from "@/lib/web/page"
+import * as read from "@/lib/web/read"
+import * as robots from "@/lib/web/robots"
 
 const published = "2026-11-01T09:00:00.000Z"
 
@@ -67,6 +71,30 @@ function answerBoards() {
   })
 }
 
+/** A company's website: what each of its addresses serves, and its robots.txt. Any other address is missing. */
+function website(pages: Record<string, string>, rules = "") {
+  vi.spyOn(robots, "siteRules").mockResolvedValue(robots.parseRobots(rules))
+  return vi.spyOn(read, "readPage").mockImplementation(async (link) => {
+    if (pages[link] === undefined) {
+      const missing = new page.PageError("The page answered 404.")
+      missing.status = 404
+      throw missing
+    }
+    return { url: new URL(link), html: pages[link], rendered: false }
+  })
+}
+
+const declared = (title: string, extra: object = {}) =>
+  `<script type="application/ld+json">${JSON.stringify({
+    "@type": "JobPosting",
+    title,
+    hiringOrganization: { name: "Acme Robotics" },
+    jobLocationType: "TELECOMMUTE",
+    datePosted: "2026-11-01",
+    description: `<p>${title} at Acme.</p>`,
+    ...extra,
+  })}</script>`
+
 beforeEach(async () => {
   vi.restoreAllMocks()
   await query("truncate boards cascade")
@@ -109,8 +137,9 @@ test("connecting a board reads it at once, and a link that is no board is refuse
   expect(
     await callTool("connect_board", { link: "https://boards.greenhouse.io/quillstack" }),
   ).toEqual({ system: "greenhouse", slug: "quillstack", name: "quillstack", postings: 2 })
+  website({ "https://example.com/careers": "<p>We are not hiring.</p>" })
   await expect(callTool("connect_board", { link: "https://example.com/careers" })).rejects.toThrow(
-    "not a Greenhouse, Lever or Ashby",
+    "No job board or job postings were found",
   )
   await expect(
     callTool("connect_board", { link: "https://jobs.lever.co/nobody-home" }),
@@ -186,4 +215,149 @@ test("a refresh reads due boards, connected ones first, and a board that fails k
   // The committed lists were loaded on the way.
   const [{ listed }] = await query<{ listed: number }>("select count(*)::int as listed from boards")
   expect(listed).toBeGreaterThan(10_000)
+})
+
+test("a site's robots.txt is read for the rules that apply to Provenfit", () => {
+  const rules = robots.parseRobots(
+    [
+      "User-agent: googlebot",
+      "Disallow: /",
+      "",
+      "User-agent: *",
+      "Disallow: /careers/internal/ # staff only",
+      "Disallow: /*.pdf$",
+      "Allow: /careers/internal/open",
+      "Disallow:",
+      "Sitemap: https://acme.test/pages.xml",
+    ].join("\n"),
+  )
+  const allowed = (path: string) => robots.allows(rules, new URL(path, "https://acme.test"))
+  expect(allowed("/careers/frontend")).toBe(true)
+  expect(allowed("/careers/internal/payroll")).toBe(false)
+  // The longer rule decides.
+  expect(allowed("/careers/internal/open-day")).toBe(true)
+  expect(allowed("/files/handbook.pdf")).toBe(false)
+  expect(allowed("/files/handbook.pdf?download=1")).toBe(true)
+  expect(rules.sitemaps).toEqual(["https://acme.test/pages.xml"])
+  // A group that names Provenfit is used instead of the one for everyone.
+  const own = robots.parseRobots(
+    "User-agent: *\nDisallow: /\n\nUser-agent: Provenfit\nDisallow: /private",
+  )
+  expect(robots.allows(own, new URL("https://acme.test/careers"))).toBe(true)
+  expect(robots.allows(robots.parseRobots(""), new URL("https://acme.test/anything"))).toBe(true)
+})
+
+test("a hosted board is found wherever a careers page writes its address", () => {
+  expect(
+    boardInPage(
+      '<script src="https://boards.greenhouse.io/embed/job_board/js?for=quillstack&amp;b=1"></script>',
+    ),
+  ).toEqual({ system: "greenhouse", slug: "quillstack" })
+  expect(
+    boardInPage('<script>window.jobs = {"url":"https:\\/\\/jobs.lever.co\\/lumen\\/9a"}</script>'),
+  ).toEqual({ system: "lever", slug: "lumen" })
+  expect(boardInPage('<a href="https://example.com/jobs">Jobs</a>')).toBeNull()
+  expect(samePage(new URL("https://acme.test/careers/designer/?utm_source=x&team=2#apply"))).toBe(
+    "https://acme.test/careers/designer?team=2",
+  )
+})
+
+test("a company's own address leads to the hosted board its careers page uses", async () => {
+  answerBoards()
+  const read = website({
+    "https://quillstack.test": `<nav><a href="/about">About</a><a href="/company/careers">Careers</a>
+      <a href="https://elsewhere.test/jobs">Jobs at our partner</a></nav>`,
+    "https://quillstack.test/company/careers":
+      '<h1>Work with us</h1><iframe src="https://boards.greenhouse.io/embed/job_board?for=quillstack"></iframe>',
+  })
+
+  expect(await callTool("connect_board", { link: "quillstack.test" })).toEqual({
+    system: "greenhouse",
+    slug: "quillstack",
+    name: "quillstack",
+    postings: 2,
+  })
+  // Only the address given and its careers page were read; another company's jobs page was not.
+  expect(read.mock.calls.map(([link]) => link)).toEqual([
+    "https://quillstack.test",
+    "https://quillstack.test/company/careers",
+  ])
+})
+
+test("a company with its own careers page becomes a board of the jobs its pages declare", async () => {
+  const read = website(
+    {
+      "https://acme.test": '<footer><a href="/careers">Careers</a></footer>',
+      "https://acme.test/careers": `<h1>Open roles</h1>
+        <a href="/careers/frontend-engineer?utm_source=home">Frontend Engineer</a>
+        <a href="/careers/frontend-engineer/">Apply</a>
+        <a href="/careers/designer">Designer</a>
+        <a href="/careers/internal/payroll">Payroll</a>
+        <a href="/careers/culture">Our culture</a>
+        <a href="/blog">Blog</a>`,
+      "https://acme.test/careers/frontend-engineer": declared("Frontend Engineer"),
+      "https://acme.test/careers/designer": declared("Designer", { validThrough: "2020-01-01" }),
+      "https://acme.test/careers/internal/payroll": declared("Payroll Lead"),
+      "https://acme.test/careers/culture": "<p>We like robots.</p>",
+    },
+    "User-agent: *\nDisallow: /careers/internal/",
+  )
+
+  expect(await callTool("connect_board", { link: "https://acme.test" })).toEqual({
+    system: "site",
+    slug: "https://acme.test/careers",
+    name: "Acme Robotics",
+    postings: 1,
+  })
+  const asked = read.mock.calls.map(([link]) => link)
+  // The same job linked twice is read once, and a page the site asks not to be read is left alone.
+  expect(asked.filter((link) => link.includes("frontend-engineer"))).toHaveLength(1)
+  expect(asked).not.toContain("https://acme.test/careers/internal/payroll")
+
+  const { postings } = await callTool("search_jobs", {
+    titles: ["Frontend Engineer"],
+    sources: ["companies"],
+  })
+  expect(postings).toMatchObject([
+    {
+      externalId: "site:https://acme.test/careers:https://acme.test/careers/frontend-engineer",
+      title: "Frontend Engineer",
+      company: "Acme Robotics",
+      location: "Remote",
+      remote: true,
+      url: "https://acme.test/careers/frontend-engineer",
+      description: "Frontend Engineer at Acme.",
+    },
+  ])
+  // The description came with the listing, so the search read no page.
+  expect(read.mock.calls).toHaveLength(asked.length)
+
+  // The next day's refresh reads the careers page again and drops a job that is no longer linked.
+  await query("update boards set checked_at = now() - interval '2 days'")
+  website({ "https://acme.test/careers": "<h1>Open roles</h1><p>None right now.</p>" })
+  await refreshBoards({ limit: 1 })
+  expect(await query("select job_count from boards where system = 'site'")).toEqual([
+    { job_count: 0 },
+  ])
+})
+
+test("a careers page the home page does not link to is found in the sitemap", async () => {
+  const read = website({
+    "https://acme.test": "<h1>Acme Robotics</h1>",
+    "https://acme.test/team/open-positions": `${declared("Frontend Engineer", { url: "/team/open-positions/1" })}
+      ${declared("Designer", { url: "/team/open-positions/2" })}`,
+  })
+  vi.spyOn(page, "fetchHtml").mockResolvedValue({
+    url: new URL("https://acme.test/sitemap.xml"),
+    html: `<urlset><url><loc>https://acme.test/pricing</loc></url>
+      <url><loc>https://acme.test/team/open-positions</loc></url></urlset>`,
+  })
+
+  // A page that declares several jobs is the list itself, so no further page is read.
+  expect(await callTool("connect_board", { link: "https://acme.test" })).toMatchObject({
+    system: "site",
+    slug: "https://acme.test/team/open-positions",
+    postings: 2,
+  })
+  expect(read.mock.calls).toHaveLength(2)
 })

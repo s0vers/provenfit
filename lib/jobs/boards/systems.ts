@@ -1,11 +1,22 @@
 import { decodeEntities, htmlToText } from "@/lib/web/html"
 
-import { getJson } from "../http"
+import { readPage } from "@/lib/web/read"
 
-export const systems = ["greenhouse", "lever", "ashby"] as const
+import { getJson } from "../http"
+import { siteDescription, sitePostings } from "./site"
+
+/** The hiring systems that host a board for each company and answer for it by its slug. */
+export const hosted = ["greenhouse", "lever", "ashby"] as const
+export type Hosted = (typeof hosted)[number]
+
+/** A board is hosted on one of those, or is the company's own careers page, whose slug is its address. */
+export const systems = [...hosted, "site"] as const
 export type System = (typeof systems)[number]
 
-/** One open job on a company's board. Its description is fetched only once a search keeps it. */
+/**
+ * One open job on a company's board. Its description is fetched only once a search keeps it, unless reading
+ * the listing already gave it.
+ */
 export type Listing = {
   jobId: string
   title: string
@@ -13,6 +24,7 @@ export type Listing = {
   remote: boolean
   url: string
   postedAt: string
+  description?: string
 }
 
 type SystemApi = {
@@ -183,5 +195,10 @@ export const systemApis: Record<System, SystemApi> = {
         return text
       }
     },
+  },
+  site: {
+    label: "Company site",
+    list: async (address) => (await sitePostings(await readPage(address))).listings,
+    describer: () => (_, url) => siteDescription(url),
   },
 }

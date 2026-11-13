@@ -1,7 +1,7 @@
 import { pool, query } from "@/lib/db/client"
 
 import { readBoardList } from "./list"
-import { systemApis, systems, type Listing, type System } from "./systems"
+import { hosted, systemApis, type Listing, type System } from "./systems"
 
 export type Board = { system: System; slug: string; name: string }
 
@@ -11,7 +11,7 @@ const held = globalThis as { provenfitBoardsSeeded?: Promise<void> }
 /** Adds the boards from the committed lists that the database does not have yet. */
 export function seedBoards() {
   held.provenfitBoardsSeeded ??= (async () => {
-    for (const system of systems) {
+    for (const system of hosted) {
       const listed = await readBoardList(system)
       await query(
         `insert into boards (system, slug, name)
@@ -51,7 +51,7 @@ export async function saveBoard(board: Board, listings: Listing[]) {
         unique.map((listing) => listing.remote),
         unique.map((listing) => listing.url),
         unique.map((listing) => listing.postedAt),
-        unique.map((listing) => described.get(listing.jobId) ?? null),
+        unique.map((listing) => listing.description ?? described.get(listing.jobId) ?? null),
       ],
     )
     await client.query(

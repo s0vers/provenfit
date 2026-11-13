@@ -8,8 +8,9 @@ const headers = {
   Accept: "text/html,application/xhtml+xml",
 }
 const timeoutMs = 20_000
-// A posting page is rarely over a few hundred kilobytes; this stops a huge download from filling memory.
-const maxBytes = 3_000_000
+// A posting page is rarely over a few hundred kilobytes, but a company's home or careers page that carries its
+// whole site's data inline runs to several megabytes. Past this, a download is not a page.
+const maxBytes = 10_000_000
 
 export class PageError extends Error {
   /** The status the site answered with, when it answered at all. */

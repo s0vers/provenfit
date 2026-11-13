@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 
-import type { System } from "./systems"
+import type { Hosted } from "./systems"
 
 /**
  * The company boards Provenfit knows from the start, one committed file per system: data/boards/<system>.csv, a
@@ -50,7 +50,7 @@ export function parseBoardList(text: string): ListedBoard[] {
     .filter((board) => board.slug)
 }
 
-export async function readBoardList(system: System) {
+export async function readBoardList(system: Hosted) {
   const file = path.join(process.cwd(), "data", "boards", `${system}.csv`)
   return parseBoardList(await readFile(file, "utf8"))
 }

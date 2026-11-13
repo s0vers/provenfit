@@ -8,7 +8,7 @@ import { defineTool } from "./define"
 export const connectBoardTool = defineTool({
   name: "connect_board",
   description:
-    "Connect a company's job board from a link to its careers page or to one of its postings, so its jobs are included in searches. Works for boards on Greenhouse, Lever and Ashby.",
+    "Connect a company's jobs from any address of the company: its website, its careers page, or one of its postings. Finds the Greenhouse, Lever or Ashby board the company uses, or reads the jobs its own careers page declares, so they are included in searches.",
   input: z.object({ link: z.string().min(1) }),
   output: z.object({
     system: z.enum(systems),
