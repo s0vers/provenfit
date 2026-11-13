@@ -76,6 +76,21 @@ const AttachmentUI: FC = () => {
   const { isComposer, src, isImage, name, typeLabel, isUploading, isError, errorMessage } =
     useAttachmentState()
 
+  // A document sent in a message is named. A bare tile says a file was sent but not which.
+  if (!isComposer && !isImage)
+    return (
+      <AttachmentPrimitive.Root className="aui-attachment-root flex max-w-full items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
+        <FileText
+          aria-hidden="true"
+          className="size-4 flex-none stroke-[1.5] text-muted-foreground"
+        />
+        <span className="truncate">
+          <span className="sr-only">{typeLabel} attachment </span>
+          <AttachmentPrimitive.Name />
+        </span>
+      </AttachmentPrimitive.Root>
+    )
+
   return (
     <TooltipProvider>
       <Tooltip>
