@@ -310,7 +310,42 @@ Each is drafted as a follow-up in [followups/83.md](followups/83.md).
 
 ## Before building
 
-This plan went through two Elephant-Goldfish review rounds, the last one by agreement. Round 2's blockers are fixed in this text. Its majors are not: before the first commit, work through the majors in `docs/designs/reviews/83/round2/consolidated_review_report.md` and settle each in this doc or in the code.
+This plan went through two Elephant-Goldfish review rounds, the last one by agreement. Round 2's blockers are fixed in this text. Its majors (A4 to A16 in `docs/designs/reviews/83/round2/consolidated_review_report.md`) were settled before the first commit, as below. Where a rule here differs from the text above, this section wins.
+
+### Round 2, settled
+
+**A4. Buttons that call no model are direct.** Not a fit, Move back, Pin and a stage move (I applied included) write to the job at once through their own server actions, and make no chat and no message. Not a fit calls `rejectJob(jobId, null)` and then `rankJobs()`. Only buttons that call a model run in the job's chat, and make it the first time. `jobNote` says when the job is marked Not a fit, so a reason can still be given in its chat. A model button pressed on a page follows `/api/tasks/<id>` on the row and reloads `loadJob` when it ends.
+
+| Button                                                    | On a page             | In a chat              |
+| --------------------------------------------------------- | --------------------- | ---------------------- |
+| Review, Review again, Resume, Cover letter, CV, ATS, Prep | model, in job's chat  | model, in that chat    |
+| I applied                                                 | direct (`setStage`)   | skill, in that chat    |
+| Not a fit                                                 | direct, no reason     | said to the agent      |
+| Move back (Not a fit shelf only)                          | direct                | direct                 |
+| Pin                                                       | direct                | direct                 |
+| Discuss                                                   | navigates to job chat | hidden in its own chat |
+
+**A5. Board closing reconciles against `jobs`, for hosted boards only.** On each successful, non-empty read of a Greenhouse, Lever or Ashby board, inside `saveBoard`'s transaction, `jobs` from that board (`source = 'companies'` and `external_id` starting `system:slug:`, matched with `like` and `%` and `_` escaped) that are not listed get `closed_at`, and those listed have it cleared. This needs no "before" set, so a drop while the board was failing still closes on the next good read. A careers-page job (system `site`) is never closed by absence, only when `read_posting` says its page is closed. `board_postings` holds what each board lists now: one row per listing, replaced on every read.
+
+**A6. Older reads `first_seen_at`.** A job is Older when it was first seen further back than the age limit. `posted_at` still drives the date sort and Posted within. A company board's long-open roles therefore stay Listed when the board is first connected.
+
+**A7. Listed and Today.** An application keeps a job Listed in any stage except `rejected`. Today's cards and the daily run's reviews take jobs that are Listed and not closed.
+
+**A8. A duplicate paste spends nothing.** Pasted text is looked up as `('pasted', hash)` before `readHeader` runs. A link is looked up under both keys: as `('pasted', samePage(link))` and stored `url`, and, for a hosted board's posting link, as `('companies', 'system:slug:id')`. The job id is the path segment after the slug (Lever and Ashby, with a trailing `/apply` or `/application` dropped), the segment after `/jobs/` (Greenhouse), or the `token` or `gh_jid` parameter of a Greenhouse embed link. A hit is pinned and returned, and `addJob` skips `review_job` for it. The card shows the stored job's row whatever its shelf, so a Not a fit job shows with its mark and Move back. Done-when 11 reads "records no `read_posting` or `review_job` model call".
+
+**A9. Files touched by dropping `search`.** Beyond the table above: components/conversation/conversation.tsx (`writtenFile`, `plain`), components/results/review.tsx, document.tsx, jobs.tsx, components/searches/delete-search.tsx, app/searches/page.tsx, lib/threads/reply.ts (the instructions), lib/threads/index.ts (the label regex), lib/threads/working-on.ts, every job skill's description, evals/chat.eval.ts, and the tests that name a search for a job (actions, applications, documents, find-pick, learning, read-posting, review, skills, threads, worker, write). The chat instructions lose "and the search name" in the three places they say it; review_job, the writers and the rest say "Takes the jobId from pick_jobs or read_posting." The age limit adds `jobAgeLimitDays` to `app/forms.ts`, `components/settings/forms.tsx` and an action in `app/actions.ts`.
+
+**A10. Old cards keep rendering.** `jobId` on `dailySearchResult.reviewed` is optional, and `daily.tsx` draws a row without one as the plain row it is today. Old `search` fields are dropped by `z.object` on read.
+
+**A11. Safe, testable migrations.** Migration 3 deletes `'match'` feedback whose match is gone before rekeying, and when it merges two verdicts on one job it keeps the newest with `coalesce(newest.reason, older.reason)`. `migrate` takes an optional pool and the id of the last migration to apply; test/migrate.test.ts creates `provenfit_test_migrate` beside `provenfit_test`, migrates it to 0011, seeds the old shape, migrates the rest and checks the result. The migration count becomes 17. The setup step for a first search opens again for a user whose only search was "Added by you": that search looked nowhere, and the step is raised at most once (`setupRaised`), so it is left to do so. README.md gains a line to back up the database with `pg_dump` before upgrading across these migrations. Risk "jobNote adds to every round" already wraps the posting with `untrusted`.
+
+**A12. The page.** `/jobs` reads its filters from the address (`?show=older&search=<id>&stage=applied&proof=all_proven&source=remotive&remote=1&salary=1&within=7&sort=date`), so a filter is a link and a reload keeps it. The page server-renders the first 50 rows. "More" calls the server action `loadJobs(filters, after)`, which parses both with zod, and the client skips a job id it already shows. The Search options are `listSearches()`, and the Source options are the feeds, "Added by you", and the boards that have jobs (`select distinct` over the external id prefix joined to `boards`). `JobRow` takes one prop, `job: JobRowData` (`jobId`, `title`, `company`, `location`, `proof`, `note`, and optional `stage`, `searches`, `sourceLabel`, `closed`, `pinned`, `unfit`), which every caller builds from what it has. Today learns the open chat's job from `ChatScreen`, which passes the job chat's `subject_id`; `SendContext` carries the same id, so `JobActions` hides Discuss in that job's own chat. The row shows Closed and Not a fit as badges, Added by you as its source label, the date as "Posted 3 Nov", and Pin as a toggle button.
+
+**A13. Move back.** A row on the Not a fit shelf has Move back. It deletes the job's `unfit` feedback (a learning made from it keeps its text and loses only the link, `on delete set null`) and runs `rankJobs()`.
+
+**A14. Cost per press, and the measure.** Measure first adds one Not a fit press (`rejectJob` and `rankJobs()`) on the 5,000-job seed, budgeted at 1.5 s. If it misses, `rankJobs()` with no ids ranks only Listed jobs. Each number is the median of 15 runs, interleaved with trunk, and passes within 10%. The seed and the measuring script live in the shared notes folder for this series, not in the repo, since nothing in the app calls them. A job moved across the cursor by a rerank mid-scroll may be skipped once; that is accepted.
+
+**A15, A16, nits.** The shelf table's last row reads "Otherwise". The Proof filter's middle value is "not all proven" (any open or missing). Each Not doing bullet carries its issue number, and Rank per search has none. `findJob` moves to `lib/jobs/job.ts`; the Pin server action is `setPinned`. A job found by two searches is outlined once in Today, under its first search. A careers-page board's label is "Company (careers page)". Posted within applies on every shelf.
 
 ## Follow-ups
 
