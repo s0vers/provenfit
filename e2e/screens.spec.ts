@@ -176,3 +176,20 @@ test("a job opens in place with what matches and what can be done, and has a pag
     violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target.join(" ")) })),
   ).toEqual([])
 })
+
+test("Enter adds a suggested position and never starts the search", async ({ page }) => {
+  await page.goto("/")
+  const card = page.locator("section").filter({ hasText: "Suggested positions" }).first()
+  const field = card.getByRole("textbox", { name: "Add a position" })
+  await field.fill("Team Lead")
+  await field.press("Enter")
+  // It is a row of its own now, the field is empty and still has the cursor, and nothing was sent.
+  await expect(card.getByRole("textbox", { name: "Position 3" })).toHaveValue("Team Lead")
+  await expect(field).toHaveValue("")
+  await expect(field).toBeFocused()
+  await field.fill("Staff Engineer, Tech Lead")
+  await card.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(card.getByRole("textbox", { name: "Position 5" })).toHaveValue("Tech Lead")
+  await expect(card.getByRole("button", { name: "Search these 5 positions" })).toBeEnabled()
+  await expect(page.getByText(/^Search "Frontend roles" for these positions/)).toHaveCount(0)
+})

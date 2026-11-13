@@ -90,3 +90,10 @@ select id, 'agent', '',
        '{"name":"retrieve","input":{"question":"frontend experience"},"output":{"facts":[{"text":"Led the design system at Ledgerly used by six product teams."}]}}'::jsonb,
        now() + interval '3500 milliseconds'
 from threads where kind = 'general';
+
+-- Positions the agent suggested, so the card that edits them has something to show.
+insert into messages (thread_id, role, text, result, created_at)
+select id, 'agent', '',
+       '{"kind":"propose_search","search":"Frontend roles","titles":["Frontend Engineer","React Developer"],"country":""}'::jsonb,
+       now() + interval '2500 milliseconds'
+from threads where kind = 'general';
