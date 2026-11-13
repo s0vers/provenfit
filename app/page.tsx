@@ -7,7 +7,7 @@ import { Today } from "@/components/shell/today"
 import { getSetting } from "@/lib/settings"
 import { generalThread, messagesIn } from "@/lib/threads"
 import { openingOnce, welcomeConnected } from "@/lib/threads/setup"
-import { runningTask } from "@/lib/worker/tasks"
+import { lastFailure, runningTask } from "@/lib/worker/tasks"
 
 export default async function Home() {
   // Everything here reads the database, so nothing can be rendered when the image is built.
@@ -20,6 +20,7 @@ export default async function Home() {
   // Connected with nothing said yet, as after the conversation is cleared: the agent still speaks first.
   else if (provider) await welcomeConnected(thread, provider)
   const [messages, running] = await Promise.all([messagesIn(thread), runningTask(thread)])
+  const failed = running ? null : await lastFailure(thread)
 
   // The address the browser used, so links to written PDFs work however the app is reached.
   const asked = await headers()
@@ -27,7 +28,13 @@ export default async function Home() {
 
   return (
     <Page current="chat" title="Chat" fill aside={<Today />}>
-      <Conversation messages={messages} running={running} connected={connected} origin={origin} />
+      <Conversation
+        messages={messages}
+        running={running}
+        failed={failed}
+        connected={connected}
+        origin={origin}
+      />
     </Page>
   )
 }

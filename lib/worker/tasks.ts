@@ -60,6 +60,21 @@ export async function runningTask(threadId: string) {
 }
 
 /**
+ * Why the conversation's last task failed, when nothing has been said since, or null. A page opened after the
+ * failure, as when a button on another page started the work, was not there to be told, so it asks.
+ */
+export async function lastFailure(threadId: string) {
+  const [last] = await query<{ state: string; error: string | null; answered: boolean }>(
+    `select state, error, exists (
+       select 1 from messages where thread_id = $1 and created_at > tasks.finished_at
+     ) as answered
+     from tasks where thread_id = $1 order by created_at desc limit 1`,
+    [threadId],
+  )
+  return last?.state === "failed" && !last.answered ? (last.error ?? restarted) : null
+}
+
+/**
  * Starts work for a conversation without waiting for it, and returns its id. The work carries on when the
  * request that started it has been answered, so it survives the user leaving the page. `reason` puts a failure
  * into words the user can act on.

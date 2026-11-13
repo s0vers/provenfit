@@ -52,27 +52,52 @@ test("every destination in the rail is reachable by keyboard and named", async (
   await expect(page).toHaveURL(/\/searches$/)
 })
 
-test("a message is shown at once, and a reply that fails says why and offers another try", async ({
-  page,
-}) => {
-  test.setTimeout(150_000)
-  // It writes to the one conversation, and only one reply runs there at a time, so one theme sends it.
-  test.skip(test.info().project.name !== "light", "sent once")
-  await page.goto("/")
-  const field = page.getByRole("textbox", { name: "Message" })
-  await field.fill("Is anyone there?")
-  await field.press("Enter")
+// Both write to the one conversation, where one task runs at a time, so they take turns.
+test.describe("the conversation", () => {
+  test.describe.configure({ mode: "serial" })
 
-  await expect(page.getByText("Is anyone there?").last()).toBeVisible()
-  // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
-  // The first reply after a start also loads the embedding model, which can take a while.
-  const failure = page.getByRole("alert").filter({ hasText: "provider" })
-  await expect(failure).toBeVisible({ timeout: 120_000 })
-  // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
-  await expect(failure).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
-  await expect(field).toBeFocused()
+  test("a message is shown at once, and a reply that fails says why and offers another try", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000)
+    // It writes to the one conversation, and only one reply runs there at a time, so one theme sends it.
+    test.skip(test.info().project.name !== "light", "sent once")
+    await page.goto("/")
+    const field = page.getByRole("textbox", { name: "Message" })
+    await field.fill("Is anyone there?")
+    await field.press("Enter")
+
+    await expect(page.getByText("Is anyone there?").last()).toBeVisible()
+    // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
+    // The first reply after a start also loads the embedding model, which can take a while.
+    const failure = page.getByRole("alert").filter({ hasText: "provider" })
+    await expect(failure).toBeVisible({ timeout: 120_000 })
+    // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
+    await expect(failure).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
+    await expect(field).toBeFocused()
+  })
+
+  test("a button on a job's page that fails says why in the conversation it leads to", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000)
+    // It writes to the one conversation, so one theme does it.
+    test.skip(test.info().project.name !== "light", "sent once")
+    await page.goto("/")
+    await page
+      .getByRole("complementary", { name: "Today" })
+      .getByRole("button", { name: /Senior Frontend Engineer/ })
+      .first()
+      .click()
+    await page.getByRole("link", { name: "Open as a page" }).first().click()
+    await page.getByRole("button", { name: "Resume", exact: true }).click()
+    // The seeded provider is not there, so the work fails before the conversation has opened to follow it.
+    await expect(page).toHaveURL(/\/$/, { timeout: 120_000 })
+    const failure = page.getByRole("alert").filter({ hasText: "provider" })
+    await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
+  })
 })
 
 test("a form says what is wrong beside each field, keeps what was typed, and sends nothing", async ({

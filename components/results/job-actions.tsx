@@ -1,8 +1,8 @@
 "use client"
 
-import { useContext } from "react"
+import { useContext, useState, useTransition } from "react"
 
-import { askInChat, doWithJob, doWithJobFromPage, type JobAction } from "@/app/actions"
+import { askInChat, doWithJob, doWithJobFromPage, type JobAction, type Sent } from "@/app/actions"
 import { SendContext } from "@/components/conversation/send"
 import { Button } from "@/components/ui/button"
 
@@ -39,24 +39,25 @@ export function JobActions({
     ...actions,
   ]
   const unfit = `${name} (job ${job.id}, search "${search}") is not a fit for me.`
+  // Outside the conversation a button takes the user to it, unless the work could not start: then it says why here.
+  const [refused, setRefused] = useState<string>()
+  const [leaving, leave] = useTransition()
+  const fromPage = (start: () => Promise<Sent>) =>
+    leave(async () => setRefused((await start()).error))
   return (
-    <form className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5">
       {all.map(({ label, action, words }, index) => (
         <Button
           key={label}
           size="xs"
           // The first thing to do with a job is review it; once reviewed, it is to write for it.
           variant={index === (reviewed ? 1 : 0) ? "default" : "secondary"}
-          {...(chat
-            ? {
-                type: "button" as const,
-                onClick: () =>
-                  chat.run(`${words} ${name}.`, () => doWithJob(action, search, job.id)),
-              }
-            : {
-                type: "submit" as const,
-                formAction: doWithJobFromPage.bind(null, action, search, job.id),
-              })}
+          disabled={leaving}
+          onClick={() =>
+            chat
+              ? chat.run(`${words} ${name}.`, () => doWithJob(action, search, job.id))
+              : fromPage(() => doWithJobFromPage(action, search, job.id))
+          }
         >
           {label}
         </Button>
@@ -64,12 +65,16 @@ export function JobActions({
       <Button
         size="xs"
         variant="secondary"
-        {...(chat
-          ? { type: "button" as const, onClick: () => chat.say(unfit) }
-          : { type: "submit" as const, formAction: askInChat.bind(null, unfit) })}
+        disabled={leaving}
+        onClick={() => (chat ? chat.say(unfit) : fromPage(() => askInChat(unfit)))}
       >
         Not a fit
       </Button>
-    </form>
+      {refused && (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {refused}
+        </p>
+      )}
+    </div>
   )
 }

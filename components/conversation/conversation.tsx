@@ -328,11 +328,14 @@ const blank = { result: null, tool: null, reasoning: null, file: null }
 export function Conversation({
   messages,
   running,
+  failed,
   connected,
   origin,
 }: {
   messages: Stored[]
   running: string | null
+  /** Why the last task failed, when the page was opened after it did and nothing has been said since. */
+  failed: string | null
   /** Whether a model is connected. Until one is, the only thing to do is connect one. */
   connected: boolean
   /** Where this app is being served from, for links to the PDFs it writes. */
@@ -345,7 +348,7 @@ export function Conversation({
   // Tasks this page has seen end, which must not be followed again.
   const [ended, setEnded] = useState<string[]>([])
   const [progress, setProgress] = useState(idle)
-  const [failure, setFailure] = useState<string>()
+  const [failure, setFailure] = useState(failed ?? undefined)
   // Files chosen in the composer, kept until the message carrying them is sent.
   const files = useRef(new Map<string, File>())
 

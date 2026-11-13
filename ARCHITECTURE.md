@@ -51,7 +51,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
-  Stop ends it and keeps what was written and stored so far. One task runs per thread at a time. Each step
+  Stop ends it and keeps what was written and stored so far. A task that fails says why under the message it
+  was answering and offers another try, and a page opened after the failure says the same until something more
+  is said. One task runs per thread at a time. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in

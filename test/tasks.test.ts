@@ -6,7 +6,14 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { runningTask, startTask, stopTask, watchTask, type TaskEvent } from "@/lib/worker/tasks"
+import {
+  lastFailure,
+  runningTask,
+  startTask,
+  stopTask,
+  watchTask,
+  type TaskEvent,
+} from "@/lib/worker/tasks"
 
 // A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -159,4 +166,28 @@ test("a reply the user stops keeps what was written so far, under its task", asy
   expect(call.output_tokens).toBeGreaterThan(0)
   expect(Number(call.cost_usd)).toBeGreaterThan(0)
   expect(call.error).not.toBeNull()
+})
+
+test("a page opened after a task failed is told why, until something more is said", async () => {
+  const thread = await generalThread()
+  expect(await lastFailure(thread)).toBeNull()
+  await addMessage(thread, "user", "Write a resume for it.")
+  const failed = await startTask(
+    "skill",
+    thread,
+    async () => {
+      throw new Error("The provider answered with an error.")
+    },
+    reason,
+  )
+  await follow(failed).ended
+  expect(await lastFailure(thread)).toBe("The provider answered with an error.")
+
+  // Once the conversation has moved on, the old failure is no longer what the user is looking at.
+  await addMessage(thread, "user", "Never mind.")
+  expect(await lastFailure(thread)).toBeNull()
+
+  const fine = await startTask("reply", thread, async () => {}, reason)
+  await follow(fine).ended
+  expect(await lastFailure(thread)).toBeNull()
 })

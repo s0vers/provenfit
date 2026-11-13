@@ -196,8 +196,14 @@ export async function doWithJob(action: JobAction, search: string, jobId: string
 }
 
 /** The same from a page outside the conversation: the work starts, and the user is taken to it. */
-export async function doWithJobFromPage(action: JobAction, search: string, jobId: string) {
-  await doWithJob(action, search, jobId)
+export async function doWithJobFromPage(
+  action: JobAction,
+  search: string,
+  jobId: string,
+): Promise<Sent> {
+  const sent = await doWithJob(action, search, jobId)
+  // Work that did not start is said on the page that asked, not lost on the way to the conversation.
+  if (sent.error) return sent
   redirect("/")
 }
 
@@ -205,14 +211,14 @@ export async function doWithJobFromPage(action: JobAction, search: string, jobId
  * Says something in the conversation on the user's behalf and takes them there. A button on a page uses it to
  * start work that runs, and shows its result, in the conversation.
  */
-export async function askInChat(message: string) {
-  if (await getSetting("provider")) {
-    const thread = await generalThread()
-    if (!(await runningTask(thread))) {
-      await addMessage(thread, "user", message.slice(0, 2000))
-      await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
-    }
-  }
+export async function askInChat(message: string): Promise<Sent> {
+  const said = z.string().trim().min(1).max(2000).safeParse(message)
+  if (!said.success) return { error: "That could not be sent." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const thread = await generalThread()
+  if (await runningTask(thread)) return { error: busy }
+  await addMessage(thread, "user", said.data)
+  await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   redirect("/")
 }
 
