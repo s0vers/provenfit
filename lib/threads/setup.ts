@@ -51,7 +51,11 @@ export async function connectFromMessage(threadId: string, text: string) {
   if ("missing" in reached) return say(reached.missing)
   const { choice } = reached
   const answered = await connectProvider(choice)
-  if (!answered.ok) return say(`${answered.reason} Check it and send it again.`)
+  if (!answered.ok) {
+    // Through a gateway the model was Provenfit's pick, so a failure says which one it was.
+    const tried = choice.baseUrl && answered.tried ? ` I tried ${answered.tried}.` : ""
+    return say(`${answered.reason}${tried} Check it and send it again.`)
+  }
   // Through a gateway the user is told which models were found there, since they did not choose them.
   const through =
     choice.provider === "anthropic" && choice.baseUrl && choice.models

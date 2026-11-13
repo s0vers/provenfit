@@ -359,6 +359,32 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
     Authorization: `Bearer ${gateway.apiKey}`,
   })
 
+  // A model listed twice is used plain, not as its long-context variant, and a mistyped name is replaced by
+  // the nearest model the gateway does list.
+  asked.mockImplementation(async () =>
+    Response.json({
+      data: [
+        { id: "nghi/claude-opus-5.5[1m]" },
+        { id: "nghi/claude-opus-5.5" },
+        { id: "nghi/claude-haiku-5.5[1m]" },
+        { id: "nghi/claude-haiku-5.5" },
+        { id: "nghi/claude-haiku-4.5" },
+      ],
+    }),
+  )
+  expect(await gatewayChoice({ ...gateway, model: "nghl/claude-opus-5.5" })).toMatchObject({
+    choice: {
+      models: {
+        smart: "nghi/claude-opus-5.5",
+        mid: "nghi/claude-opus-5.5",
+        fast: "nghi/claude-haiku-5.5",
+      },
+    },
+  })
+  expect(await gatewayChoice({ ...gateway, model: "nghi/claude-opus-5.5[1m]" })).toMatchObject({
+    choice: { models: { smart: "nghi/claude-opus-5.5[1m]" } },
+  })
+
   // With no list to read, the model the user named stands in for every tier.
   asked.mockImplementation(async () => new Response("no", { status: 404 }))
   expect(await gatewayChoice({ ...gateway, model: "nghl/claude-opus-5.5" })).toMatchObject({

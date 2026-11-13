@@ -53,16 +53,10 @@ export function buildModel(
     openai: createOpenAI,
     google: createGoogleGenerativeAI,
   }
-  // A gateway speaks Anthropic's format at its own address and takes the key as a bearer token.
+  // A gateway speaks Anthropic's format at its own address, with the key in the same header Anthropic uses,
+  // which is how gateways tell Claude's own clients to connect.
   if (provider === "anthropic" && baseUrl)
-    return {
-      model: createAnthropic({
-        apiKey,
-        baseURL: `${baseUrl}/v1`,
-        headers: { Authorization: `Bearer ${apiKey}` },
-      })(id),
-      id,
-    }
+    return { model: createAnthropic({ apiKey, baseURL: `${baseUrl}/v1` })(id), id }
   return { model: create[provider]({ apiKey })(id), id }
 }
 

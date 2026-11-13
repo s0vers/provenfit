@@ -4,7 +4,8 @@ import { clearSetting, setSetting } from "@/lib/settings"
 
 import { buildModel, NotConfigured, type ProviderChoice } from "./provider"
 
-const timeoutMs = 20_000
+// A gateway can queue a request behind others, so the one call that tries it is given time.
+const timeoutMs = 45_000
 
 /** Why a model call failed, in words the user can act on. */
 export function reasonFor(error: unknown): string {
@@ -26,9 +27,11 @@ export function reasonFor(error: unknown): string {
  */
 export async function checkProvider(
   choice: ProviderChoice,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<{ ok: true } | { ok: false; reason: string; tried?: string }> {
+  let tried: string | undefined
   try {
-    const { model } = buildModel(choice, "fast")
+    const { model, id } = buildModel(choice, "fast")
+    tried = id
     await generateText({
       model,
       prompt: "Reply with the single word: ok",
@@ -38,7 +41,16 @@ export async function checkProvider(
     })
     return { ok: true }
   } catch (error) {
-    return { ok: false, reason: reasonFor(error) }
+    // What was tried and what came back, for whoever reads the server's log. The key is never written here.
+    console.error("Provider check failed", {
+      provider: choice.provider,
+      address: choice.baseUrl,
+      model: tried,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+      status: APICallError.isInstance(error) ? error.statusCode : undefined,
+      answer: APICallError.isInstance(error) ? error.responseBody?.slice(0, 500) : undefined,
+    })
+    return { ok: false, reason: reasonFor(error), tried }
   }
 }
 

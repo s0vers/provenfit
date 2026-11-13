@@ -45,16 +45,23 @@ export async function gatewayChoice(gateway: {
 }): Promise<{ choice: ProviderChoice } | { missing: string }> {
   const root = gatewayRoot(gateway.baseUrl)
   const listed = await modelsAt(root, gateway.apiKey)
-  const claude = listed.filter((id) => /claude/i.test(id))
-  const named = gateway.model
+  console.info("Gateway models", { address: root, listed })
+  // A gateway may list a model twice, once plain and once as a variant such as "[1m]" for a longer context.
+  // The plain one is the model; a variant is used only when the user names it.
+  const plain = listed.filter((id) => !/\[[^\]]*\]$/.test(id))
+  const claude = (plain.length ? plain : listed).filter((id) => /claude/i.test(id))
+  // A name the gateway does not list is a slip of the hand, and the nearest model it does list is used.
+  const named =
+    gateway.model && (!listed.length || listed.includes(gateway.model)) ? gateway.model : undefined
+  const meant = named ?? gateway.model
 
-  if (claude.length || (named && /claude/i.test(named))) {
+  if (claude.length || (meant && /claude/i.test(meant))) {
     const of = (tier: Tier) =>
       named && family[tier].test(named)
         ? named
         : claude.filter((id) => family[tier].test(id)).sort(newer)[0]
     // A gateway that lacks a family, or has no list, uses the nearest model it does have for that tier.
-    const any = named ?? claude.sort(newer)[0]
+    const any = named ?? claude.sort(newer)[0] ?? meant!
     const mid = of("mid") ?? of("smart") ?? any
     return {
       choice: {
@@ -66,7 +73,7 @@ export async function gatewayChoice(gateway: {
     }
   }
 
-  const model = named ?? (listed.length === 1 ? listed[0] : undefined)
+  const model = named ?? (listed.length === 1 ? listed[0] : listed.length ? undefined : meant)
   if (!model)
     return {
       missing: listed.length
