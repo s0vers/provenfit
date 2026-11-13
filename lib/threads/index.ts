@@ -68,12 +68,16 @@ export async function findThread(id: string): Promise<Chat | null> {
 export type ListedChat = Omit<Chat, "title"> & { updatedAt: Date }
 
 /**
- * Every chat that holds a message, most recently active first. A chat made for a message that was never stored
- * holds nothing and is left out.
+ * Every chat the user said something in, and every morning report, most recently active first. A chat made for a
+ * message that was never stored is left out, and so is an older version's one conversation where only the
+ * greeting it stored was ever said: it has nothing to name it by and nothing to go back to.
  */
 export async function listThreads(): Promise<ListedChat[]> {
   const rows = await query<Chat & { updated_at: Date }>(
-    `${chats} and exists (select 1 from messages where thread_id = threads.id)
+    `${chats} and exists (
+       select 1 from messages
+       where thread_id = threads.id and (threads.kind = 'report' or role = 'user')
+     )
      order by threads.updated_at desc`,
   )
   return rows.map(({ id, kind, label, updated_at }) => ({ id, kind, label, updatedAt: updated_at }))

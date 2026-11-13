@@ -92,6 +92,9 @@ test("chats are listed by their last message, named by their first words until t
   )
   // Made for a message that was never stored.
   await newThread("general", "")
+  // The one conversation of an older version, where only the stored greeting was ever said.
+  const greeted = await newThread("general", "")
+  await addMessage(greeted, "agent", "I'm Provenfit.")
   // Spoken in again, so it moves to the top.
   await addMessage(older, "agent", "Here are three.")
 
