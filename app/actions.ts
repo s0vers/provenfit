@@ -32,8 +32,7 @@ import {
   setLearningEnabled,
 } from "@/lib/learning/learnings"
 import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
-import { hideKeys } from "@/lib/ai/connect"
-import { githubLogin, githubTokenIn } from "@/lib/github/token"
+import { keepGithubToken } from "@/lib/github/token"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { addMessage, dropLastReply, generalThread, rewindTo } from "@/lib/threads"
@@ -87,6 +86,23 @@ const busy = "Provenfit is still working on the last message."
 const connectFirst = "Connect a model first: paste your API key in a message."
 
 /**
+ * Stores the user's words in the conversation, and answers whether a reply should follow. A GitHub token in
+ * them is taken out first, by rule, so it never reaches a model; the reply that follows is told GitHub is
+ * connected and reads the repositories. A token GitHub refuses is answered here, with no model asked.
+ */
+async function say(thread: string, said: string, file?: { name: string; type: string }) {
+  const { words, token } = await keepGithubToken(said)
+  await addMessage(thread, "user", words, undefined, { file })
+  if (token === "refused")
+    await addMessage(
+      thread,
+      "agent",
+      "GitHub did not accept that token. Check that it has not expired and can read repositories, then send it again.",
+    )
+  return token !== "refused"
+}
+
+/**
  * Adds the user's message to the general conversation and starts the agent's answer as a task. It returns as
  * soon as the task has started; the conversation follows the task from there.
  */
@@ -105,24 +121,10 @@ export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
     revalidatePath("/", "layout")
     return {}
   }
-  // A GitHub token is taken out here, by rule: checked with GitHub, saved, and shortened in what is stored,
-  // so it never reaches a model. The reply that follows is told GitHub is connected and reads the repositories.
-  const token = githubTokenIn(message)
-  if (token) {
-    const login = await githubLogin(token)
-    await addMessage(thread, "user", hideKeys(message))
-    if (!login) {
-      await addMessage(
-        thread,
-        "agent",
-        "GitHub did not accept that token. Check that it has not expired and can read repositories, then send it again.",
-      )
-      revalidatePath("/")
-      return {}
-    }
-    await setSetting("githubToken", token)
-    await setSetting("githubLogin", login)
-  } else await addMessage(thread, "user", message)
+  if (!(await say(thread, message))) {
+    revalidatePath("/")
+    return {}
+  }
   const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   revalidatePath("/", "layout")
   return { taskId }
@@ -217,8 +219,8 @@ export async function askInChat(message: string): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  await addMessage(thread, "user", said.data)
-  await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
+  if (await say(thread, said.data))
+    await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   redirect("/")
 }
 
@@ -240,9 +242,9 @@ export async function editMessage(id: string, _: Sent, form: FormData): Promise<
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
   if (!(await rewindTo(thread, z.uuid().parse(id)))) return { error: "That message is gone." }
-  await addMessage(thread, "user", message)
-  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   revalidatePath("/")
+  if (!(await say(thread, message))) return {}
+  const taskId = await startTask("reply", thread, (task) => reply(thread, task), reasonFor)
   return { taskId }
 }
 
@@ -275,8 +277,10 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
     return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
   }
   const said = text(form, "text")
-  await addMessage(thread, "user", said || `Uploaded ${file.name}`, undefined, {
-    file: { name: file.name, type: file.type || "application/octet-stream" },
+  // The document is read whatever GitHub makes of a token sent with it.
+  await say(thread, said || `Uploaded ${file.name}`, {
+    name: file.name,
+    type: file.type || "application/octet-stream",
   })
   revalidatePath("/")
   const taskId = await startTask(

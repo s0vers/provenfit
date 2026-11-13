@@ -4,9 +4,9 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { GitHubError } from "@/lib/github/read"
-import { githubLogin, githubTokenIn } from "@/lib/github/token"
+import { githubLogin, githubTokenIn, keepGithubToken } from "@/lib/github/token"
 import { hideKeys } from "@/lib/ai/connect"
-import { setSetting } from "@/lib/settings"
+import { getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { callTool } from "@/lib/tools"
 
@@ -233,4 +233,32 @@ test("with a token, the user's own private repositories are read; anyone else's 
   // Someone else's account is read the public way.
   await callTool("read_github", { username: "someoneelse" })
   expect(asked.some((one) => one.path.startsWith("/users/someoneelse/repos"))).toBe(true)
+})
+
+test("a token on its way into the conversation is saved when GitHub accepts it and shortened either way", async () => {
+  await query("truncate settings")
+  let accepts = false
+  const asked = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () =>
+      accepts ? Response.json({ login: "JordanRivera" }) : new Response("Bad", { status: 401 }),
+    )
+
+  // An edited message and words sent with a document come through here too, not only a new message.
+  const refused = await keepGithubToken(`use ${token} please`)
+  expect(refused).toEqual({ words: "use ghp_abc…6789 please", token: "refused" })
+  expect(await getSetting("githubToken")).toBeNull()
+
+  accepts = true
+  const saved = await keepGithubToken(`use ${token} please`)
+  expect(saved).toEqual({ words: "use ghp_abc…6789 please", token: "saved" })
+  expect(await getSetting("githubToken")).toBe(token)
+  expect(await getSetting("githubLogin")).toBe("JordanRivera")
+
+  asked.mockClear()
+  expect(await keepGithubToken("my username is jordanrivera")).toEqual({
+    words: "my username is jordanrivera",
+    token: "none",
+  })
+  expect(asked).not.toHaveBeenCalled()
 })

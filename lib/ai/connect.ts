@@ -28,8 +28,8 @@ export const providerLabels: Record<NonNullable<ProviderChoice["provider"]>, str
   "openai-compatible": "your own model server",
 }
 
-// A GitHub token is a secret too, and is shortened in the conversation the same way.
-const githubToken = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/
+/** How GitHub's tokens look. One is a secret too, and is shortened in the conversation the same way. */
+export const githubToken = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/
 
 const keyIn = (text: string) =>
   text.match(githubToken)?.[0] ??
