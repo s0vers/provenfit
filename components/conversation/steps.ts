@@ -3,6 +3,8 @@
 export const skillSteps: Record<string, string> = {
   // Not a skill: the list of what the agent has done and is doing in the turn being worked on.
   working: "Working",
+  // Not a skill either: the line under a reply saying what the turn used. Listed so it shows on its own.
+  spent: "What this reply used",
   ask_gaps: "Finding open questions",
   ats_check: "Running the ATS check",
   build_cv: "Writing the CV",
