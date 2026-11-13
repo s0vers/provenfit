@@ -58,6 +58,17 @@ const usageOf = (usage: LanguageModelUsage): Usage => ({
   cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
 })
 
+const nothing = (): Usage => ({
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+})
+
+// A provider says what a round used only when the round ends. A round cut short is counted at four characters
+// a token, the usual rule of thumb, so that stopping a reply does not make it look free.
+const roughTokens = (characters: number) => Math.ceil(characters / 4)
+
 const worthRetrying = (error: unknown) =>
   (error instanceof Error && error.name === "TimeoutError") ||
   (APICallError.isInstance(error) && error.isRetryable === true)
@@ -158,8 +169,14 @@ export async function converse(
     ]),
   )
   const signal = signalFor(call)
+  const system = call.system && hide(call.system)
+  const prompt = hide(call.prompt)
   let written = ""
   let reasoned = ""
+  // A reply takes several rounds when the model calls tools, and each round is charged. What the finished
+  // rounds used is added up here; `arrived` counts what the round being written has sent so far.
+  const spent = nothing()
+  let arrived = 0
   // A placeholder such as [NAME] can arrive in two pieces, so text after an unclosed bracket waits for the rest.
   const readable = () => {
     const open = written.lastIndexOf("[")
@@ -170,14 +187,14 @@ export async function converse(
       model,
       // Every round of a conversation sends the instructions and the tool list again. Marking them lets a
       // provider that caches prompts charge a fraction for the repeats; the others ignore the mark.
-      instructions: call.system
+      instructions: system
         ? {
             role: "system",
-            content: hide(call.system),
+            content: system,
             providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
           }
         : undefined,
-      prompt: hide(call.prompt),
+      prompt,
       tools,
       stopWhen: stepCountIs(maxRounds),
       maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
@@ -187,10 +204,16 @@ export async function converse(
     for await (const part of result.stream) {
       if (part.type === "text-delta") {
         written += part.text
+        arrived += part.text.length
         call.onText?.(readable())
       } else if (part.type === "reasoning-delta") {
         reasoned += part.text
+        arrived += part.text.length
         call.onReasoning?.(restore(reasoned))
+      } else if (part.type === "finish-step") {
+        const used = usageOf(part.usage)
+        for (const key of Object.keys(spent) as (keyof Usage)[]) spent[key] += used[key]
+        arrived = 0
       } else if (part.type === "start-step" && written) {
         written = ""
         call.onText?.("")
@@ -199,10 +222,16 @@ export async function converse(
       else if (part.type === "error") throw part.error
       else if (part.type === "abort") throw signal.reason
     }
-    await record(call, id, usageOf(await result.usage))
+    await record(call, id, spent)
     return restore(written)
   } catch (error) {
-    await record(call, id, null, error)
+    // Words arrived, so the provider read this round's input and is charging for it and for what it wrote.
+    if (arrived) {
+      spent.inputTokens += roughTokens((system?.length ?? 0) + prompt.length)
+      spent.outputTokens += roughTokens(arrived)
+    }
+    const charged = Object.values(spent).some(Boolean)
+    await record(call, id, charged ? spent : null, error)
     throw error
   }
 }

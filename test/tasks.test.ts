@@ -146,6 +146,17 @@ test("a reply the user stops keeps what was written so far, under its task", asy
   expect(texts[0]).toBe("Any jobs?")
   expect(texts[1]).toMatch(/^I found/)
   expect(texts[1]).not.toContain("that fit.")
-  const [call] = await query<{ task_id: string }>("select task_id from model_calls")
+  const [call] = await query<{
+    task_id: string
+    input_tokens: number
+    output_tokens: number
+    cost_usd: string | null
+    error: string | null
+  }>("select task_id, input_tokens, output_tokens, cost_usd, error from model_calls")
   expect(call.task_id).toBe(id)
+  // The provider charges for what it read and wrote before the stop, so the record is not left at nothing.
+  expect(call.input_tokens).toBeGreaterThan(0)
+  expect(call.output_tokens).toBeGreaterThan(0)
+  expect(Number(call.cost_usd)).toBeGreaterThan(0)
+  expect(call.error).not.toBeNull()
 })

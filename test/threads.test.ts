@@ -158,6 +158,10 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
     text: "You have no facts saved yet.",
     reasoning: "The user asked what I know. I should look at their facts.",
   })
+  // Both rounds were charged, the one that called the tool and the one that answered.
+  expect(await query("select input_tokens, output_tokens from model_calls")).toEqual([
+    { input_tokens: 20, output_tokens: 10 },
+  ])
   // The next turn is told the tool ran, not sent its whole answer again.
   await addMessage(thread, "user", "Thanks")
   await reply(thread).catch(() => undefined)
