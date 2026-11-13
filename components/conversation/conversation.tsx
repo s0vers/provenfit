@@ -24,6 +24,7 @@ import { RunActivity, type RunActivityEntry } from "@/components/assistant-ui/el
 import { ThinkingIndicator } from "@/components/assistant-ui/elements/thinking-indicator"
 import { Thread } from "@/components/assistant-ui/elements/thread.aui"
 import { ToolCall } from "@/components/assistant-ui/elements/tool-call"
+import { formatTokenCount } from "@/components/assistant-ui/utils/tokens"
 import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -32,7 +33,7 @@ import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
-import type { DoneStep, TaskEvent } from "@/lib/worker/tasks"
+import type { DoneStep, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
 import { SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
@@ -90,6 +91,15 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
       started?: number
     }
     return <Activity done={done} now={now} detail={detail} since={since} started={started} />
+  }
+  if (part.toolName === "spent") {
+    const { inputTokens, outputTokens, usd, seconds } = part.args as unknown as TurnSpent
+    return (
+      <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
+        {formatTokenCount(inputTokens)} in · {formatTokenCount(outputTokens)} out
+        {usd !== null && ` · $${usd.toFixed(usd < 0.1 ? 3 : 2)}`} · {elapsed(seconds)}
+      </p>
+    )
   }
   // A skill stored without a card to show, which only happens for a turn already over.
   if (isSkill(part.toolName)) return null
@@ -222,7 +232,10 @@ const components = { ToolFallback: ToolPart }
 // agent; the user is shown the words.
 const plain = (text: string) => text.replace(/ \(job [0-9a-f-]{36}, search "[^"]*"\)/g, "")
 
-type Shown = Pick<Stored, "id" | "role" | "text" | "result" | "tool" | "reasoning" | "file">
+type Shown = Pick<
+  Stored,
+  "id" | "role" | "text" | "result" | "tool" | "reasoning" | "file" | "createdAt"
+>
 type Part = Exclude<ThreadMessageLike["content"], string>[number]
 
 const written: Partial<Record<SkillResult["kind"], { kind: DocumentKind; name: string }>> = {
@@ -262,8 +275,25 @@ type Working = {
  * its reasoning, a skill's card, the sentence after it) is stored as separate messages and shown as one reply,
  * so the agent speaks once per turn.
  */
-function toThread(messages: Shown[], working: Working | null, origin: string): ThreadMessageLike[] {
+function toThread(
+  messages: Shown[],
+  working: Working | null,
+  origin: string,
+  spent: TurnSpent[],
+): ThreadMessageLike[] {
   const thread: ThreadMessageLike[] = []
+  // What a turn used goes under the last thing the agent stored while its task ran. Times are compared as
+  // text: both are ISO strings from the same database clock. The end is given a second of slack, since the
+  // last message is stored just before the task is marked finished.
+  const used = new Map<string, TurnSpent>()
+  for (const turn of spent) {
+    const until = new Date(new Date(turn.to).getTime() + 1000).toISOString()
+    const last = messages.findLast(
+      (message) =>
+        message.role === "agent" && message.createdAt >= turn.from && message.createdAt <= until,
+    )
+    if (last) used.set(last.id, turn)
+  }
   const parts = new Map<ThreadMessageLike, Part[]>()
   const reply = (id: string) => {
     const last = thread.at(-1)
@@ -329,6 +359,15 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
       if (file) content.push(file)
     }
     if (message.text) content.push({ type: "text", text: message.text })
+    const turn = used.get(message.id)
+    if (turn)
+      content.push({
+        type: "tool-call",
+        toolCallId: `spent-${message.id}`,
+        toolName: "spent",
+        args: turn as never,
+        result: turn,
+      })
   }
   if (working) {
     const content = reply("working")
@@ -356,12 +395,13 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
 }
 
 const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0, started: 0 }
-const blank = { result: null, tool: null, reasoning: null, file: null }
+const blank = { result: null, tool: null, reasoning: null, file: null, createdAt: "" }
 
 export function Conversation({
   messages,
   running,
   failed,
+  spent,
   connected,
   origin,
 }: {
@@ -369,6 +409,8 @@ export function Conversation({
   running: string | null
   /** Why the last task failed, when the page was opened after it did and nothing has been said since. */
   failed: string | null
+  /** What each finished turn used, shown under its reply. */
+  spent: TurnSpent[]
   /** Whether a model is connected. Until one is, the only thing to do is connect one. */
   connected: boolean
   /** Where this app is being served from, for links to the PDFs it writes. */
@@ -470,7 +512,7 @@ export function Conversation({
   const shown: Shown[] = sending?.role === "user" ? [...messages, sending] : messages
 
   const runtime = useExternalStoreRuntime({
-    messages: toThread(shown, busy ? progress : null, origin),
+    messages: toThread(shown, busy ? progress : null, origin, spent),
     isRunning: busy,
     convertMessage: (message: ThreadMessageLike) => message,
     // Ways in for an empty conversation. Once anything has been said they would sit on top of it.

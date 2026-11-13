@@ -99,6 +99,47 @@ export async function lastFailure(threadId: string) {
   return last?.state === "failed" && !last.answered ? (last.error ?? restarted) : null
 }
 
+/** What one finished turn of a conversation used: the tokens sent and written, the cost, and how long it took. */
+export type TurnSpent = {
+  from: string
+  to: string
+  inputTokens: number
+  outputTokens: number
+  /** Null when the model has no known price, as with a model on the user's own computer. */
+  usd: number | null
+  seconds: number
+}
+
+/**
+ * What each finished task of a conversation spent, oldest first, summed over its model calls. A task that
+ * called no model is left out. The conversation shows it under the reply the task wrote.
+ */
+export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
+  const rows = await query<{
+    started_at: Date
+    finished_at: Date
+    input: number
+    output: number
+    usd: number | null
+  }>(
+    `select tasks.started_at, tasks.finished_at,
+            sum(input_tokens + cache_read_tokens + cache_write_tokens)::int as input,
+            sum(output_tokens)::int as output, sum(cost_usd)::float8 as usd
+     from tasks join model_calls on model_calls.task_id = tasks.id
+     where tasks.thread_id = $1 and tasks.finished_at is not null
+     group by tasks.id order by tasks.started_at`,
+    [threadId],
+  )
+  return rows.map((row) => ({
+    from: row.started_at.toISOString(),
+    to: row.finished_at.toISOString(),
+    inputTokens: row.input,
+    outputTokens: row.output,
+    usd: row.usd,
+    seconds: Math.round((row.finished_at.getTime() - row.started_at.getTime()) / 1000),
+  }))
+}
+
 /**
  * Starts work for a conversation without waiting for it, and returns its id. The work carries on when the
  * request that started it has been answered, so it survives the user leaving the page. `reason` puts a failure

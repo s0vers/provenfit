@@ -98,6 +98,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   each one editable and unticked with a click, a field to add more, and one button to search. Enter in that
   field adds the position as a row and stays in the field; only the button starts the search. The button
   shows while the agent is still working, disabled, so the card always shows its way forward.
+- **What a reply used.** Under each reply, one quiet line in the mono face: tokens in, tokens out, the cost
+  when the model has a price, and how long the turn took.
 - **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
