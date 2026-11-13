@@ -50,7 +50,7 @@ export function SearchForm({
         </FormField>
         <FieldSet>
           <FieldLegend variant="label">Boards</FieldLegend>
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-1 sm:grid-cols-3">
             {boards.map((board) => (
               <Field key={board.id} orientation="horizontal" className="min-h-9 w-auto">
                 <Checkbox
