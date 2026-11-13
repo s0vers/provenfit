@@ -26,6 +26,7 @@ export const skillSteps: Record<string, string> = {
 export const stepLabels: Record<string, string> = {
   ...skillSteps,
   thinking: "Thinking",
+  waiting: "Waiting for the provider, which is busy",
   writing: "Writing the reply",
   retrieve: "Looking up what I know about you",
   fetch_page: "Reading the page",

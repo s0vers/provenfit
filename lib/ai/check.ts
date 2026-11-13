@@ -12,10 +12,23 @@ export class NoAnswer extends Error {
   override name = "NoAnswer"
 }
 
+const said = (error: unknown) =>
+  error instanceof Error ? error.message : typeof error === "string" ? error : ""
+
+/**
+ * Whether the provider turned the request down because too many are being made. A gateway says so in words,
+ * inside an answer whose status says all is well, as often as with the status that means it.
+ */
+export const rateLimited = (error: unknown) =>
+  (APICallError.isInstance(error) && error.statusCode === 429) ||
+  /rate.?limit|too many requests|overloaded/i.test(said(error))
+
 /** Why a model call failed, in words the user can act on. */
 export function reasonFor(error: unknown): string {
   if (error instanceof NotConfigured) return error.message
   if (error instanceof NoAnswer) return "The model did not do what was asked. Try again."
+  if (rateLimited(error))
+    return "The provider is turning requests down for now because too many are being made. Wait a minute and try again."
   if (APICallError.isInstance(error)) {
     if (error.statusCode === 401 || error.statusCode === 403)
       return "The provider did not accept that key."
@@ -28,7 +41,13 @@ export function reasonFor(error: unknown): string {
     return "The provider's answer could not be read. Try again."
   if (error instanceof Error && error.name === "TimeoutError")
     return "The provider did not answer in time."
-  return "The provider could not be reached."
+  // A connection that failed has nothing to say for itself. Anything else is the provider's own words, which
+  // tell the user more than a guess that it could not be reached.
+  const words = said(error).trim()
+  const unreached = /fetch failed|refused|ENOTFOUND|ETIMEDOUT|network|socket/i.test(words)
+  return words && !unreached
+    ? `The provider answered with an error: ${words.slice(0, 200)}`
+    : "The provider could not be reached."
 }
 
 /**

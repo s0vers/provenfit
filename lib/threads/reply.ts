@@ -1,4 +1,4 @@
-import { NoAnswer } from "@/lib/ai/check"
+import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { retrieve } from "@/lib/knowledge/retrieve"
 import { runSkill, skills } from "@/lib/skills"
@@ -19,8 +19,8 @@ What you know about the user is stored as facts. The facts closest to their mess
 "Known facts". Say nothing about their background that is not in those facts or in what retrieve returns; call
 retrieve when you need facts on something else. When the user tells you something about their work, skills or what they want, call
 import_document with their words so it is saved, then tell them what you saved. When they give a GitHub
-username, call import_github. When they give a link to their own website, portfolio or profile, call fetch_page
-with it, then import_document with what the page says about them.
+username, call import_github. When they give a link to their own website, portfolio or profile, call
+import_document with the link as its url; it reads the page itself.
 Never invent experience, skills or jobs. When you do not know, say so and ask.
 
 To look for jobs, call find_jobs with a short name for the search and the job titles employers would use, then
@@ -113,6 +113,9 @@ const recordOnly = (text: string, names: string[]) => {
   return named !== undefined && names.includes(named)
 }
 
+// How long a provider that is turning requests down is left alone before the one second try.
+const rateLimitPauseMs = 20_000
+
 const doTheWork = `Your last answer was only a line in square brackets. That is the app's record of work already
 done; writing one does nothing. Call the tool now, or answer the user in words.`
 
@@ -134,7 +137,13 @@ type ReplyRun = {
  * was written so far.
  */
 export async function reply(threadId: string, run: ReplyRun = {}) {
-  const messages = await messagesIn(threadId, remembered)
+  const names = [...chatTools, ...Object.keys(skills)]
+  // A record line an earlier reply wrote in place of an answer is left out: read back, it looks like work
+  // that was done, and the model then tells the user it was.
+  const messages = (await messagesIn(threadId, remembered)).filter(
+    (message) =>
+      message.role === "user" || message.result || message.tool || !recordOnly(message.text, names),
+  )
   const transcript = messages
     .map((message, index) => messageLine(message, index === messages.length - 1))
     .join("\n\n")
@@ -233,14 +242,27 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
         run.reasoning?.(text)
       },
     })
-  const names = Object.keys(callables)
+  // A provider that turns the request down for being one too many is asked once more after a pause. What the
+  // turn already did is answered from the first time, so nothing is read or paid for twice.
+  const patient = async (conversation: string) => {
+    try {
+      return await ask(conversation)
+    } catch (error) {
+      if (!rateLimited(error) || run.signal?.aborted) throw error
+      run.step?.("waiting")
+      await new Promise((resolve) => setTimeout(resolve, rateLimitPauseMs))
+      run.step?.(null)
+      written = ""
+      return ask(conversation)
+    }
+  }
   try {
-    written = await ask(transcript)
+    written = await patient(transcript)
     // Asked once more, told what went wrong. If it does the same again the turn fails and says so, which is
     // better than showing the line as the agent's answer.
     if (recordOnly(written, names)) {
       written = ""
-      written = await ask(`${transcript}\n\n${doTheWork}`)
+      written = await patient(`${transcript}\n\n${doTheWork}`)
       if (recordOnly(written, names)) {
         written = ""
         throw new NoAnswer("The model wrote a record line in place of an answer.")

@@ -5,6 +5,7 @@ import { ungrounded } from "@/lib/ai/grounding"
 import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting } from "@/lib/settings"
+import { callTool } from "@/lib/tools"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { importDocumentResult } from "./results"
@@ -66,13 +67,21 @@ export async function extractFacts(text: string, context: SkillContext) {
 export const importDocument = defineSkill({
   name: "import_document",
   description:
-    "Save what a document or a message says about the user as facts. Use it when the user uploads a resume or tells you something about their work, skills or what they want.",
+    "Save what a document, a message or a web page says about the user as facts. Use it when the user uploads a resume, tells you something about their work, skills or what they want, or gives a link to their own website, portfolio or profile. Give `text` for words, or `url` for a page, which is then read here: do not fetch the page yourself and copy it in.",
   input: z.object({
     name: z.string().min(1),
-    text: z.string().min(1),
+    text: z.string().min(1).optional(),
+    url: z.string().min(1).optional(),
     origin: z.enum(["upload", "chat"]),
   }),
-  run: async ({ name, text, origin }, context): Promise<z.infer<typeof importDocumentResult>> => {
+  run: async (
+    { name, text: given, url, origin },
+    context,
+  ): Promise<z.infer<typeof importDocumentResult>> => {
+    // A page is read here and not copied in by the model: copying it costs a second pass through the model,
+    // and the facts would then be checked against the model's copy and not against the page.
+    const text = given ?? (url ? (await callTool("fetch_page", { url })).text : "")
+    if (!text.trim()) throw new Error("There was nothing to read.")
     // The same text was read before, so its facts are already stored and there is nothing to pay for.
     const stored = await storedCollection(text)
     if (stored)
