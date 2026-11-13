@@ -51,6 +51,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
   estimated cost first.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
+  A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
+  `tasks.result` and says so as a `result` event, and its card reads the last such task, with its cost, on load.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
   Stop ends it and keeps what was written and stored so far. A task that fails says why under the message it
@@ -109,6 +111,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Forms:** every form has one Zod schema in `app/forms.ts`. The browser checks it before sending and shows
   what is wrong under each field; the server action checks the same schema again.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
+  A link or text the user adds, in a chat or with the Add a job card on the Jobs page, is first looked for among
+  the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
+  stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
+  found, and nothing is read or spent. A new one is stored pinned, filed under no search, and ranked at once.
+  The Add card's task reads the posting and then reviews it, one at a time.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
@@ -214,7 +221,7 @@ site/           the public homepage, a separate Next.js project
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
 | `threads`        | What the conversation is about: a match, a question, a learning, a report, or general; a chat's title, empty until named    |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
-| `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                                             |
+| `tasks`          | Long-running work: kind, state, progress, trace, the thread it reports into, or for one with none, what it made             |
 | `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in                                            |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.

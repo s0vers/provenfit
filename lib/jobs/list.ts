@@ -137,6 +137,32 @@ export async function listJobs(
       `(j.posted_at, j.id) < (${param(after.postedAt)}::timestamptz, ${param(after.id)}::uuid)`,
     )
 
+  const rows = await selectRows(
+    `${where.join(" and ")} order by ${byDate ? "j.posted_at desc" : "j.rank desc"}, j.id desc
+     limit ${param(limit)}`,
+    values,
+  )
+  const last = rows.at(-1)
+  const next: JobCursor | null =
+    rows.length < limit || !last
+      ? null
+      : byDate
+        ? { sort: "date", postedAt: last.postedKey, id: last.shown.jobId }
+        : { sort: "rank", rank: last.shown.rank, id: last.shown.jobId }
+  return { rows: rows.map((row) => row.shown), next }
+}
+
+/** One job as the Jobs list shows it, wherever it is shelved, or null when there is no job with that id. */
+export async function jobRow(jobId: string): Promise<JobListRow | null> {
+  const [row] = await selectRows("j.id = $2", [await ageLimitDays(), jobId])
+  return row?.shown ?? null
+}
+
+/**
+ * Jobs as the list shows them, with the time each was posted as Postgres writes it, for a date cursor. `rest` is
+ * what follows `where`, and `$1` in it is the age limit.
+ */
+async function selectRows(rest: string, values: unknown[]) {
   const rows = await query<{
     id: string
     title: string
@@ -169,20 +195,12 @@ export async function listJobs(
      left join boards b on j.source = 'companies'
        and b.system = split_part(j.external_id, ':', 1) and b.system <> 'site'
        and b.slug = split_part(j.external_id, ':', 2)
-     where ${where.join(" and ")}
-     order by ${byDate ? "j.posted_at desc" : "j.rank desc"}, j.id desc
-     limit ${param(limit)}`,
+     where ${rest}`,
     values,
   )
-  const last = rows.at(-1)
-  const next: JobCursor | null =
-    rows.length < limit || !last
-      ? null
-      : byDate
-        ? { sort: "date", postedAt: last.posted_key, id: last.id }
-        : { sort: "rank", rank: last.rank, id: last.id }
-  return {
-    rows: rows.map((row) => ({
+  return rows.map((row) => ({
+    postedKey: row.posted_key,
+    shown: {
       jobId: row.id,
       title: row.title,
       company: row.company,
@@ -199,9 +217,8 @@ export async function listJobs(
       shelf: row.shelf,
       closed: row.closed,
       pinned: row.pinned,
-    })),
-    next,
-  }
+    } satisfies JobListRow,
+  }))
 }
 
 /**

@@ -23,6 +23,8 @@ export type TaskEvent =
     }
   /** A message was stored in the conversation, so it can be shown before the task ends. */
   | { type: "saved" }
+  /** The job a task with no chat stored, such as one added from the Jobs page, as soon as it is stored. */
+  | { type: "result"; jobId: string }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
 
 /** A step a task has finished, and how long it took. */
@@ -36,6 +38,8 @@ export type TaskHandle = {
   reasoning: (text: string) => void
   step: (name: string | null, detail?: string) => void
   saved: () => void
+  /** Keeps the job the task made, for a task with no chat to put a card in. */
+  result: (jobId: string) => Promise<void>
 }
 
 type Live = {
@@ -47,6 +51,7 @@ type Live = {
   since: number
   started: number
   done: DoneStep[]
+  jobId?: string
   listeners: Set<(event: TaskEvent) => void>
 }
 
@@ -82,6 +87,57 @@ export async function runningTask(threadId: string) {
     )
   }
   return null
+}
+
+/**
+ * The running task of a kind that reports into no chat, such as adding a job, or null. A row this process does
+ * not hold was cut off by a restart and is closed as failed, as `runningTask` does for a chat.
+ */
+export async function runningTaskOfKind(kind: string) {
+  const rows = await query<{ id: string }>(
+    "select id from tasks where kind = $1 and thread_id is null and state = 'running'",
+    [kind],
+  )
+  for (const { id } of rows) {
+    if (live.has(id)) return id
+    await query(
+      "update tasks set state = 'failed', error = $2, finished_at = now() where id = $1",
+      [id, restarted],
+    )
+  }
+  return null
+}
+
+/**
+ * The last task of a kind that reports into no chat: whether it runs, what it made, why it failed, and what its
+ * model calls cost. Null when there has been none. A page opened after it ended shows it from this.
+ */
+export async function lastTaskOfKind(kind: string) {
+  await runningTaskOfKind(kind)
+  const [row] = await query<{
+    id: string
+    state: "running" | "done" | "failed" | "cancelled"
+    job_id: string | null
+    error: string | null
+    calls: number
+    usd: number | null
+  }>(
+    `select id, state, result->>'jobId' as job_id, error,
+            (select count(*)::int from model_calls where task_id = tasks.id) as calls,
+            (select sum(cost_usd)::float8 from model_calls where task_id = tasks.id) as usd
+     from tasks where kind = $1 and thread_id is null order by created_at desc limit 1`,
+    [kind],
+  )
+  return row
+    ? {
+        id: row.id,
+        state: row.state,
+        jobId: row.job_id,
+        error: row.error,
+        calls: row.calls,
+        usd: row.usd,
+      }
+    : null
 }
 
 /**
@@ -158,7 +214,8 @@ const alreadyRunning = (error: unknown) => (error as { code?: string }).code ===
 /**
  * Starts work for a conversation without waiting for it, and returns its id, or null when it did not start. The
  * work carries on when the request that started it has been answered, so it survives the user leaving the page.
- * `reason` puts a failure into words the user can act on.
+ * `reason` puts a failure into words the user can act on. Work that reports into no chat, such as adding a job
+ * from the Jobs page, is given no conversation and keeps what it made with `result`.
  *
  * The task is claimed before anything is stored. `first` then stores what the work answers, such as the user's
  * message, and may decline, which gives the claim back. So when two requests arrive together, the one that
@@ -166,20 +223,20 @@ const alreadyRunning = (error: unknown) => (error as { code?: string }).code ===
  */
 export async function startTask(
   kind: string,
-  threadId: string,
+  threadId: string | null,
   work: (task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
 ): Promise<string>
 export async function startTask(
   kind: string,
-  threadId: string,
+  threadId: string | null,
   work: (task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
   options: { first: () => Promise<boolean> },
 ): Promise<string | null>
 export async function startTask(
   kind: string,
-  threadId: string,
+  threadId: string | null,
   work: (task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
   { first }: { first?: () => Promise<boolean> } = {},
@@ -261,6 +318,12 @@ export async function startTask(
       tell(stepOf(task))
     },
     saved: () => tell({ type: "saved" }),
+    result: async (jobId) => {
+      // Kept at once, not when the task ends, so a page opened in the middle shows the job already stored.
+      await query("update tasks set result = $2 where id = $1", [id, JSON.stringify({ jobId })])
+      task.jobId = jobId
+      tell({ type: "result", jobId })
+    },
   })
     .then(
       () => finish("done"),
@@ -290,6 +353,7 @@ export async function watchTask(id: string, listener: (event: TaskEvent) => void
     listener({ type: "text", text: task.text })
     listener({ type: "reasoning", text: task.reasoning })
     listener(stepOf(task))
+    if (task.jobId) listener({ type: "result", jobId: task.jobId })
     task.listeners.add(listener)
     return () => void task.listeners.delete(listener)
   }

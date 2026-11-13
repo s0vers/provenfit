@@ -33,6 +33,33 @@ export function boardFromLink(link: string): { system: Hosted; slug: string } | 
   return null
 }
 
+// Where each system writes a posting's own id in a link to it: after the board on Lever and Ashby, before an
+// /apply or /application page; after /jobs/ on Greenhouse, or in an embedded board's token.
+const postingIds: Record<Hosted, (url: URL) => string | undefined> = {
+  greenhouse: (url) =>
+    url.pathname.match(/\/jobs\/(\d+)/)?.[1] ??
+    url.searchParams.get("token") ??
+    url.searchParams.get("gh_jid") ??
+    undefined,
+  lever: (url) => url.pathname.split("/").filter(Boolean)[1],
+  ashby: (url) => url.pathname.split("/").filter(Boolean)[1],
+}
+
+/**
+ * The key a hosted board's posting is stored under ("greenhouse:stripe:4012"), from a link to it, so a link to a
+ * posting a search already found is known before its page is read. Null when the link is not to one posting.
+ */
+export function postingKeyFromLink(link: string) {
+  const board = boardFromLink(link)
+  if (!board) return null
+  try {
+    const id = postingIds[board.system](new URL(link.trim()))
+    return id ? `${board.system}:${board.slug}:${decodeURIComponent(id)}` : null
+  } catch {
+    return null
+  }
+}
+
 const boardAddress =
   /https?:\/\/(?:(?:job-)?boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\/[^\s"'<>\\)]+/gi
 

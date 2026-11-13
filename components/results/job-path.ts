@@ -7,6 +7,14 @@ import type { Status } from "@/lib/jobs/requirement"
 /** Where a job's own page is, for someone who wants it on a screen of its own. */
 export const jobPath = (jobId: string) => `/jobs/${jobId}`
 
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+})
+/** A day as a job row says it, "3 Nov", in UTC so the page drawn on the server and in the browser agree. */
+export const dayOf = (iso: string) => dayFormat.format(new Date(iso))
+
 /**
  * What a row shows of a job before it is opened. Each place that lists jobs knows a different amount about
  * them, so everything past the job's name and proof is optional and shown only when given.

@@ -114,6 +114,8 @@ export const readPostingResult = z.object({
   url: z.string(),
   /** True when the page says the posting is no longer open. */
   closed: z.boolean(),
+  /** When the job was already stored: when it was first found, and the searches that found it. */
+  found: z.object({ at: z.string(), by: z.array(z.string()) }).optional(),
 })
 
 export const importGithubResult = z.object({

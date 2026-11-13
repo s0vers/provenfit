@@ -15,13 +15,10 @@ import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
-import { jobPath, type JobRowData } from "./job-path"
+import { dayOf, jobPath, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
-
-// The date in UTC, so the page drawn on the server and in the browser agree.
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
 
 /** What opens under a job when it is clicked: what matches and what does not, what is written, what to do. */
 function JobDetails({
@@ -155,7 +152,7 @@ export function JobRow({
   }
   const where = [job.company, job.location].filter(Boolean).join(" · ")
   const about = [
-    job.postedAt && `Posted ${day.format(new Date(job.postedAt))}`,
+    job.postedAt && `Posted ${dayOf(job.postedAt)}`,
     job.searches?.length ? job.searches.join(", ") : job.sourceLabel,
   ]
     .filter(Boolean)

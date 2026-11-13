@@ -21,7 +21,7 @@ import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { jobById, pinJob } from "@/lib/jobs/job"
-import { jobCursor, jobFilters, listJobs } from "@/lib/jobs/list"
+import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
@@ -59,7 +59,14 @@ import {
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
-import { runningTask, startTask, stopTask, type TaskHandle } from "@/lib/worker/tasks"
+import {
+  lastTaskOfKind,
+  runningTask,
+  runningTaskOfKind,
+  startTask,
+  stopTask,
+  type TaskHandle,
+} from "@/lib/worker/tasks"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -252,6 +259,72 @@ export async function loadJobs(filters: unknown, after: unknown) {
   const from = jobCursor.nullable().safeParse(after)
   if (!wanted.success || !from.success) return { rows: [], next: null }
   return listJobs(wanted.data, from.data, jobsPage)
+}
+
+/** One job as the Jobs list shows it, for the Add a job card once the job it added is stored. */
+export async function loadJobRow(jobId: string) {
+  const named = jobNamed.safeParse(jobId)
+  return named.success ? jobRow(named.data) : null
+}
+
+/** What the Add a job card shows: the last job added from it, running or ended, and what that cost. */
+export type AddedJob = {
+  taskId: string
+  running: boolean
+  row: JobListRow | null
+  error: string | null
+  /** How many model calls it made: none when the job was already stored. */
+  calls: number
+  /** What those calls cost, or null when the model has no known price. */
+  usd: number | null
+}
+
+export async function lastAddedJob(): Promise<AddedJob | null> {
+  const last = await lastTaskOfKind("add_job")
+  if (!last) return null
+  return {
+    taskId: last.id,
+    running: last.state === "running",
+    row: last.jobId ? await jobRow(last.jobId) : null,
+    error: last.state === "failed" ? last.error : null,
+    calls: last.calls,
+    usd: last.usd,
+  }
+}
+
+const addingAlready = "Provenfit is still adding the last job."
+const notAPosting = "Paste a link to the posting, or its whole text."
+
+/**
+ * Adds one job from a link or a posting's text, as a task that reports into no chat: it reads the posting, keeps
+ * the job it stored as its result, then reviews it. A job already stored is shown as it is and spends nothing.
+ * One add runs at a time.
+ */
+export async function addJob(said: string): Promise<{ taskId?: string; error?: string }> {
+  const given = z.string().trim().max(50_000).safeParse(said)
+  if (!given.success || !given.data) return { error: notAPosting }
+  const value = given.data
+  const link = /^https?:\/\/\S+$/i.test(value) ? value : null
+  if (!link && value.length < 200) return { error: notAPosting }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  if (await runningTaskOfKind("add_job")) return { error: addingAlready }
+  const taskId = await startTask(
+    "add_job",
+    null,
+    async (task) => {
+      const context = { unattended: false, taskId: task.id, signal: task.signal }
+      task.step("read_posting", link ?? "the pasted posting")
+      const read = await runSkill("read_posting", link ? { link } : { text: value }, context)
+      if (read.kind !== "read_posting") return
+      await task.result(read.jobId)
+      if (read.found) return
+      task.step("review_job", read.title)
+      await runSkill("review_job", { jobId: read.jobId }, context)
+    },
+    reasonFor,
+  )
+  revalidatePath("/jobs")
+  return { taskId }
 }
 
 /** Pins a job, so it stays listed however old it gets, or unpins it. */

@@ -6,7 +6,8 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
-import { pinJob } from "@/lib/jobs/job"
+import { samePage } from "@/lib/jobs/boards/site"
+import { findJobByLink, findPastedJob, pinJob, storedPosting } from "@/lib/jobs/job"
 import { rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
 import { markClosed, savePostings } from "@/lib/jobs/save"
@@ -72,7 +73,8 @@ async function fromLink(link: string, context: SkillContext): Promise<Read> {
       return Boolean(stated && isComplete(stated.posting)) || pageText(html, 400).length >= 300
     },
   })
-  const url = page.url.href.replace(/#.*$/, "")
+  // Stored as the page is, without what only says where the visitor came from, so a second paste finds it.
+  const url = samePage(page.url)
   // Many career pages state the posting as structured data, which needs no model and cannot be misread.
   const declared = jobPostingFromJsonLd(page.html, page.url)
   if (declared && isComplete(declared.posting))
@@ -92,13 +94,16 @@ async function fromLink(link: string, context: SkillContext): Promise<Read> {
   }
 }
 
+// The same text pasted twice is the same posting.
+const pastedKey = (text: string) =>
+  createHash("sha256").update(text.trim()).digest("hex").slice(0, 32)
+
 async function fromText(text: string, context: SkillContext): Promise<Read> {
   const read = await readHeader(text, context)
   return {
     fields: { ...read, postedAt: "", description: text.trim().slice(0, textChars) },
     url: "",
-    // The same text pasted twice is the same posting.
-    externalId: createHash("sha256").update(text.trim()).digest("hex").slice(0, 32),
+    externalId: pastedKey(text),
     closed: false,
   }
 }
@@ -114,6 +119,14 @@ export const readPosting = defineSkill({
     })
     .refine((input) => Boolean(input.link) !== Boolean(input.text), "Give a link or the text."),
   run: async ({ link, text }, context): Promise<z.infer<typeof readPostingResult>> => {
+    // A job already stored is not read again: the card shows it, with when and by what it was found.
+    const known = link ? await findJobByLink(link) : await findPastedJob(pastedKey(text!))
+    const stored = known && (await storedPosting(known))
+    if (known && stored) {
+      await pinJob(known, true)
+      return { kind: "read_posting", jobId: known, ...stored }
+    }
+
     const { fields, url, externalId, closed } = link
       ? await fromLink(link, context)
       : await fromText(text!, context)

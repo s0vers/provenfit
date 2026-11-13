@@ -470,7 +470,7 @@ export function Conversation({
           done: event.done,
         }))
       else if (event.type === "saved") router.refresh()
-      else {
+      else if (event.type === "end") {
         // Closed here, or the browser would connect again and be told the same ending.
         events.close()
         setFailure(event.error)

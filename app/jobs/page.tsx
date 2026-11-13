@@ -1,5 +1,7 @@
 import { connection } from "next/server"
 
+import { lastAddedJob } from "@/app/actions"
+import { AddJob } from "@/components/jobs/add-job"
 import { JobFilters } from "@/components/jobs/filters"
 import { JobList } from "@/components/jobs/job-list"
 import { Page } from "@/components/shell/page"
@@ -52,10 +54,11 @@ const empty: Record<Shelf, string> = {
 export default async function Jobs({ searchParams }: { searchParams: Promise<Params> }) {
   await connection()
   const filters = filtersFrom(await searchParams)
-  const [first, searches, sources] = await Promise.all([
+  const [first, searches, sources, added] = await Promise.all([
     listJobs(filters, null, firstPage),
     listSearches(),
     sourceOptions(),
+    lastAddedJob(),
   ])
   const { shelf } = filters
   // The shelf and the order show every job on a shelf; anything else narrows it.
@@ -65,6 +68,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
 
   return (
     <Page current="jobs" title="Jobs" wide>
+      <AddJob last={added} />
       <JobFilters
         searches={searches.map((search) => ({ value: search.id, label: search.name }))}
         sources={sources}

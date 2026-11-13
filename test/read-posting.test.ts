@@ -99,10 +99,10 @@ test("a page without structured data has its header read by the model and its te
   expect(description).not.toContain("Careers")
 })
 
-test("pasted text is stored once however often it is pasted", async () => {
+test("pasted text is stored once however often it is pasted, and read once", async () => {
   answerWith(header)
   const first = await runSkill("read_posting", { text: pasted }, context)
-  answerWith(header)
+  const again = answerWith(header)
   const second = await runSkill("read_posting", { text: `  ${pasted}\n` }, context)
 
   expect(first).toMatchObject({ url: "" })
@@ -113,6 +113,9 @@ test("pasted text is stored once however often it is pasted", async () => {
     "select (select count(*) from jobs) as jobs, (select count(*) from matches) as matches",
   )
   expect([jobs, matches]).toEqual(["1", "0"])
+  // Known by its text before any model is asked to read it.
+  expect(again.doGenerateCalls).toHaveLength(0)
+  expect(second).toMatchObject({ found: { by: [] } })
 })
 
 test("what cannot be a posting is refused with what to do", async () => {

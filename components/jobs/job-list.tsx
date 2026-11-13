@@ -39,11 +39,11 @@ export function JobList({
 
   return (
     <>
-      <div className="rounded-card px-4 py-1 shadow-card">
+      <section aria-label="Job list" className="rounded-card px-4 py-1 shadow-card">
         {rows.map((row) => (
           <JobRow key={row.jobId} job={rowOf(row)} />
         ))}
-      </div>
+      </section>
       {next && (
         <Button variant="secondary" className="self-center" disabled={loading} onClick={more}>
           {loading ? "Loading" : "More"}

@@ -300,7 +300,7 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   page,
 }, info) => {
   await page.goto("/jobs")
-  const list = page.getByRole("main")
+  const list = page.getByRole("region", { name: "Job list" })
   for (const title of ["Senior Frontend Engineer", "Design Systems Engineer", "React Developer"])
     await expect(list.getByRole("button", { name: new RegExp(title) })).toBeVisible()
   // First seen long ago, or closed by its board, a job leaves the list for a shelf of its own.
@@ -321,6 +321,24 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   await closed.click()
   await expect(list.getByRole("button", { name: "Review", exact: true })).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-closed-open.png` })
+})
+
+test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
+  page,
+}, info) => {
+  // One add runs at a time, so the two themes do not both add.
+  test.skip(info.project.name === "dark", "one add runs at a time")
+  await page.goto("/jobs")
+  const card = page.getByRole("region", { name: "Add a job" })
+  await card
+    .getByRole("textbox", { name: "A link to a job, or its posting" })
+    .fill("https://example.com/jobs/2?utm_source=newsletter")
+  await card.getByRole("button", { name: "Add" }).click()
+  await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(card.getByText("Already found, so nothing was spent")).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
 })
 
 test("a job's old address, under the search that found it, moves for good to the job's own", async ({
