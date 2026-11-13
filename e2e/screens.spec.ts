@@ -179,6 +179,27 @@ test("New chat in a chat's header opens an empty chat", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
 })
 
+test("below 1280px the chats open as a side sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto("/")
+  await expect(page.getByRole("complementary", { name: "Today" })).toBeHidden()
+  await page.getByRole("button", { name: "Chats" }).click()
+  const sheet = page.getByRole("dialog", { name: "Chats" })
+  await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze()
+  expect(
+    violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target.join(" ")) })),
+  ).toEqual([])
+  await sheet.getByRole("link", { name: /Morning report, 13 Nov/ }).click()
+  await expect(page).toHaveURL(/\/chat\/33333333-3333-4333-8333-333333333302$/)
+  await expect(sheet).toBeHidden()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Morning report, 13 Nov" }),
+  ).toBeVisible()
+})
+
 test("an address that names no chat is not found", async ({ page }) => {
   await page.goto(`/chat/${crypto.randomUUID()}`)
   await expect(page.getByText("This page could not be found.")).toBeVisible()

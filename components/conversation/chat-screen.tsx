@@ -6,6 +6,8 @@ import { ChatName } from "@/components/conversation/chat-name"
 
 import { Conversation } from "@/components/conversation/conversation"
 import { DeleteChat } from "@/components/conversation/delete-chat"
+import { Chats } from "@/components/shell/chats"
+import { ChatsSheet } from "@/components/shell/chats-sheet"
 import { Page } from "@/components/shell/page"
 import { Today } from "@/components/shell/today"
 import { getSetting } from "@/lib/settings"
@@ -38,15 +40,20 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
       current="chat"
       title={chat ? <ChatName chat={chat.id} label={chat.label || "Chat"} /> : "New chat"}
       actions={
-        chat && (
-          <>
-            <ButtonLink href="/" variant="secondary" size="sm">
-              <PlusIcon />
-              New chat
-            </ButtonLink>
-            <DeleteChat chat={chat.id} label={chat.label || "Chat"} />
-          </>
-        )
+        <>
+          <ChatsSheet>
+            <Chats current={id} />
+          </ChatsSheet>
+          {chat && (
+            <>
+              <ButtonLink href="/" variant="secondary" size="sm">
+                <PlusIcon />
+                New chat
+              </ButtonLink>
+              <DeleteChat chat={chat.id} label={chat.label || "Chat"} />
+            </>
+          )}
+        </>
       }
       fill
       aside={<Today chat={id} />}

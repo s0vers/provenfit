@@ -23,7 +23,8 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`.
-- The Today panel shows from 1280px up. Narrower layouts and a phone layout are not built yet.
+- The Today panel shows from 1280px up. Below that, a Chats button in the chat header opens the list of chats
+  as a side sheet (`Sheet`). A phone layout is not built yet.
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
   something was said in it. A spinner shows while a reply runs in it, and the open chat's row is marked.
 
@@ -72,6 +73,7 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | ------------------------------- | ------------------------------------------------------------------------------- |
 | An action                       | `Button`. `default` for the one main action, `secondary` for the rest           |
 | A form's save button            | `Submit` from `components/submit.tsx`, which shows that it is saving            |
+| A panel that slides in          | `Sheet`, from the right, holding what a hidden panel would show                 |
 | A destructive action            | `AlertDialog` to confirm, with a `destructive` button                           |
 | A form                          | `FieldGroup`, `Field`, `FieldLabel` with `Input`, `Textarea`, `NativeSelect`    |
 | A group of settings or a form   | `Card` with `CardHeader`, `CardTitle`, `CardContent`                            |

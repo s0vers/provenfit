@@ -8,8 +8,6 @@ import { topMatches } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 import { keptRate } from "@/lib/learning/feedback"
 import { getSetting } from "@/lib/settings"
-import { listThreads } from "@/lib/threads"
-import { runningThreads } from "@/lib/worker/tasks"
 
 // A glance, not a list: the Searches page holds the rest.
 const matchesPerSearch = 5
@@ -48,18 +46,14 @@ function Area({ title, children }: { title: string; children: React.ReactNode })
  * user, and the best matches of each search) and the chats, each scrolling on its own.
  */
 export async function Today({ chat }: { chat: string | null }) {
-  const [spent, spend, budget, searches, kept, responses, chats, running, timeZone] =
-    await Promise.all([
-      spentToday(),
-      spendByModel(),
-      getSetting("dailyBudgetUsd"),
-      listSearches(),
-      keptRate(),
-      responseRate(),
-      listThreads(),
-      runningThreads(),
-      getSetting("timeZone"),
-    ])
+  const [spent, spend, budget, searches, kept, responses] = await Promise.all([
+    spentToday(),
+    spendByModel(),
+    getSetting("dailyBudgetUsd"),
+    listSearches(),
+    keptRate(),
+    responseRate(),
+  ])
   const found = (
     await Promise.all(
       searches.map(async (search) => ({
@@ -124,13 +118,7 @@ export async function Today({ chat }: { chat: string | null }) {
         )}
       </Area>
       <Area title="Chats">
-        <Chats
-          chats={chats}
-          running={running}
-          current={chat}
-          now={new Date()}
-          timeZone={timeZone ?? "UTC"}
-        />
+        <Chats current={chat} />
       </Area>
     </aside>
   )

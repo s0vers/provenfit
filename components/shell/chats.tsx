@@ -1,8 +1,10 @@
 import Link from "next/link"
 
 import { Spinner } from "@/components/ui/spinner"
-import type { ListedChat } from "@/lib/threads"
+import { getSetting } from "@/lib/settings"
+import { listThreads } from "@/lib/threads"
 import { cn } from "@/lib/utils"
+import { runningThreads } from "@/lib/worker/tasks"
 
 /** How long ago something was said, as short as a list row allows: "now", "5m", "3h", "2d", then the date. */
 function ago(then: Date, now: Date, timeZone: string) {
@@ -16,22 +18,21 @@ function ago(then: Date, now: Date, timeZone: string) {
 
 /**
  * The user's chats, most recently active first, each a link to its address. A chat a reply is running in shows
- * a spinner, read when the list is drawn, not pushed live.
+ * a spinner, read when the list is drawn, not pushed live. The Today panel and the side sheet both show it.
  */
-export function Chats({
-  chats,
-  running,
+export async function Chats({
   current,
-  now,
-  timeZone,
 }: {
-  chats: ListedChat[]
-  running: Set<string>
   /** The chat open beside the list, marked as the current page. */
   current: string | null
-  now: Date
-  timeZone: string
 }) {
+  const [chats, running, zone] = await Promise.all([
+    listThreads(),
+    runningThreads(),
+    getSetting("timeZone"),
+  ])
+  const now = new Date()
+  const timeZone = zone ?? "UTC"
   if (!chats.length)
     return (
       <p className="px-0.5 text-[13px] text-muted-foreground">
