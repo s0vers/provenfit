@@ -35,7 +35,8 @@ export async function welcomeConnected(
 ) {
   const said = await messagesIn(threadId, 2)
   // Nothing said yet, or only the request for a model: either way the agent's next words are these, once.
-  if (said.length < 2 && said[0]?.text !== connected(provider))
+  // When the user spoke first, as a button on a job's page does for them, a greeting after it would be late.
+  if (said.length < 2 && said[0]?.role !== "user" && said[0]?.text !== connected(provider))
     await addMessage(threadId, "agent", connected(provider))
 }
 

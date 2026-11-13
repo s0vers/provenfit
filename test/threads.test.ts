@@ -13,6 +13,7 @@ import {
   openSetup,
   setupNote,
   stepRaised,
+  welcomeConnected,
 } from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
@@ -564,4 +565,17 @@ test("a step a failed reply was to bring up is brought up by the reply that foll
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: up, id: "claude-sonnet-5-5" })
   await reply(thread)
   expect(await getSetting("setupRaised")).toEqual(["background"])
+})
+
+test("a cleared conversation is greeted once, and not after the user has spoken", async () => {
+  const thread = await generalThread()
+  await welcomeConnected(thread, "anthropic")
+  await welcomeConnected(thread, "anthropic")
+  expect((await messagesIn(thread)).map((message) => message.role)).toEqual(["agent"])
+
+  // A button on a job's page speaks for the user in a conversation that may be empty.
+  await query("truncate messages")
+  await addMessage(thread, "user", 'Write a resume for "Frontend Engineer" at Quillstack.')
+  await welcomeConnected(thread, "anthropic")
+  expect((await messagesIn(thread)).map((message) => message.role)).toEqual(["user"])
 })
