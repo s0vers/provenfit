@@ -5,20 +5,20 @@ GitHub issue: s0vers/provenfit#84. Part of the series #82 to #88.
 Depends on:
 
 - #82, for new chats. A Read started on the Profile page opens a chat of its own, the way a job page's buttons do after #82. `generalThread()` is gone by then, so nothing here uses it.
-- The follow-up "Links: three bug fixes before #84" in [followups/84.md](followups/84.md), which ships first on today's list of addresses. It adds the scheme when a link is read, stops `rememberContact` saving every link it finds (and drops the eight-link cap), and replaces the email before the links.
+- s0vers/provenfit#97, "Links: three bug fixes before #84", which shipped first on the comma-separated list. It adds the scheme when a link is read, stops `rememberContact` saving every link it finds (and drops the eight-link cap), and replaces the email before the links.
 
 ## Why
 
-Links are one text field separated by commas. Provenfit cannot tell a LinkedIn profile from a portfolio, so it cannot choose how to read one, and the user cannot say which go on a resume. A link given in a chat is read but never kept, and the facts it gave are not grouped under it.
+Links are one text field separated by commas. Provenfit cannot tell a LinkedIn profile from a portfolio, so it cannot choose how to read one, and the user cannot say which go on a resume. Since #97, a link found in a chat or a document is hidden from the model for that one call and never saved, so the user has to type it into the field, and the facts a page gave are not grouped under its address.
 
-The user wants each link as a row they can type, read on request, and put on their resume or not. LinkedIn should be read when that is possible.
+The user wants each link as a row they can type, read on request, and put on their resume or not. A LinkedIn profile is read from the PDF LinkedIn's "Save to PDF" makes.
 
 ## What the user sees
 
 ### On the Profile page
 
 - A Links card under Contact. Each link is a row with its address, its type, an "On resume" checkbox, a Read button and a remove button. A field at the end adds a link. There is no limit on how many.
-- Each change saves at once, the way a fact row does. There is no Save button for links.
+- Each change saves at once, the way switching a learning on or off does. There is no Save button for links.
 - There are three types, and the type chooses how the link is read.
   - **LinkedIn**, for `linkedin.com/in/<name>`. Its button reads "Upload PDF" and takes the PDF from LinkedIn's "Save to PDF". LinkedIn is never fetched.
   - **GitHub**, for `github.com/<user>`. Read imports that account's repositories.
@@ -206,14 +206,14 @@ Each commit ends with `pnpm test`, `pnpm lint`, `pnpm typecheck` passing, and th
 - A read log on a link ("read 3 Nov, 14 facts") or `documents.source_url`.
 - Retiring or replacing a link's facts when it is read again. Changed text adds facts, and conflicts go to the user as new input does ([ARCHITECTURE.md](../../ARCHITECTURE.md), the learning loop, step 3).
 - Fetching LinkedIn, or signing in to it.
-- Reading a single GitHub repository through the GitHub reader. A repository address is a Website row read as a page until the follow-up "Read one GitHub repository from its address" in [followups/84.md](followups/84.md).
+- Reading a single GitHub repository through the GitHub reader. A repository address is a Website row read as a page until s0vers/provenfit#98, "Read one GitHub repository from its address".
 - Reading links again on a schedule.
 - Reordering rows. The header follows the order the links were added.
-- Keeping links that are not the user's.
+- Telling the user's links from other people's in an old list.
 
 ## Risks
 
-- **Links the user has not added are not replaced after the import call.** The follow-up replaces every link a document holds during its own extraction call. A profile link the user does not add is not in the list, so a later call that quotes it sends it as it is. Facts leave contact details out by the import prompt, which keeps this rare.
+- **Links the user has not added are not replaced after the import call.** #97 hides every link a document holds during its own extraction call. A profile link the user does not add is not in the list, so a later call that quotes it sends it as it is. Facts leave contact details out by the import prompt, which keeps this rare.
 - **Old lists hold other people's links.** Installs that imported pages before the follow-up have them stored, and the upgrade turns them into rows on the resume. The user removes them on the Profile page. Nothing can tell them apart from the user's own.
 - **A removed fact can come back** when a changed page or PDF is read again and the model writes it again. That is how every import behaves today.
 - **The preprocess stays.** Any install may still hold the old shape, so it cannot be dropped later without a migration.
@@ -222,7 +222,19 @@ Each commit ends with `pnpm test`, `pnpm lint`, `pnpm typecheck` passing, and th
 
 ## Before building
 
-This plan went through two Elephant-Goldfish review rounds, the last one by agreement. Round 2's blockers are fixed in this text. Its majors are not: before the first commit, work through the majors in `docs/designs/reviews/84/round2/consolidated_review_report.md` and settle each in this doc or in the code.
+This plan went through two Elephant-Goldfish review rounds, the last one by agreement. Round 2's blockers are fixed in this text. Its majors, in `docs/designs/reviews/84/round2/consolidated_review_report.md`, were settled before the first commit as follows. Where this section and the text above disagree, this section holds.
+
+- **C1, the type check and old cards.** `setSetting` stays typed by the schema's output. In commit 1, `saveContact` turns each typed address into a row, keeping the type and "On resume" of a row already there with the same address, and the comma field shows `links.map((link) => link.url)`. Both results' `links` is `z.array(z.string()).default([])`, so a card stored before #84 still parses.
+- **C2, one writer.** `changeLinks(edits)` in `lib/settings/index.ts` is the one function that writes links. It takes `{ url, kind?, onResume?, remove? }[]`, finds a row by `linkCore`, adds a row when there is none, refuses `github` for an address that is not `github.com/<user>` (`kindFits` in `lib/settings/links.ts`, which the Profile select also uses), accepts any stored address when changing or removing one, does one read and one write, and answers `{ added, changed, removed, refused }` as lists of addresses. `addLink(url)`, `changeLink(url, change)`, `removeLink(url)` and `save_settings` call it. The card and the Profile add field share `addLink`. Tests call `changeLinks`. `saveContact` leaves `links` as stored from commit 3 on.
+- **C3, grouping under the address.** When `import_document` is given `url`, or a `name` with the same core as a row, the document is named by the row's stored address, or by `url` when there is no row. When that text is already stored, its document is renamed to that address with one `update`, and no model is called. The Profile page groups facts that are not from the user by `document.name`, not `document.id`, so two documents with one name share a group. `links` is worked out on every path that returns, the "Already saved" one too.
+- **C4, `readLink` and #82's helper.** `startInChat` takes an optional title for the chat it makes. `readLink` names the new chat "Read <shown address>" and goes through `startInChat`, so no naming call is made. Its failures read as `importMyGithub`'s do: a GitHub error in its own words, anything else through `reasonFor`. "Calls no model" in Done when 4 holds when the first read kept at least one fact, since a read that kept none stores no document.
+- **C5, redirects.** `fetchHtml` follows redirects itself, at most five, and refuses a hop whose address is a LinkedIn profile before it is requested. `readPage` refuses a LinkedIn profile before downloading and never hands that refusal to the browser engine. One rule decides both: `linkKind(url) === "linkedin"`.
+- **C6, changing links from a chat.** Kept, as settled with the user. `linksNote()` beside `githubNote()` tells every reply the rows, each with its type and whether it is on the resume, so the model can name the row it changes. The addresses reach the model as placeholders like any contact detail, and the tool's input is restored before it runs. Done when 10 tests the tool and the note, not the model's choice.
+- **C7, old lists.** The schema drops a later entry whose core matches an earlier one, so an old list with `https://github.com/x` and `github.com/x` reads as one row. #97's `alsoHide` addresses get the same core match and boundary rule as rows, numbered after them.
+- **C8, the trailing boundary.** A match must not be followed by a letter, a digit, `-`, `_`, or a `.` and a letter or digit. A trailing `/` is taken only when no more of the address follows it, so `you.dev/blog` keeps its slash.
+- **C9, tests.** Done when 12 reads the PDF's text with `unpdf`. Done when 8 holds by structure: only `changeLinks` writes links and `read_posting` never calls it, so its test is dropped as one that could not fail. Done when 9 joins its extra lines inside the test, gives the contact, and names the expected output. "Added" is covered in e2e on the seeded import card. The e2e Read uses a row for `127.0.0.1`, which the seed's connected model never reaches.
+- **C10, wording.** The Why says what #97 left. LinkedIn is read from its PDF. Links save like a learning's switch. The follow-ups are #97 and #98. Junk in an old list fails to read with the download's own reason.
+- **C11, layers.** `reader` is a `switch` beside `readLink` in `app/actions.ts`, not in `lib/settings`. `ownLinks` lives in `lib/skills/import-document.ts` and filters the links #97 already finds, so what is hidden and what is offered come from one scan. The name-in-host rule stays, since a personal site under a mail-provider address has no other way to be offered, and Risks already says it guesses.
 
 ## Follow-ups
 
