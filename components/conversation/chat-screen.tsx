@@ -3,7 +3,6 @@ import { headers } from "next/headers"
 
 import { ButtonLink } from "@/components/button-link"
 import { ChatName } from "@/components/conversation/chat-name"
-
 import { Conversation } from "@/components/conversation/conversation"
 import { DeleteChat } from "@/components/conversation/delete-chat"
 import { Chats } from "@/components/shell/chats"

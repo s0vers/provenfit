@@ -57,7 +57,7 @@ export function ChatName({ chat, label }: { chat: string; label: string }) {
         >
           {label}
         </TooltipTrigger>
-        <TooltipContent>Rename</TooltipContent>
+        <TooltipContent>Rename chat</TooltipContent>
       </Tooltip>
       {refused && (
         <span role="alert" className="text-sm font-normal text-destructive">

@@ -38,8 +38,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 /**
  * Runs the daily search once if it is due, as a task, then puts its report in a chat of its own and sends a push
- * notification that opens it. A run that fails is recorded as failed and not tried again until tomorrow, so a broken provider
- * cannot be asked over and over.
+ * notification that opens it. A run that fails is recorded as failed and not tried again until tomorrow, so a
+ * broken provider cannot be asked over and over.
  */
 export async function runDailyIfDue(now = new Date()) {
   const timeZone = (await getSetting("timeZone")) ?? "UTC"
