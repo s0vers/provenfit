@@ -4,6 +4,8 @@ import { query } from "@/lib/db/client"
 export type TaskEvent =
   /** The reply written so far, whole, so a watcher that joins late or reconnects needs nothing earlier. */
   | { type: "text"; text: string }
+  /** The reasoning the model has shown so far, whole, for the same reason. */
+  | { type: "reasoning"; text: string }
   /** The tool or skill running now, by name, or null between them. */
   | { type: "step"; name: string | null }
   /** A message was stored in the conversation, so it can be shown before the task ends. */
@@ -15,6 +17,7 @@ export type TaskHandle = {
   id: string
   signal: AbortSignal
   text: (text: string) => void
+  reasoning: (text: string) => void
   step: (name: string | null) => void
   saved: () => void
 }
@@ -22,6 +25,7 @@ export type TaskHandle = {
 type Live = {
   controller: AbortController
   text: string
+  reasoning: string
   step: string | null
   listeners: Set<(event: TaskEvent) => void>
 }
@@ -70,6 +74,7 @@ export async function startTask(
   const task: Live = {
     controller: new AbortController(),
     text: "",
+    reasoning: "",
     step: null,
     listeners: new Set(),
   }
@@ -92,6 +97,10 @@ export async function startTask(
     text: (text) => {
       task.text = text
       tell({ type: "text", text })
+    },
+    reasoning: (text) => {
+      task.reasoning = text
+      tell({ type: "reasoning", text })
     },
     step: (name) => {
       task.step = name
@@ -125,6 +134,7 @@ export async function watchTask(id: string, listener: (event: TaskEvent) => void
   const task = live.get(id)
   if (task) {
     listener({ type: "text", text: task.text })
+    listener({ type: "reasoning", text: task.reasoning })
     listener({ type: "step", name: task.step })
     task.listeners.add(listener)
     return () => void task.listeners.delete(listener)

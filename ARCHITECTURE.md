@@ -166,7 +166,7 @@ v1/             reference only
 | `feedback`       | What it was about, the verdict, the reason, when                                               |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off |
 | `threads`        | What the conversation is about: a match, a question, a learning, a report, or general          |
-| `messages`       | Each message in a thread, with any skill result it carries                                     |
+| `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file |
 | `tasks`          | Long-running work: kind, state, progress, trace, and the thread it reports into                |
 | `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in               |
 

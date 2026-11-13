@@ -12,12 +12,16 @@ const matchesPerSearch = 5
 
 const dollars = (amount: number) =>
   amount.toLocaleString("en-US", { style: "currency", currency: "USD" })
+// A budget is nearly always a round number, and "$2" leaves room the cents would take.
+const round = (amount: number) =>
+  Number.isInteger(amount) ? `$${amount.toLocaleString("en-US")}` : dollars(amount)
 
+/** One number with its name. Every card is a one-line label over a one-line value, so the three sit level. */
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 flex-1 rounded-card bg-card px-3.5 py-3 shadow-card">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="truncate text-xl font-semibold tracking-tight tabular-nums">{children}</dd>
+    <div className="min-w-0 flex-1 rounded-card bg-card px-3 py-2.5 shadow-card">
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd className="truncate text-[17px] font-semibold tracking-tight tabular-nums">{children}</dd>
     </div>
   )
 }
@@ -53,19 +57,24 @@ export async function Today() {
         <Stat label="Responses">
           {responses ? `${responses.responded} of ${responses.sent}` : "–"}
         </Stat>
-        <Stat label={budget === null ? "Spend" : `Spend of ${dollars(budget)}`}>
+        <Stat label="Spend">
           {dollars(spent)}
+          {budget !== null && (
+            <span className="text-xs font-normal text-muted-foreground"> of {round(budget)}</span>
+          )}
         </Stat>
       </dl>
       <NeedsYou />
       {found.map(({ search, matches }) => (
         <section key={search.id}>
-          <h3 className="mt-5.5 mb-1 px-0.5 text-[13px] font-medium text-muted-foreground">
+          <h3 className="mt-5.5 mb-2.5 px-0.5 text-[13px] font-medium text-muted-foreground">
             {search.name}
           </h3>
-          {matches.map((match) => (
-            <MatchRow key={match.jobId} match={match} />
-          ))}
+          <div className="flex flex-col gap-2">
+            {matches.map((match) => (
+              <MatchRow key={match.jobId} match={match} card />
+            ))}
+          </div>
         </section>
       ))}
       {found.length === 0 && (

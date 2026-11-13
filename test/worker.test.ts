@@ -77,7 +77,9 @@ function recordPushes() {
   return pushes
 }
 
-const morning = new Date("2026-11-12T08:30:00Z")
+// Half past eight this morning, UTC. A run is recorded at the real time, and "already ran today" compares the
+// two dates, so a fixed date here passed only on the day it was written.
+const morning = new Date(`${new Date().toISOString().slice(0, 10)}T08:30:00Z`)
 
 beforeEach(async () => {
   vi.restoreAllMocks()

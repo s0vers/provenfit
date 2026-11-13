@@ -110,3 +110,65 @@ test("a provider choice is checked before saving, and what is wrong is named", a
     ok: true,
   })
 })
+
+test("a tool the agent calls and the reasoning it shows are kept with the reply", async () => {
+  const finish = (reason: "stop" | "tool-calls") => ({
+    type: "finish" as const,
+    finishReason: { unified: reason, raw: undefined },
+    usage: answer("").usage,
+  })
+  const model = new MockLanguageModelV4({
+    doStream: [
+      {
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "reasoning-start" as const, id: "r" },
+            { type: "reasoning-delta" as const, id: "r", delta: "The user asked what I know. " },
+            { type: "reasoning-delta" as const, id: "r", delta: "I should look at their facts." },
+            { type: "reasoning-end" as const, id: "r" },
+            {
+              type: "tool-call" as const,
+              toolCallId: "call-1",
+              toolName: "retrieve",
+              input: JSON.stringify({ question: "design systems" }),
+            },
+            finish("tool-calls"),
+          ],
+        }),
+      },
+      stream("You have no facts saved yet."),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await generalThread()
+  await addMessage(thread, "user", "What do you know about me?")
+  const reasoned: string[] = []
+
+  await reply(thread, { reasoning: (text) => reasoned.push(text) })
+
+  expect(reasoned.at(-1)).toBe("The user asked what I know. I should look at their facts.")
+  const [, used, said] = await messagesIn(thread)
+  // The tool call is its own message, so the conversation can show what was asked and what came back.
+  expect(used.tool).toEqual({
+    name: "retrieve",
+    input: { question: "design systems" },
+    output: { facts: [] },
+  })
+  expect(said).toMatchObject({
+    text: "You have no facts saved yet.",
+    reasoning: "The user asked what I know. I should look at their facts.",
+  })
+  // The next turn is told the tool ran, not sent its whole answer again.
+  await addMessage(thread, "user", "Thanks")
+  await reply(thread).catch(() => undefined)
+})
+
+test("a document the user attaches is kept with their message", async () => {
+  const thread = await generalThread()
+  await addMessage(thread, "user", "Uploaded resume.pdf", undefined, {
+    file: { name: "resume.pdf", type: "application/pdf" },
+  })
+  const [message] = await messagesIn(thread)
+  expect(message.file).toEqual({ name: "resume.pdf", type: "application/pdf" })
+  expect(message).toMatchObject({ tool: null, reasoning: null })
+})

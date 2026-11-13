@@ -60,6 +60,7 @@ test("a task reports what it writes and does, and a watcher that joins late star
 
   expect(await ended).toEqual([
     { type: "text", text: "Looking" },
+    { type: "reasoning", text: "" },
     { type: "step", name: "find_jobs" },
     { type: "saved" },
     { type: "step", name: null },

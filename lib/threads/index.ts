@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 import { query } from "@/lib/db/client"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 
@@ -7,8 +9,25 @@ export type Message = {
   text: string
   /** What a skill returned for this message, shown as its card. */
   result: SkillResult | null
+  /** A tool the agent called on the way to its answer, with what it was given and what came back. */
+  tool: ToolUse | null
+  /** What the model reasoned before answering, when the model shows it. */
+  reasoning: string | null
+  /** A document the user attached to this message. */
+  file: AttachedFile | null
   createdAt: string
 }
+
+export type ToolUse = { name: string; input: unknown; output: unknown; failed?: boolean }
+export type AttachedFile = { name: string; type: string }
+
+const toolUse = z.object({
+  name: z.string(),
+  input: z.unknown(),
+  output: z.unknown(),
+  failed: z.boolean().optional(),
+})
+const attachedFile = z.object({ name: z.string(), type: z.string() })
 
 /** The one conversation that is about nothing in particular. It is made the first time it is asked for. */
 export async function generalThread(): Promise<string> {
@@ -26,10 +45,21 @@ export async function addMessage(
   role: Message["role"],
   text: string,
   result?: SkillResult,
+  parts: { tool?: ToolUse; reasoning?: string; file?: AttachedFile } = {},
 ) {
+  const json = (value: unknown) => (value === undefined ? null : JSON.stringify(value))
   const [message] = await query<{ id: string }>(
-    "insert into messages (thread_id, role, text, result) values ($1, $2, $3, $4) returning id",
-    [threadId, role, text, result ? JSON.stringify(result) : null],
+    `insert into messages (thread_id, role, text, result, tool, reasoning, file)
+     values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+    [
+      threadId,
+      role,
+      text,
+      json(result),
+      json(parts.tool),
+      parts.reasoning ?? null,
+      json(parts.file),
+    ],
   )
   await query("update threads set updated_at = now() where id = $1", [threadId])
   return message.id
@@ -42,15 +72,20 @@ export async function messagesIn(threadId: string, limit?: number): Promise<Mess
     role: Message["role"]
     text: string
     result: unknown
+    tool: unknown
+    reasoning: string | null
+    file: unknown
     created_at: Date
   }>(
-    `select id, role, text, result, created_at from (
+    `select id, role, text, result, tool, reasoning, file, created_at from (
        select *, ctid from messages where thread_id = $1 order by created_at desc, ctid desc limit $2
      ) recent order by created_at, ctid`,
     [threadId, limit ?? null],
   )
-  return rows.map(({ created_at, result, ...message }) => ({
+  return rows.map(({ created_at, result, tool, file, ...message }) => ({
     ...message,
+    tool: toolUse.safeParse(tool).data ?? null,
+    file: attachedFile.safeParse(file).data ?? null,
     // A result written by an older version may no longer fit; the message still shows without its card.
     result: skillResult.safeParse(result).data ?? null,
     createdAt: created_at.toISOString(),

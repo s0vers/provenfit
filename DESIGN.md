@@ -68,7 +68,7 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | A tag or a count                | `Badge`. A requirement's status uses `StatusTag` from `components/proof.tsx`    |
 | Nothing to show yet             | `Empty` with a title and one line saying what will appear and how               |
 | A name for an icon-only control | `Tooltip`, and an `aria-label` on the control                                   |
-| The conversation                | `MessageScroller`, `Message`, `Bubble`, `Marker`                                |
+| The conversation                | assistant-ui's `Thread` and elements in `components/assistant-ui/`              |
 | Icons                           | `lucide-react`. The rail's own icons and the logo are in `components/icons.tsx` |
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
@@ -78,13 +78,18 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **Proof strip.** One segment per requirement: evergreen when proven, amber when open, grey when missing. It appears on
   every match card and on written documents, beside the count ("3 of 5"). It replaces a bare score.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
-- **Agent message.** Plain text beside the round proof mark, with no bubble, drawn as markdown. Skill results sit
-  inside it as cards. A copy button appears on hover or focus.
-- **Working row.** While the agent works: the reply as it is written, and under it what it is doing
-  ("Reviewing the job"). Send becomes Stop.
-- **User message.** A solid evergreen bubble, right-aligned.
+- **Agent message.** Plain text with no bubble, drawn as markdown, with copy and retry under it. One reply holds
+  everything the agent did in that turn, each part drawn by an assistant-ui element:
+  - a skill's result is its result card, shown in the reply on its own;
+  - any other tool the agent called is a tool card, folded into "N tool calls" and opened to see what was asked
+    and what came back;
+  - reasoning a model showed is the reasoning element, folded;
+  - a written resume, CV or cover letter is a file that opens the PDF.
+- **Working.** While the agent works: its reasoning and reply as they are written, and the skill or tool
+  running. Send becomes Stop.
+- **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form.
-- **Composer.** A rounded field with a paperclip to add a document and a round send button.
+- **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
 
 ## Shape, depth and type
 

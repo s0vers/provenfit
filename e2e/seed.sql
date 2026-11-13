@@ -79,3 +79,14 @@ from thread, (values
 
 Want a resume for it?', null)
 ) as message(n, role, body, result);
+
+-- The parts of a reply beyond words and cards: the document the user attached, a tool the agent called, and
+-- the reasoning a model showed.
+update messages set file = '{"name":"resume.pdf","type":"application/pdf"}' where text = 'Uploaded resume.pdf';
+update messages set reasoning = 'The best match is Quillstack. Three requirements are proven; Kubernetes is open.'
+where text like 'I found three postings%';
+insert into messages (thread_id, role, text, tool, created_at)
+select id, 'agent', '',
+       '{"name":"retrieve","input":{"question":"frontend experience"},"output":{"facts":[{"text":"Led the design system at Ledgerly used by six product teams."}]}}'::jsonb,
+       now() + interval '3500 milliseconds'
+from threads where kind = 'general';

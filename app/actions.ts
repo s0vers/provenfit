@@ -112,7 +112,9 @@ export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   if (!(file instanceof File) || !file.size) return {}
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  await addMessage(thread, "user", `Uploaded ${file.name}`)
+  await addMessage(thread, "user", `Uploaded ${file.name}`, undefined, {
+    file: { name: file.name, type: file.type || "application/octet-stream" },
+  })
   revalidatePath("/")
   let content: string
   try {

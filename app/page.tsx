@@ -1,3 +1,4 @@
+import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
 
@@ -16,9 +17,13 @@ export default async function Home() {
   const thread = await generalThread()
   const [messages, running] = await Promise.all([messagesIn(thread), runningTask(thread)])
 
+  // The address the browser used, so links to written PDFs work however the app is reached.
+  const asked = await headers()
+  const origin = `${asked.get("x-forwarded-proto") ?? "http"}://${asked.get("host") ?? "localhost:7586"}`
+
   return (
     <Page current="chat" title="Chat" fill aside={<Today />}>
-      <Conversation messages={messages} running={running} />
+      <Conversation messages={messages} running={running} origin={origin} />
     </Page>
   )
 }

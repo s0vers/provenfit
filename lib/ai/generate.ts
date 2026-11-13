@@ -139,7 +139,12 @@ const maxRounds = 6
  * grows, and an empty text when a new round starts, since only the last round's text is the reply.
  */
 export async function converse(
-  call: Call & { callables: Record<string, Callable>; onText?: (text: string) => void },
+  call: Call & {
+    callables: Record<string, Callable>
+    onText?: (text: string) => void
+    /** Given the whole of the model's reasoning so far each time it grows, for a model that shows it. */
+    onReasoning?: (text: string) => void
+  },
 ) {
   const { model, id, hide, restore } = await prepare(call)
   const tools: ToolSet = Object.fromEntries(
@@ -154,6 +159,7 @@ export async function converse(
   )
   const signal = signalFor(call)
   let written = ""
+  let reasoned = ""
   // A placeholder such as [NAME] can arrive in two pieces, so text after an unclosed bracket waits for the rest.
   const readable = () => {
     const open = written.lastIndexOf("[")
@@ -182,6 +188,9 @@ export async function converse(
       if (part.type === "text-delta") {
         written += part.text
         call.onText?.(readable())
+      } else if (part.type === "reasoning-delta") {
+        reasoned += part.text
+        call.onReasoning?.(restore(reasoned))
       } else if (part.type === "start-step" && written) {
         written = ""
         call.onText?.("")

@@ -50,7 +50,12 @@ const rememberedChars = 1200
 // The facts put in front of the model before it writes, so an ordinary question needs no round to look them up.
 const factsGiven = 6
 
-const messageLine = (message: Pick<Message, "role" | "text" | "result">, latest: boolean) => {
+const messageLine = (
+  message: Pick<Message, "role" | "text" | "result" | "tool">,
+  latest: boolean,
+) => {
+  // What a tool returned was read by the model in the turn it was called; later turns only need to know it ran.
+  if (message.tool) return `Provenfit: [used ${message.tool.name}]`
   const speaker = message.role === "user" ? "User" : "Provenfit"
   const ran = message.result
     ? ` [ran ${message.result.kind}: ${JSON.stringify(brief(message.result))}]`
@@ -62,12 +67,21 @@ const messageLine = (message: Pick<Message, "role" | "text" | "result">, latest:
   return `${speaker}:${ran} ${text}`.trim()
 }
 
+// Enough of a tool's answer to see what it found, without storing whole pages in the conversation.
+const keptChars = 2000
+const shortened = (output: unknown): unknown => {
+  const text = typeof output === "string" ? output : JSON.stringify(output)
+  if (text.length <= keptChars) return output
+  return `${text.slice(0, keptChars)}… (${text.length - keptChars} more characters)`
+}
+
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
 export type ReplyRun = {
   /** The task the reply runs in, so what it spends is recorded under it. */
   id?: string
   signal?: AbortSignal
   text?: (text: string) => void
+  reasoning?: (text: string) => void
   step?: (name: string | null) => void
   saved?: () => void
 }
@@ -119,7 +133,26 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     callables[name] = {
       description: tools[name].description,
       input: tools[name].input,
-      run: (input) => during(name, input, () => callTool(name, input)),
+      run: (input) =>
+        during(name, input, async () => {
+          // Each tool the agent uses is kept with the conversation, so the user can open it and see what was
+          // asked and what came back. What is kept is cut short: a fetched page can be twenty thousand characters.
+          const keep = (use: { output: unknown; failed?: boolean }) =>
+            addMessage(threadId, "agent", "", undefined, {
+              tool: { name, input, ...use, output: shortened(use.output) },
+            }).then(() => run.saved?.())
+          try {
+            const output = await callTool(name, input)
+            await keep({ output })
+            return output
+          } catch (error) {
+            await keep({
+              output: error instanceof Error ? error.message : String(error),
+              failed: true,
+            })
+            throw error
+          }
+        }),
     }
   for (const [name, skill] of Object.entries(skills))
     callables[name] = {
@@ -135,6 +168,11 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     }
 
   let written = ""
+  let reasoned = ""
+  const said = () =>
+    addMessage(threadId, "agent", written.trim(), undefined, {
+      reasoning: reasoned.trim() || undefined,
+    })
   try {
     written = await converse({
       name: "chat",
@@ -151,11 +189,15 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
         written = text
         run.text?.(text)
       },
+      onReasoning: (text) => {
+        reasoned = text
+        run.reasoning?.(text)
+      },
     })
   } catch (error) {
     if (!run.signal?.aborted) throw error
-    if (written.trim()) await addMessage(threadId, "agent", written.trim())
+    if (written.trim()) await said()
     throw error
   }
-  if (written.trim()) await addMessage(threadId, "agent", written.trim())
+  if (written.trim()) await said()
 }
