@@ -217,6 +217,8 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   } catch (error) {
     if (!run.signal?.aborted) throw error
     if (written.trim()) await said()
+    // What was written before the stop is kept and shown, and may already have brought the step up.
+    if (written.trim() && setup.raising) await stepRaised(setup.raising)
     throw error
   }
   if (written.trim()) await said()
