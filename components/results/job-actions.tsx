@@ -1,34 +1,69 @@
 "use client"
 
-import { useContext, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import { useContext, useEffect, useRef, useState, useTransition } from "react"
 
-import { askInChat, doWithJob, doWithJobFromPage, type JobAction, type Sent } from "@/app/actions"
-import { SendContext } from "@/components/conversation/send"
+import { discuss, doWithJob, markApplied, notAFit, type JobAction, type Sent } from "@/app/actions"
+import { ChatJob, SendContext } from "@/components/conversation/send"
+import { stepLabels } from "@/components/conversation/steps"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import type { TaskEvent } from "@/lib/worker/tasks"
 
+// The buttons that ask a model. Pressed in a chat they run there; on a page, in the job's own chat.
 const actions: { label: string; action: JobAction; words: string }[] = [
   { label: "Resume", action: "resume", words: "Write a resume for" },
   { label: "Cover letter", action: "cover_letter", words: "Write a cover letter for" },
   { label: "CV", action: "cv", words: "Write a CV for" },
   { label: "ATS check", action: "ats", words: "Run the ATS check on my resume for" },
   { label: "Interview prep", action: "prep", words: "Prepare me for an interview for" },
-  { label: "I applied", action: "applied", words: "I applied to" },
 ]
 
+/** Follows a task a page started in a job's chat, for the row that started it, until it ends. */
+function useTaskOnRow(taskId: string | null, ended: (error?: string) => void) {
+  const [step, setStep] = useState<string | null>(null)
+  const whenEnded = useRef(ended)
+  useEffect(() => {
+    whenEnded.current = ended
+  })
+  useEffect(() => {
+    if (!taskId) return
+    const events = new EventSource(`/api/tasks/${taskId}`)
+    events.onmessage = (message) => {
+      const event = JSON.parse(message.data) as TaskEvent
+      if (event.type === "step") setStep(event.name)
+      else if (event.type === "end") {
+        events.close()
+        setStep(null)
+        whenEnded.current(event.state === "failed" ? event.error : undefined)
+      }
+    }
+    return () => events.close()
+  }, [taskId])
+  return step
+}
+
 /**
- * Everything that can be done with one job, as buttons. A button names the job and what to do with it, so
- * the work starts at once, in the chat, without a model first working out what was meant. Outside a chat
- * a button starts it in a new one and takes the user to it. "Not a fit" is said to the agent
- * instead, because the reason matters and the agent asks for it.
+ * Everything that can be done with one job, as buttons. A button names the job and what to do with it, so the
+ * work starts at once without a model first working out what was meant. In a chat it runs in that chat, and
+ * "Not a fit" is said to the agent, which asks why. On a page the user stays: a button that asks a model runs in
+ * the job's own chat and this row follows it, and "Not a fit" and "I applied" are written at once. Discuss
+ * opens the job's chat, and is the one button that leaves the page.
  */
 export function JobActions({
   job,
   reviewed,
+  changed,
 }: {
   job: { id: string; title: string; company: string }
   reviewed: boolean
+  /** Reads the job again once something done here changed it. Without it, the page is read again. */
+  changed?: () => void
 }) {
+  const router = useRouter()
   const chat = useContext(SendContext)
+  // Inside a conversation, which job it is about; null outside one.
+  const inChat = useContext(ChatJob)
   const name = `"${job.title}" at ${job.company}`
   const all = [
     reviewed
@@ -37,11 +72,27 @@ export function JobActions({
     ...actions,
   ]
   const unfit = `${name} (job ${job.id}) is not a fit for me.`
-  // Outside a chat a button takes the user to the new one, unless the work could not start: then it says why here.
   const [refused, setRefused] = useState<string>()
-  const [leaving, leave] = useTransition()
-  const fromPage = (start: () => Promise<Sent>) =>
-    leave(async () => setRefused((await start()).error))
+  const [following, setFollowing] = useState<string | null>(null)
+  const [working, work] = useTransition()
+  const reread = changed ?? (() => router.refresh())
+  const step = useTaskOnRow(following, (error) => {
+    setFollowing(null)
+    setRefused(error)
+    reread()
+  })
+
+  const onPage = (start: () => Promise<Sent | void>) =>
+    work(async () => {
+      setRefused(undefined)
+      const sent = await start()
+      if (sent?.error) setRefused(sent.error)
+      else if (sent?.taskId) setFollowing(sent.taskId)
+      else reread()
+    })
+  // In a chat that is busy there is no way to say anything yet, so the buttons wait.
+  const busy = working || following !== null || (inChat !== null && chat === null)
+
   return (
     <div className="flex flex-wrap gap-1.5">
       {all.map(({ label, action, words }, index) => (
@@ -50,11 +101,11 @@ export function JobActions({
           size="xs"
           // The first thing to do with a job is review it; once reviewed, it is to write for it.
           variant={index === (reviewed ? 1 : 0) ? "default" : "secondary"}
-          disabled={leaving}
+          disabled={busy}
           onClick={() =>
             chat
               ? chat.run(`${words} ${name}.`, (id) => doWithJob(id, action, job.id))
-              : fromPage(() => doWithJobFromPage(action, job.id))
+              : onPage(() => doWithJob(null, action, job.id))
           }
         >
           {label}
@@ -63,11 +114,42 @@ export function JobActions({
       <Button
         size="xs"
         variant="secondary"
-        disabled={leaving}
-        onClick={() => (chat ? chat.say(unfit) : fromPage(() => askInChat(unfit)))}
+        disabled={busy}
+        onClick={() =>
+          chat
+            ? chat.run(`I applied to ${name}.`, (id) => doWithJob(id, "applied", job.id))
+            : onPage(() => markApplied(job.id))
+        }
+      >
+        I applied
+      </Button>
+      <Button
+        size="xs"
+        variant="secondary"
+        disabled={busy}
+        onClick={() => (chat ? chat.say(unfit) : onPage(() => notAFit(job.id)))}
       >
         Not a fit
       </Button>
+      {inChat?.jobId !== job.id && (
+        <Button
+          size="xs"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => onPage(() => discuss(job.id))}
+        >
+          Discuss
+        </Button>
+      )}
+      {following && (
+        <p
+          role="status"
+          className="flex w-full items-center gap-2 text-[13px] text-muted-foreground"
+        >
+          <Spinner className="size-3.5" />
+          {(step && stepLabels[step]) ?? "Working"}
+        </p>
+      )}
       {refused && (
         <p role="alert" className="w-full text-sm text-destructive">
           {refused}

@@ -41,14 +41,38 @@ export async function newThread(kind: "general" | "report", title: string) {
 }
 
 /**
- * A chat: a conversation about nothing in particular, or a morning report. Its label is its name, or the start of
- * what was first said in it until it is named.
+ * The chat about one job, made the first time it is asked for. It is named after the job, "Title at Company", and
+ * keeps that name: its header shows the job, so there is nothing to rename. Null when there is no such job.
  */
-export type Chat = { id: string; kind: "general" | "report"; title: string; label: string }
+export async function jobThread(jobId: string) {
+  const [thread] = await query<{ id: string }>(
+    `insert into threads (kind, subject_id, title)
+     select 'job', id, case when company = '' then title else title || ' at ' || company end
+     from jobs where id = $1
+     on conflict (kind, subject_id) do update set kind = excluded.kind
+     returning id`,
+    [jobId],
+  )
+  return thread?.id ?? null
+}
+
+/**
+ * A chat: a conversation about nothing in particular, a morning report, or one job. Its label is its name, or the
+ * start of what was first said in it until it is named. A job's chat names the job it is about.
+ */
+export type Chat = {
+  id: string
+  kind: "general" | "report" | "job"
+  title: string
+  label: string
+  /** The job a job's chat is about, else null. */
+  jobId: string | null
+}
 
 // A chat's columns and its label, for one chat or the list. A button's words name the job by id for the agent,
 // and before a job needed no search they named the search too; the label leaves that out.
 const chats = `select threads.id, threads.kind, threads.title, threads.updated_at,
+         case when threads.kind = 'job' then threads.subject_id end as "jobId",
          coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
            ' \\(job [0-9a-f-]{36}(, search "[^"]*")?\\)', '', 'g'), 80), '') as label
   from threads
@@ -56,7 +80,7 @@ const chats = `select threads.id, threads.kind, threads.title, threads.updated_a
     select text from messages where thread_id = threads.id and role = 'user'
     order by created_at, ctid limit 1
   ) asked on true
-  where threads.kind in ('general', 'report')`
+  where threads.kind in ('general', 'report', 'job')`
 
 /** The chat with this id, or null when there is none, as after it was deleted. */
 export async function findThread(id: string): Promise<Chat | null> {
@@ -65,7 +89,7 @@ export async function findThread(id: string): Promise<Chat | null> {
 }
 
 /** A chat as the list of chats shows it, with when it was last spoken in. */
-export type ListedChat = Omit<Chat, "title"> & { updatedAt: Date }
+export type ListedChat = Omit<Chat, "title" | "jobId"> & { updatedAt: Date }
 
 /**
  * Every chat the user said something in, and every morning report, most recently active first. A chat made for a
@@ -83,7 +107,10 @@ export async function listThreads(): Promise<ListedChat[]> {
   return rows.map(({ id, kind, label, updated_at }) => ({ id, kind, label, updatedAt: updated_at }))
 }
 
-/** Gives a chat the name the user chose. Its place in the list stays, since nothing was said in it. */
+/**
+ * Gives a chat the name the user chose. Its place in the list stays, since nothing was said in it. A job's chat
+ * is named after its job and keeps that name.
+ */
 export async function renameThread(id: string, title: string) {
   const renamed = await query(
     "update threads set title = $2 where id = $1 and kind in ('general', 'report') returning id",
@@ -133,9 +160,12 @@ ${said.rule}`,
   if (title) await query("update threads set title = $2 where id = $1 and title = ''", [id, title])
 }
 
-/** Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. */
+/**
+ * Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. A job's
+ * chat deleted is made again, empty, the next time the user discusses the job.
+ */
 export async function deleteThread(id: string) {
-  await query("delete from threads where id = $1 and kind in ('general', 'report')", [id])
+  await query("delete from threads where id = $1 and kind in ('general', 'report', 'job')", [id])
 }
 
 export async function addMessage(

@@ -15,11 +15,11 @@ same components the conversation does.
 Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
 `components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
-| Zone        | Width | Holds                                                                                                                                       |
-| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                      |
-| Main        | fills | The conversation by default. A page from the rail replaces it                                                                               |
-| Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best matches of each search) and Chats, each scrolling on its own |
+| Zone        | Width | Holds                                                                                                                                              |
+| ----------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                             |
+| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                      |
+| Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best listed jobs of each search, the open job's card outlined) and Chats |
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`.
@@ -35,6 +35,9 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - Clicking the name turns it into a field. Enter or leaving the field saves it, and Escape puts it back.
 - On the right: New chat, which opens an empty chat, and Delete, an icon button that asks with an
   `AlertDialog` before the chat goes.
+- A job's chat is headed by the job, as in the mockup: its title, with the company and place under it, then on
+  the right the large proof strip, "Proven 3 of 5" and the stage as a plain tag, before Chats, New chat and
+  Delete. It has no name to click, since it is never renamed.
 
 ## Colour
 
@@ -107,7 +110,9 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
-  beside it; a Not a fit row offers Move back instead of the job's buttons.
+  beside it; a Not a fit row offers Move back instead of the job's buttons. Discuss is among the buttons
+  everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
+  it runs, and its failure there.
 - **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.

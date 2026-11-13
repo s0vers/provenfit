@@ -5,10 +5,12 @@ import { ButtonLink } from "@/components/button-link"
 import { ChatName } from "@/components/conversation/chat-name"
 import { Conversation } from "@/components/conversation/conversation"
 import { DeleteChat } from "@/components/conversation/delete-chat"
+import { JobHeaderMarks } from "@/components/conversation/job-header"
 import { Chats } from "@/components/shell/chats"
 import { ChatsSheet } from "@/components/shell/chats-sheet"
 import { Page } from "@/components/shell/page"
 import { Today } from "@/components/shell/today"
+import { jobById } from "@/lib/jobs/job"
 import { getSetting } from "@/lib/settings"
 import { messagesIn, type Chat } from "@/lib/threads"
 import { greeting } from "@/lib/threads/setup"
@@ -29,6 +31,8 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
     getSetting("githubLogin"),
   ])
   const failed = id && !running ? await lastFailure(id) : null
+  // A job's chat is headed by its job, not by a name, so it has nothing to rename.
+  const job = chat?.jobId ? await jobById(chat.jobId) : null
 
   // The address the browser used, so links to written PDFs work however the app is reached.
   const asked = await headers()
@@ -37,9 +41,24 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
   return (
     <Page
       current="chat"
-      title={chat ? <ChatName chat={chat.id} label={chat.label || "Chat"} /> : "New chat"}
+      title={
+        job ? (
+          job.job.title
+        ) : chat ? (
+          <ChatName chat={chat.id} label={chat.label || "Chat"} />
+        ) : (
+          "New chat"
+        )
+      }
+      subtitle={job && [job.job.company, job.job.location].filter(Boolean).join(" · ")}
       actions={
         <>
+          {job && (
+            <JobHeaderMarks
+              proof={job.review?.requirements.map((one) => one.status) ?? null}
+              stage={job.stage}
+            />
+          )}
           <ChatsSheet>
             <Chats current={id} />
           </ChatsSheet>
@@ -55,12 +74,13 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
         </>
       }
       fill
-      aside={<Today chat={id} />}
+      aside={<Today chat={id} job={chat?.jobId ?? null} />}
     >
       <Conversation
         // A chat's task, progress and failure belong to it, so another chat starts from nothing.
         key={id ?? "new"}
         chat={id}
+        jobId={chat?.jobId ?? null}
         greeting={opening}
         messages={messages}
         running={running}

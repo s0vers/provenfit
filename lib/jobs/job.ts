@@ -1,4 +1,6 @@
-import { documentKinds } from "@/lib/applications/document"
+import { untrusted } from "@/lib/ai/untrusted"
+import { documentKinds, documentNames } from "@/lib/applications/document"
+import { stageNames } from "@/lib/applications/stages"
 import type { Stage } from "@/lib/applications/stages"
 import { query } from "@/lib/db/client"
 
@@ -101,6 +103,7 @@ export async function pinJob(jobId: string, pinned: boolean) {
 export async function jobById(jobId: string) {
   const [row] = await query<
     StoredJob & {
+      rank: number
       note: string | null
       review: unknown
       review_stale: boolean
@@ -118,7 +121,7 @@ export async function jobById(jobId: string) {
   >(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url,
             coalesce(j.posting->>'description', '') as description,
-            j.note, j.review, j.review_stale,
+            j.rank::float8 as rank, j.note, j.review, j.review_stale,
             coalesce((select array_agg(s.name order by m.created_at) from matches m
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             a.stage, coalesce(a.resume is not null, false) as resume, coalesce(a.cv is not null, false) as cv,
@@ -136,6 +139,7 @@ export async function jobById(jobId: string) {
   return {
     job: { id, title, company, location, url, description },
     searches: row.searches,
+    rank: row.rank,
     note: row.note,
     review: row.review ? review.parse(row.review) : null,
     reviewStale: row.review_stale,
@@ -149,3 +153,43 @@ export async function jobById(jobId: string) {
   }
 }
 export type JobDetail = NonNullable<Awaited<ReturnType<typeof jobById>>>
+
+// Enough of the posting for the model to answer questions about it; the review holds what it requires.
+const postingChars = 2000
+
+/**
+ * What the model is told about the job a chat is about, beside the facts, so "write my resume" or "why is this
+ * ranked low" needs no question back. It names the job's id, which the model passes to a job skill as it would
+ * any id. The posting is someone else's text, so it goes inside its own tags with the rule for them beside it.
+ */
+export async function jobNote(jobId: string) {
+  const found = await jobById(jobId)
+  if (!found) return null
+  const { job, rank, note, review, written, stage, shelf } = found
+  const requirements = (status: string) =>
+    review?.requirements.filter((one) => one.status === status).map((one) => one.text) ?? []
+  const posting = untrusted("job_posting", job.description.slice(0, postingChars))
+  return [
+    "This chat is about the job below. Use its id when the user means this job.",
+    `Job id: ${job.id}`,
+    `${job.title} at ${job.company || "a company the posting does not name"}${job.location ? `, ${job.location}` : ""}`,
+    `Rank: ${Math.round(rank * 100)} of 100${note ? `. ${note}` : ""}`,
+    review
+      ? [
+          `Review: ${review.summary}`,
+          `Proven: ${requirements("proven").join("; ") || "nothing"}`,
+          `Open: ${requirements("open").join("; ") || "nothing"}`,
+          `Missing: ${requirements("missing").join("; ") || "nothing"}`,
+        ].join("\n")
+      : "Not reviewed yet.",
+    `Written: ${written.map((kind) => documentNames[kind]).join(", ") || "nothing yet"}`,
+    `Stage: ${stage ? stageNames[stage] : "none"}`,
+    shelf === "unfit"
+      ? "The user marked this job Not a fit without saying why. If they give a reason, record it with learn_from_feedback."
+      : "",
+    `The posting, cut short:\n${posting.block}`,
+    posting.rule,
+  ]
+    .filter(Boolean)
+    .join("\n")
+}

@@ -26,21 +26,21 @@ It is built for any job seeker, and first for tech workers. It works in English.
 
 ## Domain
 
-| Term        | Meaning                                                                                                     |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| Fact        | One statement about the user, with its source and collection                                                |
-| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several          |
-| Posting     | One job from one source                                                                                     |
-| Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it |
-| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing          |
-| Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage |
-| Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
-| Question    | A gap question: an open requirement many matches share, asked of the user                                   |
-| Feedback    | The user's verdict on a job, a fact or a written line, with a reason; one verdict on a job holds everywhere |
-| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted             |
-| Thread      | A conversation with the agent: a chat (general or a morning report), or about a match, question or learning |
-| Task        | One run of a skill, with its progress and cost                                                              |
-| Budget      | The daily cap on unattended spending                                                                        |
+| Term        | Meaning                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------- |
+| Fact        | One statement about the user, with its source and collection                                                    |
+| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several              |
+| Posting     | One job from one source                                                                                         |
+| Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it     |
+| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing              |
+| Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage     |
+| Stage       | Reviewed, written, applied, interview, offer or rejected                                                        |
+| Question    | A gap question: an open requirement many matches share, asked of the user                                       |
+| Feedback    | The user's verdict on a job, a fact or a written line, with a reason; one verdict on a job holds everywhere     |
+| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted                 |
+| Thread      | A conversation with the agent: a chat (general, a morning report or one job's), or about a question or learning |
+| Task        | One run of a skill, with its progress and cost                                                                  |
+| Budget      | The daily cap on unattended spending                                                                            |
 
 ## Behaviour
 
@@ -79,6 +79,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as the user's message and the agent's card; any other button is the user's next message. A job also has a
   page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
+- **One chat per job:** each job has a chat of its own, made the first time the user presses Discuss, which is
+  the one job button that leaves the page. It is named "Title at Company" and never renamed, since its header
+  shows the job; deleted, it is made again on the next Discuss. Every reply in it is told the job's id, rank,
+  review, documents and stage, and the start of its posting fenced off as someone else's text (`jobNote`),
+  beside the facts, so the instructions and tool list stay the same and cached. A button pressed on a page
+  that asks a model runs in the job's chat and the page stays, its row following the task. "Not a fit", "I
+  applied", Pin and Move back ask no model and are written straight to the job, with no chat made.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
@@ -219,7 +226,7 @@ site/           the public homepage, a separate Next.js project
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
-| `threads`        | What the conversation is about: a match, a question, a learning, a report, or general; a chat's title, empty until named    |
+| `threads`        | What the conversation is about: a job, a question, a learning, a report, or general; a chat's title, empty until named      |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
 | `tasks`          | Long-running work: kind, state, progress, trace, the thread it reports into, or for one with none, what it made             |
 | `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in                                            |

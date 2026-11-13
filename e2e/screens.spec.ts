@@ -94,28 +94,45 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(page.getByRole("button", { name: "What do you know about me?" })).toBeVisible()
 })
 
-test("a button on a job's page starts a new chat and says why it failed there", async ({
+test("a button on a job's page runs in the job's chat and stays, and only Discuss opens that chat", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(150_000)
-  await page.goto("/")
-  await page
-    .getByRole("complementary", { name: "Today" })
-    .getByRole("button", { name: /Senior Frontend Engineer/ })
-    .first()
-    .click()
-  await page.getByRole("link", { name: "Open as a page" }).first().click()
+  // Each theme works on a job of its own, since a job's chat runs one thing at a time.
+  const [jobId, title, where] =
+    info.project.name === "light"
+      ? ["22222222-2222-4222-8222-222222222203", "React Developer", "Ottervale · Remote, EU"]
+      : [
+          "22222222-2222-4222-8222-222222222204",
+          "Frontend Engineer, Payments",
+          "Northwind Atlas · Remote, EU",
+        ]
+  await page.goto(`/jobs/${jobId}`)
   await page.getByRole("button", { name: "Resume", exact: true }).click()
-  // The seeded provider is not there, so the work fails before the chat has opened to follow it.
-  await expect(page).toHaveURL(chatAddress, { timeout: 120_000 })
-  await expect(
-    page
-      .getByRole("main")
-      .getByText(/Write a resume for "Senior Frontend Engineer"/)
-      .last(),
-  ).toBeVisible()
+  // The seeded provider is not there, so the work fails, and says so where it was asked for.
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
-  await expect(failure).toBeInViewport({ ratio: 1, timeout: 120_000 })
+  await expect(failure).toBeVisible({ timeout: 120_000 })
+  await expect(page).toHaveURL(new RegExp(`/jobs/${jobId}$`))
+
+  await page.getByRole("button", { name: "Discuss", exact: true }).click()
+  await expect(page).toHaveURL(chatAddress)
+  const chatAt = page.url()
+  await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole("main").locator("header").getByText(where)).toBeVisible()
+  // The resume asked for on the page was asked in this chat.
+  await expect(
+    page.getByRole("main").getByText(new RegExp(`Write a resume for "${title}"`)),
+  ).toBeVisible()
+  // The open job is outlined in Today.
+  await expect(
+    page.getByRole("complementary", { name: "Today" }).locator("[data-current]"),
+  ).toContainText(title)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-chat.png` })
+
+  // Discuss again opens the same chat.
+  await page.goto(`/jobs/${jobId}`)
+  await page.getByRole("button", { name: "Discuss", exact: true }).click()
+  await expect(page).toHaveURL(chatAt)
 })
 
 test("the Today panel lists the chats, each a way back to it", async ({ page }) => {

@@ -27,7 +27,7 @@ import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { rankJobs } from "@/lib/jobs/matches"
-import { withdrawRejection } from "@/lib/learning/feedback"
+import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import {
   decideLearning,
   deleteLearning,
@@ -51,6 +51,7 @@ import {
   documentUnread,
   dropLastReply,
   findThread,
+  jobThread,
   nameThread,
   newThread,
   renameThread,
@@ -354,10 +355,11 @@ const jobActions = {
 export type JobAction = keyof typeof jobActions
 
 /**
- * Does one thing with one job, straight away, in a chat or in a new one. The button that asks for it names the
- * job and the skill, so there is nothing for a model to decide, and waiting for one to decide it was most of
- * the wait. The request is shown as the user's message and the result as the agent's card, as if it had been
- * asked for in words.
+ * Does one thing with one job, straight away, in the chat the button is in, or, pressed on a page, in the job's
+ * own chat, which is made the first time. The button names the job and the skill, so there is nothing for a
+ * model to decide, and waiting for one to decide it was most of the wait. The request is shown as the user's
+ * message and the result as the agent's card, as if it had been asked for in words. Pressed on a page, the user
+ * stays there and the row follows the task.
  */
 export async function doWithJob(
   chat: string | null,
@@ -379,8 +381,10 @@ export async function doWithJob(
   const found = await jobById(jobId)
   if (!found) return { error: "That job could not be found." }
   const { title, company } = found.job
+  const into = asked.data.chat ?? (await jobThread(jobId))
+  if (!into) return { error: "That job could not be found." }
   return startInChat(
-    asked.data.chat,
+    into,
     "skill",
     (thread) => userSaid(thread, `${chosen.words} "${title}" at ${company}.`),
     async (thread, task) => {
@@ -396,31 +400,29 @@ export async function doWithJob(
   )
 }
 
-/** The same from a page outside a chat: the work starts in a new chat, and the user is taken to it. */
-export async function doWithJobFromPage(action: JobAction, jobId: string): Promise<Sent> {
-  const sent = await doWithJob(null, action, jobId)
-  // Work that did not start is said on the page that asked, not lost on the way to the chat.
-  if (sent.error || !sent.chat) return sent
-  redirect(`/chat/${sent.chat}`)
+/** Opens the job's own chat, making it the first time. The one job button that leaves the page. */
+export async function discuss(jobId: string): Promise<Sent> {
+  const named = jobNamed.safeParse(jobId)
+  const chat = named.success ? await jobThread(named.data) : null
+  if (!chat) return { error: "That job could not be found." }
+  revalidatePath("/", "layout")
+  redirect(`/chat/${chat}`)
 }
 
 /**
- * Says something in a new chat on the user's behalf and takes them there. A button on a page uses it to start
- * work that runs, and shows its result, in a chat.
+ * Records "Not a fit" pressed on a page, at once and with no reason, so no model is asked and no chat is made.
+ * Postings much like it rank lower from now on. A reason can still be given in the job's chat.
  */
-export async function askInChat(message: string): Promise<Sent> {
-  const said = z.string().trim().min(1).max(2000).safeParse(message)
-  if (!said.success) return { error: "That could not be sent." }
-  if (!(await getSetting("provider"))) return { error: connectFirst }
-  const sent = await startInChat(
-    null,
-    "reply",
-    (thread) => say(thread, said.data),
-    (thread, task) => reply(thread, task),
-    reasonFor,
-  )
-  if (sent.error || !sent.chat) return sent
-  redirect(`/chat/${sent.chat}`)
+export async function notAFit(jobId: string) {
+  await rejectJob(jobNamed.parse(jobId), null)
+  await rankJobs()
+  revalidatePath("/", "layout")
+}
+
+/** Records "I applied" pressed on a page. It needs no model, so it is written straight to the job. */
+export async function markApplied(jobId: string) {
+  await setStage(jobNamed.parse(jobId), "applied")
+  revalidatePath("/", "layout")
 }
 
 /** Forgets the GitHub connection. Facts already read from repositories stay until the user removes them. */

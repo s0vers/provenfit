@@ -5,7 +5,9 @@ import { runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
-import { addMessage, messagesIn, type Message } from "./index"
+import { jobNote } from "@/lib/jobs/job"
+
+import { addMessage, findThread, messagesIn, type Message } from "./index"
 import { githubNote, setupNote, stepRaised } from "./setup"
 import { workingOn } from "./working-on"
 
@@ -157,7 +159,11 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   // While a new user is getting started, the model is told which steps are still open. It goes with the
   // facts, not in the instructions, so the instructions stay the same on every turn and stay cached.
   const setup = await setupNote()
-  const given = [facts, await githubNote(), setup.note].filter(Boolean).join("\n\n")
+  // A job's chat is told which job it is about. It goes beside the facts, like the setup note, so the
+  // instructions and the tool list stay the same in every chat and stay cached.
+  const chat = await findThread(threadId)
+  const job = chat?.jobId ? await jobNote(chat.jobId) : null
+  const given = [facts, await githubNote(), setup.note, job].filter(Boolean).join("\n\n")
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
   // A model that loses its place asks for the same thing again. The first answer is given back, not paid for

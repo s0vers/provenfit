@@ -12,6 +12,7 @@ import { Rail, type Destination } from "./rail"
 export function Page({
   current,
   title,
+  subtitle,
   detail,
   actions,
   aside,
@@ -22,6 +23,8 @@ export function Page({
   current: Destination
   /** The page's name, or a field holding it, as a chat's name is. */
   title: ReactNode
+  /** A line under the title, such as where a job is. */
+  subtitle?: ReactNode
   /** A count or a state beside the title. */
   detail?: ReactNode
   actions?: ReactNode
@@ -36,7 +39,14 @@ export function Page({
       {/* Clipped to its corners: a scroll bar or a pinned composer at an edge would otherwise square them off. */}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-pane bg-card shadow-raised">
         <header className="flex h-17 flex-none items-center gap-3 border-b px-7">
-          <h1 className="min-w-0 text-lg font-semibold tracking-tight">{title}</h1>
+          {subtitle ? (
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
+              <p className="truncate text-[13px] text-muted-foreground">{subtitle}</p>
+            </div>
+          ) : (
+            <h1 className="min-w-0 text-lg font-semibold tracking-tight">{title}</h1>
+          )}
           {detail && (
             <span className="text-[13px] text-muted-foreground tabular-nums">{detail}</span>
           )}

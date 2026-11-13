@@ -20,3 +20,9 @@ export type Chat = {
 }
 
 export const SendContext = createContext<Chat | null>(null)
+
+/**
+ * Inside a conversation, the job it is about, or null for any other chat. It is null outside a conversation,
+ * which is how a job's buttons know they are on a page, even while a busy chat has nothing to send with.
+ */
+export const ChatJob = createContext<{ jobId: string | null } | null>(null)

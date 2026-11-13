@@ -46,7 +46,14 @@ function Area({ title, children }: { title: string; children: React.ReactNode })
  * The side panel: how Provenfit is doing and what today cost, fixed at the top; under it the jobs (what needs the
  * user, and the best matches of each search) and the chats, each scrolling on its own.
  */
-export async function Today({ chat }: { chat: string | null }) {
+export async function Today({
+  chat,
+  job,
+}: {
+  chat: string | null
+  /** The job whose chat is open, outlined among the cards. */
+  job: string | null
+}) {
   const [spent, spend, budget, searches, kept, responses] = await Promise.all([
     spentToday(),
     spendByModel(),
@@ -63,7 +70,8 @@ export async function Today({ chat }: { chat: string | null }) {
       })),
     )
   ).filter(({ matches }) => matches.length)
-
+  // A job two searches found is outlined once, under the first.
+  const outlined = found.flatMap(({ matches }) => matches).find((match) => match.jobId === job)
   return (
     <aside
       aria-label="Today"
@@ -107,7 +115,12 @@ export async function Today({ chat }: { chat: string | null }) {
             </h4>
             <div className="flex flex-col gap-2">
               {matches.map((match) => (
-                <JobRow key={match.jobId} job={fromMatch(match)} card />
+                <JobRow
+                  key={match.jobId}
+                  job={fromMatch(match)}
+                  card
+                  current={match === outlined}
+                />
               ))}
             </div>
           </section>

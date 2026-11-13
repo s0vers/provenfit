@@ -156,3 +156,20 @@ test("an ordinary question about known facts is answered from them without a cal
   expect(names).toEqual([])
   expect(said).toMatch(/Ledgerly/)
 })
+
+test("in a job's chat, the job is the one meant, and nothing is asked back", async () => {
+  // What reply puts beside the facts in a job's chat, as jobNote writes it.
+  const note = [
+    "This chat is about the job below. Use its id when the user means this job.",
+    `Job id: ${jobId}`,
+    "Senior Frontend Engineer at Quillstack, Remote",
+    "Rank: 91 of 100",
+    "Not reviewed yet.",
+    "Written: nothing yet",
+    "Stage: none",
+  ].join("\n")
+  const { names, input, said } = await turn("User: write my resume", `${known}\n\n${note}`)
+  expect(names).toEqual(["build_resume"])
+  expect(input("build_resume")).toMatchObject({ jobId })
+  expect(said).not.toMatch(/which (job|one)\?/i)
+})

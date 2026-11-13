@@ -70,6 +70,7 @@ function JobDetails({
         <JobActions
           job={{ id: jobId, title: job.title, company: job.company }}
           reviewed={job.review !== null}
+          changed={changed}
         />
       )}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -136,10 +137,13 @@ function PinToggle({ jobId, pinned }: { jobId: string; pinned: boolean }) {
 export function JobRow({
   job,
   card,
+  current,
 }: {
   job: JobRowData
   /** In the Today panel each job is a card of its own; elsewhere it is a row of a list. */
   card?: boolean
+  /** The job whose chat is open, outlined as the mockup draws it. */
+  current?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<LoadedJob | undefined>()
@@ -171,7 +175,9 @@ export function JobRow({
         card
           ? "rounded-card bg-card shadow-card transition-shadow duration-150 hover:shadow-card-hover"
           : "-mx-2 border-b border-border last:border-b-0",
+        current && "ring-[1.5px] ring-primary",
       )}
+      data-current={current || undefined}
     >
       <div className="flex items-center gap-1">
         <button

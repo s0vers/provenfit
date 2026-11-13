@@ -36,7 +36,7 @@ import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
 import type { DoneStep, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
-import { SendContext } from "./send"
+import { ChatJob, SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
 
 // Ways in for someone looking at an empty conversation. Each is sent as if typed.
@@ -411,6 +411,7 @@ const blank = { result: null, tool: null, reasoning: null, file: null, createdAt
 
 export function Conversation({
   chat,
+  jobId,
   greeting,
   messages,
   running,
@@ -422,6 +423,8 @@ export function Conversation({
 }: {
   /** The chat shown, or null for a new chat that nothing has been said in yet. */
   chat: string | null
+  /** The job a job's chat is about, else null. */
+  jobId: string | null
   /** What a new chat opens with. It is shown, never stored, and is gone once the first message is sent. */
   greeting: string | null
   messages: Stored[]
@@ -612,40 +615,43 @@ export function Conversation({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <SendContext
-        value={
-          busy
-            ? null
-            : {
-                say,
-                run: (text, start) => begin({ id: "sending", role: "user", text, ...blank }, start),
-              }
-        }
-      >
-        <div className="flex min-h-0 flex-1 flex-col">
-          {/* The thread fills its parent, so it has one of its own and the failure under it stays in the pane. */}
-          <div className="min-h-0 flex-1">
-            <Thread components={components} />
+      <ChatJob value={{ jobId }}>
+        <SendContext
+          value={
+            busy
+              ? null
+              : {
+                  say,
+                  run: (text, start) =>
+                    begin({ id: "sending", role: "user", text, ...blank }, start),
+                }
+          }
+        >
+          <div className="flex min-h-0 flex-1 flex-col">
+            {/* The thread fills its parent, so it has one of its own and the failure under it stays in the pane. */}
+            <div className="min-h-0 flex-1">
+              <Thread components={components} />
+            </div>
+            {failure && !busy && (
+              <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
+                <AlertDescription className="text-open-ink">{failure}</AlertDescription>
+                {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
+                {chat && (
+                  <AlertAction>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      onClick={() => begin(null, () => retryReply(chat))}
+                    >
+                      Try again
+                    </Button>
+                  </AlertAction>
+                )}
+              </Alert>
+            )}
           </div>
-          {failure && !busy && (
-            <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
-              <AlertDescription className="text-open-ink">{failure}</AlertDescription>
-              {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
-              {chat && (
-                <AlertAction>
-                  <Button
-                    size="xs"
-                    variant="secondary"
-                    onClick={() => begin(null, () => retryReply(chat))}
-                  >
-                    Try again
-                  </Button>
-                </AlertAction>
-              )}
-            </Alert>
-          )}
-        </div>
-      </SendContext>
+        </SendContext>
+      </ChatJob>
     </AssistantRuntimeProvider>
   )
 }

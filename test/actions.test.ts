@@ -7,6 +7,7 @@ import {
   deleteChat,
   doWithJob,
   editMessage,
+  notAFit,
   renameChat,
   retryReply,
   sendMessage,
@@ -403,13 +404,55 @@ test("a turn a job's button starts is named too", async () => {
      insert into matches (search_id, job_id) select search.id, job.id from search, job`,
   )
   const [{ id }] = await query<{ id: string }>("select id from jobs")
+  // A button on a card in a chat that has no name yet, as after a search.
+  const chat = await newThread("general", "")
 
-  const sent = await doWithJob(null, "applied", id)
+  const sent = await doWithJob(chat, "applied", id)
   await ended(sent)
 
-  await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Applied to Quillstack"))
-  expect((await said(sent.chat!))[0]).toEqual([
-    "user",
-    'I applied to "Frontend Engineer" at Quillstack.',
+  await vi.waitFor(async () => expect(await titleOf(chat)).toBe("Applied to Quillstack"))
+  expect((await said(chat))[0]).toEqual(["user", 'I applied to "Frontend Engineer" at Quillstack.'])
+})
+
+test("a job's button pressed on a page runs in the job's own chat, which is not named by a model", async () => {
+  await setSetting("provider", "anthropic")
+  answering("")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  const first = await doWithJob(null, "applied", id)
+  await ended(first)
+  const second = await doWithJob(null, "applied", id)
+  await ended(second)
+
+  expect(second.chat).toBe(first.chat)
+  expect(await chats()).toBe(1)
+  expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
+  expect(await namings()).toBe(0)
+  expect(await query("select stage from applications")).toEqual([{ stage: "applied" }])
+})
+
+test("Not a fit pressed on a page is recorded at once, with no chat and no model", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("")
+  await query("truncate searches, jobs, feedback cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  await notAFit(id)
+
+  expect(await query("select subject_kind, reason from feedback")).toEqual([
+    { subject_kind: "job", reason: null },
   ])
+  expect(await chats()).toBe(0)
+  expect(replies.doStreamCalls).toHaveLength(0)
 })
