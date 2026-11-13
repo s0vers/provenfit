@@ -13,6 +13,16 @@ export const sources = { arbeitnow, companies, himalayas, jobicy, remoteok, remo
 export type SourceId = keyof typeof sources
 export const sourceIds = Object.keys(sources) as [SourceId, ...SourceId[]]
 
+/** Each board's name as the user sees it, on the Searches page and as where a job came from. */
+export const sourceNames: Record<SourceId, string> = {
+  arbeitnow: "Arbeitnow",
+  companies: "Company boards",
+  himalayas: "Himalayas",
+  jobicy: "Jobicy",
+  remoteok: "Remote OK",
+  remotive: "Remotive",
+}
+
 const reasonFor = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
   return /timeout|aborted/i.test(message)

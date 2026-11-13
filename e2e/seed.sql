@@ -32,6 +32,17 @@ from (values
   ('22222222-2222-4222-8222-222222222204', 4, 'Frontend Engineer, Payments', 'Northwind Atlas')
 ) as job(id, n, title, company);
 
+-- One job first seen long ago, on the Older shelf, and one its board closed.
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, first_seen_at, posted_at, closed_at)
+select id::uuid, 'remotive', id, 'https://example.com/jobs/' || n, title, company, 'Remote, EU',
+       jsonb_build_object('description', 'Keep the platform running.'),
+       ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector,
+       now() - interval '40 days', now() - interval '40 days', closed
+from (values
+  ('22222222-2222-4222-8222-222222222205', 5, 'Platform Engineer', 'Ironbark', null::timestamptz),
+  ('22222222-2222-4222-8222-222222222206', 6, 'Staff Frontend Engineer', 'Kestrel', now())
+) as job(id, n, title, company, closed);
+
 update jobs set rank = seeded.rank, review = seeded.review::jsonb, reviewed_at = seeded.reviewed_at, note = seeded.note
 from (values
   ('22222222-2222-4222-8222-222222222201'::uuid, 0.91,

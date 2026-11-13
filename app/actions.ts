@@ -9,6 +9,7 @@ import {
   check,
   contactForm,
   factForm,
+  jobsForm,
   learningForm,
   notifyForm,
   providerForm,
@@ -19,12 +20,14 @@ import { connectProvider, reasonFor } from "@/lib/ai/check"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
-import { jobById } from "@/lib/jobs/job"
+import { jobById, pinJob } from "@/lib/jobs/job"
+import { jobCursor, jobFilters, listJobs } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { rankJobs } from "@/lib/jobs/matches"
+import { withdrawRejection } from "@/lib/learning/feedback"
 import {
   decideLearning,
   deleteLearning,
@@ -82,6 +85,14 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
     gateway?.choice ?? { provider, apiKey, baseUrl: local ? baseUrl || null : null, models },
   )
   if (!answered.ok) return { error: answered.reason }
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+export async function saveJobAgeLimit(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(jobsForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  await setSetting("jobAgeLimitDays", checked.values.jobAgeLimitDays)
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -217,7 +228,7 @@ export async function loadJob(jobId: string) {
   if (!named.success) return null
   const found = await jobById(named.data)
   if (!found) return null
-  const { job, review, written } = found
+  const { job, review, written, stage, pinned, shelf } = found
   return {
     title: job.title,
     company: job.company,
@@ -226,7 +237,34 @@ export async function loadJob(jobId: string) {
     description: job.description.slice(0, 1200),
     review,
     written,
+    stage,
+    pinned,
+    shelf,
   }
+}
+
+// A page of the Jobs list is as many rows as a long scroll shows at once.
+const jobsPage = 50
+
+/** The next page of jobs on the Jobs page, after the last row it shows. */
+export async function loadJobs(filters: unknown, after: unknown) {
+  const wanted = jobFilters.safeParse(filters)
+  const from = jobCursor.nullable().safeParse(after)
+  if (!wanted.success || !from.success) return { rows: [], next: null }
+  return listJobs(wanted.data, from.data, jobsPage)
+}
+
+/** Pins a job, so it stays listed however old it gets, or unpins it. */
+export async function setPinned(jobId: string, pinned: boolean) {
+  await pinJob(jobNamed.parse(jobId), z.boolean().parse(pinned))
+  revalidatePath("/", "layout")
+}
+
+/** Takes back "Not a fit". Postings much like it were ranked lower for it, so everything is ranked again. */
+export async function moveBack(jobId: string) {
+  await withdrawRejection(jobNamed.parse(jobId))
+  await rankJobs()
+  revalidatePath("/", "layout")
 }
 
 /** What a button on a job can start, and the skill and words for each. */

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { assertWithinBudget, BudgetReached } from "@/lib/ai/budget"
-import { query } from "@/lib/db/client"
+import { bestUnreviewed } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 
 import { defineSkill } from "./define"
@@ -11,17 +11,6 @@ import { reviewJob } from "./review-job"
 
 // The best few new postings of each search are worth a review without being asked; the rest wait for the user.
 const reviewsPerSearch = 3
-
-/** A search's best postings that have no review yet and that the user has not turned down. */
-const unreviewed = (searchId: string) =>
-  query<{ job_id: string }>(
-    `select m.job_id from matches m join jobs j on j.id = m.job_id
-     where m.search_id = $1 and j.review is null and j.closed_at is null
-       and not exists (select 1 from feedback f
-                       where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit')
-     order by j.rank desc, j.first_seen_at desc, j.id limit $2`,
-    [searchId, reviewsPerSearch],
-  )
 
 export const dailySearch = defineSkill({
   name: "daily_search",
@@ -39,7 +28,7 @@ export const dailySearch = defineSkill({
     for (const search of wanted) {
       const found = await findJobs.run({ search: search.name }, context)
       const reviewed = []
-      for (const { job_id } of stopped ? [] : await unreviewed(search.id)) {
+      for (const job_id of stopped ? [] : await bestUnreviewed(search.id, reviewsPerSearch)) {
         try {
           // Checked once per review, so a review that starts is always finished and paid for in full.
           if (context.unattended) await assertWithinBudget()

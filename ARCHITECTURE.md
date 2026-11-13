@@ -66,6 +66,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   removes that message and everything said after it, and the new words are answered in its place. Asking
   again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,
   and so is the card of what was read from a document the message carried.
+- **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
+  sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
+  so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
+  it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed otherwise. Today's
+  cards and the daily run's reviews take only listed jobs that are open. A job the user adds is pinned.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -194,14 +199,14 @@ site/           the public homepage, a separate Next.js project
 
 | Table            | Holds                                                                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, push address, contact details,                              |
+| `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |
 | `searches`       | Named searches: criteria, schedule, resume template                                                                         |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker       |
+| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
 | `matches`        | Which search found which posting                                                                                            |
 | `applications`   | One per job: its documents, claim check, ATS result, stage, stale marker                                                    |
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |

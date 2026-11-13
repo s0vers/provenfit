@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import {
   ApplicationsIcon,
   ChatIcon,
+  JobsIcon,
   Logo,
   MemoryIcon,
   ProfileIcon,
@@ -13,12 +14,14 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
-export type Destination = "chat" | "profile" | "searches" | "applications" | "memory" | "settings"
+export type Destination =
+  "chat" | "jobs" | "profile" | "searches" | "applications" | "memory" | "settings"
 
 type Entry = { id: Destination; href: string; label: string; icon: ReactNode }
 
 const destinations: Entry[] = [
   { id: "chat", href: "/", label: "Chat", icon: <ChatIcon /> },
+  { id: "jobs", href: "/jobs", label: "Jobs", icon: <JobsIcon /> },
   { id: "profile", href: "/profile", label: "Profile", icon: <ProfileIcon /> },
   { id: "searches", href: "/searches", label: "Searches", icon: <SearchesIcon /> },
   { id: "applications", href: "/applications", label: "Applications", icon: <ApplicationsIcon /> },

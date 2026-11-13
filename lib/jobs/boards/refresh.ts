@@ -1,5 +1,7 @@
 import { pool, query } from "@/lib/db/client"
 
+import { startsWith } from "../list"
+
 import { readBoardList } from "./list"
 import { hosted, systemApis, type Listing, type System } from "./systems"
 
@@ -31,10 +33,6 @@ function seedBoards() {
 // A careers page is read forty job pages at a time and skips a page that fails, so a job missing from one read
 // may still be open. Only a hosted board's API lists every job it has.
 const listsEverything = (system: System) => (hosted as readonly System[]).includes(system)
-
-/** A board's prefix in a stored job's external id, for a `like` that reads every character as itself. */
-const likePrefix = (board: Board) =>
-  `${board.system}:${board.slug}:`.replace(/[\\%_]/g, "\\$&") + "%"
 
 /**
  * Replaces a board's listings with what it lists now, keeping descriptions already fetched for jobs still listed.
@@ -76,7 +74,7 @@ export async function saveBoard(board: Board, listings: Listing[]) {
         `update jobs set closed_at = case when external_id = any($2) then null else now() end
          where source = 'companies' and external_id like $1
            and (closed_at is null) = not (external_id = any($2))`,
-        [likePrefix(board), listed],
+        [startsWith(`${board.system}:${board.slug}:`), listed],
       )
     }
     await client.query("commit")

@@ -1,6 +1,8 @@
 import { query } from "@/lib/db/client"
 import { activeLearnings } from "@/lib/learning/learnings"
 
+import { ageLimitDays, shelfOf } from "./list"
+
 import type { Status } from "./requirement"
 import { mentions } from "./terms"
 
@@ -113,20 +115,33 @@ export async function rankJobs(jobIds?: string[]) {
   )
 }
 
-/** A search's best matches, closest first. A posting the user rejected is not among them. */
+/**
+ * A search's best jobs, closest first, from those that are listed and open: not turned down, not closed, and not
+ * older than the age limit unless pinned or applied for.
+ */
 export async function topMatches(searchId: string, limit: number): Promise<Match[]> {
   const rows = await query<Omit<Match, "jobId"> & { job_id: string }>(
     `select j.id as job_id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
             j.rank::float8 as rank, j.note,
             (select array_agg(one->>'status' order by position)
                from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position)) as proof
-     from matches m join jobs j on j.id = m.job_id
-     where m.search_id = $1 and j.closed_at is null
-       and not exists (select 1 from feedback f
-                       where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit')
+     from matches m join jobs j on j.id = m.job_id left join applications a on a.job_id = j.id
+     where m.search_id = $1 and j.closed_at is null and ${shelfOf("$3")} = 'listed'
      order by j.rank desc, j.first_seen_at desc, j.id
      limit $2`,
-    [searchId, limit],
+    [searchId, limit, await ageLimitDays()],
   )
   return rows.map(({ job_id, ...match }) => ({ jobId: job_id, ...match }))
+}
+
+/** A search's best listed, open jobs that have no review yet, for the daily run to review unasked. */
+export async function bestUnreviewed(searchId: string, limit: number) {
+  const rows = await query<{ job_id: string }>(
+    `select j.id as job_id
+     from matches m join jobs j on j.id = m.job_id left join applications a on a.job_id = j.id
+     where m.search_id = $1 and j.review is null and j.closed_at is null and ${shelfOf("$3")} = 'listed'
+     order by j.rank desc, j.first_seen_at desc, j.id limit $2`,
+    [searchId, limit, await ageLimitDays()],
+  )
+  return rows.map((row) => row.job_id)
 }

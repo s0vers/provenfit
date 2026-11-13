@@ -28,6 +28,8 @@ const definitions = {
     secret: false,
   },
   dailyBudgetUsd: { schema: z.number().positive(), secret: false },
+  // How many days a job stays listed after it was first seen, unless pinned or applied for. Unset, it is 21.
+  jobAgeLimitDays: { schema: z.number().int().min(1).max(365), secret: false },
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
   // The ntfy topic address notifications are posted to. Anyone who knows it can read them.
   pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },

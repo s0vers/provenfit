@@ -60,6 +60,13 @@ export const SearchesIcon = (props: Props) => (
   </Icon>
 )
 
+export const JobsIcon = (props: Props) => (
+  <Icon {...props}>
+    <rect x="3" y="6" width="14" height="10.500" rx="2.500" />
+    <path d="M7.500 6V4.800c0-.700.500-1.300 1.300-1.300h2.400c.700 0 1.300.600 1.300 1.300V6M3 10.500h14" />
+  </Icon>
+)
+
 export const ApplicationsIcon = (props: Props) => (
   <Icon {...props}>
     <rect x="4.500" y="2.500" width="11" height="15" rx="2.500" />

@@ -32,7 +32,7 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
 
   return (
     <Page
-      current="searches"
+      current="jobs"
       title={job.title}
       detail={[job.company, job.location].filter(Boolean).join(" · ")}
       wide
@@ -45,8 +45,8 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
       }
     >
       <div className="flex flex-wrap items-center gap-2">
-        <ButtonLink variant="ghost" size="sm" href="/searches">
-          ← Searches
+        <ButtonLink variant="ghost" size="sm" href="/jobs">
+          ← Jobs
         </ButtonLink>
         {searches.map((name) => (
           <Badge key={name} variant="secondary">

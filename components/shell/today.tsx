@@ -1,4 +1,5 @@
-import { MatchRow } from "@/components/results/job-row"
+import { JobRow } from "@/components/results/job-row"
+import { fromMatch } from "@/components/results/job-path"
 import { Chats } from "@/components/shell/chats"
 import { NeedsYou } from "@/components/shell/needs-you"
 import { CostMeter } from "@/components/assistant-ui/elements/cost-meter"
@@ -106,7 +107,7 @@ export async function Today({ chat }: { chat: string | null }) {
             </h4>
             <div className="flex flex-col gap-2">
               {matches.map((match) => (
-                <MatchRow key={match.jobId} match={match} card />
+                <JobRow key={match.jobId} job={fromMatch(match)} card />
               ))}
             </div>
           </section>

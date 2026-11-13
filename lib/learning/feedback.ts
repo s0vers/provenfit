@@ -19,6 +19,14 @@ export async function rejectJob(jobId: string, reason: string | null) {
   return created.id
 }
 
+/** Takes back "Not a fit". A learning made from it stays, as the user approved or declined it on its own. */
+export async function withdrawRejection(jobId: string) {
+  await query(
+    "delete from feedback where subject_kind = 'job' and subject_id = $1 and verdict = 'unfit'",
+    [jobId],
+  )
+}
+
 /**
  * Of the jobs Provenfit reviewed, the share the user did not reject, from 0 to 1. Null until something has been
  * reviewed. It should climb as learnings are approved.

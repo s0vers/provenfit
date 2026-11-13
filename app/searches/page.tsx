@@ -9,18 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { listSearches, searchTotals, type Search } from "@/lib/jobs/searches"
-import { sourceIds, type SourceId } from "@/lib/jobs/sources"
+import { sourceIds, sourceNames } from "@/lib/jobs/sources"
 
 export const metadata = { title: "Searches · Provenfit" }
-
-const sourceNames: Record<SourceId, string> = {
-  arbeitnow: "Arbeitnow",
-  companies: "Company boards",
-  himalayas: "Himalayas",
-  jobicy: "Jobicy",
-  remoteok: "Remote OK",
-  remotive: "Remotive",
-}
 
 const boards = sourceIds.map((id) => ({ id, name: sourceNames[id] }))
 

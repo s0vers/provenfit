@@ -4,18 +4,19 @@ import { disconnectGithub } from "@/app/actions"
 import { ButtonLink } from "@/components/button-link"
 import { GithubConnect } from "@/components/settings/github-connect"
 import { chooseRepositoriesUrl } from "@/lib/github/app"
-import { BudgetForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
+import { BudgetForm, JobsForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
 import { Page } from "@/components/shell/page"
 import { ThemeChoice } from "@/components/theme"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ageLimitDays } from "@/lib/jobs/list"
 import { settingsForBrowser } from "@/lib/settings"
 
 export const metadata = { title: "Settings · Provenfit" }
 
 export default async function Settings() {
   await connection()
-  const settings = await settingsForBrowser()
+  const [settings, days] = await Promise.all([settingsForBrowser(), ageLimitDays()])
 
   return (
     <Page current="settings" title="Settings">
@@ -42,6 +43,14 @@ export default async function Settings() {
             settings={settings}
             timeZones={Intl.supportedValuesOf("timeZone")}
           />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Jobs</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <JobsForm key={days} days={days} />
         </CardContent>
       </Card>
       <Card>

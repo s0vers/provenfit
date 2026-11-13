@@ -82,6 +82,17 @@ export const budgetForm = {
   }),
 }
 
+export const jobsForm = {
+  schema: z.object({
+    jobAgeLimitDays: z.coerce
+      .number({ error: "Enter a number of days." })
+      .int("Enter a whole number of days.")
+      .min(1, "Keep jobs at least one day.")
+      .max(365, "Keep jobs at most 365 days."),
+  }),
+  read: (data: FormData) => ({ jobAgeLimitDays: text(data, "jobAgeLimitDays") }),
+}
+
 export const notifyForm = {
   // Left empty, notifications are switched off.
   schema: z.object({ pushUrl: z.union([z.literal(""), webAddress]) }),

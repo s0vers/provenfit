@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
-import { MatchRow } from "./job-row"
+import { JobRow } from "./job-row"
+import { fromMatch } from "./job-path"
 import type { findJobsResult, pickJobsResult, readPostingResult } from "@/lib/skills/results"
 import { ButtonLink } from "@/components/button-link"
 
@@ -42,7 +43,7 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
         </span>
       </header>
       {matches.map((match) => (
-        <MatchRow key={match.jobId} match={match} />
+        <JobRow key={match.jobId} job={fromMatch(match)} />
       ))}
     </section>
   )

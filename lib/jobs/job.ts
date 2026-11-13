@@ -2,6 +2,7 @@ import { documentKinds } from "@/lib/applications/document"
 import type { Stage } from "@/lib/applications/stages"
 import { query } from "@/lib/db/client"
 
+import { ageLimitDays, shelfOf, type Shelf } from "./list"
 import { review } from "./requirement"
 
 type StoredJob = {
@@ -49,6 +50,9 @@ export async function jobById(jobId: string) {
       cover_letter: boolean
       has_prep: boolean
       application_stale: boolean
+      pinned: boolean
+      closed: boolean
+      shelf: Shelf
     }
   >(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url,
@@ -59,10 +63,12 @@ export async function jobById(jobId: string) {
             a.stage, coalesce(a.resume is not null, false) as resume, coalesce(a.cv is not null, false) as cv,
             coalesce(a.cover_letter is not null, false) as cover_letter,
             coalesce(a.interview_prep is not null, false) as has_prep,
-            coalesce(a.stale, false) as application_stale
+            coalesce(a.stale, false) as application_stale,
+            j.pinned_at is not null as pinned, j.closed_at is not null as closed,
+            ${shelfOf("$2")} as shelf
      from jobs j left join applications a on a.job_id = j.id
      where j.id = $1`,
-    [jobId],
+    [jobId, await ageLimitDays()],
   )
   if (!row) return null
   const { id, title, company, location, url, description } = row
@@ -76,6 +82,9 @@ export async function jobById(jobId: string) {
     written: documentKinds.filter((kind) => row[kind]),
     hasPrep: row.has_prep,
     applicationStale: row.application_stale,
+    pinned: row.pinned,
+    closed: row.closed,
+    shelf: row.shelf,
   }
 }
 export type JobDetail = NonNullable<Awaited<ReturnType<typeof jobById>>>

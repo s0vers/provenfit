@@ -8,6 +8,7 @@ const chatAddress = /\/chat\/[0-9a-f-]{36}$/
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
   { path: seededChat, title: "Finding frontend jobs", shot: "chat" },
+  { path: "/jobs", title: "Jobs", shot: "jobs" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
   { path: "/applications", title: "Applications", shot: "applications" },
@@ -49,7 +50,7 @@ test("the theme follows the choice in Settings and is remembered", async ({ page
 test("every destination in the rail is reachable by keyboard and named", async ({ page }) => {
   await page.goto("/profile")
   const rail = page.getByRole("navigation", { name: "Main" })
-  for (const name of ["Chat", "Profile", "Searches", "Applications", "Memory", "Settings"])
+  for (const name of ["Chat", "Jobs", "Profile", "Searches", "Applications", "Memory", "Settings"])
     await expect(rail.getByRole("link", { name })).toBeVisible()
   await expect(rail.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page")
   await rail.getByRole("link", { name: "Searches" }).focus()
@@ -293,6 +294,33 @@ test("a job opens in place with what matches and what can be done, and has a pag
   expect(
     violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.target.join(" ")) })),
   ).toEqual([])
+})
+
+test("the Jobs page lists every job by shelf, and each filter is in the address", async ({
+  page,
+}, info) => {
+  await page.goto("/jobs")
+  const list = page.getByRole("main")
+  for (const title of ["Senior Frontend Engineer", "Design Systems Engineer", "React Developer"])
+    await expect(list.getByRole("button", { name: new RegExp(title) })).toBeVisible()
+  // First seen long ago, or closed by its board, a job leaves the list for a shelf of its own.
+  await expect(list.getByRole("button", { name: /Platform Engineer/ })).toBeHidden()
+  await expect(list.getByRole("button", { name: /Staff Frontend Engineer/ })).toBeHidden()
+
+  await page.getByRole("combobox", { name: "Proof" }).click()
+  await page.getByRole("option", { name: "All proven", exact: true }).click()
+  await expect(page).toHaveURL(/proof=all_proven/)
+  await expect(list.getByRole("button", { name: /Design Systems Engineer/ })).toBeHidden()
+
+  await page.goto("/jobs?show=older")
+  await expect(list.getByRole("button", { name: /Platform Engineer/ })).toBeVisible()
+  await expect(page.getByRole("combobox", { name: "Show" })).toHaveText(/Older/)
+  await page.goto("/jobs?show=closed")
+  const closed = list.getByRole("button", { name: /Staff Frontend Engineer/ })
+  await expect(closed).toBeVisible()
+  await closed.click()
+  await expect(list.getByRole("button", { name: "Review", exact: true })).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-closed-open.png` })
 })
 
 test("a job's old address, under the search that found it, moves for good to the job's own", async ({

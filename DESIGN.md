@@ -17,7 +17,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 
 | Zone        | Width | Holds                                                                                                                                       |
 | ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Profile, Searches, Applications, Memory; Settings at the bottom                                                            |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                      |
 | Main        | fills | The conversation by default. A page from the rail replaces it                                                                               |
 | Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best matches of each search) and Chats, each scrolling on its own |
 
@@ -104,7 +104,13 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   of the turn, each with what it is working on (the page, the account, the titles) and how long it took. The
   step in progress shows a running time. Send becomes Stop.
 - **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
-  and a button for every next step. Nothing about a job needs leaving the conversation.
+  its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
+  Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
+  row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
+  beside it; a Not a fit row offers Move back instead of the job's buttons.
+- **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
+  Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
+  list is one card of job rows, fifty at a time, with More under it.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,

@@ -2,8 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react"
 
-import { saveBudget, saveNotifications, saveProvider } from "@/app/actions"
-import { budgetForm, notifyForm, providerForm } from "@/app/forms"
+import { saveBudget, saveJobAgeLimit, saveNotifications, saveProvider } from "@/app/actions"
+import { budgetForm, jobsForm, notifyForm, providerForm } from "@/app/forms"
 import { FormField, FormSubmit, useClearField, ValidatedForm } from "@/components/form"
 import {
   Combobox,
@@ -190,6 +190,22 @@ export function BudgetForm({
             )}
           </FormField>
         </div>
+        <FormSubmit>Save</FormSubmit>
+      </FieldGroup>
+    </ValidatedForm>
+  )
+}
+
+/** How long a job stays on the Jobs list after it was first seen. Older ones move to the Older shelf. */
+export function JobsForm({ days }: { days: number }) {
+  return (
+    <ValidatedForm rules={jobsForm} action={saveJobAgeLimit}>
+      <FieldGroup>
+        <FormField name="jobAgeLimitDays" label="Keep jobs listed for (days)" className="w-56">
+          {(control) => (
+            <Input {...control} inputMode="numeric" defaultValue={days} className="tabular-nums" />
+          )}
+        </FormField>
         <FormSubmit>Save</FormSubmit>
       </FieldGroup>
     </ValidatedForm>

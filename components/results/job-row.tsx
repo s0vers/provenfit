@@ -1,22 +1,40 @@
 "use client"
 
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon, PinIcon } from "lucide-react"
 import { useState, useTransition } from "react"
-import type { z } from "zod"
 
-import { loadJob, type LoadedJob } from "@/app/actions"
+import { loadJob, moveApplication, moveBack, setPinned, type LoadedJob } from "@/app/actions"
+import { StageSelect } from "@/components/applications/stage-select"
+import { ButtonLink } from "@/components/button-link"
 import { ProofCount, ProofStrip } from "@/components/proof"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { documentNames, pdfPath } from "@/lib/applications/document"
-import type { pickJobsResult } from "@/lib/skills/results"
+import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
-import { jobPath } from "./job-path"
+import { jobPath, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
-import { ButtonLink } from "@/components/button-link"
+
+const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
+
+// The date in UTC, so the page drawn on the server and in the browser agree.
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
 
 /** What opens under a job when it is clicked: what matches and what does not, what is written, what to do. */
-function JobDetails({ jobId, job }: { jobId: string; job: LoadedJob }) {
+function JobDetails({
+  jobId,
+  job,
+  changed,
+}: {
+  jobId: string
+  job: LoadedJob
+  /** Reads the job again after something on it changed. */
+  changed: () => void
+}) {
+  const [moving, move] = useTransition()
   if (!job)
     return <p className="text-[13px] text-muted-foreground">This job is no longer stored.</p>
   return (
@@ -35,11 +53,29 @@ function JobDetails({ jobId, job }: { jobId: string; job: LoadedJob }) {
           {job.description}
         </p>
       )}
-      <JobActions
-        job={{ id: jobId, title: job.title, company: job.company }}
-        reviewed={job.review !== null}
-      />
-      <div className="flex flex-wrap gap-1.5">
+      {job.shelf === "unfit" ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="xs"
+            variant="secondary"
+            disabled={moving}
+            onClick={() =>
+              move(async () => {
+                await moveBack(jobId)
+                changed()
+              })
+            }
+          >
+            Move back
+          </Button>
+        </div>
+      ) : (
+        <JobActions
+          job={{ id: jobId, title: job.title, company: job.company }}
+          reviewed={job.review !== null}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
         {job.written.map((kind) => (
           <ButtonLink key={kind} size="xs" variant="outline" href={pdfPath(jobId, kind)} external>
             {documentNames[kind]} PDF
@@ -53,32 +89,84 @@ function JobDetails({ jobId, job }: { jobId: string; job: LoadedJob }) {
         <ButtonLink size="xs" variant="outline" href={jobPath(jobId)}>
           Open as a page
         </ButtonLink>
+        <StageSelect
+          stage={job.stage ?? "reviewed"}
+          stages={stageItems}
+          move={async (form) => {
+            await moveApplication(jobId, form)
+            changed()
+          }}
+        />
       </div>
     </div>
   )
 }
 
+/** Pin keeps a job listed however old it gets. It is a toggle beside the row, not inside its button. */
+function PinToggle({ jobId, pinned }: { jobId: string; pinned: boolean }) {
+  const [on, setOn] = useState(pinned)
+  const [saving, save] = useTransition()
+  const label = on ? "Unpin" : "Pin"
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={label}
+            aria-pressed={on}
+            disabled={saving}
+            className={cn("flex-none", on ? "text-primary" : "text-muted-foreground")}
+            onClick={() => {
+              setOn(!on)
+              save(() => setPinned(jobId, !on))
+            }}
+          />
+        }
+      >
+        <PinIcon className={cn(on && "fill-current")} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /**
- * One match as a row that opens in place. Clicking it shows the job's details right there, in the
- * conversation or the panel it is in, so looking closer at a job never means leaving what the user was doing.
+ * One job as a row that opens in place. Clicking it shows the job's details right there, in the conversation,
+ * the panel or the page it is in, so looking closer at a job never means leaving what the user was doing.
  */
-export function MatchRow({
-  match,
+export function JobRow({
+  job,
   card,
 }: {
-  match: z.infer<typeof pickJobsResult>["matches"][number]
-  /** In the Today panel each job is a card of its own; inside a result card it is a row of that card. */
+  job: JobRowData
+  /** In the Today panel each job is a card of its own; elsewhere it is a row of a list. */
   card?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [job, setJob] = useState<LoadedJob | undefined>()
+  const [loaded, setLoaded] = useState<LoadedJob | undefined>()
   const [loading, load] = useTransition()
-  const where = [match.company, match.location].filter(Boolean).join(" · ")
+  const read = () => load(async () => setLoaded(await loadJob(job.jobId)))
   const toggle = () => {
     setOpen(!open)
     // Read when first opened, and again each time, since a review or a resume may have been made since.
-    if (!open) load(async () => setJob(await loadJob(match.jobId)))
+    if (!open) read()
   }
+  const where = [job.company, job.location].filter(Boolean).join(" · ")
+  const about = [
+    job.postedAt && `Posted ${day.format(new Date(job.postedAt))}`,
+    job.searches?.length ? job.searches.join(", ") : job.sourceLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  const marks = (
+    <>
+      {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
+      {job.closed && <Badge variant="secondary">Closed</Badge>}
+      {job.stage && <Badge variant="outline">{stageNames[job.stage]}</Badge>}
+    </>
+  )
 
   return (
     <div
@@ -88,73 +176,82 @@ export function MatchRow({
           : "-mx-2 border-b border-border last:border-b-0",
       )}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-        className={cn(
-          "flex w-full items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          card ? "rounded-card px-4 py-3" : "rounded-lg px-2 py-2.5 hover:bg-secondary/50",
-        )}
-      >
-        {card ? (
-          // The panel is narrow, so the title has the first line to itself and the strip shares the second.
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{match.title}</span>
-              {match.proof?.length ? (
-                <ProofCount proof={match.proof} />
-              ) : (
-                <span className="text-xs text-muted-foreground capitalize">{match.source}</span>
-              )}
-            </span>
-            <span className="mt-0.5 flex items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-                {where}
-              </span>
-              {match.proof?.length ? <ProofStrip proof={match.proof} small /> : null}
-            </span>
-            {match.note && (
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                {match.note}
-              </span>
-            )}
-          </span>
-        ) : (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{match.title}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">{where}</span>
-              {match.note && (
-                <span className="block truncate text-xs text-muted-foreground">{match.note}</span>
-              )}
-            </span>
-            {match.proof?.length ? (
-              <>
-                <ProofStrip proof={match.proof} />
-                <ProofCount proof={match.proof} />
-              </>
-            ) : (
-              <span className="text-xs text-muted-foreground capitalize">{match.source}</span>
-            )}
-          </>
-        )}
-        <ChevronDownIcon
-          aria-hidden="true"
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
           className={cn(
-            "size-4 flex-none text-muted-foreground transition-transform duration-150",
-            open && "rotate-180",
+            "flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            card ? "rounded-card px-4 py-3" : "rounded-lg px-2 py-2.5 hover:bg-secondary/50",
           )}
-        />
-      </button>
+        >
+          {card ? (
+            // The panel is narrow, so the title has the first line to itself and the strip shares the second.
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{job.title}</span>
+                {job.proof?.length ? (
+                  <ProofCount proof={job.proof} />
+                ) : (
+                  <span className="text-xs text-muted-foreground">{job.sourceLabel}</span>
+                )}
+              </span>
+              <span className="mt-0.5 flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+                  {where}
+                </span>
+                {job.proof?.length ? <ProofStrip proof={job.proof} small /> : null}
+              </span>
+              {job.note && (
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  {job.note}
+                </span>
+              )}
+            </span>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{job.title}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">{where}</span>
+                {about && (
+                  <span className="block truncate text-xs text-muted-foreground">{about}</span>
+                )}
+                {job.note && (
+                  <span className="block truncate text-xs text-muted-foreground">{job.note}</span>
+                )}
+              </span>
+              {marks}
+              {job.proof?.length ? (
+                <>
+                  <ProofStrip proof={job.proof} />
+                  <ProofCount proof={job.proof} />
+                </>
+              ) : (
+                !job.searches && (
+                  <span className="text-xs text-muted-foreground">{job.sourceLabel}</span>
+                )
+              )}
+            </>
+          )}
+          <ChevronDownIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 flex-none text-muted-foreground transition-transform duration-150",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+        {job.pinned !== undefined && <PinToggle jobId={job.jobId} pinned={job.pinned} />}
+      </div>
       {open && (
         <div className={cn("pb-3", card ? "px-4" : "px-2")}>
-          {job === undefined || loading ? (
+          {loaded === undefined || loading ? (
             <p role="status" className="shimmer text-[13px] text-muted-foreground">
               Opening the job
             </p>
           ) : (
-            <JobDetails jobId={match.jobId} job={job} />
+            <JobDetails jobId={job.jobId} job={loaded} changed={read} />
           )}
         </div>
       )}

@@ -8,9 +8,10 @@ import { notify } from "./notify"
 export const saveSettings = defineTool({
   name: "save_settings",
   description:
-    "Save what the user just decided: the daily budget in dollars, the ntfy topic address, or the getting-started steps they turned down.",
+    "Save what the user just decided: the daily budget in dollars, how many days a job stays listed, the ntfy topic address, or the getting-started steps they turned down.",
   input: z.object({
     dailyBudgetUsd: z.number().min(0.1).max(1000).optional(),
+    jobAgeLimitDays: z.number().int().min(1).max(365).optional(),
     pushUrl: z.url({ protocol: /^https?$/ }).optional(),
     skipped: z.array(z.enum(setupSteps)).optional(),
   }),
@@ -19,11 +20,15 @@ export const saveSettings = defineTool({
     /** Whether the test notification was accepted, when a topic address was saved. */
     notified: z.boolean().optional(),
   }),
-  run: async ({ dailyBudgetUsd, pushUrl, skipped }) => {
+  run: async ({ dailyBudgetUsd, jobAgeLimitDays, pushUrl, skipped }) => {
     const saved: string[] = []
     if (dailyBudgetUsd !== undefined) {
       await setSetting("dailyBudgetUsd", dailyBudgetUsd)
       saved.push("dailyBudgetUsd")
+    }
+    if (jobAgeLimitDays !== undefined) {
+      await setSetting("jobAgeLimitDays", jobAgeLimitDays)
+      saved.push("jobAgeLimitDays")
     }
     if (skipped?.length) {
       const before = (await getSetting("setupSkipped")) ?? []
