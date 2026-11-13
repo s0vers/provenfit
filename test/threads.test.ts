@@ -9,6 +9,8 @@ import { addMessage, generalThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openingOnce, openSetup } from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
+import { gatewayChoice } from "@/lib/ai/gateway"
+import { costUsd } from "@/lib/ai/prices"
 import { getSetting, setSetting } from "@/lib/settings"
 import { saveSearch } from "@/lib/jobs/searches"
 import { callTool } from "@/lib/tools"
@@ -254,6 +256,21 @@ test("a model is recognised from what the user writes, by rule and without a mod
   expect(providerIn("9f8e7d6c5b4a39281706f5e4d3c2b1a0")).toMatchObject({
     missing: expect.stringContaining("Which provider"),
   })
+  // An address with a key is a gateway: what it serves is asked of the gateway, not guessed here.
+  expect(providerIn(`https://gateway.example.com ${key}`)).toEqual({
+    gateway: { baseUrl: "https://gateway.example.com", apiKey: key, model: undefined },
+  })
+  expect(
+    providerIn(
+      "https://gateway.example.com key sk-abcdefghij1234567890 model nghl/claude-opus-5.5",
+    ),
+  ).toEqual({
+    gateway: {
+      baseUrl: "https://gateway.example.com",
+      apiKey: "sk-abcdefghij1234567890",
+      model: "nghl/claude-opus-5.5",
+    },
+  })
   expect(providerIn("I run ollama at http://localhost:11434/v1, the model is qwen2.5:7b")).toEqual({
     choice: {
       provider: "openai-compatible",
@@ -310,4 +327,59 @@ test("a key pasted into the conversation connects the model and is stored shorte
   // The key is in the settings and nowhere in the conversation, so no later turn sends it to a model.
   expect(JSON.stringify(said)).not.toContain(key)
   expect(said.at(-2)?.text).toBe("my key is sk-ant-…g5MA")
+})
+
+test("a gateway that serves Claude is used in Anthropic's format with its own names for the three tiers", async () => {
+  const asked = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      data: [
+        { id: "nghl/claude-opus-5" },
+        { id: "nghl/claude-opus-5.5" },
+        { id: "nghl/claude-sonnet-5.5" },
+        { id: "nghl/claude-haiku-5.5" },
+        { id: "nghl/gpt-6-luna" },
+      ],
+    }),
+  )
+  const gateway = { baseUrl: "https://gateway.example.com/v1/", apiKey: "sk-abcdefghij1234567890" }
+  expect(await gatewayChoice(gateway)).toEqual({
+    choice: {
+      provider: "anthropic",
+      apiKey: gateway.apiKey,
+      baseUrl: "https://gateway.example.com",
+      models: {
+        smart: "nghl/claude-opus-5.5",
+        mid: "nghl/claude-sonnet-5.5",
+        fast: "nghl/claude-haiku-5.5",
+      },
+    },
+  })
+  expect(asked.mock.calls[0][0]).toBe("https://gateway.example.com/v1/models")
+  expect(asked.mock.calls[0][1]?.headers).toMatchObject({
+    Authorization: `Bearer ${gateway.apiKey}`,
+  })
+
+  // With no list to read, the model the user named stands in for every tier.
+  asked.mockImplementation(async () => new Response("no", { status: 404 }))
+  expect(await gatewayChoice({ ...gateway, model: "nghl/claude-opus-5.5" })).toMatchObject({
+    choice: {
+      provider: "anthropic",
+      models: {
+        smart: "nghl/claude-opus-5.5",
+        mid: "nghl/claude-opus-5.5",
+        fast: "nghl/claude-opus-5.5",
+      },
+    },
+  })
+  // A gateway for other models is used in OpenAI's format with the model named, and asks when none is.
+  expect(await gatewayChoice({ ...gateway, model: "mistral-large" })).toMatchObject({
+    choice: { provider: "openai-compatible", baseUrl: "https://gateway.example.com/v1" },
+  })
+  expect(await gatewayChoice(gateway)).toMatchObject({
+    missing: expect.stringContaining("Which model"),
+  })
+
+  // A gateway's name for a model is priced as the model behind it.
+  const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  expect(costUsd("nghl/claude-opus-5.5", usage)).toBe(costUsd("claude-opus-5-5", usage))
 })

@@ -15,6 +15,7 @@ import {
   type FormState,
 } from "@/app/forms"
 import { connectProvider, reasonFor } from "@/lib/ai/check"
+import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { deleteSearch, findSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
@@ -53,12 +54,13 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   // A local server serves one model, so it stands in for all three tiers.
   const models = local && model ? { smart: model, mid: model, fast: model } : null
 
-  const answered = await connectProvider({
-    provider,
-    apiKey,
-    baseUrl: local ? baseUrl || null : null,
-    models,
-  })
+  // Anthropic with an address is a gateway, whose own names for the models are asked of it.
+  const gateway =
+    provider === "anthropic" && baseUrl && apiKey ? await gatewayChoice({ baseUrl, apiKey }) : null
+  if (gateway && "missing" in gateway) return { errors: { baseUrl: [gateway.missing] } }
+  const answered = await connectProvider(
+    gateway?.choice ?? { provider, apiKey, baseUrl: local ? baseUrl || null : null, models },
+  )
   if (!answered.ok) return { error: answered.reason }
   await welcomeConnected(await generalThread(), provider)
   revalidatePath("/", "layout")

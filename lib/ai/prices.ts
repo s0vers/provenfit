@@ -48,7 +48,9 @@ const prices: Record<string, Price> = {
 
 /** Dollar cost at list price, or null for a model with no known price, such as one on the user's machine. */
 export function costUsd(model: string, usage: Usage, on = new Date()): number | null {
-  const listed = prices[model]
+  // A gateway serves a model under its own name, such as "nghl/claude-opus-5.5" for claude-opus-5-5. The
+  // list price of the model behind it is the best estimate there is; what the gateway charges is its own.
+  const listed = prices[model] ?? prices[model.split("/").at(-1)!.replaceAll(".", "-")]
   if (!listed) return null
   const prompt = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
   const price =

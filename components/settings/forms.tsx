@@ -63,16 +63,19 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
           )}
         </FormField>
 
-        {local && (
-          <FormField name="baseUrl" label="Server address">
+        {(local || provider === "anthropic") && (
+          <FormField
+            name="baseUrl"
+            label={local ? "Server address" : "Gateway address, if you use one"}
+          >
             {(control) => (
               <Input
                 {...control}
                 type="url"
                 inputMode="url"
                 spellCheck={false}
-                defaultValue={settings.baseUrl ?? ""}
-                placeholder="http://host.docker.internal:11434/v1"
+                defaultValue={settings.provider === provider ? (settings.baseUrl ?? "") : ""}
+                placeholder={local ? "http://host.docker.internal:11434/v1" : ""}
               />
             )}
           </FormField>

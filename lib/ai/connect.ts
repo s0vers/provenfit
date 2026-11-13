@@ -52,13 +52,21 @@ function modelIn(rest: string) {
  * the address and model name of a server of their own. Read here, by rule, because no model can be asked
  * before one is connected, and so that a key is never sent to one. `missing` says what to ask for.
  */
-export function providerIn(text: string): { choice: ProviderChoice } | { missing: string } | null {
+export function providerIn(
+  text: string,
+):
+  | { choice: ProviderChoice }
+  | { gateway: { baseUrl: string; apiKey: string; model?: string } }
+  | { missing: string }
+  | null {
   const baseUrl = text.match(address)?.[0].replace(/[.,;)]+$/, "") ?? null
   const rest = text.replace(address, " ")
   const apiKey = keyIn(rest) ?? null
 
   if (baseUrl) {
     const model = modelIn(apiKey ? rest.replaceAll(apiKey, " ") : rest)
+    // An address that needs a key is someone's gateway. What it serves is asked of the gateway itself.
+    if (apiKey) return { gateway: { baseUrl, apiKey, model } }
     if (!model)
       return {
         missing: "Which model should I use there? Send the address and the model's name together.",
@@ -66,7 +74,7 @@ export function providerIn(text: string): { choice: ProviderChoice } | { missing
     return {
       choice: {
         provider: "openai-compatible",
-        apiKey,
+        apiKey: null,
         baseUrl,
         // A local server serves one model, so it stands in for all three tiers.
         models: { smart: model, mid: model, fast: model },

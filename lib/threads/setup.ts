@@ -1,5 +1,6 @@
 import { connectProvider } from "@/lib/ai/check"
 import { hideKeys, providerIn, providerLabels } from "@/lib/ai/connect"
+import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
 import { listFacts } from "@/lib/knowledge/facts"
@@ -12,13 +13,13 @@ const opening = `I'm Provenfit. I find jobs that fit you, show the proof from yo
 
 I run on this computer and think with an AI model you choose. To connect one, paste an API key from Anthropic, OpenAI or Google here. I keep it on this computer and shorten it in this conversation.
 
-For a model running on your own computer, send its address and the model's name instead.`
+For a model running on your own computer, send its address and the model's name instead. For a gateway, send its address and your key.`
 
 const askAgain =
   "I can't answer until a model is connected. Paste an API key from Anthropic, OpenAI or Google, or send the address and model name of a model on your computer."
 
-const connected = (provider: NonNullable<ProviderChoice["provider"]>) =>
-  `You're connected to ${providerLabels[provider]}.
+const connected = (provider: NonNullable<ProviderChoice["provider"]>, through = "") =>
+  `You're connected to ${providerLabels[provider]}.${through}
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
 
@@ -46,10 +47,17 @@ export async function connectFromMessage(threadId: string, text: string) {
   const found = providerIn(text)
   const say = (words: string) => addMessage(threadId, "agent", words)
   if (!found) return say(askAgain)
-  if ("missing" in found) return say(found.missing)
-  const answered = await connectProvider(found.choice)
+  const reached = "gateway" in found ? await gatewayChoice(found.gateway) : found
+  if ("missing" in reached) return say(reached.missing)
+  const { choice } = reached
+  const answered = await connectProvider(choice)
   if (!answered.ok) return say(`${answered.reason} Check it and send it again.`)
-  return say(connected(found.choice.provider!))
+  // Through a gateway the user is told which models were found there, since they did not choose them.
+  const through =
+    choice.provider === "anthropic" && choice.baseUrl && choice.models
+      ? ` I'll use ${[...new Set(Object.values(choice.models))].join(", ")} through ${new URL(choice.baseUrl).host}.`
+      : ""
+  return say(connected(choice.provider!, through))
 }
 
 // What the agent is told about each step that is still open: why it matters and how to finish it.

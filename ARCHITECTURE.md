@@ -244,6 +244,12 @@ and saved when it is answered. The message is stored with the key shortened, so 
 nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
 
+A gateway is someone else's server that passes requests on to a provider under its own model names. The user
+sends its address with their key. Provenfit asks the gateway for its model list (`lib/ai/gateway.ts`); one
+that serves Claude is spoken to in Anthropic's format, with its newest Opus, Sonnet and Haiku as the three
+tiers, and its models are priced as the models behind their names. Any other gateway is spoken to in OpenAI's
+format with the model the user names. Everything Provenfit sends a model then passes through the gateway.
+
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
