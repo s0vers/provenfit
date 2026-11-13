@@ -87,7 +87,8 @@ const connectFirst = "Connect a model first: paste your API key in a message."
  * soon as the task has started; the conversation follows the task from there.
  */
 export async function sendMessage(_: Sent, form: FormData): Promise<Sent> {
-  const message = text(form, "text")
+  // A run of blank lines says nothing and makes a message a screen tall.
+  const message = text(form, "text").replace(/\n{3,}/g, "\n\n")
   if (!message) return {}
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
@@ -139,21 +140,23 @@ export async function retryReply(): Promise<Sent> {
  */
 export async function uploadDocument(_: Sent, form: FormData): Promise<Sent> {
   const file = form.get("file")
-  if (!(file instanceof File) || !file.size) return {}
+  if (!(file instanceof File)) return {}
+  if (!file.size) return { error: `${file.name} is empty.` }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const thread = await generalThread()
   if (await runningTask(thread)) return { error: busy }
-  const said = text(form, "text")
-  await addMessage(thread, "user", said || `Uploaded ${file.name}`, undefined, {
-    file: { name: file.name, type: file.type || "application/octet-stream" },
-  })
-  revalidatePath("/")
+  // Read before anything is stored: a file that cannot be read is not part of the conversation.
   let content: string
   try {
     content = await documentText(file)
   } catch (error) {
     return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
   }
+  const said = text(form, "text")
+  await addMessage(thread, "user", said || `Uploaded ${file.name}`, undefined, {
+    file: { name: file.name, type: file.type || "application/octet-stream" },
+  })
+  revalidatePath("/")
   const taskId = await startTask(
     "import",
     thread,

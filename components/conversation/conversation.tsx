@@ -241,6 +241,9 @@ export function Conversation({
       setStarted(sent)
       setFailure(sent.error)
       router.refresh()
+    } catch {
+      // The server could not take it at all. Without this the message would vanish and nothing would say why.
+      setFailure("That could not be sent. Try again.")
     } finally {
       setSending(null)
     }

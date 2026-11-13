@@ -441,3 +441,23 @@ test("words sent with a document reach the model as one message with the documen
     "User: [attached resume.pdf] Is this a good resume?",
   )
 })
+
+test("text with a null character in it is stored, without the character", async () => {
+  const thread = await generalThread()
+  // Postgres refuses a null character in text and its escape in JSON; a pasted message or a PDF can hold one.
+  await addMessage(thread, "user", "before\u0000after 🚀 <b>bold</b>")
+  await addMessage(thread, "agent", "", undefined, {
+    tool: {
+      name: "fetch_page",
+      input: { url: "https://example.com/\u0000" },
+      output: "page\u0000text",
+    },
+  })
+  const [said, used] = await messagesIn(thread)
+  expect(said.text).toBe("beforeafter 🚀 <b>bold</b>")
+  expect(used.tool).toEqual({
+    name: "fetch_page",
+    input: { url: "https://example.com/" },
+    output: "pagetext",
+  })
+})

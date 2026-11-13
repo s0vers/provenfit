@@ -7,6 +7,11 @@ const url = process.env.DATABASE_URL ?? "postgres://provenfit:provenfit@localhos
 const held = globalThis as { provenfitPool?: Pool }
 export const pool = (held.provenfitPool ??= new Pool({ connectionString: url }))
 
+// Postgres cannot store a null character in text, or its escape in JSON, and refuses the whole statement.
+// Text from a pasted message or a PDF can hold one, and it means nothing, so it is dropped on the way in.
+const storable = (value: unknown) =>
+  typeof value === "string" ? value.replace(/\u0000|\\u0000/g, "") : value
+
 export async function query<Row extends QueryResultRow>(text: string, values: unknown[] = []) {
-  return (await pool.query<Row>(text, values)).rows
+  return (await pool.query<Row>(text, values.map(storable))).rows
 }
