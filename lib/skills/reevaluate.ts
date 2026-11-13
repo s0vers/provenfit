@@ -17,7 +17,7 @@ const questionsShown = 5
 export const askGaps = defineSkill({
   name: "ask_gaps",
   description:
-    "List the requirements that reviews most often leave open, as questions for the user. Each yes becomes a fact. It asks no model, so it is free. Use it when the user asks what they could add or what is holding their matches back.",
+    "List the requirements reviews most often leave open, as questions for the user. Free. Use it when they ask what is holding their matches back.",
   input: z.object({}),
   run: async (): Promise<z.infer<typeof askGapsResult>> => {
     await refreshQuestions()
@@ -28,7 +28,7 @@ export const askGaps = defineSkill({
 export const reevaluate = defineSkill({
   name: "reevaluate",
   description:
-    "Rank every search again with the user's current facts and learnings, which is free, and say how many reviews are out of date. Give `reviews` to run the best of those reviews again, which costs a model call each, when the user asks for it.",
+    "Rank every search again with the user's current facts and learnings, which is free. Give `reviews` to run that many out-of-date reviews again, which costs money, only when the user asks.",
   input: z.object({ reviews: z.number().int().min(0).max(5).default(0) }),
   run: async ({ reviews }, context): Promise<z.infer<typeof reevaluateResult>> => {
     await rankAllSearches()

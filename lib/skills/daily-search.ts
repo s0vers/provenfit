@@ -26,7 +26,7 @@ const unreviewed = (searchId: string) =>
 export const dailySearch = defineSkill({
   name: "daily_search",
   description:
-    "Run every saved search now: ask the boards, store what is new, rank it, and review the best few postings of each search. The worker runs this once a day; use it when the user asks to run their searches now.",
+    "Run every saved search now and review the best few postings of each, when the user asks to run their searches.",
   input: z.object({}),
   run: async (_, context): Promise<z.infer<typeof dailySearchResult>> => {
     const searches = []

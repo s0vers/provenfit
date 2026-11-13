@@ -12,8 +12,7 @@ import { NoSuchJob } from "./review-job"
 
 export const trackApplication = defineSkill({
   name: "track_application",
-  description:
-    "Record where an application stands: applied, interview, offer or rejected. Use it when the user says they applied to a job or heard back about one. It asks no model.",
+  description: "Record where an application stands, when the user says they applied or heard back.",
   input: z.object({ search: z.string().min(1), jobId: z.uuid(), stage: z.enum(stages) }),
   run: async ({ search: name, jobId, stage }): Promise<z.infer<typeof trackApplicationResult>> => {
     const search = await findSearch(name)

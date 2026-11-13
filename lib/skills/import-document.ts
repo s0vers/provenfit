@@ -67,7 +67,7 @@ export async function extractFacts(text: string, context: SkillContext) {
 export const importDocument = defineSkill({
   name: "import_document",
   description:
-    "Save what a document, a message or a web page says about the user as facts. Use it when the user uploads a resume, tells you something about their work, skills or what they want, or gives a link to their own website, portfolio or profile. Give `text` for words, or `url` for a page, which is then read here: do not fetch the page yourself and copy it in.",
+    "Save what the user's words or their own web page say about them as facts. Give `text` for words, or `url` for a page, which is read here: do not fetch the page yourself and copy it in.",
   input: z.object({
     name: z.string().min(1),
     text: z.string().min(1).optional(),

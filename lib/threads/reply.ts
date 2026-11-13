@@ -45,16 +45,10 @@ is not repeated: the user has seen it, and will take it up if they want it.
 
 Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them exactly as written.`
 
-// The tools a conversation may use. ingest and save_jobs are left out: skills call those after checking the input.
-export const chatTools: ToolName[] = [
-  "retrieve",
-  "fetch_page",
-  "scrape",
-  "search_jobs",
-  "connect_board",
-  "make_pdf",
-  "save_settings",
-]
+// The tools a conversation may use, kept to what no skill already does for it, because the whole list is sent
+// again on every round. ingest and save_jobs are for skills, which check the input first. scrape and
+// search_jobs are what read_posting and find_jobs do, and a written document's card already links its PDF.
+export const chatTools: ToolName[] = ["retrieve", "fetch_page", "connect_board", "save_settings"]
 
 // A pasted posting or resume is acted on in the turn it arrives. After that the conversation only needs to
 // remember that it was said, not carry all of it into every later turn.

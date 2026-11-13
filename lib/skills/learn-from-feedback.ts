@@ -59,7 +59,7 @@ export async function proposeFrom(
 export const learnFromFeedback = defineSkill({
   name: "learn_from_feedback",
   description:
-    "Record that the user said a posting is not a fit, with their reason in their own words if they gave one. The posting leaves their lists. A reason that is a general preference becomes a proposed learning, which does nothing until the user approves it.",
+    "Record that the user said a posting is not a fit, with their reason in their own words if they gave one. A general reason becomes a learning they can approve.",
   input: z.object({
     search: z.string().min(1),
     jobId: z.uuid(),

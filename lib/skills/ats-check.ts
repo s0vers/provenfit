@@ -51,7 +51,7 @@ class NotWritten extends Error {}
 export const atsCheck = defineSkill({
   name: "ats_check",
   description:
-    "Check a written resume or CV against its posting the way an applicant tracking system would: which of the posting's terms the document contains, and which missing ones the user's facts could support. Use it after build_resume or build_cv.",
+    "Check a written resume or CV against its posting as an applicant tracking system would. Use it after build_resume or build_cv.",
   input: z.object({
     search: z.string().min(1),
     jobId: z.uuid(),

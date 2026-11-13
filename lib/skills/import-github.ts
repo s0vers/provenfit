@@ -53,7 +53,7 @@ export async function extractRepoFacts(repos: Repo[], context: SkillContext) {
 export const importGithub = defineSkill({
   name: "import_github",
   description:
-    "Read a GitHub user's repositories and save what they show the user has built as facts. Public ones, and private ones too once the user has connected GitHub with a token. Use it when the user gives their GitHub username, connects GitHub, or asks to add their GitHub.",
+    "Read a GitHub user's repositories and save what they show the user has built as facts. Private ones are read too once GitHub is connected.",
   input: z.object({ username: z.string().min(1) }),
   run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
     const repos = await readRepos(username)

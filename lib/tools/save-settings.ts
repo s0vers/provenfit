@@ -8,7 +8,7 @@ import { notify } from "./notify"
 export const saveSettings = defineTool({
   name: "save_settings",
   description:
-    "Save what the user decided while getting started: the dollars a day Provenfit may spend on its own, the ntfy topic address for notifications, or the getting-started steps they turned down. Give only what they just decided.",
+    "Save what the user just decided: the daily budget in dollars, the ntfy topic address, or the getting-started steps they turned down.",
   input: z.object({
     dailyBudgetUsd: z.number().min(0.1).max(1000).optional(),
     pushUrl: z.url({ protocol: /^https?$/ }).optional(),

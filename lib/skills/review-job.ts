@@ -130,7 +130,7 @@ export class NoSuchJob extends Error {}
 export const reviewJob = defineSkill({
   name: "review_job",
   description:
-    "Check one posting against the user's facts, requirement by requirement, and show which are proven, open or missing with the fact that proves each. It costs two model calls the first time; a posting already reviewed is shown again for nothing unless the user's facts changed since. Set again to true only when the user asks for a fresh review. Use it on a posting the user asks about or picks, with the jobId and search from pick_jobs.",
+    "Check one posting against the user's facts, requirement by requirement. It costs money the first time; one already reviewed is shown again for free. Set again only when the user asks for a fresh review. Takes the jobId and search from pick_jobs.",
   input: z.object({
     search: z.string().min(1),
     jobId: z.uuid(),

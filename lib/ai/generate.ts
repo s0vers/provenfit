@@ -1,5 +1,6 @@
 import {
   APICallError,
+  jsonSchema,
   Output,
   stepCountIs,
   streamText,
@@ -7,7 +8,7 @@ import {
   type LanguageModelUsage,
   type ToolSet,
 } from "ai"
-import type { z } from "zod"
+import { z } from "zod"
 
 import { query } from "@/lib/db/client"
 import { getSetting } from "@/lib/settings"
@@ -198,6 +199,32 @@ export type Callable = {
   run: (input: unknown) => Promise<unknown>
 }
 
+/**
+ * A callable's input as the model is shown it. The validating pattern of an id is two hundred characters the
+ * model does not need to write one, and the whole tool list is sent on every round, so patterns and the schema's
+ * own address are left out. What the model sends back is still checked against the full shape.
+ */
+function shownInput(input: z.ZodType) {
+  const lean = (node: unknown): unknown =>
+    Array.isArray(node)
+      ? node.map(lean)
+      : typeof node === "object" && node !== null
+        ? Object.fromEntries(
+            Object.entries(node)
+              .filter(([key]) => key !== "pattern" && key !== "$schema")
+              .map(([key, value]) => [key, lean(value)]),
+          )
+        : node
+  return jsonSchema(lean(z.toJSONSchema(input)) as Parameters<typeof jsonSchema>[0], {
+    validate: (value) => {
+      const checked = input.safeParse(value)
+      return checked.success
+        ? { success: true, value: checked.data }
+        : { success: false, error: checked.error }
+    },
+  })
+}
+
 // A turn that needs more rounds than this is going in circles.
 const maxRounds = 6
 
@@ -223,7 +250,7 @@ export async function converse(
       name,
       tool({
         description: callable.description,
-        inputSchema: callable.input,
+        inputSchema: shownInput(callable.input),
         execute: async (input) => mapStrings(await callable.run(mapStrings(input, restore)), hide),
       }),
     ]),

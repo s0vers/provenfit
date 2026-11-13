@@ -137,15 +137,15 @@ const writer = (kind: DocumentKind, description: string) =>
 
 export const buildResume = writer(
   "resume",
-  "Write a resume tailored to one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a resume for a job.",
+  "Write a resume for one posting from the user's facts only; a line that cannot be proven is removed. One already written is shown again for free. Set again only when the user asks for a new version.",
 )
 
 export const buildCv = writer(
   "cv",
-  "Write a full CV for one posting, from the user's facts only: everything the facts give, ordered for this job. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a CV.",
+  "Write a full CV for one posting from the user's facts only; a line that cannot be proven is removed. One already written is shown again for free. Set again only when the user asks for a new version.",
 )
 
 export const writeCoverLetter = writer(
   "cover_letter",
-  "Write a cover letter for one posting, from the user's facts only. Every line is checked against the facts it cites, and a line that cannot be proven is removed. It costs two model calls the first time; one already written is shown again for nothing unless the user's facts changed. Set again to true only when the user asks for a new version. Use it when the user asks for a cover letter for a job.",
+  "Write a cover letter for one posting from the user's facts only; a line that cannot be proven is removed. One already written is shown again for free. Set again only when the user asks for a new version.",
 )

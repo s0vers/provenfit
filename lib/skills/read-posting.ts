@@ -108,7 +108,7 @@ async function fromText(text: string, context: SkillContext): Promise<Read> {
 export const readPosting = defineSkill({
   name: "read_posting",
   description:
-    "Add a job the user found themselves, from a link to its posting or from the posting's pasted text, so it can be reviewed and written for like any other. Give exactly one of link or text. Follow it with review_job.",
+    "Add a job the user found, from a link to its posting or its pasted text. Give exactly one of link or text. Follow it with review_job.",
   input: z
     .object({
       link: z.string().min(1).optional(),

@@ -97,7 +97,7 @@ export async function prepareInterview(
 export const interviewPrep = defineSkill({
   name: "interview_prep",
   description:
-    "Prepare the user for an interview for one job: the questions they are likely to be asked, and for each one what to say, built only from their facts. A question with nothing proven to say is shown as such. It costs two model calls, so use it when the user has an interview or asks to prepare.",
+    "Prepare the user for an interview for one job: likely questions, each with what to say from their facts. It costs money, so use it when they have an interview or ask to prepare.",
   input: z.object({ search: z.string().min(1), jobId: z.uuid() }),
   run: async ({ search: name, jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
     const search = await findSearch(name)
