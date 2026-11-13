@@ -8,6 +8,15 @@
       "port": 7586
     },
     {
+      "name": "provenfit-e2e",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DATABASE_URL=postgres://provenfit:provenfit@localhost:7587/provenfit_e2e&& pnpm exec next dev --port 7590"
+      ],
+      "port": 7590
+    },
+    {
       "name": "v1",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "v1", "run", "dev"],
