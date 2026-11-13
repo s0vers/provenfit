@@ -53,13 +53,26 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
         <ResultCard result={finished.data} />
       </div>
     )
-  if (isSkill(part.toolName))
-    return (
-      <p role="status" className="shimmer text-[13px] text-muted-foreground">
-        {skillSteps[part.toolName]}
-      </p>
-    )
+  if (isSkill(part.toolName)) return <Step label={skillSteps[part.toolName]} />
   return <ToolFallback {...part} />
+}
+
+/**
+ * What the agent is doing right now, with how long it has been at it once that is worth saying. A model can
+ * take a minute to answer, and a line that only shimmers looks the same working as stuck.
+ */
+function Step({ label }: { label: string }) {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const tick = setInterval(() => setSeconds((now) => now + 1), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  return (
+    <p role="status" className="flex items-baseline gap-2 text-[13px] text-muted-foreground">
+      <span className="shimmer">{label}</span>
+      {seconds >= 5 && <span className="text-xs tabular-nums opacity-70">{seconds}s</span>}
+    </p>
+  )
 }
 
 const components = { ToolFallback: ToolPart }
@@ -159,9 +172,12 @@ function toThread(messages: Shown[], working: Working | null, origin: string): T
   if (working) {
     const content = reply("working")
     if (working.reasoning) content.push({ type: "reasoning", text: working.reasoning })
-    if (working.step)
-      content.push({ type: "tool-call", toolCallId: "step", toolName: working.step, args: {} })
+    // Before the model has written or called anything there is still something to show: that it is thinking.
+    const step = working.step ?? (working.text || working.reasoning ? null : "thinking")
+    // What the model wrote comes first: it says what it is about to do, then does it.
     if (working.text) content.push({ type: "text", text: working.text })
+    if (step)
+      content.push({ type: "tool-call", toolCallId: `step-${step}`, toolName: step, args: {} })
   }
   return thread
 }

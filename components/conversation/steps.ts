@@ -1,6 +1,9 @@
 // What the agent is doing while a skill runs, by the skill's name. A skill ends in a result card, so it is shown
 // on its own in a reply. Everything else the agent calls is a tool, shown as assistant-ui's tool card.
 export const skillSteps: Record<string, string> = {
+  // Not a skill: the wait before the model has written or called anything, shown the same way so the user
+  // always sees that something is happening.
+  thinking: "Thinking",
   ask_gaps: "Finding open questions",
   ats_check: "Running the ATS check",
   build_cv: "Writing the CV",
