@@ -84,7 +84,10 @@ const rolePattern = new RegExp(
 )
 const personalPatterns: { name: (match: RegExpMatchArray) => string; pattern: RegExp }[] = [
   { name: (m) => `${m[1]} years of experience`, pattern: /(\d+\+?) years of experience/i },
-  { name: (m) => `Speaks ${m[1]}`, pattern: /\b(?:speaks?|fluent in|native)\s+([A-Z][a-z]+)/ },
+  {
+    name: (m) => `Speaks ${m[1]}`,
+    pattern: /\b(?:[Ss]peaks?|[Ff]luent in|[Nn]ative)\s+([A-Z][a-z]+)/,
+  },
   {
     name: () => "Work eligibility",
     pattern: /\b(?:authori[sz]ed to work|work permit|visa|citizenship|eligible to work)\b/i,

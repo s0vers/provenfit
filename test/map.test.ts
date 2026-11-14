@@ -162,6 +162,14 @@ test("a repository is a project keyed by owner and name, apart from the term it 
   expect(nodes.find((node) => node.key === "tool:react")?.facts).toEqual(["Uses React and Vite"])
 })
 
+test("a spoken language is found at the start of a sentence too", async () => {
+  await resume(["Fluent in Spanish and Portuguese", "Speaks German at work"])
+  await refreshMap()
+  expect(await keys()).toEqual(
+    expect.arrayContaining(["personal:speaks spanish", "personal:speaks german"]),
+  )
+})
+
 test("roles and personal details are found by their patterns, and every gist is one of the node's facts", async () => {
   await resume([
     "Senior Frontend Engineer at Ledgerly, building the design system in React",
