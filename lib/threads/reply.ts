@@ -1,6 +1,6 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
-import { retrieve } from "@/lib/knowledge/retrieve"
+import { route } from "@/lib/knowledge/route"
 import { runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
@@ -147,9 +147,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   // The first lookup after a start loads the embedding model, which takes seconds, so the user is told what is
   // happening. If the lookup fails the reply still goes ahead: the model can ask for facts itself.
   run.step?.("retrieve")
-  const known = asked.trim()
-    ? await retrieve(asked.slice(0, 2000), { limit: factsGiven }).catch(() => null)
-    : []
+  const known = asked.trim() ? await route(asked, { limit: factsGiven }).catch(() => null) : []
   run.step?.(null)
   const facts = !known
     ? "Known facts: not looked up. Call retrieve before saying anything about the user."

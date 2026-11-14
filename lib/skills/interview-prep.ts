@@ -6,7 +6,8 @@ import { savePrep, setStage } from "@/lib/applications"
 import type { Review } from "@/lib/jobs/requirement"
 import { findJob } from "@/lib/jobs/job"
 import { findReview } from "@/lib/jobs/review"
-import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
+import type { Fact } from "@/lib/knowledge/retrieve"
+import { route } from "@/lib/knowledge/route"
 
 import { checkClaims } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
@@ -102,7 +103,7 @@ export const interviewPrep = defineSkill({
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
 
-    const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
+    const facts = await route(`${job.title}\n${job.description}`, {
       limit: factsOffered,
     })
     const questions = await prepareInterview(job, await findReview(job.id), facts, context)

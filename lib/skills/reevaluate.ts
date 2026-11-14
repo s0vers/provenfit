@@ -5,7 +5,7 @@ import { rankJobs } from "@/lib/jobs/matches"
 import { findJob } from "@/lib/jobs/job"
 import { saveReview } from "@/lib/jobs/review"
 import { openQuestions, refreshQuestions } from "@/lib/learning/questions"
-import { retrieve } from "@/lib/knowledge/retrieve"
+import { route } from "@/lib/knowledge/route"
 
 import { defineSkill } from "./define"
 import type { askGapsResult, reevaluateResult } from "./results"
@@ -45,7 +45,7 @@ export const reevaluate = defineSkill({
       if (!job) continue
       const found = await reviewPosting(
         job,
-        (text) => retrieve(text, { limit: factsOffered }),
+        (text) => route(text, { limit: factsOffered }),
         context,
       )
       await saveReview(job.id, found)

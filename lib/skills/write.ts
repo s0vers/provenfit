@@ -5,7 +5,8 @@ import { untrusted } from "@/lib/ai/untrusted"
 import type { DocumentKind } from "@/lib/applications/document"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { findJob } from "@/lib/jobs/job"
-import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
+import type { Fact } from "@/lib/knowledge/retrieve"
+import { route } from "@/lib/knowledge/route"
 
 import { checkClaims, draft } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
@@ -105,7 +106,7 @@ const writer = (kind: DocumentKind, description: string) =>
       const stored = again ? null : await currentDocument(job.id, kind)
       if (stored) return { kind: names[kind], jobId: id, title, company, ...stored }
 
-      const facts = await retrieve(`${job.title}\n${job.description}`.slice(0, 2000), {
+      const facts = await route(`${job.title}\n${job.description}`, {
         limit: factsOffered[kind],
       })
       const { document, removed } = await writeDocument(kind, job, facts, context)

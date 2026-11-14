@@ -6,7 +6,8 @@ import { ungrounded } from "@/lib/ai/grounding"
 import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
 import { findJob } from "@/lib/jobs/job"
 import { currentReview, saveReview } from "@/lib/jobs/review"
-import { retrieve, type Fact } from "@/lib/knowledge/retrieve"
+import type { Fact } from "@/lib/knowledge/retrieve"
+import { route } from "@/lib/knowledge/route"
 import { refreshQuestions } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -140,11 +141,7 @@ export const reviewJob = defineSkill({
     const head = { kind: "review_job" as const, jobId: id, title, company }
     if (stored) return { ...head, location, url, ...stored }
 
-    const found = await reviewPosting(
-      job,
-      (text) => retrieve(text, { limit: factsOffered }),
-      context,
-    )
+    const found = await reviewPosting(job, (text) => route(text, { limit: factsOffered }), context)
     await saveReview(job.id, found)
     // What this review left open may be worth asking the user about.
     await refreshQuestions()
