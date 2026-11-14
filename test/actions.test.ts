@@ -8,6 +8,7 @@ import {
   doWithJob,
   editMessage,
   notAFit,
+  readLink,
   renameChat,
   retryReply,
   sendMessage,
@@ -15,7 +16,8 @@ import {
 } from "@/app/actions"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
-import { setSetting } from "@/lib/settings"
+import * as githubRead from "@/lib/github/read"
+import { changeLinks, setSetting } from "@/lib/settings"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
 import { startTask, watchTask } from "@/lib/worker/tasks"
@@ -455,4 +457,45 @@ test("Not a fit pressed on a page is recorded at once, with no chat and no model
   ])
   expect(await chats()).toBe(0)
   expect(replies.doStreamCalls).toHaveLength(0)
+})
+
+test("Read on a link opens a chat named for it, which shows the request and what was saved", async () => {
+  await setSetting("provider", "anthropic")
+  const { namer } = answering("")
+  const asked: string[] = []
+  vi.spyOn(githubRead, "readRepos").mockImplementation(async (username) => {
+    asked.push(username)
+    return []
+  })
+  await changeLinks([{ url: "https://github.com/jordanr/" }])
+
+  const opened = await readLink("github.com/jordanr", new FormData()).catch(
+    (error: Error) => error.message,
+  )
+  const chat = String(opened).match(/^redirect \/chat\/(.+)$/)?.[1]
+  expect(chat).toBeDefined()
+  const [{ id: taskId }] = await query<{ id: string }>("select id from tasks")
+  await ended({ taskId })
+
+  expect(asked).toEqual(["jordanr"])
+  expect(await titleOf(chat!)).toBe("Read github.com/jordanr")
+  expect(await said(chat!)).toEqual([
+    ["user", "Read github.com/jordanr."],
+    ["agent", ""],
+  ])
+  // The chat already has its name, so no model was asked for one.
+  expect(namer.doStreamCalls).toHaveLength(0)
+
+  expect(await readLink("you.dev", new FormData())).toEqual({
+    error: "That link is no longer in your list.",
+  })
+})
+
+test("a LinkedIn row is read only from the PDF, and a missing file makes no chat", async () => {
+  await setSetting("provider", "anthropic")
+  await changeLinks([{ url: "linkedin.com/in/jordanr" }])
+  expect(await readLink("linkedin.com/in/jordanr", new FormData())).toEqual({
+    error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
+  })
+  expect(await chats()).toBe(0)
 })

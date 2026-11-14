@@ -13,11 +13,13 @@ export const metadata = { title: "Profile · Provenfit" }
 // Facts the user typed or confirmed each have a document of their own, so they are shown as one group.
 const fromUser = new Set(["you", "question"])
 
+// The rest are grouped by name, not by document: a page read twice with changed text is two documents with one
+// name, its address, and is one group.
 function groups(facts: StoredFact[]) {
   const byGroup = new Map<string, { name: string; facts: StoredFact[] }>()
   for (const fact of facts) {
     const mine = fromUser.has(fact.document.origin)
-    const key = mine ? "you" : fact.document.id
+    const key = mine ? "you" : `of ${fact.document.name}`
     const group = byGroup.get(key) ?? { name: mine ? "From you" : fact.document.name, facts: [] }
     group.facts.push(fact)
     byGroup.set(key, group)

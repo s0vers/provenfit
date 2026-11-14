@@ -2,9 +2,10 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
-import { ingest, storedCollection } from "@/lib/knowledge/ingest"
+import { ingest, nameDocument, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting } from "@/lib/settings"
+import { sameLinkAt } from "@/lib/settings/links"
 import { callTool } from "@/lib/tools"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -85,8 +86,14 @@ export const importDocument = defineSkill({
     // and the facts would then be checked against the model's copy and not against the page.
     const text = given ?? (url ? (await callTool("fetch_page", { url })).text : "")
     if (!text.trim()) throw new Error("There was nothing to read.")
+    // A page, or a document read for one of the user's links, is named by its address, as the link is stored,
+    // so its facts are listed under that link however it was reached.
+    const links = (await getSetting("contact"))?.links ?? []
+    const link = links[sameLinkAt(links, url ?? name)]?.url ?? url
+    if (link) name = link
     // The same text was read before, so its facts are already stored and there is nothing to pay for.
     const stored = await storedCollection(text)
+    if (stored && link) await nameDocument(text, link)
     if (stored)
       return {
         kind: "import_document",

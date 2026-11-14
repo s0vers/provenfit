@@ -30,6 +30,17 @@ export async function storedCollection(content: string): Promise<Collection | nu
   return row?.collection ?? null
 }
 
+/**
+ * Gives the stored copy of this text a new name, as when a page read from a chat, or a PDF attached there, is
+ * read again from the user's link to it, so its facts are listed under that link.
+ */
+export async function nameDocument(content: string, name: string) {
+  await query("update documents set name = $2 where content_hash = $1 and name <> $2", [
+    hashOf(content),
+    name,
+  ])
+}
+
 /** Stores a document and its facts in one collection. A document already stored there is left as it is. */
 export async function ingest(document: NewDocument) {
   const hash = hashOf(document.content)

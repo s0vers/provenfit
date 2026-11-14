@@ -100,6 +100,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   LinkedIn profile is never fetched or loaded there, whether given or reached through a redirect, which is
   followed one hop at a time so each address is checked before it is asked for: LinkedIn shows a profile only
   to people signed in. The user attaches the PDF its "Save to PDF" makes instead.
+- **The user's links:** each is read on request, by its kind: a website as a page, a GitHub account through
+  `import_github`, a LinkedIn profile from its PDF. A read opens a chat named for the link, so no model names it,
+  and a page or PDF is stored under the link's address, so its facts are listed there however it was reached.
 - **What is read from a page:** the text a person would read, with headings and list items marked and the
   site's furniture (menus, footers, cookie notices, pop-ups, side columns) left out; if that leaves almost
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it

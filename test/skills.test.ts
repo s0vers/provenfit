@@ -7,10 +7,11 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
-import { getSetting } from "@/lib/settings"
+import { changeLinks, getSetting } from "@/lib/settings"
 import { runSkill, UnknownSkill } from "@/lib/skills"
 import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
+import * as publicFetchModule from "@/lib/web/public-fetch"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
@@ -120,6 +121,57 @@ test("importing the same document again saves nothing new and asks no model", as
     duplicate: true,
   })
   expect(model.doGenerateCalls).toHaveLength(1)
+})
+
+/** The user's own page, served from here: each line of the resume as a paragraph. */
+const servePage = () =>
+  vi.spyOn(publicFetchModule, "publicFetch").mockImplementation(
+    async () =>
+      new Response(
+        `<article>${resume
+          .split("\n")
+          .map((line) => `<p>${line}</p>`)
+          .join("")}</article>`,
+        { headers: { "content-type": "text/html" } },
+      ) as never,
+  )
+
+test("a page is saved under its address, as the user's link to it is written, and read once", async () => {
+  await changeLinks([{ url: "you.dev" }])
+  servePage()
+  const model = answerWith(says(JSON.stringify(extracted)))
+  // The model names the page as it likes; the link it was read from decides.
+  const input = { name: "Jordan's site", url: "https://www.you.dev/", origin: "chat" }
+
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    name: "you.dev",
+    added: 2,
+  })
+  expect(await query("select name from documents")).toEqual([{ name: "you.dev" }])
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    duplicate: true,
+  })
+  expect(model.doGenerateCalls).toHaveLength(1)
+})
+
+test("a PDF attached in a chat and read again from its LinkedIn row moves under the row", async () => {
+  answerWith(says(JSON.stringify(extracted)))
+  await runSkill(
+    "import_document",
+    { name: "Profile.pdf", text: resume, origin: "upload" },
+    { unattended: false },
+  )
+  await changeLinks([{ url: "linkedin.com/in/jordanrivera" }])
+
+  const again = await runSkill(
+    "import_document",
+    { name: "https://www.linkedin.com/in/jordanrivera/", text: resume, origin: "upload" },
+    { unattended: false },
+  )
+  expect(again).toMatchObject({ name: "linkedin.com/in/jordanrivera", duplicate: true })
+  expect(await query("select name from documents")).toEqual([
+    { name: "linkedin.com/in/jordanrivera" },
+  ])
 })
 
 test("a fact that names what the document does not is left out and shown, not saved", async () => {

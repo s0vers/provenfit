@@ -44,7 +44,14 @@ import {
 } from "@/lib/github/app"
 import { GitHubError, keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
-import { linkKinds, type LinkKind } from "@/lib/settings/links"
+import {
+  githubUser,
+  linkKinds,
+  sameLinkAt,
+  shownLink,
+  type Link,
+  type LinkKind,
+} from "@/lib/settings/links"
 import { runSkill } from "@/lib/skills"
 import type { SkillResult } from "@/lib/skills/results"
 import {
@@ -62,6 +69,8 @@ import {
 import { reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
+import { PageError } from "@/lib/web/page"
+import { PrivateAddressError } from "@/lib/web/public-fetch"
 import {
   lastTaskOfKind,
   runningTask,
@@ -141,12 +150,14 @@ async function startInChat(
   first: (thread: string) => Promise<true | Sent>,
   work: (thread: string, task: TaskHandle) => Promise<void>,
   reason: (error: unknown) => string,
+  /** A name for the chat this makes, when the work already says what it is, so no model names it. */
+  title = "",
 ): Promise<Sent> {
   const found = chat ? await findThread(chat) : null
   if (chat && !found) return { error: deleted }
   // A task that a restart cut off is closed here, or it would hold the chat busy for good.
   if (chat && (await runningTask(chat))) return { error: busy }
-  const thread = chat ?? (await newThread("general", ""))
+  const thread = chat ?? (await newThread("general", title))
   let declined: Sent = { error: busy }
   let taskId: string | null
   try {
@@ -166,7 +177,7 @@ async function startInChat(
   }
   // Named beside the task, not in it, so Stop and the busy chat never wait on a name. A failure leaves the
   // chat unnamed, and the next turn tries again.
-  if (taskId && !found?.title && (await getSetting("provider")))
+  if (taskId && !(found?.title ?? title) && (await getSetting("provider")))
     void nameThread(thread).catch(() => {})
   revalidatePath("/", "layout")
   return taskId ? { chat: thread, taskId } : declined
@@ -774,6 +785,82 @@ export async function changeLink(url: string, change: { kind?: LinkKind; onResum
     .parse(change)
   await changeLinks([{ url: linkNamed.parse(url), kind, onResume }])
   revalidatePath("/profile")
+}
+
+/**
+ * The skill that reads a link of each kind, and what it is given. A LinkedIn profile is never fetched, so its
+ * row is read from the PDF LinkedIn makes, whose text is passed in.
+ */
+function reader(link: Link, pdfText: string) {
+  switch (link.kind) {
+    case "github":
+      return { skill: "import_github", input: { username: githubUser(link.url) ?? link.url } }
+    case "site":
+      return { skill: "import_document", input: { name: link.url, url: link.url, origin: "chat" } }
+    case "linkedin":
+      return {
+        skill: "import_document",
+        input: { name: link.url, text: pdfText, origin: "upload" },
+      }
+  }
+}
+
+// A link that cannot be read says why in its own words; anything else is the provider's doing.
+const readFailed = (error: unknown) =>
+  error instanceof GitHubError || error instanceof PageError || error instanceof PrivateAddressError
+    ? error.message
+    : reasonFor(error)
+
+/**
+ * Reads one of the user's links in a new chat, named for it, which the page then opens: the request shows as
+ * the user's message and what was saved as the agent's card. A LinkedIn row brings the PDF from LinkedIn's
+ * "Save to PDF", read before anything is stored, so a file that cannot be read makes no chat.
+ */
+export async function readLink(url: string, form: FormData): Promise<Sent> {
+  const named = linkNamed.safeParse(url)
+  const links = (await getSetting("contact"))?.links ?? []
+  const link = named.success ? links[sameLinkAt(links, named.data)] : undefined
+  if (!link) return { error: "That link is no longer in your list." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const file = form.get("file")
+  let pdfText = ""
+  if (link.kind === "linkedin") {
+    if (!(file instanceof File) || !file.size)
+      return { error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.' }
+    try {
+      pdfText = await documentText(file)
+    } catch (error) {
+      return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
+    }
+  }
+  const shown = shownLink(link.url)
+  const { skill, input } = reader(link, pdfText)
+  const sent = await startInChat(
+    null,
+    "import",
+    async (thread) => {
+      const attached =
+        file instanceof File && pdfText
+          ? { file: { name: file.name, type: file.type || "application/pdf" } }
+          : undefined
+      await addMessage(thread, "user", `Read ${shown}.`, undefined, attached)
+      return true
+    },
+    async (thread, task) => {
+      task.step(skill, shown)
+      const result = await runSkill(skill, input, {
+        unattended: false,
+        taskId: task.id,
+        signal: task.signal,
+        progress: (detail) => task.step(skill, detail),
+      })
+      await addMessage(thread, "agent", "", result)
+    },
+    readFailed,
+    `Read ${shown}`,
+  )
+  if (!sent.chat) return sent
+  redirect(`/chat/${sent.chat}`)
 }
 
 /** Takes a link off the list. The facts it gave stay until the user removes them. */

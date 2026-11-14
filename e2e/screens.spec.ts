@@ -280,11 +280,17 @@ test("a link is a row that saves each change at once", async ({ page }) => {
     "aria-disabled",
     "true",
   )
+  // Each change shows at once and is saved behind it, so each save is waited for before the page reloads.
+  const saved = () => page.waitForResponse((response) => response.request().method() === "POST")
+  let saving = saved()
   await page.getByRole("option", { name: "LinkedIn" }).click()
+  await saving
   const onResume = page.getByRole("checkbox", { name: "Put you.dev on the resume" })
   await expect(onResume).toBeChecked()
+  saving = saved()
   await onResume.click()
   await expect(onResume).not.toBeChecked()
+  await saving
 
   await page.reload()
   await expect(page.getByRole("combobox", { name: "Kind of you.dev" })).toContainText("LinkedIn")
@@ -298,6 +304,29 @@ test("a link is a row that saves each change at once", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Remove you.dev" })).toBeHidden()
   await page.reload()
   await expect(page.getByText("you.dev", { exact: true })).toBeHidden()
+})
+
+test("Read on a link opens a chat named for it, which says why the read failed", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== "light", "read once")
+  await page.goto("/profile")
+  // An address on this machine, which is refused before any request, so nothing leaves it.
+  const field = page.getByRole("textbox", { name: "Add a link" })
+  await field.fill("127.0.0.1")
+  await field.press("Enter")
+  await page.getByRole("button", { name: "Read 127.0.0.1" }).click()
+
+  await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+  await expect(page.getByRole("heading", { level: 1, name: "Read 127.0.0.1" })).toBeVisible()
+  await expect(page.getByRole("main").getByText("Read 127.0.0.1.")).toBeVisible()
+  await expect(page.getByRole("alert").filter({ hasText: "private network" })).toBeVisible({
+    timeout: 30_000,
+  })
+
+  await page.goto("/profile")
+  await page.getByRole("button", { name: "Remove 127.0.0.1" }).click()
+  await expect(page.getByRole("button", { name: "Remove 127.0.0.1" })).toBeHidden()
 })
 
 test("a new search needs a name and a job title", async ({ page }) => {
