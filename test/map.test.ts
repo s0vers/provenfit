@@ -4,7 +4,14 @@ import { pool, query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { ingest } from "@/lib/knowledge/ingest"
-import { mergeNode, refreshMap, renameNode, setHidden, setSpellings } from "@/lib/knowledge/map"
+import {
+  mergeNode,
+  nodeProof,
+  refreshMap,
+  renameNode,
+  setHidden,
+  setSpellings,
+} from "@/lib/knowledge/map"
 import { afterFactsChanged } from "@/lib/learning/questions"
 
 vi.mock("@/lib/knowledge/embed", () => {
@@ -337,4 +344,44 @@ test("a taken name, a merge into itself and a node no longer on the map are refu
   expect(await setHidden("tool:kafka", true)).toEqual(gone)
   expect(await setSpellings("tool:kafka", [])).toEqual(gone)
   expect(await nodeOf("tool:redis")).toMatchObject({ name: "Redis", spellings: ["Redis"] })
+})
+
+test("a node proves the requirements a job's latest review cites its current facts for, stale or not", async () => {
+  await query("truncate jobs cascade")
+  await resume(["Stored the ledger in PostgreSQL", "Cached sessions in Redis"])
+  const postgres = await idOf("Stored the ledger in PostgreSQL")
+  const redis = await idOf("Cached sessions in Redis")
+  const cited = (status: string, ...ids: string[]) => ({
+    text: "A requirement",
+    must: true,
+    status,
+    reason: "",
+    evidence: ids.map((factId) => ({
+      factId,
+      text: "",
+      source: { name: "resume.pdf", origin: "upload" },
+    })),
+  })
+  const job = (n: number, stale: boolean, requirements: unknown[]) =>
+    query(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding, review, review_stale)
+       values ('remotive', $1, 'https://example.com/' || $1, 'Engineer', 'Quillstack', '{}',
+               array_fill(0.03::float8, array[768])::vector, $2, $3)`,
+      [String(n), { summary: "", requirements }, stale],
+    )
+  await job(1, true, [cited("proven", postgres), cited("proven", postgres, redis), cited("open")])
+  await job(2, false, [cited("proven", redis), cited("missing", postgres)])
+  await rankJobs()
+
+  const proofOf = await nodeProof(null)
+  expect(proofOf("tool:postgresql")).toEqual({ requirements: 2, jobs: 1 })
+  expect(proofOf("tool:redis")).toEqual({ requirements: 2, jobs: 2 })
+
+  await removeFact(redis)
+  await rankJobs()
+  expect((await nodeProof("tool:redis"))("tool:redis")).toEqual({ requirements: 0, jobs: 0 })
+  expect((await nodeProof("tool:postgresql"))("tool:postgresql")).toEqual({
+    requirements: 2,
+    jobs: 1,
+  })
 })

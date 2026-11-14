@@ -3,14 +3,14 @@ import { connection } from "next/server"
 import { decideProposal, removeLearning, switchLearning } from "@/app/actions"
 import { LearningForm } from "@/components/memory/learning-form"
 import { MapDrawing } from "@/components/memory/map-drawing"
-import { MapList } from "@/components/memory/map-list"
+import { MapList, MapOpened } from "@/components/memory/map-list"
 import { Group, Page } from "@/components/shell/page"
 import { Submit } from "@/components/submit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { readMap, refreshMap } from "@/lib/knowledge/map"
+import { nodeCards, readMap, refreshMap } from "@/lib/knowledge/map"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
 
 export const metadata = { title: "Memory · Provenfit" }
@@ -89,56 +89,61 @@ export default async function Memory() {
   await connection()
   // Facts written outside the app, such as seeded ones, reach the map here; a current map costs one query.
   await refreshMap()
-  const [map, learnings] = await Promise.all([readMap(), listLearnings()])
+  const [map, cards, learnings] = await Promise.all([readMap(), nodeCards(), listLearnings()])
   const drawn = map.nodes.filter((node) => !node.hidden)
   const of = (wanted: (learning: Learning) => boolean) => learnings.filter(wanted)
 
   return (
-    <Page
-      current="memory"
-      title="Memory"
-      wide
-      bleed={
-        drawn.length > 0 && (
-          <MapDrawing
-            key={`${drawn.length} ${map.connections.length}`}
-            nodes={drawn}
-            connections={map.connections}
-          />
-        )
-      }
-    >
-      {map.nodes.length ? (
-        <MapList nodes={map.nodes} />
-      ) : (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>Nothing known yet</EmptyTitle>
-            <EmptyDescription>
-              What Provenfit knows about you shows here once you add a resume, your GitHub or a
-              fact.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-      {learnings.length === 0 && (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>Nothing learned yet</EmptyTitle>
-            <EmptyDescription>
-              When you say why a job is not a fit, Provenfit proposes what to learn from it here.
-              Nothing is used until you accept it.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-      <Learnings title="Waiting for you" learnings={of((one) => one.state === "proposed")} />
-      <Learnings title="In use" learnings={of((one) => one.state === "approved" && one.enabled)} />
-      <Learnings
-        title="Switched off"
-        learnings={of((one) => one.state === "approved" && !one.enabled)}
-      />
-      <Learnings title="Declined" learnings={of((one) => one.state === "declined")} />
-    </Page>
+    <MapOpened clusterOf={Object.fromEntries(drawn.map((node) => [node.key, node.cluster]))}>
+      <Page
+        current="memory"
+        title="Memory"
+        wide
+        bleed={
+          drawn.length > 0 && (
+            <MapDrawing
+              key={`${drawn.length} ${map.connections.length}`}
+              nodes={drawn}
+              connections={map.connections}
+            />
+          )
+        }
+      >
+        {map.nodes.length ? (
+          <MapList nodes={map.nodes} cards={cards} />
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>Nothing known yet</EmptyTitle>
+              <EmptyDescription>
+                What Provenfit knows about you shows here once you add a resume, your GitHub or a
+                fact.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {learnings.length === 0 && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>Nothing learned yet</EmptyTitle>
+              <EmptyDescription>
+                When you say why a job is not a fit, Provenfit proposes what to learn from it here.
+                Nothing is used until you accept it.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+        <Learnings title="Waiting for you" learnings={of((one) => one.state === "proposed")} />
+        <Learnings
+          title="In use"
+          learnings={of((one) => one.state === "approved" && one.enabled)}
+        />
+        <Learnings
+          title="Switched off"
+          learnings={of((one) => one.state === "approved" && !one.enabled)}
+        />
+        <Learnings title="Declined" learnings={of((one) => one.state === "declined")} />
+      </Page>
+    </MapOpened>
   )
 }

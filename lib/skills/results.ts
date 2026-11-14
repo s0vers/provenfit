@@ -225,6 +225,19 @@ export const connectGithubResult = z.object({
   chooseUrl: z.string(),
 })
 
+/** A node of the profile map, opened: its spellings, its facts, the nodes it connects to and what it proves. */
+export const mapNodeResult = z.object({
+  kind: z.literal("map_node"),
+  key: z.string(),
+  name: z.string(),
+  spellings: z.array(z.string()),
+  hidden: z.boolean(),
+  facts: z.array(z.object({ id: z.string(), text: z.string() })),
+  connections: z.array(z.object({ key: z.string(), name: z.string(), facts: z.number() })),
+  proof: z.object({ requirements: z.number(), jobs: z.number() }),
+})
+export type MapNodeResult = z.infer<typeof mapNodeResult>
+
 /** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,

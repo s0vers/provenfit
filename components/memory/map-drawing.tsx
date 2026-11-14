@@ -14,6 +14,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import type { Connection, ShownNode } from "@/lib/knowledge/map"
 import { cn } from "@/lib/utils"
 
+import { useOpened } from "./map-list"
+
 type Drawable = Pick<ShownNode, "key" | "name" | "cluster" | "facts" | "proven">
 type Box = { x: number; y: number; w: number; h: number }
 type Placed = Drawable & SimulationNodeDatum & { x: number; y: number; r: number }
@@ -97,7 +99,10 @@ function layout(nodes: Drawable[], connections: Connection[]) {
   return { placed, lines, labels, box: fit([...ends, ...labels], 24) }
 }
 
-/** The profile map in one SVG. Wheel zooms around the pointer and a drag pans, both by moving the viewBox. */
+/**
+ * The profile map in one SVG. Wheel zooms around the pointer and a drag pans, both by moving the viewBox. A
+ * click that did not drag opens the node under it in the list, which is how a keyboard reaches each node too.
+ */
 export function MapDrawing({
   nodes,
   connections,
@@ -108,7 +113,8 @@ export function MapDrawing({
   const drawn = useMemo(() => layout(nodes, connections), [nodes, connections])
   const [view, setView] = useState<Box>(drawn.box)
   const svg = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ x: number; y: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const { reveal } = useOpened()
 
   const toSvg = (clientX: number, clientY: number) => {
     const point = new DOMPoint(clientX, clientY).matrixTransform(
@@ -139,13 +145,31 @@ export function MapDrawing({
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = toSvg(event.clientX, event.clientY)
+    drag.current = { ...toSvg(event.clientX, event.clientY), moved: false }
   }
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     if (!drag.current) return
     const now = toSvg(event.clientX, event.clientY)
     const start = drag.current
+    if (Math.hypot(now.x - start.x, now.y - start.y) < 2) return
+    start.moved = true
     setView((box) => ({ ...box, x: box.x - (now.x - start.x), y: box.y - (now.y - start.y) }))
+  }
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const pressed = drag.current
+    drag.current = null
+    if (!pressed || pressed.moved) return
+    const at = toSvg(event.clientX, event.clientY)
+    // Pointer capture sends every event to the SVG, so the node is found by where the click landed: on its dot
+    // or on its label.
+    const hit = drawn.placed.find(
+      (node) =>
+        Math.hypot(at.x - node.x, at.y - node.y) <= node.r + 4 ||
+        (Math.abs(at.x - node.x) <= textWidth(node.name) / 2 &&
+          at.y >= node.y + node.r &&
+          at.y <= node.y + node.r + fontSize + 4),
+    )
+    if (hit) reveal(hit.key)
   }
 
   return (
@@ -157,7 +181,7 @@ export function MapDrawing({
       className="h-155 w-full cursor-grab touch-none select-none active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={() => (drag.current = null)}
+      onPointerUp={onPointerUp}
     >
       <g fill="none" className="stroke-muted-foreground" strokeWidth={0.6} strokeOpacity={0.16}>
         {drawn.lines.map(({ key, d }) => (
@@ -165,7 +189,7 @@ export function MapDrawing({
         ))}
       </g>
       {drawn.placed.map((node) => (
-        <g key={node.key} className={tone(node)}>
+        <g key={node.key} className={cn("cursor-pointer", tone(node))}>
           <circle cx={node.x} cy={node.y} r={node.r} />
           <text
             x={node.x}

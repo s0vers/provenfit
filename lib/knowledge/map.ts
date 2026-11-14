@@ -412,14 +412,12 @@ const proofByNode = /* sql */ `
 
 /** The map as stored, hidden nodes included, with the connections between the nodes that are drawn. */
 export async function readMap() {
-  const [nodes, connections] = await Promise.all([
-    query<ShownNode>(
+  const [nodes, connections, proofOf] = await Promise.all([
+    query<Omit<ShownNode, "proven">>(
       `select n.key, n.name, n.cluster, n.gist, n.hidden,
-              (select count(*)::int from map_node_facts f where f.node_key = n.key) as facts,
-              coalesce(p.requirements, 0) > 0 as proven
-       from map_nodes n left join (${proofByNode}) p on p.key = n.key
+              (select count(*)::int from map_node_facts f where f.node_key = n.key) as facts
+       from map_nodes n
        order by n.cluster, lower(n.name)`,
-      [null],
     ),
     query<Connection>(
       `select a.node_key as source, b.node_key as target, count(*)::int as facts
@@ -430,8 +428,70 @@ export async function readMap() {
        group by a.node_key, b.node_key
        order by a.node_key, b.node_key`,
     ),
+    nodeProof(null),
   ])
-  return { nodes, connections }
+  return {
+    nodes: nodes.map((node): ShownNode => ({
+      ...node,
+      proven: proofOf(node.key).requirements > 0,
+    })),
+    connections,
+  }
+}
+
+/** How many requirements each node's facts prove, across how many jobs, or the one node's when a key is given. */
+export async function nodeProof(key: string | null) {
+  const rows = await query<{ key: string; requirements: number; jobs: number }>(proofByNode, [key])
+  const proofs = new Map(rows.map(({ key, ...proof }) => [key, proof]))
+  return (node: string) => proofs.get(node) ?? { requirements: 0, jobs: 0 }
+}
+
+/** A node opened: its spellings, its facts, the drawn nodes it shares facts with, and what it proves. */
+export type NodeCard = {
+  key: string
+  name: string
+  spellings: string[]
+  hidden: boolean
+  facts: { id: string; text: string }[]
+  connections: { key: string; name: string; facts: number }[]
+  proof: { requirements: number; jobs: number }
+}
+
+/** Every node's card, or the one node's when a key is given; a key not on the map gives none. */
+export async function nodeCards(key: string | null = null): Promise<NodeCard[]> {
+  const [nodes, facts, connections, proofOf] = await Promise.all([
+    query<Pick<NodeCard, "key" | "name" | "spellings" | "hidden">>(
+      `select key, name, spellings, hidden from map_nodes where $1::text is null or key = $1
+       order by key`,
+      [key],
+    ),
+    query<{ node: string; id: string; text: string }>(
+      `select f.node_key as node, c.id, c.text
+       from map_node_facts f join chunks c on c.id = f.fact_id
+       where $1::text is null or f.node_key = $1
+       order by c.created_at, c.id`,
+      [key],
+    ),
+    query<{ node: string; key: string; name: string; facts: number }>(
+      `select a.node_key as node, b.node_key as key, n.name, count(*)::int as facts
+       from map_node_facts a
+       join map_node_facts b on b.fact_id = a.fact_id and b.node_key <> a.node_key
+       join map_nodes n on n.key = b.node_key
+       where not n.hidden and ($1::text is null or a.node_key = $1)
+       group by a.node_key, b.node_key, n.name
+       order by facts desc, lower(n.name)`,
+      [key],
+    ),
+    nodeProof(key),
+  ])
+  return nodes.map((node) => ({
+    ...node,
+    facts: facts.filter((fact) => fact.node === node.key).map(({ id, text }) => ({ id, text })),
+    connections: connections
+      .filter((one) => one.node === node.key)
+      .map(({ key, name, facts }) => ({ key, name, facts })),
+    proof: proofOf(node.key),
+  }))
 }
 
 type Change = { ok: true } | { ok: false; reason: string }
