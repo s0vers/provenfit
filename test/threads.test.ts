@@ -19,7 +19,14 @@ import {
   rewindTo,
 } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
-import { connectFromMessage, greeting, openSetup, setupNote, stepRaised } from "@/lib/threads/setup"
+import {
+  connectFromMessage,
+  greeting,
+  linksNote,
+  openSetup,
+  setupNote,
+  stepRaised,
+} from "@/lib/threads/setup"
 import { hideKeys, providerIn } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { costUsd } from "@/lib/ai/prices"
@@ -263,6 +270,34 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   await addMessage(thread, "user", "Thanks")
   await reply(thread)
   expect(JSON.stringify(model.doStreamCalls[1].prompt)).not.toContain("Getting started")
+})
+
+test("the agent is told the user's links, and adds, retypes, takes off the resume and removes one", async () => {
+  await query("delete from settings where key = 'contact'")
+  expect(await linksNote()).toBe("")
+  expect(await callTool("save_settings", { links: [{ url: "you.dev" }] })).toEqual({
+    saved: ["links"],
+    links: { added: ["you.dev"], changed: [], removed: [], refused: [] },
+  })
+  await callTool("save_settings", {
+    links: [{ url: "https://www.you.dev/", kind: "linkedin" }, { url: "github.com/me" }],
+  })
+  await callTool("save_settings", { links: [{ url: "github.com/me", onResume: false }] })
+  expect(await linksNote()).toBe(
+    "The user's links: you.dev (LinkedIn, on the resume); github.com/me (GitHub, not on the resume).",
+  )
+  // GitHub reads an account, so a page cannot be made one.
+  expect(
+    await callTool("save_settings", {
+      links: [
+        { url: "you.dev", kind: "github" },
+        { url: "github.com/me", remove: true },
+      ],
+    }),
+  ).toMatchObject({ links: { removed: ["github.com/me"], refused: ["you.dev"] } })
+  expect((await getSetting("contact"))?.links).toEqual([
+    { url: "you.dev", kind: "linkedin", onResume: true },
+  ])
 })
 
 test("a topic address saved in the conversation is tried at once", async () => {

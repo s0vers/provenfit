@@ -107,6 +107,23 @@ read. A user who would sooner paste a personal access token here can; it is kept
 this conversation, and never sent to a model.`
 }
 
+const kindNames = { linkedin: "LinkedIn", github: "GitHub", site: "website" }
+
+/**
+ * The user's links, said to the model on every turn so it can name the one the user asks to change with
+ * save_settings. Each address reaches the model as a placeholder, like any contact detail, and is put back in
+ * what the tool is given.
+ */
+export async function linksNote() {
+  const links = (await getSetting("contact"))?.links ?? []
+  if (!links.length) return ""
+  const rows = links.map(
+    (link) =>
+      `${link.url} (${kindNames[link.kind]}, ${link.onResume ? "on" : "not on"} the resume)`,
+  )
+  return `The user's links: ${rows.join("; ")}.`
+}
+
 /**
  * What the model is told while a new user is still getting started, or nothing once every step is done or
  * turned down. It is worked out from what is stored, so the user can do the steps in any order, in the

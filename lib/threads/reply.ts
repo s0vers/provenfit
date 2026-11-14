@@ -8,7 +8,7 @@ import { callTool, tools, type ToolName } from "@/lib/tools"
 import { jobNote } from "@/lib/jobs/job"
 
 import { addMessage, findThread, messagesIn, type Message } from "./index"
-import { githubNote, setupNote, stepRaised } from "./setup"
+import { githubNote, linksNote, setupNote, stepRaised } from "./setup"
 import { workingOn } from "./working-on"
 
 // Enough of the conversation for the reply to follow it, without sending a long thread on every turn.
@@ -163,7 +163,9 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   // instructions and the tool list stay the same in every chat and stay cached.
   const chat = await findThread(threadId)
   const job = chat?.jobId ? await jobNote(chat.jobId) : null
-  const given = [facts, await githubNote(), setup.note, job].filter(Boolean).join("\n\n")
+  const given = [facts, await githubNote(), await linksNote(), setup.note, job]
+    .filter(Boolean)
+    .join("\n\n")
   const context = { unattended: false, taskId: run.id, signal: run.signal }
 
   // A model that loses its place asks for the same thing again. The first answer is given back, not paid for
