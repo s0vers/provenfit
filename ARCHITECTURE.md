@@ -227,6 +227,10 @@ site/           the public homepage, a separate Next.js project
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |
+| `map_names`      | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
+| `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
+| `map_node_facts` | Which facts each node is about                                                                                              |
+| `map_build`      | The hash of what the map was last built from, and when                                                                      |
 | `searches`       | Named searches: criteria, schedule, resume template                                                                         |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |

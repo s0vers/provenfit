@@ -16,6 +16,7 @@ import { jobFeedback } from "./0014-job-feedback"
 import { oldSearch } from "./0015-old-search"
 import { taskResult } from "./0016-task-result"
 import { jobThreads } from "./0017-job-threads"
+import { profileMap } from "./0018-profile-map"
 
 // In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
@@ -36,4 +37,5 @@ export const migrations: Migration[] = [
   oldSearch,
   taskResult,
   jobThreads,
+  profileMap,
 ]

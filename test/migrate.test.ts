@@ -17,6 +17,10 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
     "feedback",
     "jobs",
     "learnings",
+    "map_build",
+    "map_names",
+    "map_node_facts",
+    "map_nodes",
     "matches",
     "messages",
     "migrations",
@@ -32,7 +36,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("17")
+  expect(count).toBe("18")
 })
 
 test("a document must belong to a known collection", async () => {
