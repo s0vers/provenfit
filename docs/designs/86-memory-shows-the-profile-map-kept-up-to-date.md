@@ -71,7 +71,7 @@ Building twice from the same facts and names gives the same rows.
 - **A failed build** is logged with its error. The last committed map stays, and ranking goes on.
 - **Its time** is logged on every build. If a real profile's build passes 2 seconds, the build moves to the worker as a task.
 
-Routing never builds. It reads what is stored.
+Routing never builds. It reads what is stored. The Memory page calls `refreshMap()` before it reads, which costs one hash query when the map is current. That puts facts written outside the app on the page, such as `e2e/seed.sql`, which CI and the e2e runs load after the app has started.
 
 ### The user's names are input to the build
 
@@ -198,9 +198,11 @@ A node proves a requirement when the job's latest review marks it proven and cit
 
 ### Drawing
 
-The user picks the layout before Part 2's drawing is built. On a prototype branch, two throwaway versions are drawn from a seeded profile shaped like the user's: a radial tree (the user at the centre, clusters around them, nodes around their cluster) laid out by `d3-hierarchy`, and a force-directed graph laid out by `d3-force`, its positions computed once and not animated. Screenshots of both in light and dark go to the user, and the work stops until they pick. The user's real data is never in a committed screenshot.
+The user picked the force-directed graph on 14 Nov 2026. Two throwaway versions were drawn on branch `prototype/86-map-layout` from a seeded profile shaped like the user's: a radial tree (the user at the centre, clusters around them, nodes around their cluster) laid out by `d3-hierarchy`, and a force-directed graph laid out by `d3-force`, its positions computed once and not animated. The user saw screenshots of both in light and dark. The user's real data is never in a committed screenshot.
 
-Only the chosen layout's package ships, at an exact version with its `@types` package, and its commit says it lays out the map. The app's own SVG draws the nodes with token classes such as `fill-foreground` and `fill-proof`, never a hex value: `test/design.test.ts` does not catch an SVG `fill="#…"`, so this rests on review. One function in the drawing component maps a node's state to its class. Zoom and pan move the SVG `viewBox` on pointer and wheel events, with no further package. Nothing animates, so reduced motion needs no case.
+The drawing is the prototype's force layout: link, charge and collide forces, and a pull toward an anchor for each cluster so clusters are told apart, run a fixed number of ticks at once so it draws once. Each cluster's name is drawn over its nodes. Labels lie flat.
+
+`d3-force` ships at an exact version with `@types/d3-force`, and its commit says it lays out the map. `d3-hierarchy` does not ship. The app's own SVG draws the nodes with token classes such as `fill-foreground` and `fill-proof`, never a hex value: `test/design.test.ts` does not catch an SVG `fill="#…"`, so this rests on review. One function in the drawing component maps a node's state to its class. Zoom and pan move the SVG `viewBox` on pointer and wheel events, with no further package. Nothing animates, so reduced motion needs no case.
 
 The drawing takes the pane's full width. The list and everything else stay in the 640px `wide` column. `Page` gets a `bleed` slot drawn above the column for it, and DESIGN.md gets that exception under Shell.
 
@@ -233,19 +235,19 @@ Four server actions in `app/actions.ts` write name rows: `renameNode`, `setSpell
 
 ## Choices made
 
-| Choice               | Taken                                                                            | Not taken, and why                                                                                                                                                        |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How the map is built | With no model, in full                                                           | A fast-tier build found 3 points more of the labelled nodes (#85 §5), at a model call per rebuild and a budget gate                                                       |
-| Updates              | None. Every build is full                                                        | A build is 115 ms on the user's facts. An update mode needs a watermark and its bugs, and the build-time log says when that changes                                       |
-| Routing shape        | Fill: the map's facts first, then `retrieve`, at today's counts                  | Replace: as many facts found, but 19 answers right of 26 against 23 (#85 §1). Bigger caps: 26% to 31% more input                                                          |
-| When it is built     | When facts change, where ranking runs; read from what is stored                  | On every read: 830 ms at five times the facts, in front of every turn. In each fact hook: misses `removeProfileFact`, and an import of many documents builds per document |
-| Out of date          | A hash of what a build reads, in one snapshot                                    | Timestamps against `built_at`: a transaction that commits during a build carries an older `now()`. A dirty flag can be forgotten                                          |
-| The user's changes   | Input to the build                                                               | An overlay on built nodes needs keys that survive a build, matching rules and a screen for orphans                                                                        |
-| Edges                | Worked out when read, from shared facts                                          | A stored edge table: routing sends no neighbours, so only the node card reads them                                                                                        |
-| Gaps                 | The existing gap questions beside the map                                        | Amber gap nodes need requirement-to-node matching, a threshold, an outcome for "no" and a second way to answer. Moved to a [follow-up](followups/86.md)                   |
-| Layout               | The user picks between a radial tree and a force-directed graph, both prototyped | Picking for them. The user asked to see both before deciding                                                                                                              |
-| Building the map     | A domain function                                                                | A skill would be a 23rd callable                                                                                                                                          |
-| Scope                | Two parts in one issue, Part 2 after Part 1's token check                        | Two issues. The series keeps the map and its page together                                                                                                                |
+| Choice               | Taken                                                                       | Not taken, and why                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How the map is built | With no model, in full                                                      | A fast-tier build found 3 points more of the labelled nodes (#85 §5), at a model call per rebuild and a budget gate                                                       |
+| Updates              | None. Every build is full                                                   | A build is 115 ms on the user's facts. An update mode needs a watermark and its bugs, and the build-time log says when that changes                                       |
+| Routing shape        | Fill: the map's facts first, then `retrieve`, at today's counts             | Replace: as many facts found, but 19 answers right of 26 against 23 (#85 §1). Bigger caps: 26% to 31% more input                                                          |
+| When it is built     | When facts change, where ranking runs; read from what is stored             | On every read: 830 ms at five times the facts, in front of every turn. In each fact hook: misses `removeProfileFact`, and an import of many documents builds per document |
+| Out of date          | A hash of what a build reads, in one snapshot                               | Timestamps against `built_at`: a transaction that commits during a build carries an older `now()`. A dirty flag can be forgotten                                          |
+| The user's changes   | Input to the build                                                          | An overlay on built nodes needs keys that survive a build, matching rules and a screen for orphans                                                                        |
+| Edges                | Worked out when read, from shared facts                                     | A stored edge table: routing sends no neighbours, so only the node card reads them                                                                                        |
+| Gaps                 | The existing gap questions beside the map                                   | Amber gap nodes need requirement-to-node matching, a threshold, an outcome for "no" and a second way to answer. Moved to a [follow-up](followups/86.md)                   |
+| Layout               | A force-directed graph (`d3-force`), picked by the user from two prototypes | A radial tree (`d3-hierarchy`): clusters are clean wedges, but labels are small and rotated, and it uses 40% of the pane's width                                          |
+| Building the map     | A domain function                                                           | A skill would be a 23rd callable                                                                                                                                          |
+| Scope                | Two parts in one issue, Part 2 after Part 1's token check                   | Two issues. The series keeps the map and its page together                                                                                                                |
 
 ## Not doing
 
@@ -314,7 +316,7 @@ Changed:
 - `lib/skills/results.ts`, `lib/skills/brief.ts`, `components/results/index.tsx` and `components/conversation/steps.ts`, for `map_node`.
 - `app/actions.ts`, `app/forms.ts` and `app/memory/page.tsx`.
 - `components/shell/needs-you.tsx` (export `Ask`) and `components/shell/page.tsx` (the `bleed` slot).
-- `package.json` and `pnpm-lock.yaml`, for the chosen layout package.
+- `package.json` and `pnpm-lock.yaml`, for `d3-force` and `@types/d3-force`.
 - `e2e/seed.sql` and `e2e/screens.spec.ts`.
 - ARCHITECTURE.md and DESIGN.md.
 
@@ -341,7 +343,7 @@ Part 1:
 Part 2, after the user picks the layout:
 
 8. Draw the profile map on Memory
-   - The chosen package, the drawing, the list, the page, `Page`'s `bleed` slot, and DESIGN.md. Checked by `pnpm e2e` with axe on `/memory`, and the screenshots.
+   - `d3-force`, the drawing, the list, the page, `Page`'s `bleed` slot, and DESIGN.md. Checked by `pnpm e2e` with axe on `/memory`, and the screenshots.
 9. Open a node in place with its facts, connections and proof count
    - `nodeProof` and the node card. Checked by a `test/map.test.ts` case for the proof count against a stale review and a retired fact.
 10. Rename, merge, re-spell and hide a node on Memory
