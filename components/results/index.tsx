@@ -1,3 +1,4 @@
+import { NodeCard } from "@/components/memory/node-card"
 import type { SkillResult } from "@/lib/skills/results"
 
 import { AtsCheckCard } from "./ats"
@@ -49,5 +50,7 @@ export function ResultCard({ result }: { result: SkillResult }) {
     case "build_cv":
     case "write_cover_letter":
       return <DocumentCard result={result} />
+    case "map_node":
+      return <NodeCard result={result} />
   }
 }

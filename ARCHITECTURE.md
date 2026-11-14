@@ -21,7 +21,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
    upward. Only domain modules touch the database.
 4. The user never edits a file. Every input is collected in onboarding or settings and stored in the database.
 5. Types and the schema are written before the logic that uses them.
-6. Every skill result has one typed shape and one component that renders it. Chat and pages both use that component.
+6. Every result card has one typed shape and one component that renders it. Chat and pages both use that component.
 7. Nothing is learned without the user's approval, and everything learned can be switched off, edited or deleted.
 
 ## Domain

@@ -32,6 +32,7 @@ import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
   keyNamed,
+  nodeCards,
   mergeNode as mergeOnMap,
   renameNode as renameOnMap,
   setHidden as hideOnMap,
@@ -729,6 +730,31 @@ export async function setHidden(key: string, hidden: boolean): Promise<{ error?:
   if (!change.ok) return { error: change.reason }
   revalidatePath("/", "layout")
   return {}
+}
+
+/**
+ * Asks about a node in a new chat named for it: the question shows as the user's message, the node's card as
+ * the agent's, and the reply that follows is given the card's facts, so it needs no round to look them up.
+ */
+export async function askAboutNode(key: string): Promise<Sent> {
+  const node = nodeKey.safeParse(key)
+  if (!node.success) return { error: offMap }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const [card] = await nodeCards(node.data)
+  if (!card) return { error: offMap }
+  return startInChat(
+    null,
+    "reply",
+    (thread) => userSaid(thread, `What do you know about ${card.name}?`),
+    async (thread, task) => {
+      task.step("map_node", card.name)
+      await addMessage(thread, "agent", "", { kind: "map_node", ...card })
+      task.saved()
+      await reply(thread, task)
+    },
+    reasonFor,
+    card.name,
+  )
 }
 
 /** Answers a gap question. A yes becomes a fact, and everything is ranked again. */

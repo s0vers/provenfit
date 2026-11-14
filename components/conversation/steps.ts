@@ -16,6 +16,8 @@ export const skillSteps: Record<string, string> = {
   import_github: "Reading your GitHub",
   interview_prep: "Preparing for the interview",
   learn_from_feedback: "Noting your feedback",
+  // Not a skill: Ask in chat on a node of the profile map, whose card opens the chat.
+  map_node: "Opening",
   pick_jobs: "Ranking the jobs",
   propose_search: "Choosing positions to suggest",
   read_posting: "Reading the posting",

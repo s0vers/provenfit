@@ -114,5 +114,14 @@ export function brief(result: SkillResult): unknown {
       }
     case "track_application":
       return { title: result.title, company: result.company, stage: result.stage }
+    // Everything the card shows, so a question about the node needs no round to look it up.
+    case "map_node":
+      return {
+        node: result.name,
+        spellings: result.spellings,
+        facts: result.facts.map((fact) => fact.text),
+        connections: result.connections.map((one) => one.name),
+        proves: result.proof,
+      }
   }
 }

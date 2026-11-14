@@ -1,8 +1,9 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
-import { mergeNode, renameNode, setHidden, setSpellings } from "@/app/actions"
+import { askAboutNode, mergeNode, renameNode, setHidden, setSpellings } from "@/app/actions"
 import { mergeForm, nodeNameForm, spellingsForm, type FormRules, type FormState } from "@/app/forms"
 import { FormField, FormSubmit, ValidatedForm } from "@/components/form"
 import { FactRow } from "@/components/profile/forms"
@@ -76,6 +77,36 @@ export function HideButton({ nodeKey, hidden }: { nodeKey: string; hidden: boole
   )
 }
 
+/** Opens a new chat about the node, with its card in it, and goes there. */
+function AskInChat({ nodeKey }: { nodeKey: string }) {
+  const router = useRouter()
+  const [error, setError] = useState<string>()
+  const [asking, ask] = useTransition()
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={asking}
+        onClick={() =>
+          ask(async () => {
+            const sent = await askAboutNode(nodeKey)
+            setError(sent.error)
+            if (sent.chat) router.push(`/chat/${sent.chat}`)
+          })
+        }
+      >
+        Ask in chat
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
 function Edits({ result }: { result: MapNodeResult }) {
   const { key, name, spellings, hidden } = result
   // A key holds a colon and may hold spaces, which an id cannot.
@@ -110,6 +141,7 @@ function Edits({ result }: { result: MapNodeResult }) {
         id={id}
       />
       <HideButton nodeKey={key} hidden={hidden} />
+      {!hidden && <AskInChat nodeKey={key} />}
     </div>
   )
 }

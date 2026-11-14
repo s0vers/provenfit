@@ -238,7 +238,7 @@ export const mapNodeResult = z.object({
 })
 export type MapNodeResult = z.infer<typeof mapNodeResult>
 
-/** Every skill result, told apart by `kind`. A message carries one of these when a skill ran for it. */
+/** Every result card, told apart by `kind`. A message carries one of these when a skill or a button made it. */
 export const skillResult = z.discriminatedUnion("kind", [
   importDocumentResult,
   findJobsResult,
@@ -256,5 +256,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   dailySearchResult,
   trackApplicationResult,
   interviewPrepResult,
+  mapNodeResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

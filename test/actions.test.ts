@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import {
+  askAboutNode,
   connectGithubInChat,
   deleteChat,
   doWithJob,
@@ -561,4 +562,47 @@ test("a node is renamed, re-spelled, merged and hidden from its card, and a chan
   expect(await node("tool:docker")).toMatchObject({ hidden: true })
   expect(await setHidden("tool:docker", false)).toEqual({})
   expect(await node("tool:docker")).toMatchObject({ hidden: false })
+})
+
+test("Ask in chat on a node opens a chat named for it, holding the question, the node's card and the reply", async () => {
+  await query("truncate documents, map_names, map_nodes, map_build cascade")
+  await addFact("Stored the ledger in PostgreSQL and cached sessions in Redis.")
+  await refreshMap()
+  expect(await askAboutNode("tool:redis")).toEqual({
+    error: "Connect a model first: paste your API key in a message.",
+  })
+  await setSetting("provider", "anthropic")
+  const { replies, namer } = answering("Redis caches your sessions.")
+
+  const sent = await askAboutNode("tool:redis")
+  await ended(sent)
+
+  expect(await titleOf(sent.chat!)).toBe("Redis")
+  expect(await said(sent.chat!)).toEqual([
+    ["user", "What do you know about Redis?"],
+    ["agent", ""],
+    ["agent", "Redis caches your sessions."],
+  ])
+  const [card] = (await messagesIn(sent.chat!)).filter((message) => message.result)
+  expect(card.result).toEqual({
+    kind: "map_node",
+    key: "tool:redis",
+    name: "Redis",
+    spellings: ["Redis"],
+    hidden: false,
+    facts: [
+      {
+        id: expect.any(String),
+        text: "Stored the ledger in PostgreSQL and cached sessions in Redis.",
+      },
+    ],
+    connections: [{ key: "tool:postgresql", name: "PostgreSQL", facts: 1 }],
+    proof: { requirements: 0, jobs: 0 },
+  })
+  // The reply was told the card's facts in its brief, so it had no round to look them up.
+  expect(JSON.stringify(replies.doStreamCalls[0].prompt)).toContain(
+    String.raw`[ran map_node: {\"node\":\"Redis\",\"spellings\":[\"Redis\"],\"facts\":[\"Stored the ledger in PostgreSQL and cached sessions in Redis.\"],\"connections\":[\"PostgreSQL\"],\"proves\":{\"requirements\":0,\"jobs\":0}}]`,
+  )
+  expect(namer.doStreamCalls).toHaveLength(0)
+  expect(await askAboutNode("tool:kafka")).toEqual({ error: "That is no longer on the map." })
 })
