@@ -144,6 +144,29 @@ test("unattended work stops at the budget, and work the user asked for does not"
   await expect(generate({ ...request, unattended: false })).resolves.toEqual({ greeting: "Hello" })
 })
 
+test("a link is hidden however it is written, and never inside another word or address", () => {
+  const { hide, restore } = placeholders({
+    links: [newLink("https://www.you.dev/"), newLink("github.com/you")],
+  })
+  const cases = {
+    "see you.dev": "see [LINK_1]",
+    "see www.you.dev/ today": "see [LINK_1] today",
+    "see HTTP://You.Dev.": "see [LINK_1].",
+    "see you.dev/blog": "see [LINK_1]/blog",
+    "code at https://github.com/you": "code at [LINK_2]",
+    "write to jobs@you.dev": "write to jobs@you.dev",
+    "see sub.you.dev": "see sub.you.dev",
+    "see you.devices": "see you.devices",
+    "see github.com/young": "see github.com/young",
+    "see my-you.dev": "see my-you.dev",
+  }
+  for (const [text, hidden] of Object.entries(cases)) expect(hide(text), text).toBe(hidden)
+  expect(restore("see [LINK_1] or [LINK_1]/blog")).toBe(
+    "see https://www.you.dev/ or https://www.you.dev/blog",
+  )
+  expect(restore("code at [LINK_2]/quill")).toBe("code at github.com/you/quill")
+})
+
 test("an email on the domain of a link is hidden whole, not as a link inside it", () => {
   const { hide } = placeholders({ email: "me@you.dev", links: [newLink("you.dev")] })
   expect(hide("Write to me@you.dev or see you.dev")).toBe("Write to [EMAIL] or see [LINK_1]")

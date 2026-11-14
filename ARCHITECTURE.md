@@ -151,7 +151,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
   review that starts is always finished.
 - **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
-  call and restored when a document is rendered.
+  call and restored when a document is rendered. A link is found however it is written, with or without its scheme
+  and `www.`, and never inside a longer word or address, so `you.dev` stays in `jobs@you.dev`.
 - **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
 
 ## The learning loop
