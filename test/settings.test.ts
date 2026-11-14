@@ -1,10 +1,20 @@
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 
-import { contactForm } from "@/app/forms"
+import { saveContact } from "@/app/actions"
+import { linkForm } from "@/app/forms"
 import { query } from "@/lib/db/client"
 import { dailySearchNeedsBudget, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
-import { clearSetting, getSetting, setSetting, settingsForBrowser } from "@/lib/settings"
+import {
+  changeLinks,
+  clearSetting,
+  getSetting,
+  setSetting,
+  settingsForBrowser,
+} from "@/lib/settings"
 import { linkKind } from "@/lib/settings/links"
+
+// Server actions run outside a request here, where Next has no cache to revalidate.
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
 test("a setting reads back as it was saved, and a second save replaces it", async () => {
   expect(await getSetting("dailyBudgetUsd")).toBeNull()
@@ -32,16 +42,57 @@ test("the browser learns that a key is set but never its value", async () => {
   expect(await getSetting("apiKey")).toBeNull()
 })
 
-test("the contact form takes as many links as the user has", () => {
-  const links = Array.from({ length: 9 }, (_, index) => `https://site${index}.example.com`)
-  const parsed = contactForm.schema.safeParse({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    links,
+test("a link is kept once however it is written, and changed or removed by any spelling", async () => {
+  await query("delete from settings where key = 'contact'")
+  expect(await changeLinks([{ url: "you.dev" }])).toMatchObject({ added: ["you.dev"] })
+  expect(await changeLinks([{ url: "https://www.you.dev/" }])).toMatchObject({ added: [] })
+  await changeLinks([{ url: "HTTPS://YOU.DEV", onResume: false }])
+  expect((await getSetting("contact"))?.links).toEqual([
+    { url: "you.dev", kind: "site", onResume: false },
+  ])
+
+  await changeLinks([{ url: "www.you.dev", remove: true }])
+  expect((await getSetting("contact"))?.links).toEqual([])
+})
+
+test("only a github.com/<user> address is read as GitHub, and a new link must look like one", async () => {
+  await query("delete from settings where key = 'contact'")
+  const done = await changeLinks([
+    { url: "github.com/jordanr/quill-ui", kind: "github" },
+    { url: "nonsense" },
+    { url: "github.com/jordanr/quill-ui" },
+    { url: "github.com/jordanr/quill-ui", kind: "github" },
+  ])
+  expect(done).toMatchObject({ added: ["github.com/jordanr/quill-ui"], changed: [] })
+  expect(done.refused).toEqual([
+    "github.com/jordanr/quill-ui",
+    "nonsense",
+    "github.com/jordanr/quill-ui",
+  ])
+  expect(linkForm.schema.safeParse({ url: "you.dev:7590" }).success).toBe(false)
+})
+
+test("a row from an old list that is not a link can still be removed", async () => {
+  await query("delete from settings where key = 'contact'")
+  await query("insert into settings (key, value) values ('contact', $1)", [
+    JSON.stringify({ links: ["not a link"] }),
+  ])
+  expect(await changeLinks([{ url: "not a link", remove: true }])).toMatchObject({
+    removed: ["not a link"],
   })
-  expect(parsed.success).toBe(true)
+})
+
+test("saving the contact form keeps the links", async () => {
+  await query("delete from settings where key = 'contact'")
+  await changeLinks([{ url: "you.dev" }])
+  const form = new FormData()
+  for (const field of ["name", "email", "phone", "address"]) form.set(field, "")
+  form.set("name", "Jordan Rivera")
+  expect(await saveContact({}, form)).toEqual({ saved: true })
+  expect(await getSetting("contact")).toEqual({
+    name: "Jordan Rivera",
+    links: [{ url: "you.dev", kind: "site", onResume: true }],
+  })
 })
 
 test("a link's kind is guessed from its address", () => {

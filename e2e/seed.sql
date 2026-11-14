@@ -4,7 +4,9 @@ insert into settings (key, value) values
   -- A model server that is not there: a reply fails at once on this machine, and nothing leaves it.
   ('provider', '"openai-compatible"'), ('baseUrl', '"http://127.0.0.1:9/v1"'),
   ('models', '{"smart":"none","mid":"none","fast":"none"}'),
-  ('dailyBudgetUsd', '2'), ('timeZone', '"Asia/Dhaka"');
+  ('dailyBudgetUsd', '2'), ('timeZone', '"Asia/Dhaka"'),
+  -- Links as they were stored before they had kinds, so the screens read the old shape too.
+  ('contact', '{"links":["github.com/jordanrivera","https://www.jordanrivera.dev/"]}');
 
 with doc as (
   insert into documents (collection, origin, name, content_hash) values ('resume', 'upload', 'resume.pdf', 'demo-seed') returning id

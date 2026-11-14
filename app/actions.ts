@@ -11,6 +11,7 @@ import {
   factForm,
   jobsForm,
   learningForm,
+  linkForm,
   notifyForm,
   providerForm,
   searchForm,
@@ -42,8 +43,8 @@ import {
   type SignInState,
 } from "@/lib/github/app"
 import { GitHubError, keepGithubToken } from "@/lib/github/token"
-import { clearSetting, getSetting, setSetting } from "@/lib/settings"
-import { newLink, sameLinkAt } from "@/lib/settings/links"
+import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
+import { linkKinds, type LinkKind } from "@/lib/settings/links"
 import { runSkill } from "@/lib/skills"
 import type { SkillResult } from "@/lib/skills/results"
 import {
@@ -732,18 +733,53 @@ export async function removeProfileFact(id: string) {
 export async function saveContact(_: FormState, form: FormData): Promise<FormState> {
   const checked = check(contactForm, form)
   if (!checked.ok) return { errors: checked.errors }
-  const { name, email, phone, address, links } = checked.values
-  // An address already stored keeps its kind and whether it is on the resume.
-  const stored = (await getSetting("contact"))?.links ?? []
+  const { name, email, phone, address } = checked.values
+  // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are.
+  const links = (await getSetting("contact"))?.links
   await setSetting("contact", {
     name: name || undefined,
     email: email || undefined,
     phone: phone || undefined,
     address: address || undefined,
-    links: links.map((url) => stored[sameLinkAt(stored, url)] ?? newLink(url)),
+    links,
   })
   revalidatePath("/profile")
   return { saved: true }
+}
+
+// A link is named by its address, as stored. A row from an old list may not look like a link, and can still
+// be changed or removed.
+const linkNamed = z.string().trim().min(1).max(2000)
+
+/**
+ * Adds a link to the user's list, from the Profile page or from a card in a chat, with its kind guessed and on
+ * the resume. A link already there is left as it is, and both answer that it is saved.
+ */
+export async function addLink(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(linkForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  await changeLinks([{ url: checked.values.url }])
+  revalidatePath("/profile")
+  return { saved: true }
+}
+
+/**
+ * Changes a link's kind or whether it goes on the resume, at once. The row offers GitHub only for an address
+ * that names an account, and `changeLinks` refuses it for any other.
+ */
+export async function changeLink(url: string, change: { kind?: LinkKind; onResume?: boolean }) {
+  const { kind, onResume } = z
+    .object({ kind: z.enum(linkKinds), onResume: z.boolean() })
+    .partial()
+    .parse(change)
+  await changeLinks([{ url: linkNamed.parse(url), kind, onResume }])
+  revalidatePath("/profile")
+}
+
+/** Takes a link off the list. The facts it gave stay until the user removes them. */
+export async function removeLink(url: string) {
+  await changeLinks([{ url: linkNamed.parse(url), remove: true }])
+  revalidatePath("/profile")
 }
 
 /** Makes a search, or replaces the titles, country and boards of the one with that name. */

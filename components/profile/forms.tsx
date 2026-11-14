@@ -47,16 +47,6 @@ export function ContactForm({ contact }: { contact: Contact | null }) {
             {(control) => <Input {...control} defaultValue={contact?.address ?? ""} />}
           </FormField>
         </div>
-        <FormField name="links" label="Links, separated by commas">
-          {(control) => (
-            <Input
-              {...control}
-              spellCheck={false}
-              defaultValue={contact?.links?.map((link) => link.url).join(", ") ?? ""}
-              placeholder="github.com/you, linkedin.com/in/you"
-            />
-          )}
-        </FormField>
         <FormSubmit>Save</FormSubmit>
       </FieldGroup>
     </ValidatedForm>

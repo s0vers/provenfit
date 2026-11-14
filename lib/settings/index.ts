@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { query } from "@/lib/db/client"
 
-import { linkList } from "./links"
+import { kindFits, linkAddress, linkList, newLink, sameLinkAt, type LinkKind } from "./links"
 
 const isTimeZone = (value: string) => {
   try {
@@ -110,4 +110,47 @@ export async function settingsForBrowser(): Promise<BrowserSettings> {
       definitions[key].secret ? { set: stored.has(key) } : (stored.get(key) ?? null),
     ]),
   ) as BrowserSettings
+}
+
+/** One change to the user's links, named by its address: a new row, a new kind or resume choice, or removing it. */
+export type LinkEdit = { url: string; kind?: LinkKind; onResume?: boolean; remove?: boolean }
+
+/**
+ * Changes the user's links, the one place they are written. A row is found by its address however it is
+ * written, so a link is never kept twice; an address with no row becomes one, if it looks like a link. A kind
+ * the address cannot be read as is refused. A stored row is changed or removed whatever its address looks like,
+ * so an odd one from an old list can still go.
+ */
+export async function changeLinks(edits: LinkEdit[]) {
+  const contact = (await getSetting("contact")) ?? {}
+  const links = [...(contact.links ?? [])]
+  const done = { added: [] as string[], changed: [] as string[], removed: [] as string[] }
+  const refused: string[] = []
+  for (const edit of edits) {
+    const at = sameLinkAt(links, edit.url)
+    const row = at < 0 ? null : links[at]
+    if (edit.remove) {
+      if (row) done.removed.push(...links.splice(at, 1).map((link) => link.url))
+      continue
+    }
+    const address = linkAddress.safeParse(edit.url)
+    if (!row && !address.success) {
+      refused.push(edit.url)
+      continue
+    }
+    const next = {
+      ...(row ?? newLink(address.data!)),
+      ...(edit.kind && { kind: edit.kind }),
+      ...(edit.onResume !== undefined && { onResume: edit.onResume }),
+    }
+    if (!kindFits(next.url, next.kind)) refused.push(edit.url)
+    else if (!row) done.added.push(links[links.push(next) - 1].url)
+    else if (next.kind !== row.kind || next.onResume !== row.onResume) {
+      links[at] = next
+      done.changed.push(next.url)
+    }
+  }
+  if (Object.values(done).some((urls) => urls.length))
+    await setSetting("contact", { ...contact, links })
+  return { ...done, refused }
 }

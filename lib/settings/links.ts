@@ -57,6 +57,16 @@ export const linkCore = (url: string) =>
     .replace(/[?#].*$/, "")
     .replace(/\/+$/, "")
 
+/** Whether a link can be read as this kind. Only a `github.com/<user>` address names an account to read. */
+export const kindFits = (url: string, kind: LinkKind) =>
+  kind !== "github" || githubUser(url) !== null
+
+/** What a new link must look like: a name with a dot in it, then any path, and no port. */
+export const linkAddress = z
+  .string()
+  .trim()
+  .regex(/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i, "A link looks like github.com/you.")
+
 /** An address as a resume writes it: no scheme, no `www.`, no trailing slash. */
 export const shownLink = (url: string) =>
   url

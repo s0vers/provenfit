@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { linkAddress } from "@/lib/settings/links"
+
 // Every form's rules, in one place. The browser checks a form against its schema before sending it, so a
 // mistake is shown beside its field at once; the server action checks the same schema again, because a request
 // can be made without the page. This file holds only rules and how to read a form, so both sides can import it.
@@ -99,9 +101,11 @@ export const notifyForm = {
   read: (data: FormData) => ({ pushUrl: text(data, "pushUrl") }),
 }
 
-const link = z
-  .string()
-  .regex(/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i, "Each link should look like github.com/you.")
+/** One link added on the Profile page or from a card. Its kind is guessed and changed on its row. */
+export const linkForm = {
+  schema: z.object({ url: linkAddress }),
+  read: (data: FormData) => ({ url: text(data, "url") }),
+}
 
 export const contactForm = {
   schema: z.object({
@@ -114,14 +118,12 @@ export const contactForm = {
         .regex(/^[+(\d][\d\s().-]{5,24}$/, "Enter a phone number, digits and + ( ) - only."),
     ]),
     address: z.string().max(120, "Keep the location under 120 characters."),
-    links: z.array(link),
   }),
   read: (data: FormData) => ({
     name: text(data, "name"),
     email: text(data, "email"),
     phone: text(data, "phone"),
     address: text(data, "address"),
-    links: listed(text(data, "links")),
   }),
 }
 

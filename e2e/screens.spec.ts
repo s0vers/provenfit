@@ -249,13 +249,9 @@ test("a form says what is wrong beside each field, keeps what was typed, and sen
   await page.goto("/profile")
   const email = page.getByRole("textbox", { name: "Email" })
   await email.fill("not-an-email")
-  await page
-    .getByRole("textbox", { name: "Links, separated by commas" })
-    .fill("github.com/me, nonsense")
   await page.getByRole("button", { name: "Save" }).first().click()
 
   await expect(page.getByText("Enter an email address, like you@example.com.")).toBeVisible()
-  await expect(page.getByText("Each link should look like github.com/you.")).toBeVisible()
   await expect(email).toHaveAttribute("aria-invalid", "true")
   await expect(email).toHaveValue("not-an-email")
   await expect(email).toBeFocused()
@@ -263,6 +259,45 @@ test("a form says what is wrong beside each field, keeps what was typed, and sen
   // The message goes as soon as the field is corrected.
   await email.fill("me@example.com")
   await expect(page.getByText("Enter an email address, like you@example.com.")).toBeHidden()
+})
+
+test("a link is a row that saves each change at once", async ({ page }) => {
+  // It changes the seeded links, so one theme does it, and it removes what it added.
+  test.skip(test.info().project.name !== "light", "changed once")
+  await page.goto("/profile")
+  const field = page.getByRole("textbox", { name: "Add a link" })
+  await field.fill("nonsense")
+  await field.press("Enter")
+  await expect(page.getByText("A link looks like github.com/you.")).toBeVisible()
+
+  await field.fill("you.dev")
+  await field.press("Enter")
+  const kind = page.getByRole("combobox", { name: "Kind of you.dev" })
+  await expect(kind).toContainText("Website")
+  await kind.click()
+  // GitHub reads an account, and you.dev names none.
+  await expect(page.getByRole("option", { name: "GitHub" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  )
+  await page.getByRole("option", { name: "LinkedIn" }).click()
+  const onResume = page.getByRole("checkbox", { name: "Put you.dev on the resume" })
+  await expect(onResume).toBeChecked()
+  await onResume.click()
+  await expect(onResume).not.toBeChecked()
+
+  await page.reload()
+  await expect(page.getByRole("combobox", { name: "Kind of you.dev" })).toContainText("LinkedIn")
+  await expect(onResume).not.toBeChecked()
+  // The links stored before they had kinds read as rows of the kind they look like.
+  await expect(
+    page.getByRole("combobox", { name: "Kind of github.com/jordanrivera" }),
+  ).toContainText("GitHub")
+
+  await page.getByRole("button", { name: "Remove you.dev" }).click()
+  await expect(page.getByRole("button", { name: "Remove you.dev" })).toBeHidden()
+  await page.reload()
+  await expect(page.getByText("you.dev", { exact: true })).toBeHidden()
 })
 
 test("a new search needs a name and a job title", async ({ page }) => {

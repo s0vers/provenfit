@@ -1,6 +1,7 @@
 import { connection } from "next/server"
 
 import { AddFactForm, ContactForm, FactRow } from "@/components/profile/forms"
+import { Links } from "@/components/profile/links"
 import { Group, Page } from "@/components/shell/page"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -43,7 +44,16 @@ export default async function Profile() {
         <CardContent>
           {/* A form starts from what is stored. Keyed by it, the form starts again when that changes
               elsewhere, such as when a resume read in the conversation fills in an email. */}
-          <ContactForm key={JSON.stringify(contact)} contact={contact} />
+          <ContactForm key={JSON.stringify({ ...contact, links: [] })} contact={contact} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Links</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Links key={JSON.stringify(contact?.links)} links={contact?.links ?? []} />
         </CardContent>
       </Card>
 
