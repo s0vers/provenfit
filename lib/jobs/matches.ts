@@ -61,8 +61,7 @@ export async function jobsFoundBy(searchId: string) {
 export async function rankJobs(jobIds?: string[]) {
   // Ranking every job is where every change to the facts ends, so the map is brought up to date here. A map
   // that fails to build keeps its last version, and ranking does not depend on it.
-  if (!jobIds)
-    await refreshMap().catch((error) => console.error("The profile map was not built:", error))
+  if (!jobIds) await refreshMap()
   const rows = await query<{
     id: string
     text: string

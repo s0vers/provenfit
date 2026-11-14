@@ -175,7 +175,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 1. **A job doesn't fit.** The verdict and reason are stored as feedback. `learn_from_feedback` proposes a learning,
    such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
 2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
-   stores a correcting fact. Everything that relied on the wrong thing is marked stale.
+   stores a correcting fact. Everything that relied on the wrong thing is marked stale. A wrong node on the
+   profile map is hidden, renamed, re-spelled or merged on Memory, and the change outlasts every rebuild.
 3. **New input.** New facts are checked against existing ones, and conflicts go to the user. Affected matches are
    marked stale.
 4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. A yes becomes a

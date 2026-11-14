@@ -4,7 +4,7 @@ import { pool, query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import { ingest } from "@/lib/knowledge/ingest"
-import { refreshMap } from "@/lib/knowledge/map"
+import { mergeNode, refreshMap, renameNode, setHidden, setSpellings } from "@/lib/knowledge/map"
 import { afterFactsChanged } from "@/lib/learning/questions"
 
 vi.mock("@/lib/knowledge/embed", () => {
@@ -46,15 +46,17 @@ const stored = () =>
     cluster: string
     spellings: string[]
     gist: string
+    hidden: boolean
     facts: string[]
   }>(
-    `select n.key, n.name, n.cluster, n.spellings, n.gist,
+    `select n.key, n.name, n.cluster, n.spellings, n.gist, n.hidden,
             array_agg(c.text order by c.text) as facts
      from map_nodes n join map_node_facts f on f.node_key = n.key join chunks c on c.id = f.fact_id
      group by n.key order by n.key`,
   )
 const keys = async () => (await stored()).map((node) => node.key)
-const factsOf = async (key: string) => (await stored()).find((node) => node.key === key)?.facts
+const nodeOf = async (key: string) => (await stored()).find((node) => node.key === key)
+const factsOf = async (key: string) => (await nodeOf(key))?.facts
 
 test("no facts make no nodes", async () => {
   await refreshMap()
@@ -222,4 +224,117 @@ test("a build that fails keeps the last map, and ranking goes on", async () => {
   }
   await rankJobs()
   expect(await keys()).toEqual(["tool:kubernetes", "tool:typescript"])
+})
+
+test("a rename, new spellings and a hide outlast facts being added, changed and removed", async () => {
+  await resume([
+    "Stored the ledger in PostgreSQL",
+    "Cached sessions in Redis",
+    "Wrote it in TypeScript",
+  ])
+  await rankJobs()
+  expect(await renameNode("tool:postgresql", "Postgres database")).toEqual({ ok: true })
+  expect(await setSpellings("tool:postgresql", ["Postgres", "pg", "Timescale"])).toEqual({
+    ok: true,
+  })
+  expect(await setHidden("tool:redis", true)).toEqual({ ok: true })
+  const kept = async () => {
+    expect(await nodeOf("tool:postgresql")).toMatchObject({
+      name: "Postgres database",
+      spellings: ["PostgreSQL", "Postgres", "pg", "Timescale"],
+      hidden: false,
+    })
+    expect(await nodeOf("tool:redis")).toMatchObject({ hidden: true })
+  }
+  await kept()
+
+  await addFact("Kept metrics in Timescale")
+  await afterFactsChanged()
+  await kept()
+  expect(await factsOf("tool:postgresql")).toEqual([
+    "Kept metrics in Timescale",
+    "Stored the ledger in PostgreSQL",
+  ])
+  await changeFact(await idOf("Cached sessions in Redis"), "Cached sessions and queues in Redis")
+  await afterFactsChanged()
+  await kept()
+  await removeFact(await idOf("Wrote it in TypeScript"))
+  await afterFactsChanged()
+  await kept()
+  expect(await keys()).toEqual(["tool:postgresql", "tool:redis"])
+})
+
+test("a hidden node keeps its facts, and is shown again", async () => {
+  await resume(["Cached sessions in Redis"])
+  await rankJobs()
+  await setHidden("tool:redis", true)
+  expect(await nodeOf("tool:redis")).toMatchObject({
+    hidden: true,
+    facts: ["Cached sessions in Redis"],
+  })
+  await setHidden("tool:redis", false)
+  expect(await nodeOf("tool:redis")).toMatchObject({ hidden: false })
+})
+
+test("a node whose only fact goes comes back with the user's changes when a fact names it again", async () => {
+  await resume(["Cached sessions in Redis"])
+  await rankJobs()
+  await renameNode("tool:redis", "Redis cache")
+  await removeFact(await idOf("Cached sessions in Redis"))
+  await afterFactsChanged()
+  expect(await keys()).toEqual([])
+  await addFact("Queued jobs in Redis")
+  await afterFactsChanged()
+  expect(await nodeOf("tool:redis")).toMatchObject({
+    name: "Redis cache",
+    facts: ["Queued jobs in Redis"],
+  })
+})
+
+test("a merge moves a node's facts and spellings onto another, through a chain, and is undone by its name", async () => {
+  await resume([
+    "Stored the ledger in PostgreSQL",
+    "Ran analytics on MySQL",
+    "Moved reports to SQLite",
+  ])
+  await rankJobs()
+  expect(await mergeNode("tool:mysql", "tool:sqlite")).toEqual({ ok: true })
+  expect(await keys()).toEqual(["tool:postgresql", "tool:sqlite"])
+  expect(await mergeNode("tool:sqlite", "tool:postgresql")).toEqual({ ok: true })
+  expect(await nodeOf("tool:postgresql")).toMatchObject({
+    spellings: ["PostgreSQL", "Postgres", "pg", "SQLite", "MySQL"],
+    facts: ["Moved reports to SQLite", "Ran analytics on MySQL", "Stored the ledger in PostgreSQL"],
+  })
+  expect(await keys()).toEqual(["tool:postgresql"])
+
+  await setSpellings("tool:postgresql", ["Postgres", "pg", "SQLite"])
+  expect(await keys()).toEqual(["tool:mysql", "tool:postgresql"])
+  expect(await factsOf("tool:mysql")).toEqual(["Ran analytics on MySQL"])
+})
+
+test("a common word merged into another node keeps its rule there", async () => {
+  await resume(["Go ahead and ship it", "Rewrote the queue in Go", "Wrote the app in Kotlin"])
+  await rankJobs()
+  await mergeNode("tool:go", "tool:kotlin")
+  expect(await factsOf("tool:kotlin")).toEqual([
+    "Rewrote the queue in Go",
+    "Wrote the app in Kotlin",
+  ])
+})
+
+test("a taken name, a merge into itself and a node no longer on the map are refused", async () => {
+  await resume(["Stored the ledger in PostgreSQL", "Cached sessions in Redis"])
+  await rankJobs()
+  const taken = { ok: false, reason: "Another node is called that. Merge them instead." }
+  expect(await renameNode("tool:redis", "postgres")).toEqual(taken)
+  expect(await setSpellings("tool:redis", ["PostgreSQL"])).toEqual(taken)
+  await setHidden("tool:postgresql", true)
+  expect(await renameNode("tool:redis", "PostgreSQL")).toEqual(taken)
+  expect(await mergeNode("tool:redis", "tool:redis")).toMatchObject({ ok: false })
+  const gone = { ok: false, reason: "That is no longer on the map." }
+  expect(await renameNode("tool:kafka", "Kafka")).toEqual(gone)
+  expect(await mergeNode("tool:redis", "tool:kafka")).toEqual(gone)
+  expect(await setHidden("tool:kafka", true)).toEqual(gone)
+  expect(await setSpellings("tool:kafka", [])).toEqual(gone)
+  expect(await nodeOf("tool:redis")).toMatchObject({ name: "Redis", spellings: ["Redis"] })
 })

@@ -164,30 +164,104 @@ function candidates(facts: MapFact[]): Candidate[] {
   ]
 }
 
-/** The map the facts make: the nodes that have facts, each with the facts about it and a gist. */
-function buildMap(facts: MapFact[]): Node[] {
+/** The user's change to one node: a name to show, the spellings it is matched by, whether it is hidden. */
+type NameRow = { key: string; name: string | null; spellings: string[] | null; hidden: boolean }
+
+const lower = (spelling: string) => spelling.toLowerCase()
+const distinct = (spellings: string[]) =>
+  spellings.filter(
+    (spelling, at) => spellings.findIndex((other) => lower(other) === lower(spelling)) === at,
+  )
+
+// What a node is known by: its name, and for a repository its owner too, since two owners can share a name.
+const identity = (candidate: Candidate) =>
+  candidate.kind === "project" ? candidate.spellings : [candidate.name]
+
+/**
+ * The map the facts and the user's names make: the nodes that have facts, each with the facts about it and a
+ * gist. A node whose name a row lists among its spellings is merged into that row's node.
+ */
+function buildMap(facts: MapFact[], rows: NameRow[]): Node[] {
   const ordered = [...facts].sort((a, b) => a.id.localeCompare(b.id))
-  const nodes = candidates(ordered)
-    .map(({ matched, linked, ...candidate }) => {
-      const factIds = new Set(linked)
-      for (const fact of ordered)
-        if (matched.some((spelling) => names(fact.text, spelling))) factIds.add(fact.id)
-      return {
-        ...candidate,
-        gist: "",
-        hidden: false,
-        factIds: [...factIds].sort((a, b) => a.localeCompare(b)),
-      }
-    })
+  const found = candidates(ordered)
+  const byKey = new Map(found.map((candidate) => [candidate.key, candidate]))
+  const rowOf = new Map(rows.map((row) => [row.key, row]))
+  const listing = rows
+    .filter((row) => row.spellings && byKey.has(row.key))
+    .sort((a, b) => a.key.localeCompare(b.key))
+  const into = (candidate: Candidate) =>
+    listing.find(
+      (row) =>
+        row.key !== candidate.key &&
+        identity(candidate).every((spelling) =>
+          row.spellings!.some((listed) => lower(listed) === lower(spelling)),
+        ),
+    )?.key
+  // A merge chain is flattened when it is made, but rows written before may still point at a merged node.
+  const targetOf = (candidate: Candidate) => {
+    const seen = new Set([candidate.key])
+    let target = candidate.key
+    for (;;) {
+      const next = into(byKey.get(target)!)
+      if (!next || seen.has(next)) return target
+      seen.add(next)
+      target = next
+    }
+  }
+  const groups = new Map<string, Candidate[]>()
+  for (const candidate of found) {
+    const target = targetOf(candidate)
+    groups.set(target, [...(groups.get(target) ?? []), candidate])
+  }
+
+  const nodes = [...groups].map(([key, members]): Node => {
+    const own = byKey.get(key)!
+    const row = rowOf.get(key)
+    const taken = new Set(
+      rows
+        .filter((other) => other.key !== key)
+        .flatMap((other) => other.spellings ?? [])
+        .map(lower),
+    )
+    const spellings = distinct([
+      own.name,
+      ...(row?.spellings ?? members.flatMap((member) => member.spellings)).filter(
+        (spelling) => !taken.has(lower(spelling)),
+      ),
+    ])
+    // A repository, role or personal detail holds its facts by where they came from, so its own spellings
+    // link nothing more; any other spelling, including one the user added, links the facts that name it.
+    const structural = new Set(
+      members
+        .filter((member) => !member.matched.length)
+        .flatMap((member) => member.spellings)
+        .map(lower),
+    )
+    const matched = spellings.filter((spelling) => !structural.has(lower(spelling)))
+    const factIds = new Set(members.flatMap((member) => member.linked))
+    for (const fact of ordered)
+      if (matched.some((spelling) => names(fact.text, spelling))) factIds.add(fact.id)
+    return {
+      key,
+      name: row?.name ?? own.name,
+      kind: own.kind,
+      cluster: own.cluster,
+      spellings,
+      gist: "",
+      hidden: row?.hidden ?? false,
+      factIds: [...factIds].sort((a, b) => a.localeCompare(b)),
+    }
+  })
+  const kept = nodes
     .filter((node) => node.factIds.length)
     .sort((a, b) => a.key.localeCompare(b.key))
 
   const text = new Map(ordered.map((fact) => [fact.id, fact.text]))
   const nodesOn = new Map<string, number>()
-  for (const node of nodes)
+  for (const node of kept)
     for (const id of node.factIds) nodesOn.set(id, (nodesOn.get(id) ?? 0) + 1)
   // The fact that names the most of the nodes it shares facts with says best where the node sits.
-  for (const node of nodes)
+  for (const node of kept)
     node.gist = text.get(
       [...node.factIds].sort(
         (a, b) =>
@@ -196,7 +270,7 @@ function buildMap(facts: MapFact[]): Node[] {
           a.localeCompare(b),
       )[0],
     )!
-  return nodes
+  return kept
 }
 
 const lockKey = 75860086
@@ -204,14 +278,17 @@ const lockKey = 75860086
 // A change to the term list changes what a build makes, so it counts as a change to what the build reads.
 const termsHash = createHash("md5").update(JSON.stringify(technologies)).digest("hex")
 
+type Hashed = { stored: string | null; facts: string; names: string }
 const readHash = /* sql */ `
   select (select hash from map_build) as stored,
-         md5(coalesce(string_agg(json_build_array(c.id, d.name)::text, ',' order by c.id), '')) as facts
-  from chunks c join documents d on d.id = c.document_id
-  where c.retired_at is null`
+         (select md5(coalesce(string_agg(json_build_array(c.id, d.name)::text, ',' order by c.id), ''))
+          from chunks c join documents d on d.id = c.document_id
+          where c.retired_at is null) as facts,
+         (select md5(coalesce(string_agg(row_to_json(n)::text, ',' order by n.key), ''))
+          from map_names n) as names`
 
-const hashOf = (row: { facts: string }) =>
-  createHash("md5").update(`${row.facts}|${termsHash}`).digest("hex")
+const hashOf = (row: Hashed) =>
+  createHash("md5").update(`${row.facts}|${row.names}|${termsHash}`).digest("hex")
 
 async function write(client: PoolClient, nodes: Node[], hash: string) {
   await client.query("delete from map_nodes")
@@ -237,13 +314,8 @@ async function write(client: PoolClient, nodes: Node[], hash: string) {
   )
 }
 
-/**
- * Builds the map again when what it is built from has changed since the last build, and does nothing
- * otherwise. Builds run one at a time, each from one snapshot, and the hash stored is the hash of that
- * snapshot, so a fact that commits while a build runs is mapped by the next refresh.
- */
-export async function refreshMap() {
-  const [first] = await query<{ stored: string | null; facts: string }>(readHash)
+async function build() {
+  const [first] = await query<Hashed>(readHash)
   if (first.stored === hashOf(first)) return
 
   const client = await pool.connect()
@@ -253,7 +325,7 @@ export async function refreshMap() {
     await client.query("select pg_advisory_lock($1)", [lockKey])
     try {
       await client.query("begin isolation level repeatable read")
-      const { rows } = await client.query<{ stored: string | null; facts: string }>(readHash)
+      const { rows } = await client.query<Hashed>(readHash)
       const hash = hashOf(rows[0])
       if (rows[0].stored === hash) {
         await client.query("commit")
@@ -265,7 +337,10 @@ export async function refreshMap() {
          from chunks c join documents d on d.id = c.document_id
          where c.retired_at is null`,
       )
-      const nodes = buildMap(facts.rows)
+      const names = await client.query<NameRow>(
+        "select key, name, spellings, hidden from map_names",
+      )
+      const nodes = buildMap(facts.rows, names.rows)
       await write(client, nodes, hash)
       await client.query("commit")
       console.log(
@@ -284,4 +359,117 @@ export async function refreshMap() {
   } finally {
     client.release(broken)
   }
+}
+
+/**
+ * Builds the map again when what it is built from has changed since the last build, and does nothing
+ * otherwise. Builds run one at a time, each from one snapshot, and the hash stored is the hash of that
+ * snapshot, so a fact that commits while a build runs is mapped by the next refresh. A build that fails is
+ * logged and the last map stays, since nothing that changed the facts or names should fail for it.
+ */
+export async function refreshMap() {
+  await build().catch((error) => console.error("The profile map was not built:", error))
+}
+
+type Change = { ok: true } | { ok: false; reason: string }
+const gone: Change = { ok: false, reason: "That is no longer on the map." }
+const taken: Change = { ok: false, reason: "Another node is called that. Merge them instead." }
+
+/** The node as built, with the spellings its name row lists if it has one. */
+async function nodeOnMap(key: string) {
+  const [node] = await query<{ name: string; spellings: string[] }>(
+    `select n.spellings[1] as name, coalesce(r.spellings, n.spellings) as spellings
+     from map_nodes n left join map_names r on r.key = n.key where n.key = $1`,
+    [key],
+  )
+  return node
+}
+
+/** Whether a node other than these is called, or spelled, any of these. */
+async function calledElsewhere(spellings: string[], keys: string[]) {
+  const rows = await query(
+    `select 1 from map_nodes
+     where key <> all($2) and exists (select 1 from unnest(name || spellings) one where lower(one) = any($1))
+     union all
+     select 1 from map_names
+     where key <> all($2)
+       and exists (select 1 from unnest(name || coalesce(spellings, '{}')) one where lower(one) = any($1))`,
+    [spellings.map(lower), keys],
+  )
+  return rows.length > 0
+}
+
+/** Shows a node under another name. Its own name stays a spelling, so what it matches is unchanged. */
+export async function renameNode(key: string, name: string): Promise<Change> {
+  if (!(await nodeOnMap(key))) return gone
+  if (await calledElsewhere([name], [key])) return taken
+  await query(
+    `insert into map_names (key, name) values ($1, $2)
+     on conflict (key) do update set name = excluded.name`,
+    [key, name],
+  )
+  await refreshMap()
+  return { ok: true }
+}
+
+/** Replaces the spellings a node is matched by. Its own name is always kept among them. */
+export async function setSpellings(key: string, spellings: string[]): Promise<Change> {
+  const node = await nodeOnMap(key)
+  if (!node) return gone
+  const wanted = distinct([
+    node.name,
+    ...spellings.map((spelling) => spelling.trim()).filter(Boolean),
+  ])
+  const added = wanted.filter(
+    (spelling) => !node.spellings.some((own) => lower(own) === lower(spelling)),
+  )
+  if (added.length && (await calledElsewhere(added, [key]))) return taken
+  await query(
+    `insert into map_names (key, spellings) values ($1, $2)
+     on conflict (key) do update set spellings = excluded.spellings`,
+    [key, wanted],
+  )
+  await refreshMap()
+  return { ok: true }
+}
+
+/**
+ * Merges one node into another: the other's row takes this one's spellings, so the next build links this one's
+ * facts to it. This one's own row goes, so taking its name off the other's spellings brings it back as built.
+ */
+export async function mergeNode(key: string, into: string): Promise<Change> {
+  if (key === into) return { ok: false, reason: "A node cannot be merged into itself." }
+  const [from, target] = await Promise.all([nodeOnMap(key), nodeOnMap(into)])
+  if (!from || !target) return gone
+  if (await calledElsewhere(from.spellings, [key, into])) return taken
+  const client = await pool.connect()
+  try {
+    await client.query("begin")
+    await client.query(
+      `insert into map_names (key, spellings) values ($1, $2)
+       on conflict (key) do update set spellings = excluded.spellings`,
+      [into, distinct([...target.spellings, ...from.spellings])],
+    )
+    await client.query("delete from map_names where key = $1", [key])
+    await client.query("commit")
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
+  await refreshMap()
+  return { ok: true }
+}
+
+/** Hides a node from the map and from routing, or shows it again. Its facts stay facts. */
+export async function setHidden(key: string, hidden: boolean): Promise<Change> {
+  if (!(await nodeOnMap(key))) return gone
+  await query(
+    `insert into map_names (key, hidden) values ($1, $2)
+     on conflict (key) do update set hidden = excluded.hidden`,
+    [key, hidden],
+  )
+  await refreshMap()
+  return { ok: true }
 }
