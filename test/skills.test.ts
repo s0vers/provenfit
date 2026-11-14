@@ -178,7 +178,7 @@ test("a resume offers the user's own profiles and not a project or someone else'
   const text = `${resume}
 Profiles: https://www.linkedin.com/in/jordanrivera/ and github.com/jordanrivera.
 Built github.com/jordanrivera/quill-ui. Mentored at https://alexkim.dev.
-Portfolio: https://jordanrivera.design`
+Portfolio: **https://jordanrivera.design**`
   const contact = { name: "Jordan Rivera", email: "jordan@example.com" }
   expect(ownLinks(text, contact)).toEqual([
     "https://github.com/jordanrivera",

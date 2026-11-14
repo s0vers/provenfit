@@ -12,8 +12,16 @@ import { Spinner } from "@/components/ui/spinner"
  */
 function AddLinkButton({ url }: { url: string }) {
   const [added, setAdded] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const [adding, startAdding] = useTransition()
   if (added) return <span className="text-[13px] text-muted-foreground">Added {url}</span>
+  // An address taken from a page may not be one a link can be, such as one with a port.
+  if (refused)
+    return (
+      <span role="alert" className="text-[13px] text-destructive">
+        {url}: {refused}
+      </span>
+    )
   return (
     <Button
       type="button"
@@ -24,7 +32,9 @@ function AddLinkButton({ url }: { url: string }) {
         startAdding(async () => {
           const form = new FormData()
           form.set("url", url)
-          if ((await addLink({}, form)).saved) setAdded(true)
+          const done = await addLink({}, form)
+          if (done.saved) setAdded(true)
+          else setRefused(done.errors?.url?.[0] ?? done.error ?? "It could not be added.")
         })
       }
     >

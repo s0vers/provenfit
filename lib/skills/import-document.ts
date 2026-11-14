@@ -54,7 +54,7 @@ async function rememberContact(text: string) {
 
 /** The links a document holds, each once. One written at the end of a sentence loses its full stop. */
 const linksIn = (text: string) => [
-  ...new Set((text.match(links) ?? []).map((link) => link.replace(/[.,;:!?'"]+$/, ""))),
+  ...new Set((text.match(links) ?? []).map((link) => link.replace(/[.,;:!?'"*_]+$/, ""))),
 ]
 
 /**
