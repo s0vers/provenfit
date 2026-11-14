@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { kindFits, linkKinds, type Link, type LinkKind } from "@/lib/settings/links"
+import { kindFits, linkKind, linkKinds, type Link, type LinkKind } from "@/lib/settings/links"
 
 const kindNames: Record<LinkKind, string> = {
   linkedin: "LinkedIn",
@@ -45,7 +45,8 @@ function LinkRow({ link }: { link: Link }) {
       const sent = await readLink(link.url, form)
       if (sent?.error) setFailed(sent.error)
     })
-  const linkedin = link.kind === "linkedin"
+  // A LinkedIn profile is read from its PDF whatever the user calls it, since it is never fetched.
+  const linkedin = link.kind === "linkedin" || linkKind(link.url) === "linkedin"
   return (
     <li className="border-b py-2.5 last:border-b-0">
       <div className="flex items-center gap-3">

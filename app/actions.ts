@@ -46,6 +46,7 @@ import { GitHubError, keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
 import {
   githubUser,
+  linkKind,
   linkKinds,
   sameLinkAt,
   shownLink,
@@ -819,8 +820,10 @@ const readFailed = (error: unknown) =>
 export async function readLink(url: string, form: FormData): Promise<Sent> {
   const named = linkNamed.safeParse(url)
   const links = (await getSetting("contact"))?.links ?? []
-  const link = named.success ? links[sameLinkAt(links, named.data)] : undefined
-  if (!link) return { error: "That link is no longer in your list." }
+  const row = named.success ? links[sameLinkAt(links, named.data)] : undefined
+  if (!row) return { error: "That link is no longer in your list." }
+  // A LinkedIn profile the user calls a website is still never fetched, so it too is read from its PDF.
+  const link = linkKind(row.url) === "linkedin" ? { ...row, kind: "linkedin" as const } : row
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const file = form.get("file")
   let pdfText = ""

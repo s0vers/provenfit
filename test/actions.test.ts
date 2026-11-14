@@ -497,5 +497,10 @@ test("a LinkedIn row is read only from the PDF, and a missing file makes no chat
   expect(await readLink("linkedin.com/in/jordanr", new FormData())).toEqual({
     error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
   })
+  // Called a website, it is still a profile, which is never fetched.
+  await changeLinks([{ url: "linkedin.com/in/jordanr", kind: "site" }])
+  expect(await readLink("linkedin.com/in/jordanr", new FormData())).toEqual({
+    error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
+  })
   expect(await chats()).toBe(0)
 })
