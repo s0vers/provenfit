@@ -62,7 +62,7 @@ const isWord = (spelling: string) => /^[A-Za-z]+$/.test(spelling)
  * sentence's first word, so "Go ahead" and "react to this" name nothing; one that is not a word, such as
  * "golang" or "Next.js", is matched as written in any case.
  */
-function names(text: string, spelling: string) {
+export function names(text: string, spelling: string) {
   if (!commonSpellings.has(spelling.toLowerCase())) return mentions(text, spelling)
   const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
   if (!isWord(spelling)) return new RegExp(literal, "i").test(text)
@@ -369,6 +369,16 @@ async function build() {
  */
 export async function refreshMap() {
   await build().catch((error) => console.error("The profile map was not built:", error))
+}
+
+/** The nodes routing may match: every one the user has not hidden, with its spellings and its facts. */
+export async function routableNodes() {
+  return query<{ spellings: string[]; factIds: string[] }>(
+    `select n.spellings, array_agg(f.fact_id::text order by f.fact_id) as "factIds"
+     from map_nodes n join map_node_facts f on f.node_key = n.key
+     where not n.hidden
+     group by n.key order by n.key`,
+  )
 }
 
 type Change = { ok: true } | { ok: false; reason: string }

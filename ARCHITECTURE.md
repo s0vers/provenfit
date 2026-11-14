@@ -210,7 +210,7 @@ lib/
   db/           client, schema, migrations
   settings/     typed read and write of everything the user configures
   ai/           provider, model tiers, budget, contact-detail placeholders
-  knowledge/    facts: collections, ingest, chunk, embed, retrieve
+  knowledge/    facts: collections, ingest, chunk, embed, retrieve; the profile map and routing through it
   web/          safe fetching of pages we did not choose, the browser renderer, robots.txt, HTML to text
   github/       reading a user's repositories, and the token that opens private ones
   jobs/         sources, postings, searches, matches
