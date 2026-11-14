@@ -1,5 +1,7 @@
 import { pageText } from "./html"
-import { fetchHtml, PageError, withScheme } from "./page"
+import { linkKind } from "@/lib/settings/links"
+
+import { fetchHtml, LinkedInProfile, PageError, withScheme } from "./page"
 import { pageRenderer, RenderError, type RenderPage } from "./render"
 
 // A page with less readable text than this is a shell that fills itself in with JavaScript.
@@ -31,14 +33,21 @@ export async function readPage(
 ): Promise<ReadPage> {
   // The download and the browser read the same address, so the scheme is added once, here.
   const link = withScheme(written)
+  if (linkKind(link) === "linkedin") throw new LinkedInProfile()
   let downloaded: { url: URL; html: string } | undefined
   let refusal: PageError | undefined
   try {
     downloaded = await download(link)
     if (enough(downloaded.html, downloaded.url)) return { ...downloaded, rendered: false }
   } catch (error) {
-    // A link that is not public, not a link, or to a page that is gone is not tried in a browser either.
-    if (!(error instanceof PageError) || !URL.canParse(link) || gone.has(error.status ?? 0))
+    // A link that is not public, not a link, to a page that is gone, or that forwards to a LinkedIn profile is
+    // not tried in a browser either.
+    if (
+      !(error instanceof PageError) ||
+      error instanceof LinkedInProfile ||
+      !URL.canParse(link) ||
+      gone.has(error.status ?? 0)
+    )
       throw error
     if (!/^https?:$/.test(new URL(link).protocol)) throw error
     refusal = error

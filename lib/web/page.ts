@@ -1,5 +1,7 @@
 import { extractText } from "unpdf"
 
+import { linkKind } from "@/lib/settings/links"
+
 import { PrivateAddressError, publicFetch } from "./public-fetch"
 
 // A browser-like agent: many career sites answer an unknown client with an empty shell or a block page.
@@ -16,6 +18,21 @@ export class PageError extends Error {
   /** The status the site answered with, when it answered at all. */
   status?: number
 }
+
+/**
+ * A LinkedIn profile, which is never fetched: LinkedIn shows one only to people signed in, and its public pages
+ * list other people, whose details would become the user's facts. The PDF LinkedIn makes is read instead.
+ */
+export class LinkedInProfile extends PageError {
+  constructor() {
+    super(
+      'LinkedIn shows a profile only to people signed in, so Provenfit does not read it. On the profile, choose More, then "Save to PDF", and attach that PDF.',
+    )
+  }
+}
+
+// A redirect is followed here, one hop at a time, so each address is checked before it is asked for.
+const maxRedirects = 5
 
 /**
  * A link to a Google document, as the address that serves its content. A share link opens the editor, which is
@@ -95,11 +112,21 @@ export const withScheme = (link: string) =>
 export async function fetchHtml(written: string): Promise<{ url: URL; html: string }> {
   const link = withScheme(written)
   if (!URL.canParse(link)) throw new PageError("That is not a link.")
-  const url = readableAddress(new URL(link))
-  if (url.protocol !== "http:" && url.protocol !== "https:")
-    throw new PageError("Only http and https links can be read.")
+  let url = readableAddress(new URL(link))
   try {
-    const response = await publicFetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) })
+    const signal = AbortSignal.timeout(timeoutMs)
+    let response
+    for (let hop = 0; ; hop++) {
+      if (url.protocol !== "http:" && url.protocol !== "https:")
+        throw new PageError("Only http and https links can be read.")
+      if (linkKind(url.href) === "linkedin") throw new LinkedInProfile()
+      response = await publicFetch(url, { headers, signal, redirect: "manual" })
+      const next = response.headers.get("location")
+      if (response.status < 300 || response.status > 399 || !next) break
+      if (hop === maxRedirects) throw new PageError("The page sent the request on too many times.")
+      await response.body?.cancel()
+      url = new URL(next, url)
+    }
     if (!response.ok) {
       const refused = new PageError(`The page answered ${response.status}.`)
       refused.status = response.status
@@ -109,7 +136,7 @@ export async function fetchHtml(written: string): Promise<{ url: URL; html: stri
     if (bytes.byteLength > maxBytes) throw new PageError("The page is too large to read.")
     // The final address, after redirects, is the one a posting's own link is compared with.
     return {
-      url: new URL(response.url || url),
+      url,
       html: await pageHtml(bytes, response.headers.get("content-type")),
     }
   } catch (error) {

@@ -1,14 +1,19 @@
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 
-import { expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import { htmlToText, pageText } from "@/lib/web/html"
 import { untrusted } from "@/lib/ai/untrusted"
 import { decodePage, fetchHtml, PageError, pageHtml, readableAddress } from "@/lib/web/page"
 import { readPage } from "@/lib/web/read"
 import { RenderError } from "@/lib/web/render"
+import * as publicFetchModule from "@/lib/web/public-fetch"
 import { PrivateAddressError, publicFetch } from "@/lib/web/public-fetch"
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 // A server on this machine stands in for anything a pasted link must not reach: the app itself, the database,
 // a router's admin page, or a cloud metadata endpoint.
@@ -132,6 +137,51 @@ test("a page that is gone, and a link to this machine, are never tried in the br
   await expect(readPage("http://127.0.0.1:7587/", { render })).rejects.toThrow(PrivateAddressError)
   await expect(readPage("file:///etc/passwd", { render })).rejects.toThrow(PageError)
   expect(renders).toBe(0)
+})
+
+test("a LinkedIn profile is never downloaded nor loaded in the browser, and its jobs still are", async () => {
+  let downloads = 0
+  let renders = 0
+  const download = async (link: string) => (downloads++, { url: new URL(link), html: posting })
+  const render = async () => (renders++, posting)
+  for (const link of [
+    "https://www.linkedin.com/in/someone",
+    "linkedin.com/in/someone/",
+    "uk.linkedin.com/in/someone",
+  ])
+    await expect(readPage(link, { download, render }), link).rejects.toThrow("Save to PDF")
+  expect(downloads + renders).toBe(0)
+
+  const job = await readPage("https://www.linkedin.com/jobs/view/123", { download, render })
+  expect(job).toMatchObject({ rendered: false, html: posting })
+})
+
+test("a link that forwards to a LinkedIn profile stops before LinkedIn is asked", async () => {
+  const asked: string[] = []
+  vi.spyOn(publicFetchModule, "publicFetch").mockImplementation(async (url) => {
+    asked.push(url.href)
+    return new Response(null, {
+      status: 301,
+      headers: { location: "https://www.linkedin.com/in/someone" },
+    }) as never
+  })
+  let renders = 0
+  await expect(
+    readPage("https://you.dev/linkedin", { render: async () => (renders++, posting) }),
+  ).rejects.toThrow("Save to PDF")
+  expect(asked).toEqual(["https://you.dev/linkedin"])
+  expect(renders).toBe(0)
+})
+
+test("a download follows redirects to the page, and says where it ended up", async () => {
+  vi.spyOn(publicFetchModule, "publicFetch").mockImplementation(async (url) =>
+    url.pathname === "/old"
+      ? (new Response(null, { status: 302, headers: { location: "/new" } }) as never)
+      : (new Response(posting, { headers: { "content-type": "text/html" } }) as never),
+  )
+  const page = await fetchHtml("https://jobs.example.com/old")
+  expect(page.url.href).toBe("https://jobs.example.com/new")
+  expect(page.html).toContain("Frontend Engineer")
 })
 
 const body = "We are hiring a platform engineer to run our clusters. ".repeat(8)

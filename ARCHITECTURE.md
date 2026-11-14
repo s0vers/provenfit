@@ -96,7 +96,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   download, or serves a shell with nothing to read, the page is loaded in the renderer and read from there. The
   renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
   nothing to switch. A page that is gone, or a link to this machine, is never tried there. A site that puts a
-  challenge in front of every visitor still cannot be read, and the user is asked to paste the posting.
+  challenge in front of every visitor still cannot be read, and the user is asked to paste the posting. A
+  LinkedIn profile is never fetched or loaded there, whether given or reached through a redirect, which is
+  followed one hop at a time so each address is checked before it is asked for: LinkedIn shows a profile only
+  to people signed in. The user attaches the PDF its "Save to PDF" makes instead.
 - **What is read from a page:** the text a person would read, with headings and list items marked and the
   site's furniture (menus, footers, cookie notices, pop-ups, side columns) left out; if that leaves almost
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
