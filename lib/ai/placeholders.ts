@@ -18,8 +18,11 @@ const phonePattern = (phone: string) => {
 const linkPattern = (link: string) => {
   const core = linkCore(link)
   if (!core) return undefined
+  // A link saved with its query or fragment is put back with it, so the one written after it goes too, or the
+  // text would hold it twice. A full stop or bracket after it is the sentence's, not the link's.
+  const query = /[?#]/.test(link) ? `(?:/?[?#]\\S*?(?=[.,;:!?)'"]*(?:\\s|$)))?` : ""
   return new RegExp(
-    `(?<![\\w@.-])(?:[a-z][a-z\\d+.-]*://)?(?:www\\.)?${escape(core)}(?![\\w-]|\\.[a-z\\d])(?:/(?!\\S))?`,
+    `(?<![\\w@.-])(?:[a-z][a-z\\d+.-]*://)?(?:www\\.)?${escape(core)}(?![\\w-]|\\.[a-z\\d])${query}(?:/(?!\\S))?`,
     "gi",
   )
 }

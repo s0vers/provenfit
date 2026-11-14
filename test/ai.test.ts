@@ -167,6 +167,14 @@ test("a link is hidden however it is written, and never inside another word or a
   expect(restore("code at [LINK_2]/quill")).toBe("code at github.com/you/quill")
 })
 
+test("a link written with its query is put back once, not with its query twice", () => {
+  const profile = "https://www.linkedin.com/in/x?originalSubdomain=uk"
+  const { hide, restore } = placeholders({}, [profile])
+  const hidden = hide(`See ${profile} today`)
+  expect(hidden).toBe("See [LINK_1] today")
+  expect(restore(hidden)).toBe(`See ${profile} today`)
+})
+
 test("an email on the domain of a link is hidden whole, not as a link inside it", () => {
   const { hide } = placeholders({ email: "me@you.dev", links: [newLink("you.dev")] })
   expect(hide("Write to me@you.dev or see you.dev")).toBe("Write to [EMAIL] or see [LINK_1]")
