@@ -33,11 +33,13 @@ export function githubUser(url: string) {
 export function linkKind(url: string): LinkKind {
   const at = address(url)
   if (!at) return "site"
-  const host = at.hostname.toLowerCase()
-  // /pub/ is how LinkedIn wrote profile addresses before /in/, and still forwards them.
+  // A name may end in a dot and still reach the same site.
+  const host = at.hostname.toLowerCase().replace(/\.$/, "")
+  // /pub/ and /profile/view are how LinkedIn wrote profile addresses before /in/, and still forward them; the
+  // mobile site puts /mwlite before the profile.
   if (
     (host === "linkedin.com" || host.endsWith(".linkedin.com")) &&
-    /^\/(?:in|pub)\/[^/]/i.test(at.pathname)
+    /^(?:\/mwlite)?\/(?:(?:in|pub)\/[^/]|profile\/view)/i.test(at.pathname)
   )
     return "linkedin"
   return githubUser(url) ? "github" : "site"
