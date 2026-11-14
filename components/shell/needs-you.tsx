@@ -3,13 +3,13 @@ import { Submit } from "@/components/submit"
 import { Button } from "@/components/ui/button"
 import { dailySearchNeedsBudget } from "@/lib/jobs/searches"
 import { listLearnings } from "@/lib/learning/learnings"
-import { openQuestions } from "@/lib/learning/questions"
+import { openQuestions, type Question } from "@/lib/learning/questions"
 import { getSetting } from "@/lib/settings"
 
 import { BudgetAsk } from "./budget-ask"
 
 // A few a day, so answering stays a small thing to do.
-const questionsShown = 3
+export const questionsShown = 3
 
 function Ask({
   title,
@@ -41,6 +41,20 @@ function Ask({
         </Button>
       </form>
     </li>
+  )
+}
+
+/** A gap question, answered Yes or No in place. A yes becomes a fact. */
+export function GapQuestion({ question }: { question: Question }) {
+  return (
+    <Ask
+      title={`${question.requirement}?`}
+      detail={`${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`}
+      yes="Yes"
+      no="No"
+      onYes={answerGap.bind(null, question.id, true)}
+      onNo={answerGap.bind(null, question.id, false)}
+    />
   )
 }
 
@@ -79,15 +93,7 @@ export async function NeedsYou() {
           />
         ))}
         {questions.map((question) => (
-          <Ask
-            key={question.id}
-            title={`${question.requirement}?`}
-            detail={`${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`}
-            yes="Yes"
-            no="No"
-            onYes={answerGap.bind(null, question.id, true)}
-            onNo={answerGap.bind(null, question.id, false)}
-          />
+          <GapQuestion key={question.id} question={question} />
         ))}
       </ul>
     </section>

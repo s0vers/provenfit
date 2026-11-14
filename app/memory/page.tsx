@@ -4,6 +4,7 @@ import { decideProposal, removeLearning, switchLearning } from "@/app/actions"
 import { LearningForm } from "@/components/memory/learning-form"
 import { MapDrawing } from "@/components/memory/map-drawing"
 import { MapList, MapOpened } from "@/components/memory/map-list"
+import { GapQuestion, questionsShown } from "@/components/shell/needs-you"
 import { Group, Page } from "@/components/shell/page"
 import { Submit } from "@/components/submit"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +13,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { nodeCards, readMap, refreshMap } from "@/lib/knowledge/map"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
+import { openQuestions } from "@/lib/learning/questions"
 
 export const metadata = { title: "Memory · Provenfit" }
 
@@ -89,7 +91,12 @@ export default async function Memory() {
   await connection()
   // Facts written outside the app, such as seeded ones, reach the map here; a current map costs one query.
   await refreshMap()
-  const [map, cards, learnings] = await Promise.all([readMap(), nodeCards(), listLearnings()])
+  const [map, cards, questions, learnings] = await Promise.all([
+    readMap(),
+    nodeCards(),
+    openQuestions(questionsShown),
+    listLearnings(),
+  ])
   const drawn = map.nodes.filter((node) => !node.hidden)
   const of = (wanted: (learning: Learning) => boolean) => learnings.filter(wanted)
 
@@ -109,6 +116,15 @@ export default async function Memory() {
           )
         }
       >
+        {questions.length > 0 && (
+          <Group title="Needs you">
+            <ul className="flex flex-col gap-2">
+              {questions.map((question) => (
+                <GapQuestion key={question.id} question={question} />
+              ))}
+            </ul>
+          </Group>
+        )}
         {map.nodes.length ? (
           <MapList nodes={map.nodes} cards={cards} />
         ) : (
