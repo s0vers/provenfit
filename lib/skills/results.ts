@@ -20,6 +20,8 @@ export const importDocumentResult = z.object({
   duplicate: z.boolean(),
   /** Statements the model wrote that name something the document does not, so they were not saved. */
   leftOut: z.array(leftOut).default([]),
+  /** Addresses the card offers to add to the user's links. Only the card reads them; no model is told. */
+  links: z.array(z.string()).default([]),
 })
 
 export const findJobsResult = z.object({
@@ -133,6 +135,8 @@ export const importGithubResult = z.object({
   ),
   /** Repositories the model could not be asked about this time. They are read again on the next import. */
   failed: z.array(z.string()).default([]),
+  /** The account's address, for the card to offer adding to the user's links, unless it is there already. */
+  links: z.array(z.string()).default([]),
 })
 
 export const learnFromFeedbackResult = z.object({

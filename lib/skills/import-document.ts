@@ -4,8 +4,8 @@ import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { ingest, nameDocument, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
-import { getSetting, setSetting } from "@/lib/settings"
-import { sameLinkAt } from "@/lib/settings/links"
+import { getSetting, setSetting, type Contact } from "@/lib/settings"
+import { linkCore, linkKind, newLink, sameLinkAt } from "@/lib/settings/links"
 import { callTool } from "@/lib/tools"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -39,10 +39,9 @@ const links = /\b(?:https?:\/\/|www\.)[^\s<>()]+|\b(?:linkedin\.com|github\.com)
 const phones = /(?:\+|\(\d)[\d\s().-]{7,}\d|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/g
 
 /**
- * The email, phone and links in a document, found on this machine. The email and phone are saved as the user's
- * contact details before the model is asked anything, so the model call that follows already hides them. The
- * links are returned, not saved: a page names other people's links too, and every saved link goes on the
- * user's resume. The model call hides them for that call alone.
+ * The email and phone in a document, found on this machine and saved as the user's contact details before the
+ * model is asked anything, so the model call that follows already hides them. Links are not saved: a page names
+ * other people's links too. The model call hides them for that call alone, and the card offers the user's own.
  */
 async function rememberContact(text: string) {
   const contact = (await getSetting("contact")) ?? {}
@@ -51,7 +50,37 @@ async function rememberContact(text: string) {
     phone: contact.phone ?? text.match(phones)?.[0]?.trim(),
   }
   await setSetting("contact", { ...contact, ...found })
-  return [...new Set(text.match(links) ?? [])]
+}
+
+/** The links a document holds, each once. One written at the end of a sentence loses its full stop. */
+const linksIn = (text: string) => [
+  ...new Set((text.match(links) ?? []).map((link) => link.replace(/[.,;:!?'"]+$/, ""))),
+]
+
+/**
+ * The links to offer as rows of the user's own after reading a document: the page's own address when one was
+ * read, then the links in its text that look like the user's profiles. That is a LinkedIn profile, a GitHub account, or a site
+ * with no path on the email's domain or named for the user. It guesses, so nothing is added until the user
+ * clicks. A link already in the list is not offered.
+ */
+export function ownLinks(text: string, contact: Contact, page?: string) {
+  const domain = contact.email?.split("@")[1]?.toLowerCase()
+  const names = (contact.name ?? "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((part) => part.length >= 3)
+  const looksOwn = (link: string) => {
+    const [host, ...path] = linkCore(link).split("/")
+    return (
+      linkKind(link) !== "site" ||
+      (!path.length && (host === domain || names.some((part) => host.includes(part))))
+    )
+  }
+  const offered: string[] = []
+  for (const link of [...(page ? [page] : []), ...linksIn(text).filter(looksOwn)])
+    if (sameLinkAt(contact.links ?? [], link) < 0 && sameLinkAt(offered.map(newLink), link) < 0)
+      offered.push(link)
+  return offered
 }
 
 /** The model step on its own, which is what the skill's eval measures. It stores no facts. */
@@ -88,9 +117,11 @@ export const importDocument = defineSkill({
     if (!text.trim()) throw new Error("There was nothing to read.")
     // A page, or a document read for one of the user's links, is named by its address, as the link is stored,
     // so its facts are listed under that link however it was reached.
-    const links = (await getSetting("contact"))?.links ?? []
-    const link = links[sameLinkAt(links, url ?? name)]?.url ?? url
+    const rows = (await getSetting("contact"))?.links ?? []
+    const link = rows[sameLinkAt(rows, url ?? name)]?.url ?? url
     if (link) name = link
+    const found = linksIn(text)
+    const offer = async () => ownLinks(text, (await getSetting("contact")) ?? {}, url)
     // The same text was read before, so its facts are already stored and there is nothing to pay for.
     const stored = await storedCollection(text)
     if (stored && link) await nameDocument(text, link)
@@ -103,8 +134,9 @@ export const importDocument = defineSkill({
         added: 0,
         duplicate: true,
         leftOut: [],
+        links: await offer(),
       }
-    const found = await rememberContact(text)
+    await rememberContact(text)
     const read = await extractFacts(text, context, found)
     const { collection, contact } = read
     // A fact may only say what the document says. One that names a number, tool or employer the document does
@@ -132,10 +164,20 @@ export const importDocument = defineSkill({
         added: 0,
         duplicate: false,
         leftOut,
+        links: await offer(),
       }
     const { added, duplicate } = await ingest({ collection, origin, name, content: text, facts })
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
-    return { kind: "import_document", name, collection, facts, added, duplicate, leftOut }
+    return {
+      kind: "import_document",
+      name,
+      collection,
+      facts,
+      added,
+      duplicate,
+      leftOut,
+      links: await offer(),
+    }
   },
 })

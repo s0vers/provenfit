@@ -5,6 +5,8 @@ import { ungrounded } from "@/lib/ai/grounding"
 import { readRepos, type Repo } from "@/lib/github/read"
 import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
+import { getSetting } from "@/lib/settings"
+import { sameLinkAt } from "@/lib/settings/links"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { importGithubResult } from "./results"
@@ -63,12 +65,20 @@ export const importGithub = defineSkill({
     "Read a GitHub user's repositories and save what they show the user has built as facts. Private ones are read too once GitHub is connected.",
   input: z.object({ username: z.string().min(1) }),
   run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
+    // The account's address, offered as one of the user's links unless it is one already.
+    const offer = async () => {
+      const account = `github.com/${username.trim().replace(/^@/, "")}`
+      const rows = (await getSetting("contact"))?.links ?? []
+      return sameLinkAt(rows, account) < 0 ? [account] : []
+    }
     const repos = await readRepos(username)
-    if (!repos.length) return { kind: "import_github", username, repos: [], failed: [] }
+    if (!repos.length)
+      return { kind: "import_github", username, repos: [], failed: [], links: await offer() }
     // A repository that reads the same as last time is already stored, so the model is not shown it again.
     const changed: Repo[] = []
     for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
-    if (!changed.length) return { kind: "import_github", username, repos: [], failed: [] }
+    if (!changed.length)
+      return { kind: "import_github", username, repos: [], failed: [], links: await offer() }
 
     const saved: z.infer<typeof importGithubResult>["repos"] = []
     const failed: string[] = []
@@ -129,6 +139,6 @@ export const importGithub = defineSkill({
     const order = new Map(changed.map((repo, index) => [repo.fullName, index]))
     saved.sort((one, other) => order.get(one.fullName)! - order.get(other.fullName)!)
     if (saved.some((repo) => repo.added)) await afterFactsChanged()
-    return { kind: "import_github", username, repos: saved, failed }
+    return { kind: "import_github", username, repos: saved, failed, links: await offer() }
   },
 })

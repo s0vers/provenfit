@@ -4,6 +4,7 @@ import type { z } from "zod"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { importDocumentResult } from "@/lib/skills/results"
 
+import { AddLinks } from "./add-link"
 import { LeftOutList } from "./left-out"
 
 // The first few facts show what was understood; the rest are one click away.
@@ -49,6 +50,7 @@ export function ImportDocumentCard({ result }: { result: z.infer<typeof importDo
         </Collapsible>
       )}
       <LeftOutList leftOut={leftOut} />
+      <AddLinks links={result.links} />
     </section>
   )
 }

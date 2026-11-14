@@ -8,7 +8,9 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { changeLinks, getSetting } from "@/lib/settings"
+import { newLink } from "@/lib/settings/links"
 import { runSkill, UnknownSkill } from "@/lib/skills"
+import { ownLinks } from "@/lib/skills/import-document"
 import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import * as publicFetchModule from "@/lib/web/public-fetch"
@@ -93,6 +95,8 @@ test("importing a resume saves its facts and hides contact details from the mode
     added: 2,
     duplicate: false,
     leftOut: [],
+    // The resume names its own GitHub account, which the card offers to keep.
+    links: ["https://github.com/jordanrivera"],
   })
   // The email, phone and link were found on this machine first, so the provider never saw them. The link is
   // hidden for this call only: a page names other people's links too, so none is saved as the user's own.
@@ -152,6 +156,39 @@ test("a page is saved under its address, as the user's link to it is written, an
     duplicate: true,
   })
   expect(model.doGenerateCalls).toHaveLength(1)
+})
+
+test("a page read in a chat offers its own address as a link, until it is one", async () => {
+  servePage()
+  answerWith(says(JSON.stringify(extracted)))
+  const input = { name: "site", url: "https://you.dev/", origin: "chat" }
+  const first = await runSkill("import_document", input, { unattended: false })
+  // Nothing becomes a row without a click.
+  expect(first).toMatchObject({ links: ["https://you.dev/", "https://github.com/jordanrivera"] })
+  expect((await getSetting("contact"))?.links).toBeUndefined()
+
+  await changeLinks([{ url: "https://you.dev/" }])
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    duplicate: true,
+    links: ["https://github.com/jordanrivera"],
+  })
+})
+
+test("a resume offers the user's own profiles and not a project or someone else's site", () => {
+  const text = `${resume}
+Profiles: https://www.linkedin.com/in/jordanrivera/ and github.com/jordanrivera.
+Built github.com/jordanrivera/quill-ui. Mentored at https://alexkim.dev.
+Portfolio: https://jordanrivera.design`
+  const contact = { name: "Jordan Rivera", email: "jordan@example.com" }
+  expect(ownLinks(text, contact)).toEqual([
+    "https://github.com/jordanrivera",
+    "https://www.linkedin.com/in/jordanrivera/",
+    "https://jordanrivera.design",
+  ])
+  // A link already in the list is not offered again, however it is written.
+  expect(
+    ownLinks(text, { ...contact, links: [newLink("https://github.com/JordanRivera/")] }),
+  ).toEqual(["https://www.linkedin.com/in/jordanrivera/", "https://jordanrivera.design"])
 })
 
 test("a PDF attached in a chat and read again from its LinkedIn row moves under the row", async () => {

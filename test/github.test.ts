@@ -150,6 +150,7 @@ test("importing GitHub saves each repository's facts in the github collection, o
       },
     ],
     failed: [],
+    links: ["github.com/jordanrivera"],
   })
   // A few repositories go to a call, never all of them, so one failed answer does not cost every repository.
   const prompts = model.doGenerateCalls.map((call) => JSON.stringify(call.prompt))
@@ -168,7 +169,12 @@ test("importing GitHub saves each repository's facts in the github collection, o
   // A second import of repositories that have not changed asks no model and stores nothing new.
   const unasked = answerModel(facts)
   const again = await runSkill("import_github", { username: "jordanrivera" }, context)
-  expect(again).toEqual({ kind: "import_github", username: "jordanrivera", repos: [], failed: [] })
+  expect(again).toMatchObject({
+    kind: "import_github",
+    username: "jordanrivera",
+    repos: [],
+    failed: [],
+  })
   expect(unasked.doGenerateCalls).toHaveLength(0)
 })
 

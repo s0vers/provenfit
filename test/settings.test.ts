@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest"
 
-import { saveContact } from "@/app/actions"
+import { addLink, saveContact } from "@/app/actions"
 import { linkForm } from "@/app/forms"
 import { query } from "@/lib/db/client"
 import { dailySearchNeedsBudget, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
@@ -80,6 +80,18 @@ test("a row from an old list that is not a link can still be removed", async () 
   expect(await changeLinks([{ url: "not a link", remove: true }])).toMatchObject({
     removed: ["not a link"],
   })
+})
+
+test("Add to links adds a link once, and says it is saved both times", async () => {
+  await query("delete from settings where key = 'contact'")
+  const form = new FormData()
+  form.set("url", "https://github.com/jordanr")
+  expect(await addLink({}, form)).toEqual({ saved: true })
+  form.set("url", "github.com/jordanr/")
+  expect(await addLink({}, form)).toEqual({ saved: true })
+  expect((await getSetting("contact"))?.links).toEqual([
+    { url: "https://github.com/jordanr", kind: "github", onResume: true },
+  ])
 })
 
 test("saving the contact form keeps the links", async () => {

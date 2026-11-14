@@ -3,6 +3,7 @@ import type { z } from "zod"
 
 import type { importGithubResult } from "@/lib/skills/results"
 
+import { AddLinks } from "./add-link"
 import { LeftOutList } from "./left-out"
 
 /** What an import from GitHub saved, one repository at a time. */
@@ -45,6 +46,7 @@ export function ImportGithubCard({ result }: { result: z.infer<typeof importGith
           Not read this time, so ask again for these: {result.failed.join(", ")}
         </p>
       )}
+      <AddLinks links={result.links} />
     </section>
   )
 }

@@ -79,7 +79,7 @@ insert into messages (thread_id, role, text, result, created_at)
 select thread.id, role, body, result::jsonb, now() + (n || ' seconds')::interval
 from thread, (values
   (1, 'user', 'Uploaded resume.pdf', null),
-  (2, 'agent', '', '{"kind":"import_document","name":"resume.pdf","collection":"resume","facts":["Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","Cut the main bundle size by 38% at Ledgerly by splitting routes.","Mentored three mid-level engineers at Ledgerly, two of whom were promoted."],"added":4,"duplicate":false,"leftOut":[{"text":"Ran Kubernetes clusters at Ledgerly for 9 years.","missing":["Kubernetes","9"]}]}'),
+  (2, 'agent', '', '{"kind":"import_document","name":"resume.pdf","collection":"resume","facts":["Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","Cut the main bundle size by 38% at Ledgerly by splitting routes.","Mentored three mid-level engineers at Ledgerly, two of whom were promoted."],"added":4,"duplicate":false,"leftOut":[{"text":"Ran Kubernetes clusters at Ledgerly for 9 years.","missing":["Kubernetes","9"]}],"links":["linkedin.com/in/jordanrivera"]}'),
   (3, 'user', 'Find frontend jobs and review the best one', null),
   (4, 'agent', '', '{"kind":"pick_jobs","search":"Frontend","ranked":true,"matches":[
      {"jobId":"22222222-2222-4222-8222-222222222201","title":"Senior Frontend Engineer","company":"Quillstack","location":"Remote, EU","url":"https://example.com/jobs/1","source":"remotive","rank":0.91,"note":null,"proof":["proven","proven","proven","open","missing"]},

@@ -306,6 +306,29 @@ test("a link is a row that saves each change at once", async ({ page }) => {
   await expect(page.getByText("you.dev", { exact: true })).toBeHidden()
 })
 
+test("a card's Add to links saves the link at once and sends no message", async ({ page }) => {
+  test.skip(test.info().project.name !== "light", "added once")
+  await page.goto(seededChat)
+  const pane = page.getByRole("main")
+  const messages = await pane.getByText("Find frontend jobs and review the best one").count()
+  await pane.getByRole("button", { name: "Add linkedin.com/in/jordanrivera to links" }).click()
+  await expect(pane.getByText("Added linkedin.com/in/jordanrivera")).toBeVisible()
+  await expect(pane.getByText("Find frontend jobs and review the best one")).toHaveCount(messages)
+  await expect(page).toHaveURL(new RegExp(`${seededChat}$`))
+
+  await page.goto("/profile")
+  await expect(
+    page.getByRole("combobox", { name: "Kind of linkedin.com/in/jordanrivera" }),
+  ).toContainText("LinkedIn")
+  await expect(
+    page.getByRole("button", { name: "Upload PDF for linkedin.com/in/jordanrivera" }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Remove linkedin.com/in/jordanrivera" }).click()
+  await expect(
+    page.getByRole("button", { name: "Remove linkedin.com/in/jordanrivera" }),
+  ).toBeHidden()
+})
+
 test("Read on a link opens a chat named for it, which says why the read failed", async ({
   page,
 }) => {

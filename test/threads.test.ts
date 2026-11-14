@@ -476,6 +476,7 @@ test("a conversation can be taken again from a message, or from the last answer"
     added: 1,
     duplicate: false,
     leftOut: [],
+    links: [],
   }
   // Until its card is there the document has not been read, and it is not kept to be read again.
   expect(await documentUnread(thread)).toBe(true)

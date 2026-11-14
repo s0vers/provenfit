@@ -76,7 +76,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
-  as the user's message and the agent's card; any other button is the user's next message. A job also has a
+  as the user's message and the agent's card. A button that only saves what the user clicked, such as Add to
+  links on a card that read a page or a resume, saves it at once and sends no message, since no model is needed;
+  any other button is the user's next message. A job also has a
   page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
 - **One chat per job:** each job has a chat of its own, made the first time the user presses Discuss, which is
