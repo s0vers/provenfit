@@ -1,0 +1,225 @@
+import { beforeEach, expect, test, vi } from "vitest"
+
+import { pool, query } from "@/lib/db/client"
+import { rankJobs } from "@/lib/jobs/matches"
+import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
+import { ingest } from "@/lib/knowledge/ingest"
+import { refreshMap } from "@/lib/knowledge/map"
+import { afterFactsChanged } from "@/lib/learning/questions"
+
+vi.mock("@/lib/knowledge/embed", () => {
+  const dimensions = 768
+  const position = (word: string) =>
+    [...word].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % dimensions, 7)
+  const embed = async (texts: string[]) =>
+    texts.map((text) => {
+      const vector = new Array<number>(dimensions).fill(0)
+      for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) vector[position(word)] += 1
+      const length = Math.hypot(...vector) || 1
+      return vector.map((value) => value / length)
+    })
+  return { dimensions, embed }
+})
+
+beforeEach(async () => {
+  await query("truncate documents, settings, model_calls, map_names, map_nodes, map_build cascade")
+  vi.restoreAllMocks()
+})
+
+const resume = (facts: string[], content = facts.join("\n")) =>
+  ingest({ collection: "resume", origin: "upload", name: "resume.pdf", content, facts })
+const repository = (name: string, facts: string[]) =>
+  ingest({ collection: "github", origin: "github", name, content: facts.join("\n"), facts })
+
+const idOf = async (text: string) =>
+  (
+    await query<{ id: string }>("select id from chunks where text = $1 and retired_at is null", [
+      text,
+    ])
+  )[0].id
+
+/** The stored map: each node with the texts of its facts. */
+const stored = () =>
+  query<{
+    key: string
+    name: string
+    cluster: string
+    spellings: string[]
+    gist: string
+    facts: string[]
+  }>(
+    `select n.key, n.name, n.cluster, n.spellings, n.gist,
+            array_agg(c.text order by c.text) as facts
+     from map_nodes n join map_node_facts f on f.node_key = n.key join chunks c on c.id = f.fact_id
+     group by n.key order by n.key`,
+  )
+const keys = async () => (await stored()).map((node) => node.key)
+const factsOf = async (key: string) => (await stored()).find((node) => node.key === key)?.facts
+
+test("no facts make no nodes", async () => {
+  await refreshMap()
+  expect(await stored()).toEqual([])
+})
+
+test("a build asks no model and makes the same rows each time", async () => {
+  await resume([
+    "Built the billing service in Go with PostgreSQL and Redis",
+    "Wrote the dashboard in React and TypeScript",
+    "Senior Frontend Engineer at Ledgerly",
+  ])
+  await refreshMap()
+  const first = await stored()
+  expect(first.map((node) => node.key)).toEqual([
+    "role:senior frontend engineer at ledgerly",
+    "tool:go",
+    "tool:postgresql",
+    "tool:react",
+    "tool:redis",
+    "tool:typescript",
+  ])
+  await query("delete from map_build")
+  await refreshMap()
+  expect(await stored()).toEqual(first)
+  const [{ count }] = await query<{ count: string }>("select count(*) from model_calls")
+  expect(count).toBe("0")
+})
+
+test("a fact added with no budget set is on the map once facts change", async () => {
+  await addFact("Ran every service on Kubernetes")
+  await afterFactsChanged()
+  expect(await factsOf("tool:kubernetes")).toEqual(["Ran every service on Kubernetes"])
+})
+
+test("a node whose only fact is removed is left out", async () => {
+  await resume(["Ran every service on Kubernetes", "Wrote the dashboard in TypeScript"])
+  await rankJobs()
+  await removeFact(await idOf("Ran every service on Kubernetes"))
+  await rankJobs()
+  expect(await keys()).toEqual(["tool:typescript"])
+})
+
+test("an edited fact is linked by its new id and not its old one", async () => {
+  await resume(["Ran every service on Kubernetes"])
+  await rankJobs()
+  const old = await idOf("Ran every service on Kubernetes")
+  await changeFact(old, "Ran every service on Kubernetes with Helm")
+  await rankJobs()
+  const linked = await query<{ fact_id: string }>(
+    "select fact_id from map_node_facts where node_key = 'tool:kubernetes'",
+  )
+  expect(linked).toEqual([{ fact_id: await idOf("Ran every service on Kubernetes with Helm") }])
+})
+
+test("a common word names its node only with its capital mid-sentence, or in a spelling that is not a word", async () => {
+  await resume([
+    "Go ahead and react to every review the same day",
+    "Rewrote the queue in Go",
+    "Kept the golang services small",
+    "Moved the site to Next.js",
+  ])
+  await refreshMap()
+  expect(await factsOf("tool:go")).toEqual([
+    "Kept the golang services small",
+    "Rewrote the queue in Go",
+  ])
+  expect(await keys()).not.toContain("tool:react")
+  expect(await factsOf("tool:next.js")).toEqual(["Moved the site to Next.js"])
+})
+
+test("a spelling of three words and a plural name their node", async () => {
+  await resume(["Hosted it all on Amazon Web Services", "Shipped two progressive web apps"])
+  await refreshMap()
+  expect(await factsOf("tool:aws")).toEqual(["Hosted it all on Amazon Web Services"])
+  expect(await factsOf("tool:pwa")).toEqual(["Shipped two progressive web apps"])
+})
+
+test("a repository is a project keyed by owner and name, apart from the term it is named like", async () => {
+  await repository("someone/React", ["A small clone of a UI library", "Uses React and Vite"])
+  await refreshMap()
+  const nodes = await stored()
+  expect(nodes.find((node) => node.key === "project:someone/react")).toMatchObject({
+    name: "React",
+    cluster: "Projects",
+    spellings: ["React", "someone/React"],
+    facts: ["A small clone of a UI library", "Uses React and Vite"],
+  })
+  expect(nodes.find((node) => node.key === "tool:react")?.facts).toEqual(["Uses React and Vite"])
+})
+
+test("roles and personal details are found by their patterns, and every gist is one of the node's facts", async () => {
+  await resume([
+    "Senior Frontend Engineer at Ledgerly, building the design system in React",
+    "6 years of experience building for the web",
+  ])
+  await refreshMap()
+  const nodes = await stored()
+  expect(nodes.map((node) => [node.key, node.cluster])).toEqual([
+    ["personal:6 years of experience", "About"],
+    ["role:senior frontend engineer at ledgerly", "Roles"],
+    ["skill:design systems", "Design"],
+    ["tool:react", "Frontend"],
+  ])
+  for (const node of nodes) expect(node.facts).toContain(node.gist)
+})
+
+test("a refresh with nothing changed builds nothing, so an import of many documents builds once", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {})
+  await repository("someone/one", ["Written in TypeScript"])
+  await repository("someone/two", ["Written in Python"])
+  await repository("someone/three", ["Written in Rust, mostly"])
+  await rankJobs()
+  await rankJobs()
+  const builds = log.mock.calls.filter(([line]) => String(line).startsWith("Built the profile map"))
+  expect(builds).toHaveLength(1)
+})
+
+test("two refreshes at once make the same rows as one", async () => {
+  await resume(["Built the billing service in Go with PostgreSQL and Redis"])
+  await Promise.all([refreshMap(), refreshMap()])
+  const together = await stored()
+  await query("delete from map_build")
+  await refreshMap()
+  expect(await stored()).toEqual(together)
+})
+
+test("a fact that commits while a build runs is mapped by the next refresh", async () => {
+  await resume(["Wrote the dashboard in TypeScript"])
+  const writer = await pool.connect()
+  try {
+    await writer.query("begin")
+    await writer.query(
+      `with d as (
+         insert into documents (collection, origin, name, content_hash)
+         values ('other', 'you', 'Added by you', 'late') returning id)
+       insert into chunks (document_id, collection, text, embedding)
+       select id, 'other', 'Ran every service on Kubernetes',
+              ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
+       from d`,
+    )
+    await refreshMap()
+    await writer.query("commit")
+  } finally {
+    writer.release()
+  }
+  expect(await keys()).toEqual(["tool:typescript"])
+  await refreshMap()
+  expect(await keys()).toEqual(["tool:kubernetes", "tool:typescript"])
+})
+
+test("a build that fails keeps the last map, and ranking goes on", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await resume(["Wrote the dashboard in TypeScript"])
+  await rankJobs()
+  await addFact("Ran every service on Kubernetes")
+  await query(`create function refuse_map() returns trigger language plpgsql as $$
+                 begin raise exception 'refused'; end $$`)
+  await query("create trigger refuse_map before insert on map_nodes execute function refuse_map()")
+  try {
+    await expect(rankJobs()).resolves.toBeUndefined()
+    expect(await keys()).toEqual(["tool:typescript"])
+  } finally {
+    await query("drop function refuse_map cascade")
+  }
+  await rankJobs()
+  expect(await keys()).toEqual(["tool:kubernetes", "tool:typescript"])
+})

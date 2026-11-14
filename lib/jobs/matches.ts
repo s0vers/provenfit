@@ -1,4 +1,5 @@
 import { query } from "@/lib/db/client"
+import { refreshMap } from "@/lib/knowledge/map"
 import { activeLearnings } from "@/lib/learning/learnings"
 
 import { ageLimitDays, shelfOf } from "./list"
@@ -58,6 +59,10 @@ export async function jobsFoundBy(searchId: string) {
  * move is written to the job as a note, so the list can say why. It asks no model, so it runs after every change.
  */
 export async function rankJobs(jobIds?: string[]) {
+  // Ranking every job is where every change to the facts ends, so the map is brought up to date here. A map
+  // that fails to build keeps its last version, and ranking does not depend on it.
+  if (!jobIds)
+    await refreshMap().catch((error) => console.error("The profile map was not built:", error))
   const rows = await query<{
     id: string
     text: string

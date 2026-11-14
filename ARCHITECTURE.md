@@ -29,6 +29,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Term        | Meaning                                                                                                         |
 | ----------- | --------------------------------------------------------------------------------------------------------------- |
 | Fact        | One statement about the user, with its source and collection                                                    |
+| Node        | A thing facts are about: a skill, tool, project, role, certification or personal detail, with its spellings     |
 | Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several              |
 | Posting     | One job from one source                                                                                         |
 | Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it     |
@@ -146,6 +147,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   source; the rest are shown to the user as left out. A posting's title and company are copied from the posting
   or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
+- **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
+  a fact names, each GitHub repository, each "Title at Company" in a resume and each personal detail fixed
+  patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
+  sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
+  it is built from has changed since the last build, checked where every job is ranked and when the app starts;
+  everything else reads what was stored. A build that fails keeps the last map.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
