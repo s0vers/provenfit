@@ -11,14 +11,42 @@ insert into settings (key, value) values
 with doc as (
   insert into documents (collection, origin, name, content_hash) values ('resume', 'upload', 'resume.pdf', 'demo-seed') returning id
 )
+-- The first three have fixed ids, so the seeded review cites them and the profile map counts what they prove.
+-- The rest name terms the map is built from; each e2e check that changes the map works on nodes of its own.
+insert into chunks (id, document_id, collection, text, embedding)
+select coalesce(fact.id, gen_random_uuid()), doc.id, 'resume', fact.text,
+       ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
+from doc, (values
+  ('44444444-4444-4444-8444-444444444401'::uuid, 'Led the design system at Ledgerly used by six product teams, built in React and TypeScript.'),
+  ('44444444-4444-4444-8444-444444444402', 'Built GraphQL data layers for the invoicing and payouts products at Ledgerly.'),
+  ('44444444-4444-4444-8444-444444444403', 'Mentored three mid-level engineers at Ledgerly, two of whom were promoted.'),
+  (null, 'Cut the main bundle size by 38% at Ledgerly by splitting routes.'),
+  (null, 'Senior Frontend Engineer at Ledgerly from 2021 to 2024.'),
+  (null, 'Frontend Developer at Brightpath from 2018 to 2021, building Vue apps styled with Sass and bundled with Webpack.'),
+  (null, 'Wrote end-to-end tests in Playwright and unit tests in Jest.'),
+  (null, 'Moved the test suite from Cypress to Vitest.'),
+  (null, 'Deployed Node.js services with Docker and GitHub Actions.'),
+  (null, 'Stored invoices in PostgreSQL and cached them in Redis.'),
+  (null, 'Designed screens in Figma with the product designers.'),
+  (null, 'Wrote data scripts in Python for the finance team.'),
+  (null, 'Built charts with D3 for the payouts dashboard.'),
+  (null, '8 years of experience building web products.'),
+  (null, 'Is fluent in Spanish.')
+) as fact(id, text);
+
+-- A repository, which the map shows as a project.
+with doc as (
+  insert into documents (collection, origin, name, content_hash) values ('github', 'github', 'jordanrivera/ledger-ui', 'demo-seed-repo') returning id
+)
 insert into chunks (document_id, collection, text, embedding)
-select doc.id, 'resume', fact, ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
+select doc.id, 'github', fact, ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
 from doc, unnest(array[
-  'Led the design system at Ledgerly used by six product teams, built in React and TypeScript.',
-  'Cut the main bundle size by 38% at Ledgerly by splitting routes.',
-  'Mentored three mid-level engineers at Ledgerly, two of whom were promoted.',
-  'Built GraphQL data layers for the invoicing and payouts products at Ledgerly.'
+  'ledger-ui is a component library in TypeScript and React, documented in Storybook.',
+  'ledger-ui has accessible form controls tested with Playwright.'
 ]) as fact;
+
+-- Two nodes the user hid, one for each theme's check to show again.
+insert into map_names (key, hidden) values ('tool:sass', true), ('tool:webpack', true);
 
 insert into searches (id, name, criteria, template) values
   ('11111111-1111-4111-8111-111111111111', 'Frontend', '{"titles":["Frontend Engineer","React Developer"],"sources":["remotive","himalayas","companies"]}', 'classic');
@@ -49,9 +77,9 @@ update jobs set rank = seeded.rank, review = seeded.review::jsonb, reviewed_at =
 from (values
   ('22222222-2222-4222-8222-222222222201'::uuid, 0.91,
    '{"summary":"Strong on design systems and mentoring; Kubernetes is not shown.","requirements":[
-     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"f1","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
-     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"f2","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
-     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"f3","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"44444444-4444-4444-8444-444444444401","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"44444444-4444-4444-8444-444444444402","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"44444444-4444-4444-8444-444444444403","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
      {"text":"Kubernetes","must":false,"status":"open","reason":"No fact mentions it.","evidence":[]},
      {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}', now(), null),
   ('22222222-2222-4222-8222-222222222202', 0.84, null, null::timestamptz, null),
@@ -68,7 +96,8 @@ insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222
 insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
-insert into questions (requirement, asked_by) values ('Kubernetes', 3);
+-- One gap question for each theme's check to answer.
+insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2);
 
 -- One chat with a little of everything in it, at a fixed address the checks open.
 insert into threads (id, kind, title)
@@ -86,9 +115,9 @@ from thread, (values
      {"jobId":"22222222-2222-4222-8222-222222222202","title":"Design Systems Engineer","company":"Lumen Ledger","location":"Remote, EU","url":"https://example.com/jobs/2","source":"remotive","rank":0.84,"note":null,"proof":null},
      {"jobId":"22222222-2222-4222-8222-222222222203","title":"React Developer","company":"Ottervale","location":"Remote, EU","url":"https://example.com/jobs/3","source":"remotive","rank":0.62,"note":"Ranked lower: mentions on-call","proof":null}]}'),
   (5, 'agent', '', '{"kind":"review_job","jobId":"22222222-2222-4222-8222-222222222201","title":"Senior Frontend Engineer","company":"Quillstack","location":"Remote, EU","url":"https://example.com/jobs/1","summary":"Strong on design systems and mentoring; Kubernetes is not shown.","requirements":[
-     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"f1","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
-     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"f2","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
-     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"f3","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Design system ownership","must":true,"status":"proven","reason":"Led one for six teams.","evidence":[{"factId":"44444444-4444-4444-8444-444444444401","text":"Led the design system at Ledgerly used by six product teams, built in React and TypeScript.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"GraphQL","must":true,"status":"proven","reason":"Built GraphQL data layers.","evidence":[{"factId":"44444444-4444-4444-8444-444444444402","text":"Built GraphQL data layers for the invoicing and payouts products at Ledgerly.","source":{"name":"resume.pdf","origin":"upload"}}]},
+     {"text":"Mentoring engineers","must":true,"status":"proven","reason":"Mentored three engineers.","evidence":[{"factId":"44444444-4444-4444-8444-444444444403","text":"Mentored three mid-level engineers at Ledgerly, two of whom were promoted.","source":{"name":"resume.pdf","origin":"upload"}}]},
      {"text":"Kubernetes","must":false,"status":"open","reason":"No fact mentions it.","evidence":[]},
      {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}'),
   (6, 'agent', 'I found three postings and reviewed the best one. **Quillstack** proves three of five requirements:

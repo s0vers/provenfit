@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 // The chat e2e/seed.sql fills with a little of everything.
 const seededChat = "/chat/33333333-3333-4333-8333-333333333301"
@@ -494,4 +494,188 @@ test("Enter adds a suggested position and never starts the search", async ({ pag
   await expect(card.getByRole("textbox", { name: "Position 5" })).toHaveValue("Tech Lead")
   await expect(card.getByRole("button", { name: "Search these 5 positions" })).toBeEnabled()
   await expect(page.getByText(/^Search "Frontend roles" for these positions/)).toHaveCount(0)
+})
+
+// The nodes each theme changes on Memory, so the light and dark runs never change the same node.
+const mapNodes = {
+  light: {
+    rename: ["Design", "Figma", "Figma design"],
+    spell: ["Infrastructure", "Docker", "containers"],
+    merge: ["Testing", "Jest", "Playwright"],
+    hide: ["Infrastructure", "GitHub Actions"],
+    show: ["Frontend", "Sass"],
+    gap: ["Infrastructure", "Kubernetes"],
+    fact: [
+      "Languages",
+      "Python",
+      "Wrote data scripts in Python for the finance team.",
+      "Wrote data scripts in Python for the finance and payroll teams.",
+    ],
+    ask: ["Languages", "TypeScript"],
+  },
+  dark: {
+    rename: ["Data", "Redis", "Redis cache"],
+    spell: ["Data", "PostgreSQL", "psql"],
+    merge: ["Testing", "Cypress", "Vitest"],
+    hide: ["Backend", "Node.js"],
+    show: ["Frontend", "Webpack"],
+    gap: ["Infrastructure", "Terraform"],
+    fact: [
+      "Frontend",
+      "D3",
+      "Built charts with D3 for the payouts dashboard.",
+      "Built charts with D3 for the payouts and invoicing dashboards.",
+    ],
+    ask: ["Backend", "GraphQL"],
+  },
+}
+const nodesFor = (theme: string) => mapNodes[theme as keyof typeof mapNodes]
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const clusterNamed = (cluster: string) => new RegExp(`^${escaped(cluster)}\\s*\\d+$`)
+const nodeNamed = (name: string) => new RegExp(`^${escaped(name)}`)
+
+/** Opens Memory afresh, a cluster's group in its list, then the node in it, and answers with the node's card. */
+async function openNode(page: Page, cluster: string, name: string) {
+  await page.goto("/memory")
+  const pane = page.getByRole("main")
+  await pane.getByRole("button", { name: clusterNamed(cluster) }).click()
+  await pane.getByRole("button", { name: nodeNamed(name) }).click()
+  return pane.getByRole("region", { name, exact: true })
+}
+
+/** Memory opened afresh, with a cluster's group open, and the row of a node in it. */
+async function listed(page: Page, cluster: string, name: string) {
+  await page.goto("/memory")
+  const pane = page.getByRole("main")
+  await pane.getByRole("button", { name: clusterNamed(cluster) }).click()
+  return pane.getByRole("button", { name: nodeNamed(name) })
+}
+
+test("Memory draws the map and lists its nodes, and a node opens with its facts, connections and proof", async ({
+  page,
+}, info) => {
+  await page.goto("/memory")
+  const map = page.getByRole("img", { name: "Profile map" })
+  await expect(map).toBeVisible()
+  for (const name of ["React", "TypeScript", "ledger-ui", "Senior Frontend Engineer at Ledgerly"])
+    await expect(map.getByText(name, { exact: true })).toBeVisible()
+
+  const card = await openNode(page, "Frontend", "React")
+  await expect(
+    card.getByText(
+      "Led the design system at Ledgerly used by six product teams, built in React and TypeScript.",
+    ),
+  ).toBeVisible()
+  await expect(card.getByText("Proves 1 requirement across 1 job")).toBeVisible()
+  await expect(card.getByRole("list", { name: "Connected to" })).toContainText("TypeScript")
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-node.png`, fullPage: true })
+
+  // A node clicked in the drawing opens in the list.
+  await page.goto("/memory")
+  await map.getByText("Mentoring", { exact: true }).click()
+  await expect(page.getByRole("region", { name: "Mentoring", exact: true })).toBeVisible()
+})
+
+test("a node renamed, re-spelled, merged and hidden on Memory stays so after a reload", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000)
+  const nodes = nodesFor(info.project.name)
+  const pane = page.getByRole("main")
+
+  const [renameIn, renamed, newName] = nodes.rename
+  let card = await openNode(page, renameIn, renamed)
+  await card.getByRole("button", { name: "Rename" }).click()
+  await card.getByRole("textbox", { name: "Name" }).fill(newName)
+  await card.getByRole("button", { name: "Save" }).click()
+  await expect(pane.getByRole("status")).toHaveText("Saved")
+  await expect(await listed(page, renameIn, newName)).toBeVisible()
+
+  const [spellIn, spelled, spelling] = nodes.spell
+  card = await openNode(page, spellIn, spelled)
+  await card.getByRole("button", { name: "Spellings" }).click()
+  const field = card.getByRole("textbox", { name: "Spellings, separated by commas" })
+  await field.fill(`${await field.inputValue()}, ${spelling}`)
+  await card.getByRole("button", { name: "Save" }).click()
+  await expect(pane.getByRole("status")).toHaveText("Saved")
+  card = await openNode(page, spellIn, spelled)
+  await expect(card).toContainText(spelling)
+
+  const [mergeIn, merged, into] = nodes.merge
+  card = await openNode(page, mergeIn, merged)
+  await card.getByRole("button", { name: "Merge into" }).click()
+  await card.getByRole("textbox", { name: "Merge into" }).fill(into)
+  await card.getByRole("button", { name: "Save" }).click()
+  await expect(pane.getByRole("region", { name: merged, exact: true })).toHaveCount(0)
+  await expect(await listed(page, mergeIn, merged)).toHaveCount(0)
+  card = await openNode(page, mergeIn, into)
+  await expect(card).toContainText(merged)
+
+  const [hideIn, hidden] = nodes.hide
+  card = await openNode(page, hideIn, hidden)
+  await card.getByRole("button", { name: "Hide" }).click()
+  // Hidden, it moves to the Hidden group, which is closed.
+  await expect(card).toBeHidden()
+  await expect(await listed(page, hideIn, hidden)).toHaveCount(0)
+  await expect(await listed(page, "Hidden", hidden)).toBeVisible()
+  await expect(
+    page.getByRole("img", { name: "Profile map" }).getByText(hidden, { exact: true }),
+  ).toHaveCount(0)
+
+  // Show brings a node the user hid back to its cluster.
+  const [showIn, shown] = nodes.show
+  await listed(page, "Hidden", shown)
+  await pane
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: nodeNamed(shown) }) })
+    .getByRole("button", { name: "Show" })
+    .click()
+  await expect(
+    page.getByRole("img", { name: "Profile map" }).getByText(shown, { exact: true }),
+  ).toBeVisible()
+  await expect(await listed(page, showIn, shown)).toBeVisible()
+})
+
+test("a fact edited in a node's card changes on Profile", async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const [cluster, name, before, after] = nodesFor(info.project.name).fact
+  const card = await openNode(page, cluster, name)
+  await card.getByRole("button", { name: nodeNamed(before) }).click()
+  await card.getByRole("textbox", { name: "Fact" }).fill(after)
+  await card.getByRole("button", { name: "Save" }).click()
+  // The new wording is a new fact, so its row takes the old one's place in the card.
+  // Facts are embedded as they are stored, and the first one after a start loads the model.
+  await expect(card.getByText(after, { exact: true })).toBeVisible({ timeout: 60_000 })
+  await page.goto("/profile")
+  await expect(page.getByText(after, { exact: true })).toBeVisible()
+  await expect(page.getByText(before, { exact: true })).toHaveCount(0)
+})
+
+test("a gap question answered Yes on Memory adds a fact the map shows", async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const [cluster, requirement] = nodesFor(info.project.name).gap
+  await page.goto("/memory")
+  await page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: `${requirement}?` })
+    .getByRole("button", { name: "Yes" })
+    .click()
+  await expect(page.getByText(`${requirement}?`)).toHaveCount(0, { timeout: 60_000 })
+  const card = await openNode(page, cluster, requirement)
+  await expect(card).toContainText(`Has ${requirement}, as the user confirmed when asked.`)
+})
+
+test("Ask in chat on a node opens a chat holding the node's card", async ({ page }, info) => {
+  test.setTimeout(150_000)
+  const [cluster, name] = nodesFor(info.project.name).ask
+  const card = await openNode(page, cluster, name)
+  await card.getByRole("button", { name: "Ask in chat" }).click()
+  await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible()
+  const pane = page.getByRole("main")
+  await expect(pane.getByText(`What do you know about ${name}?`)).toBeVisible()
+  await expect(pane.getByRole("region", { name, exact: true })).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-ask.png` })
 })
