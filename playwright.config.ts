@@ -8,6 +8,8 @@ import { defineConfig } from "@playwright/test"
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
+  // At the default count, server actions and redirects on the development server time out under load.
+  workers: 4,
   reporter: [["list"]],
   use: {
     baseURL: process.env.E2E_URL ?? "http://localhost:7586",
