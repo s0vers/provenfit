@@ -63,8 +63,11 @@ const isWord = (spelling: string) => /^[A-Za-z]+$/.test(spelling)
  * "golang" or "Next.js", is matched as written in any case.
  */
 export function names(text: string, spelling: string) {
-  if (!commonSpellings.has(spelling.toLowerCase())) return mentions(text, spelling)
   const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
+  // `mentions` drops a trailing "js" so a posting's "NextJS" finds a resume's "Next", which would let "three"
+  // name Three.js and "charts" name Chart.js; such a spelling is matched as written.
+  if (/js$/i.test(spelling)) return new RegExp(literal, "i").test(text)
+  if (!commonSpellings.has(spelling.toLowerCase())) return mentions(text, spelling)
   if (!isWord(spelling)) return new RegExp(literal, "i").test(text)
   for (const match of text.matchAll(new RegExp(literal, "g"))) {
     const before = text.slice(0, match.index).trimEnd()

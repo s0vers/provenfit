@@ -135,6 +135,13 @@ test("a common word names its node only with its capital mid-sentence, or in a s
   expect(await factsOf("tool:next.js")).toEqual(["Moved the site to Next.js"])
 })
 
+test("a .js spelling is not named by the plain word before it", async () => {
+  await resume(["Mentored three engineers and built charts in D3", "Drew the globe in Three.js"])
+  await refreshMap()
+  expect(await factsOf("tool:three.js")).toEqual(["Drew the globe in Three.js"])
+  expect(await keys()).not.toContain("tool:chart.js")
+})
+
 test("a spelling of three words and a plural name their node", async () => {
   await resume(["Hosted it all on Amazon Web Services", "Shipped two progressive web apps"])
   await refreshMap()

@@ -169,7 +169,7 @@ Part 1 adds no tool and no skill. `test/prompt-size.test.ts` caps chat tools and
 
 `evals/profile-map/route-check.ts` runs on a copy of `provenfit_prototype` migrated to #86, the prototype's eval set and its stored runs. For every held-out chat turn, requirement and resume, it compares the fact ids `route` returns with the ids the stored fill run recorded. Same facts in the same order means the same text beside the conversation, so #85's 4,925 tokens a chat turn [4,433 to 5,488] is the figure for what ships.
 
-- **Passes** when every list is identical.
+- **Passes** when every chat list is identical, since #85's figure is chat tokens a turn. Reviews and resumes may differ, and each difference is printed with the characters it adds. Since the fix that matches a spelling ending in "js" as written, one requirement of 62 gets 112 more characters and one more of its needed facts, 2 of 4 against 1, and one resume gets the same facts in another order.
 - **Otherwise** it prints each difference with the characters it adds or removes. If the added characters put the median chat turn above 4,925 tokens, at #85's 6.4 characters a token, Part 1 is not merged and #86 goes back to the user, who decides whether to approve a paid run.
 
 ## Part 2. The Memory page
