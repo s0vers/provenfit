@@ -508,6 +508,17 @@ async function nodeOnMap(key: string) {
   return node
 }
 
+/** The key of the node shown under this name, or spelled this way, if one is. */
+export async function keyNamed(name: string) {
+  const [node] = await query<{ key: string }>(
+    `select key from map_nodes
+     where lower(name) = lower($1) or exists (select 1 from unnest(spellings) one where lower(one) = lower($1))
+     order by lower(name) = lower($1) desc, key limit 1`,
+    [name.trim()],
+  )
+  return node?.key ?? null
+}
+
 /** Whether a node other than these is called, or spelled, any of these. */
 async function calledElsewhere(spellings: string[], keys: string[]) {
   const rows = await query(

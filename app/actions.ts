@@ -12,9 +12,12 @@ import {
   jobsForm,
   learningForm,
   linkForm,
+  mergeForm,
+  nodeNameForm,
   notifyForm,
   providerForm,
   searchForm,
+  spellingsForm,
   type FormState,
 } from "@/app/forms"
 import { connectProvider, reasonFor } from "@/lib/ai/check"
@@ -27,6 +30,13 @@ import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
+import {
+  keyNamed,
+  mergeNode as mergeOnMap,
+  renameNode as renameOnMap,
+  setHidden as hideOnMap,
+  setSpellings as spellOnMap,
+} from "@/lib/knowledge/map"
 import { rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import {
@@ -669,6 +679,56 @@ export async function changeLearning(id: string, _: FormState, form: FormData): 
   await editLearning(z.uuid().parse(id), checked.values.statement, checked.values.terms)
   await learningsChanged()
   return { saved: true }
+}
+
+// A node is named by its key, which arrives from the browser and may name one merged away since the card was drawn.
+const nodeKey = z.string().min(1).max(300)
+const offMap = "That is no longer on the map."
+
+/** What a change to the map answers a form with: saved, or why not, under the field that asked for it. */
+function answered(field: string, change: { ok: true } | { ok: false; reason: string }): FormState {
+  if (!change.ok) return { errors: { [field]: [change.reason] } }
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+/** Shows a node under another name. What routing matches it by is unchanged. */
+export async function renameNode(key: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(nodeNameForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const node = nodeKey.safeParse(key)
+  if (!node.success) return { errors: { name: [offMap] } }
+  return answered("name", await renameOnMap(node.data, checked.values.name))
+}
+
+/** Replaces the spellings a message must use to name a node. Its own name always stays one. */
+export async function setSpellings(key: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(spellingsForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const node = nodeKey.safeParse(key)
+  if (!node.success) return { errors: { spellings: [offMap] } }
+  return answered("spellings", await spellOnMap(node.data, checked.values.spellings))
+}
+
+/** Merges a node into the one the user named, which takes its facts and spellings from the next build. */
+export async function mergeNode(key: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(mergeForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  const node = nodeKey.safeParse(key)
+  if (!node.success) return { errors: { into: [offMap] } }
+  const into = await keyNamed(checked.values.into)
+  if (!into) return { errors: { into: ["No node on the map is called that."] } }
+  return answered("into", await mergeOnMap(node.data, into))
+}
+
+/** Hides a node from the map and from routing, or shows it again. Its facts stay facts. */
+export async function setHidden(key: string, hidden: boolean): Promise<{ error?: string }> {
+  const asked = z.object({ key: nodeKey, hidden: z.boolean() }).safeParse({ key, hidden })
+  if (!asked.success) return { error: offMap }
+  const change = await hideOnMap(asked.data.key, asked.data.hidden)
+  if (!change.ok) return { error: change.reason }
+  revalidatePath("/", "layout")
+  return {}
 }
 
 /** Answers a gap question. A yes becomes a fact, and everything is ranked again. */

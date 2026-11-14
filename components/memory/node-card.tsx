@@ -1,14 +1,125 @@
+"use client"
+
+import { useState, useTransition } from "react"
+
+import { mergeNode, renameNode, setHidden, setSpellings } from "@/app/actions"
+import { mergeForm, nodeNameForm, spellingsForm, type FormRules, type FormState } from "@/app/forms"
+import { FormField, FormSubmit, ValidatedForm } from "@/components/form"
 import { FactRow } from "@/components/profile/forms"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { FieldGroup } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import type { MapNodeResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
+
+/** A button that opens one field to change the node, with what is wrong shown under it. */
+function Edit({
+  label,
+  field,
+  fieldLabel,
+  value,
+  rules,
+  action,
+  id,
+}: {
+  label: string
+  field: string
+  fieldLabel: string
+  value: string
+  rules: FormRules
+  action: (state: FormState, form: FormData) => Promise<FormState>
+  id: string
+}) {
+  return (
+    <Collapsible className="contents">
+      <CollapsibleTrigger
+        render={<Button variant="secondary" size="sm" className="data-panel-open:hidden" />}
+      >
+        {label}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="min-w-full pt-1">
+        <ValidatedForm rules={rules} action={action}>
+          <FieldGroup className="gap-3">
+            <FormField name={field} label={fieldLabel} id={`${field}-${id}`}>
+              {(control) => <Input {...control} defaultValue={value} />}
+            </FormField>
+            <FormSubmit size="sm">Save</FormSubmit>
+          </FieldGroup>
+        </ValidatedForm>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** Hide or Show, which answers at once, and says why when the node is no longer on the map. */
+export function HideButton({ nodeKey, hidden }: { nodeKey: string; hidden: boolean }) {
+  const [error, setError] = useState<string>()
+  const [saving, save] = useTransition()
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={saving}
+        onClick={() => save(async () => setError((await setHidden(nodeKey, !hidden)).error))}
+      >
+        {hidden ? "Show" : "Hide"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
+function Edits({ result }: { result: MapNodeResult }) {
+  const { key, name, spellings, hidden } = result
+  // A key holds a colon and may hold spaces, which an id cannot.
+  const id = key.replace(/[^a-z0-9]+/gi, "-")
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Edit
+        label="Rename"
+        field="name"
+        fieldLabel="Name"
+        value={name}
+        rules={nodeNameForm}
+        action={renameNode.bind(null, key)}
+        id={id}
+      />
+      <Edit
+        label="Spellings"
+        field="spellings"
+        fieldLabel="Spellings, separated by commas"
+        value={spellings.join(", ")}
+        rules={spellingsForm}
+        action={setSpellings.bind(null, key)}
+        id={id}
+      />
+      <Edit
+        label="Merge into"
+        field="into"
+        fieldLabel="Merge into"
+        value=""
+        rules={mergeForm}
+        action={mergeNode.bind(null, key)}
+        id={id}
+      />
+      <HideButton nodeKey={key} hidden={hidden} />
+    </div>
+  )
+}
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /**
  * One node of the profile map, opened: its other spellings, its facts, which can be reworded or removed as on
  * Profile, the nodes it shares facts with and what it proves. The same card opens in place on Memory and
- * shows in the conversation.
+ * shows in the conversation, and its buttons change the node the same way in both.
  */
 export function NodeCard({ result, framed = true }: { result: MapNodeResult; framed?: boolean }) {
   const { name, spellings, facts, connections, proof } = result
@@ -49,6 +160,7 @@ export function NodeCard({ result, framed = true }: { result: MapNodeResult; fra
           ))}
         </ul>
       )}
+      <Edits result={result} />
     </section>
   )
 }

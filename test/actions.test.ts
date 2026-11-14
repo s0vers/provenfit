@@ -7,11 +7,15 @@ import {
   deleteChat,
   doWithJob,
   editMessage,
+  mergeNode,
   notAFit,
   readLink,
   renameChat,
+  renameNode,
   retryReply,
   sendMessage,
+  setHidden,
+  setSpellings,
   type Sent,
 } from "@/app/actions"
 import * as provider from "@/lib/ai/provider"
@@ -19,6 +23,7 @@ import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
 import { changeLinks, setSetting } from "@/lib/settings"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
+import { refreshMap } from "@/lib/knowledge/map"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
 import { startTask, watchTask } from "@/lib/worker/tasks"
 
@@ -503,4 +508,57 @@ test("a LinkedIn row is read only from the PDF, and a missing file makes no chat
     error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
   })
   expect(await chats()).toBe(0)
+})
+
+test("a node is renamed, re-spelled, merged and hidden from its card, and a change refused says why under its field", async () => {
+  await query("truncate documents, map_names, map_nodes, map_build cascade")
+  await addFact("Stored the ledger in PostgreSQL and cached sessions in Redis.")
+  await addFact("Deployed every service with Docker.")
+  await refreshMap()
+  const form = (field: string, value: string) => {
+    const data = new FormData()
+    data.set(field, value)
+    return data
+  }
+  const node = async (key: string) =>
+    (
+      await query<{ name: string; spellings: string[]; hidden: boolean }>(
+        "select name, spellings, hidden from map_nodes where key = $1",
+        [key],
+      )
+    )[0]
+
+  expect(await renameNode("tool:redis", {}, form("name", "Redis cache"))).toEqual({ saved: true })
+  expect(await renameNode("tool:redis", {}, form("name", "Docker"))).toEqual({
+    errors: { name: ["Another node is called that. Merge them instead."] },
+  })
+  expect(await renameNode("tool:redis", {}, form("name", ""))).toEqual({
+    errors: { name: ["Give the node a name."] },
+  })
+  expect(
+    await setSpellings("tool:docker", {}, form("spellings", "containers, Docker Compose")),
+  ).toEqual({
+    saved: true,
+  })
+  expect(await node("tool:docker")).toMatchObject({
+    spellings: ["Docker", "containers", "Docker Compose"],
+  })
+  expect(await node("tool:redis")).toMatchObject({ name: "Redis cache" })
+
+  expect(await mergeNode("tool:redis", {}, form("into", "Kafka"))).toEqual({
+    errors: { into: ["No node on the map is called that."] },
+  })
+  expect(await mergeNode("tool:redis", {}, form("into", "postgres"))).toEqual({ saved: true })
+  expect(await node("tool:redis")).toBeUndefined()
+  expect((await node("tool:postgresql")).spellings).toContain("Redis")
+
+  // A card stored before the merge still names the node that is gone.
+  expect(await renameNode("tool:redis", {}, form("name", "Cache"))).toEqual({
+    errors: { name: ["That is no longer on the map."] },
+  })
+  expect(await setHidden("tool:redis", true)).toEqual({ error: "That is no longer on the map." })
+  expect(await setHidden("tool:docker", true)).toEqual({})
+  expect(await node("tool:docker")).toMatchObject({ hidden: true })
+  expect(await setHidden("tool:docker", false)).toEqual({})
+  expect(await node("tool:docker")).toMatchObject({ hidden: false })
 })

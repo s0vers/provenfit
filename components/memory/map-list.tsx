@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { NodeCard as Card, ShownNode } from "@/lib/knowledge/map"
 import { cn } from "@/lib/utils"
 
-import { NodeCard } from "./node-card"
+import { HideButton, NodeCard } from "./node-card"
 
 type Opened = {
   node: string | null
@@ -68,17 +68,22 @@ function NodeRow({ node, card }: { node: ShownNode; card: Card }) {
   const expanded = open === node.key
   return (
     <li id={rowId(node.key)} className="border-b last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => toggleNode(node.key)}
-        className="flex w-full flex-col px-5 py-2.5 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        <span className={cn("text-sm font-medium", node.proven && "text-proof")}>{node.name}</span>
-        {!expanded && (
-          <span className="w-full truncate text-[13px] text-muted-foreground">{node.gist}</span>
-        )}
-      </button>
+      <div className={cn("flex items-center gap-2", node.hidden && "pr-5")}>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => toggleNode(node.key)}
+          className="flex min-w-0 flex-1 flex-col px-5 py-2.5 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <span className={cn("text-sm font-medium", node.proven && "text-proof")}>
+            {node.name}
+          </span>
+          {!expanded && (
+            <span className="w-full truncate text-[13px] text-muted-foreground">{node.gist}</span>
+          )}
+        </button>
+        {node.hidden && !expanded && <HideButton nodeKey={node.key} hidden />}
+      </div>
       {expanded && (
         <div className="px-5 pb-4">
           <NodeCard result={{ kind: "map_node", ...card }} framed={false} />

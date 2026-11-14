@@ -176,6 +176,35 @@ export const learningForm = {
   }),
 }
 
+/** A node's name on the profile map, which is only how it is shown. */
+export const nodeNameForm = {
+  schema: z.object({
+    name: z.string().min(1, "Give the node a name.").max(60, "Keep the name under 60 characters."),
+  }),
+  read: (data: FormData) => ({ name: text(data, "name") }),
+}
+
+/** The ways a node is written, which are what a message must say to name it. */
+export const spellingsForm = {
+  schema: z.object({
+    spellings: z
+      .array(z.string().max(60, "A spelling is at most 60 characters."))
+      .max(20, "Give at most twenty spellings."),
+  }),
+  read: (data: FormData) => ({ spellings: listed(text(data, "spellings")) }),
+}
+
+/** The node another is merged into, named as the map shows it. */
+export const mergeForm = {
+  schema: z.object({
+    into: z
+      .string()
+      .min(1, "Name the node to merge it into.")
+      .max(60, "Keep the name under 60 characters."),
+  }),
+  read: (data: FormData) => ({ into: text(data, "into") }),
+}
+
 /** A form checked against its rules: the values when it passes, or what is wrong with each field. */
 export function check<S extends z.ZodType>(
   rules: FormRules<S>,
