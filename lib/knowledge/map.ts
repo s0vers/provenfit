@@ -381,6 +381,59 @@ export async function routableNodes() {
   )
 }
 
+/** A node as Memory shows it: where it sits, its gist, how many facts it holds and whether one proves something. */
+export type ShownNode = {
+  key: string
+  name: string
+  cluster: string
+  gist: string
+  hidden: boolean
+  facts: number
+  proven: boolean
+}
+
+/** Two nodes that share facts, as many times as they share one. */
+export type Connection = { source: string; target: string; facts: number }
+
+/**
+ * Requirements proven by each node's facts, and the jobs they belong to. A job's latest review counts whatever
+ * its stale flag says, since adding any fact marks open reviews stale and proof must not vanish with it. A
+ * retired fact is on no node, so a review that cites only that proves nothing here.
+ */
+const proofByNode = /* sql */ `
+  select f.node_key as key, count(distinct (j.id, one.at))::int as requirements,
+         count(distinct j.id)::int as jobs
+  from jobs j
+  cross join lateral jsonb_array_elements(j.review->'requirements') with ordinality as one(requirement, at)
+  cross join lateral jsonb_array_elements(one.requirement->'evidence') cited
+  join map_node_facts f on f.fact_id::text = cited->>'factId'
+  where one.requirement->>'status' = 'proven' and ($1::text is null or f.node_key = $1)
+  group by f.node_key`
+
+/** The map as stored, hidden nodes included, with the connections between the nodes that are drawn. */
+export async function readMap() {
+  const [nodes, connections] = await Promise.all([
+    query<ShownNode>(
+      `select n.key, n.name, n.cluster, n.gist, n.hidden,
+              (select count(*)::int from map_node_facts f where f.node_key = n.key) as facts,
+              coalesce(p.requirements, 0) > 0 as proven
+       from map_nodes n left join (${proofByNode}) p on p.key = n.key
+       order by n.cluster, lower(n.name)`,
+      [null],
+    ),
+    query<Connection>(
+      `select a.node_key as source, b.node_key as target, count(*)::int as facts
+       from map_node_facts a
+       join map_node_facts b on b.fact_id = a.fact_id and b.node_key > a.node_key
+       join map_nodes na on na.key = a.node_key join map_nodes nb on nb.key = b.node_key
+       where not na.hidden and not nb.hidden
+       group by a.node_key, b.node_key
+       order by a.node_key, b.node_key`,
+    ),
+  ])
+  return { nodes, connections }
+}
+
 type Change = { ok: true } | { ok: false; reason: string }
 const gone: Change = { ok: false, reason: "That is no longer on the map." }
 const taken: Change = { ok: false, reason: "Another node is called that. Merge them instead." }

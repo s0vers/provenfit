@@ -2,12 +2,15 @@ import { connection } from "next/server"
 
 import { decideProposal, removeLearning, switchLearning } from "@/app/actions"
 import { LearningForm } from "@/components/memory/learning-form"
+import { MapDrawing } from "@/components/memory/map-drawing"
+import { MapList } from "@/components/memory/map-list"
 import { Group, Page } from "@/components/shell/page"
 import { Submit } from "@/components/submit"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { readMap, refreshMap } from "@/lib/knowledge/map"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
 
 export const metadata = { title: "Memory · Provenfit" }
@@ -78,14 +81,46 @@ function Learnings({ title, learnings }: { title: string; learnings: Learning[] 
   )
 }
 
-/** Everything Provenfit has learned or proposed to learn, each with what the user said that led to it. */
+/**
+ * What Provenfit knows about the user, laid out by what each fact is about, and everything it has learned or
+ * proposed to learn. The map drawn is the map routing reads.
+ */
 export default async function Memory() {
   await connection()
-  const learnings = await listLearnings()
+  // Facts written outside the app, such as seeded ones, reach the map here; a current map costs one query.
+  await refreshMap()
+  const [map, learnings] = await Promise.all([readMap(), listLearnings()])
+  const drawn = map.nodes.filter((node) => !node.hidden)
   const of = (wanted: (learning: Learning) => boolean) => learnings.filter(wanted)
 
   return (
-    <Page current="memory" title="Memory">
+    <Page
+      current="memory"
+      title="Memory"
+      wide
+      bleed={
+        drawn.length > 0 && (
+          <MapDrawing
+            key={`${drawn.length} ${map.connections.length}`}
+            nodes={drawn}
+            connections={map.connections}
+          />
+        )
+      }
+    >
+      {map.nodes.length ? (
+        <MapList nodes={map.nodes} />
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Nothing known yet</EmptyTitle>
+            <EmptyDescription>
+              What Provenfit knows about you shows here once you add a resume, your GitHub or a
+              fact.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
       {learnings.length === 0 && (
         <Empty>
           <EmptyHeader>

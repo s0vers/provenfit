@@ -22,7 +22,8 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 | Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
 
 - The conversation reads in a 760px column with the composer aligned under it.
-- A page's content sits in a centred column: 560px, or 640px with `wide`.
+- A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its
+  profile map takes the pane's full width above the column, in `Page`'s `bleed` slot.
 - The Today panel shows from 1280px up. Below that, a Chats button in the chat header opens the list of chats
   as a side sheet (`Sheet`). A phone layout is not built yet.
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
@@ -95,6 +96,10 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 
 - **Proof strip.** One segment per requirement: evergreen when proven, amber when open, grey when missing. It appears on
   every match card and on written documents, beside the count ("3 of 5"). It replaces a bare score.
+- **Profile map.** On Memory, the user's nodes drawn once by a force layout, each cluster pulled to a place of
+  its own with its name over its nodes, labels flat, nothing animated. Wheel zooms and a drag pans. A proven node
+  is evergreen and every other node is in the text colour; amber and grey are left off the map. Under it the
+  same nodes as a list, one collapsed group per cluster, the hidden ones last.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
 - **Agent message.** Plain text with no bubble, drawn as markdown, with copy and retry under it. One reply holds
   everything the agent did in that turn, each part drawn by an assistant-ui element:

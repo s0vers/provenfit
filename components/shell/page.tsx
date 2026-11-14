@@ -18,6 +18,7 @@ export function Page({
   aside,
   fill,
   wide,
+  bleed,
   children,
 }: {
   current: Destination
@@ -31,6 +32,8 @@ export function Page({
   aside?: ReactNode
   fill?: boolean
   wide?: boolean
+  /** Drawn the pane's full width above the centred column, for what a column is too narrow for. */
+  bleed?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -56,6 +59,7 @@ export function Page({
           children
         ) : (
           <div className="flex-1 overflow-y-auto px-6 py-7">
+            {bleed && <div className="mb-6">{bleed}</div>}
             <div className={cn("mx-auto flex flex-col gap-6", wide ? "max-w-160" : "max-w-140")}>
               {children}
             </div>
