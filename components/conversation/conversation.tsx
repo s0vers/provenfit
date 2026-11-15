@@ -35,7 +35,7 @@ import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
-import type { DoneStep, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
+import type { DoneStep, Ended, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
 import { ChatJob, SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
@@ -409,6 +409,14 @@ function toThread(
   return thread
 }
 
+/** What shows under a turn that did not finish: why it failed, or that the user stopped it. */
+type Notice = { text: string; stopped?: boolean }
+
+const noticeOf = (end: Ended | { state: "failed" | "cancelled"; error?: string }): Notice =>
+  end.state === "cancelled"
+    ? { text: "Stopped.", stopped: true }
+    : { text: ("error" in end && end.error) || "That did not finish." }
+
 const idle: Working = { text: "", reasoning: "", step: null, done: [], since: 0, started: 0 }
 const blank = { result: null, tool: null, reasoning: null, file: null, createdAt: "" }
 
@@ -418,7 +426,7 @@ export function Conversation({
   greeting,
   messages,
   running,
-  failed,
+  unfinished,
   spent,
   github,
   connected,
@@ -432,8 +440,8 @@ export function Conversation({
   greeting: string | null
   messages: Stored[]
   running: string | null
-  /** Why the last task failed, when the page was opened after it did and nothing has been said since. */
-  failed: string | null
+  /** How the last task ended, when it failed or was stopped and nothing has been said since. */
+  unfinished: Ended | null
   /** What each finished turn used, shown under its reply. */
   spent: TurnSpent[]
   /** Whether GitHub is connected. Until it is, the conversation offers a button that connects it. */
@@ -450,7 +458,9 @@ export function Conversation({
   // Tasks this page has seen end, which must not be followed again.
   const [ended, setEnded] = useState<string[]>([])
   const [progress, setProgress] = useState(idle)
-  const [failure, setFailure] = useState(failed ?? undefined)
+  const [failure, setFailure] = useState<Notice | undefined>(
+    unfinished ? noticeOf(unfinished) : undefined,
+  )
   // Files chosen in the composer, kept until the message carrying them is sent.
   const files = useRef(new Map<string, File>())
 
@@ -479,7 +489,9 @@ export function Conversation({
       else if (event.type === "end") {
         // Closed here, or the browser would connect again and be told the same ending.
         events.close()
-        setFailure(event.error)
+        setFailure(
+          event.state === "done" ? undefined : noticeOf({ state: event.state, error: event.error }),
+        )
         setEnded((before) => [...before, task])
         setProgress(idle)
         router.refresh()
@@ -502,11 +514,11 @@ export function Conversation({
         return
       }
       setStarted(sent)
-      setFailure(sent.error)
+      setFailure(sent.error ? { text: sent.error } : undefined)
       router.refresh()
     } catch {
       // The server could not take it at all. Without this the message would vanish and nothing would say why.
-      setFailure("That could not be sent. Try again.")
+      setFailure({ text: "That could not be sent. Try again." })
     } finally {
       if (!leaving) setSending(null)
     }
@@ -637,7 +649,7 @@ export function Conversation({
             </div>
             {failure && !busy && (
               <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
-                <AlertDescription className="text-open-ink">{failure}</AlertDescription>
+                <AlertDescription className="text-open-ink">{failure.text}</AlertDescription>
                 {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
                 {/* From here keeps what the turn already did; Try again takes the whole turn again. */}
                 {chat && (
@@ -647,7 +659,7 @@ export function Conversation({
                       variant="secondary"
                       onClick={() => begin(null, () => retryFromHere(chat))}
                     >
-                      Try again from here
+                      {failure.stopped ? "Continue" : "Try again from here"}
                     </Button>
                     <Button
                       size="xs"

@@ -56,7 +56,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   `tasks.result` and says so as a `result` event, and its card reads the last such task, with its cost, on load.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
-  Stop ends it and keeps what was written and stored so far. A task that fails says why under the message it
+  Stop ends it and keeps what was written and stored so far, and Continue goes on from there as from here does. A task that fails says why under the message it
   was answering and offers to try again from there or whole, and a page opened after the failure says the same until something more
   is said. One task runs per thread at a time, and tasks in several chats run at once. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation

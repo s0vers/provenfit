@@ -7,7 +7,7 @@ import { query } from "@/lib/db/client"
 import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import {
-  lastFailure,
+  lastEnd,
   runningTask,
   runningThreads,
   startTask,
@@ -108,6 +108,8 @@ test("a stopped task ends as cancelled, and a failed one says why in the user's 
   stopTask(stopped)
   expect((await first.ended).at(-1)).toEqual({ type: "end", state: "cancelled" })
   expect(await taskRow(stopped)).toMatchObject({ state: "cancelled", error: null })
+  // A page opened afterwards offers to continue, until something more is said.
+  expect(await lastEnd(thread)).toEqual({ state: "cancelled" })
 
   const failed = await startTask(
     "reply",
@@ -134,6 +136,8 @@ test("a task cut off by a restart is closed, so its conversation is not left bus
   const restarted = "Provenfit restarted before this finished."
   expect(await taskRow(id)).toMatchObject({ state: "failed", error: restarted })
   expect(await follow(id).ended).toEqual([{ type: "end", state: "failed", error: restarted }])
+  // The chat says so, and offers to go on from where the turn got to.
+  expect(await lastEnd(thread)).toEqual({ state: "failed", error: restarted })
 })
 
 test("a reply the user stops keeps what was written so far, under its task", async () => {
@@ -183,7 +187,7 @@ test("a reply the user stops keeps what was written so far, under its task", asy
 
 test("a page opened after a task failed is told why, until something more is said", async () => {
   const thread = await newThread("general", "")
-  expect(await lastFailure(thread)).toBeNull()
+  expect(await lastEnd(thread)).toBeNull()
   await addMessage(thread, "user", "Write a resume for it.")
   const failed = await startTask(
     "skill",
@@ -194,15 +198,18 @@ test("a page opened after a task failed is told why, until something more is sai
     reason,
   )
   await follow(failed).ended
-  expect(await lastFailure(thread)).toBe("The provider answered with an error.")
+  expect(await lastEnd(thread)).toEqual({
+    state: "failed",
+    error: "The provider answered with an error.",
+  })
 
   // Once the conversation has moved on, the old failure is no longer what the user is looking at.
   await addMessage(thread, "user", "Never mind.")
-  expect(await lastFailure(thread)).toBeNull()
+  expect(await lastEnd(thread)).toBeNull()
 
   const fine = await startTask("reply", thread, async () => {}, reason)
   await follow(fine).ended
-  expect(await lastFailure(thread)).toBeNull()
+  expect(await lastEnd(thread)).toBeNull()
 })
 
 test("two replies asked for at once in one conversation start one task and store one message", async () => {

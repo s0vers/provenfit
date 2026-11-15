@@ -111,6 +111,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **Working.** While the agent works: its reasoning and reply as they are written, and a list of every step
   of the turn, each with what it is working on (the page, the account, the titles) and how long it took. The
   step in progress shows a running time. Send becomes Stop.
+- **A turn that did not finish.** Under it, in the open wash: why it failed, with Try again from here and Try
+  again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
 - **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
   its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a

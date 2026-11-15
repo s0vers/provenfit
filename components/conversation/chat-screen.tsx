@@ -14,7 +14,7 @@ import { jobById } from "@/lib/jobs/job"
 import { getSetting } from "@/lib/settings"
 import { messagesIn, type Chat } from "@/lib/threads"
 import { greeting } from "@/lib/threads/setup"
-import { lastFailure, runningTask, turnsSpent } from "@/lib/worker/tasks"
+import { lastEnd, runningTask, turnsSpent } from "@/lib/worker/tasks"
 
 /**
  * One chat with the Today panel beside it, or a new chat when `chat` is null. A new chat stores nothing until
@@ -30,7 +30,7 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
     getSetting("provider"),
     getSetting("githubLogin"),
   ])
-  const failed = id && !running ? await lastFailure(id) : null
+  const unfinished = id && !running ? await lastEnd(id) : null
   // A job's chat is headed by its job, not by a name, so it has nothing to rename.
   const job = chat?.jobId ? await jobById(chat.jobId) : null
 
@@ -84,7 +84,7 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
         greeting={opening}
         messages={messages}
         running={running}
-        failed={failed}
+        unfinished={unfinished}
         spent={spent}
         github={github !== null}
         connected={provider !== null}

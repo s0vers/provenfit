@@ -152,11 +152,15 @@ export async function runningThreads() {
   return new Set(rows.filter(({ id }) => live.has(id)).map((row) => row.thread_id))
 }
 
+/** How a conversation's last task ended, when it did not finish: why it failed, or that the user stopped it. */
+export type Ended = { state: "failed"; error: string } | { state: "cancelled" }
+
 /**
- * Why the conversation's last task failed, when nothing has been said since, or null. A page opened after the
- * failure, as when a button on another page started the work, was not there to be told, so it asks.
+ * How the conversation's last task ended, when it failed or was stopped and nothing has been said since, or
+ * null. A page opened afterwards, as when a button on another page started the work, was not there to be told,
+ * so it asks, and offers to go on from there.
  */
-export async function lastFailure(threadId: string) {
+export async function lastEnd(threadId: string): Promise<Ended | null> {
   const [last] = await query<{ state: string; error: string | null; answered: boolean }>(
     `select state, error, exists (
        select 1 from messages where thread_id = $1 and created_at > tasks.finished_at
@@ -164,7 +168,9 @@ export async function lastFailure(threadId: string) {
      from tasks where thread_id = $1 order by created_at desc limit 1`,
     [threadId],
   )
-  return last?.state === "failed" && !last.answered ? (last.error ?? restarted) : null
+  if (!last || last.answered) return null
+  if (last.state === "failed") return { state: "failed", error: last.error ?? restarted }
+  return last.state === "cancelled" ? { state: "cancelled" } : null
 }
 
 /** What one finished turn of a conversation used: the tokens sent and written, the cost, and how long it took. */
