@@ -181,3 +181,13 @@ from (values
 insert into tasks (kind, thread_id, state, started_at, finished_at)
 values ('reply', '33333333-3333-4333-8333-333333333304', 'cancelled', now() - interval '3 hours',
         now() - interval '3 hours' + interval '1 minute');
+
+-- A turn that failed with a long reason, with Try again from here and Try again under it.
+insert into threads (id, kind, title, updated_at)
+values ('33333333-3333-4333-8333-333333333305', 'general', 'Searching while busy', now() - interval '4 hours');
+insert into messages (thread_id, role, text, created_at)
+values ('33333333-3333-4333-8333-333333333305', 'user', 'Find me frontend jobs in Berlin', now() - interval '4 hours');
+insert into tasks (kind, thread_id, state, error, started_at, finished_at)
+values ('reply', '33333333-3333-4333-8333-333333333305', 'failed',
+        'The provider is turning requests down for now because too many are being made. Wait a minute and try again.',
+        now() - interval '4 hours', now() - interval '4 hours' + interval '10 seconds');

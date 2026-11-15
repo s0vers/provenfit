@@ -701,12 +701,16 @@ export function Conversation({
               </HeldActions>
             </div>
             {failure && !busy && (
-              <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
-                <AlertDescription className="text-open-ink">{failure.text}</AlertDescription>
+              // The words and the buttons share one row that wraps: beside each other when there is room,
+              // the buttons under the words when there is not, so the buttons never cover what went wrong.
+              <Alert className="mx-auto mb-4 flex w-[calc(100%-2rem)] max-w-190 flex-none flex-wrap items-center gap-x-3 gap-y-2 rounded-card border-transparent bg-open-wash text-open-ink has-data-[slot=alert-action]:pr-2.5">
+                <AlertDescription className="min-w-0 flex-[1_1_15rem] text-open-ink">
+                  {failure.text}
+                </AlertDescription>
                 {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
                 {/* From here keeps what the turn already did; Try again takes the whole turn again. */}
                 {chat && (
-                  <AlertAction className="flex gap-1.5">
+                  <AlertAction className="static ml-auto flex flex-none gap-1.5">
                     <Button
                       size="xs"
                       variant="secondary"

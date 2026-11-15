@@ -7,12 +7,15 @@ const chatAddress = /\/chat\/[0-9a-f-]{36}$/
 // A reply that stopped at two paid steps, and a turn the user stopped.
 const waitingChat = "/chat/33333333-3333-4333-8333-333333333303"
 const stoppedChat = "/chat/33333333-3333-4333-8333-333333333304"
+// A turn that failed with a long reason.
+const failedChat = "/chat/33333333-3333-4333-8333-333333333305"
 
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
   { path: seededChat, title: "Finding frontend jobs", shot: "chat" },
   { path: waitingChat, title: "Writing for Quillstack", shot: "chat-waiting" },
   { path: stoppedChat, title: "Reading Quillstack's page", shot: "chat-stopped" },
+  { path: failedChat, title: "Searching while busy", shot: "chat-failed" },
   { path: "/jobs", title: "Jobs", shot: "jobs" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
@@ -705,3 +708,30 @@ test("Ask in chat on a node opens a chat holding the node's card", async ({ page
   await expect(pane.getByRole("region", { name, exact: true })).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-ask.png` })
 })
+
+for (const [width, name] of [
+  [1512, "wide"],
+  [375, "phone"],
+] as const)
+  test(`a failure's words never run under its buttons, ${name}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(failedChat)
+    const alert = page.getByRole("alert").filter({ hasText: "turning requests down" })
+    const words = (await alert.locator('[data-slot="alert-description"]').boundingBox())!
+    const buttons = alert.getByRole("button")
+    await expect(buttons).toHaveCount(2)
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!
+      const apart =
+        box.x >= words.x + words.width ||
+        words.x >= box.x + box.width ||
+        box.y >= words.y + words.height ||
+        words.y >= box.y + box.height
+      expect(apart, `${await button.textContent()} overlaps the words`).toBe(true)
+    }
+    // Nothing is wider than the page, so no word is cut off at its edge.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+    await alert.screenshot({ path: `e2e/shots/${info.project.name}-chat-failed-${name}.png` })
+  })
