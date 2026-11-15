@@ -4,6 +4,7 @@ import { line, removedLine, writtenDocument } from "@/lib/applications/document"
 import { stages } from "@/lib/applications/stages"
 import { requirement, statuses } from "@/lib/jobs/requirement"
 import { collections } from "@/lib/knowledge/collections"
+import { entryHeader } from "@/lib/knowledge/entry"
 
 // What each skill returns. This file holds only shapes, so the components that render results can import it
 // without pulling server code into the browser.
@@ -15,7 +16,10 @@ export const importDocumentResult = z.object({
   kind: z.literal("import_document"),
   name: z.string(),
   collection: z.enum(collections),
+  /** The facts that belong to no entry. */
   facts: z.array(z.string()),
+  /** The parts of the user's background the document lists, in its order. A card stored before has none. */
+  entries: z.array(entryHeader.extend({ facts: z.array(z.string()) })).optional(),
   added: z.number(),
   duplicate: z.boolean(),
   /** Statements the model wrote that name something the document does not, so they were not saved. */

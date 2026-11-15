@@ -75,7 +75,7 @@ const extracted = {
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate documents, threads, settings, model_calls cascade")
+  await query("truncate documents, entries, threads, settings, model_calls cascade")
 })
 
 test("importing a resume saves its facts and hides contact details from the model", async () => {
@@ -92,6 +92,7 @@ test("importing a resume saves its facts and hides contact details from the mode
     name: "resume.txt",
     collection: "resume",
     facts: extracted.facts,
+    entries: [],
     added: 2,
     duplicate: false,
     leftOut: [],
@@ -383,4 +384,95 @@ test("suggested positions are shown as a list to confirm, and nothing is searche
   await expect(
     runSkill("propose_search", { search: "x", titles: ["only one"] }, { unattended: false }),
   ).rejects.toThrow()
+})
+
+const structured = `Sam Lee
+Software Engineer
+
+EXPERIENCE
+Team Lead, Typetech-IT, Dhaka. January 2026 to Present
+- Leads delivery of client projects at Typetech-IT.
+Full-Stack Developer, Typetech-IT
+- Built ERP modules at Typetech-IT.
+
+PROJECTS
+Adventist Inbox | Next.js. April 2024 to Present
+- Built a shared inbox for churches.`
+
+const entry = (kind: string, title: string, fields: object, facts: string[]) => ({
+  kind,
+  title,
+  organisation: "",
+  place: "",
+  starts: "",
+  ends: "",
+  link: "",
+  ...fields,
+  facts,
+})
+
+test("a resume's roles and projects are stored in its order, and a date it does not state is left out", async () => {
+  answerWith(
+    says(
+      JSON.stringify({
+        collection: "resume",
+        facts: [],
+        entries: [
+          entry(
+            "role",
+            "Team Lead",
+            {
+              organisation: "Typetech-IT",
+              place: "Dhaka",
+              starts: "January 2026",
+              ends: "Present",
+            },
+            ["Leads delivery of client projects at Typetech-IT."],
+          ),
+          entry(
+            "role",
+            "Full-Stack Developer",
+            { organisation: "Typetech-IT", starts: "October 2023" },
+            ["Built ERP modules at Typetech-IT."],
+          ),
+          entry("project", "Adventist Inbox", { organisation: "Next.js", starts: "April 2024" }, [
+            "Built a shared inbox for churches.",
+          ]),
+        ],
+        contact: { name: "Sam Lee", address: "", title: "Software Engineer" },
+      }),
+    ),
+  )
+  const result = await runSkill(
+    "import_document",
+    { name: "resume.pdf", text: structured, origin: "upload" },
+    { unattended: false },
+  )
+  expect(result).toMatchObject({
+    added: 3,
+    leftOut: [{ text: "October 2023", missing: ["2023"] }],
+    entries: [
+      { kind: "role", title: "Team Lead", starts: "January 2026", ends: "Present" },
+      { kind: "role", title: "Full-Stack Developer", starts: "" },
+      { kind: "project", title: "Adventist Inbox", organisation: "Next.js" },
+    ],
+  })
+  const rows = await query<{ title: string; starts: string; facts: string[] }>(
+    `select e.title, e.starts, array_agg(c.text) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id order by e.position`,
+  )
+  expect(rows).toEqual([
+    {
+      title: "Team Lead",
+      starts: "January 2026",
+      facts: ["Leads delivery of client projects at Typetech-IT."],
+    },
+    { title: "Full-Stack Developer", starts: "", facts: ["Built ERP modules at Typetech-IT."] },
+    {
+      title: "Adventist Inbox",
+      starts: "April 2024",
+      facts: ["Built a shared inbox for churches."],
+    },
+  ])
+  expect((await getSetting("contact"))?.title).toBe("Software Engineer")
 })

@@ -964,10 +964,12 @@ export async function saveContact(_: FormState, form: FormData): Promise<FormSta
   const checked = check(contactForm, form)
   if (!checked.ok) return { errors: checked.errors }
   const { name, email, phone, address } = checked.values
-  // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are.
-  const links = (await getSetting("contact"))?.links
+  // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are, and the
+  // title read from a resume too.
+  const { links, title } = (await getSetting("contact")) ?? {}
   await setSetting("contact", {
     name: name || undefined,
+    title,
     email: email || undefined,
     phone: phone || undefined,
     address: address || undefined,
