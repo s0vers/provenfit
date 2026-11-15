@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg"
 
 import { query } from "@/lib/db/client"
+import { linkCore } from "@/lib/settings/links"
 
 import type { EntryHeader } from "./entry"
 
@@ -123,6 +124,17 @@ export async function restatedBy(documentId: string, written: string[], replaced
     }
   }
   return { known, gone, disagrees: [...disagrees] }
+}
+
+/**
+ * The visible project at this address, such as a project on the user's resume that links to its repository, or
+ * null. Addresses are compared without their scheme and case, so `S0vers` and `s0vers` are one.
+ */
+export async function projectAt(link: string) {
+  const rows = await query<{ id: string; link: string }>(
+    "select id, link from entries where kind = 'project' and not hidden and link <> '' order by position",
+  )
+  return rows.find((row) => linkCore(row.link) === linkCore(link))?.id ?? null
 }
 
 /**

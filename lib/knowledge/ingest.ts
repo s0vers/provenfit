@@ -17,6 +17,8 @@ type NewDocument = {
   facts: string[]
   /** The parts of the user's background it lists, in its order, each with the facts listed under it. */
   entries?: NewEntry[]
+  /** An entry already stored that the facts with no entry of their own belong to. */
+  into?: string
 }
 
 const hashOf = (content: string) => createHash("sha256").update(content).digest("hex")
@@ -96,7 +98,7 @@ export async function ingest(document: NewDocument) {
           document.collection,
           fact.text,
           JSON.stringify(vectors[index]),
-          entryIds[fact.entry] ?? null,
+          entryIds[fact.entry] ?? document.into ?? null,
         ],
       )
       factIds.push(rows[0].id)

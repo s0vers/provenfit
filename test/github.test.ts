@@ -6,6 +6,7 @@ import { query } from "@/lib/db/client"
 import { checkGithubSignIn, githubAccess, githubApp, startGithubSignIn } from "@/lib/github/app"
 import { GitHubError, githubLogin, githubTokenIn, keepGithubToken } from "@/lib/github/token"
 import { hideKeys } from "@/lib/ai/connect"
+import { ingest } from "@/lib/knowledge/ingest"
 import { getSetting, setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { callTool } from "@/lib/tools"
@@ -94,7 +95,7 @@ const context = { unattended: false }
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate documents, model_calls cascade")
+  await query("truncate documents, entries, model_calls cascade")
 })
 
 test("a user's own active repositories are read with their READMEs, leaving out forks and archives", async () => {
@@ -372,4 +373,54 @@ test("signing in by code saves access when the user has entered it, and renews i
   expect(asked.at(-1)?.body).toContain("refresh_token=ghr_first")
   expect(asked.at(-1)?.body).not.toContain("client_secret")
   githubApp.clientId = shipped
+})
+
+test("a repository is a project entry, and joins the resume's project that links to it", async () => {
+  await query("truncate settings")
+  answerGitHub()
+  answerModel(facts)
+  await runSkill("import_github", { username: "jordanrivera" }, context)
+  const made = await query<{ kind: string; title: string; link: string; facts: string[] }>(
+    `select e.kind, e.title, e.link, array_agg(c.text) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id`,
+  )
+  expect(made).toEqual([
+    {
+      kind: "project",
+      title: "quill-ui",
+      link: "https://github.com/jordanrivera/quill-ui",
+      facts: facts.repos[0].facts,
+    },
+  ])
+
+  // On a resume, the project links to its repository written another way.
+  await query("truncate documents, entries cascade")
+  const { factIds } = await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: [],
+    entries: [
+      {
+        kind: "project",
+        title: "Quill UI",
+        organisation: "React, TypeScript",
+        place: "",
+        starts: "",
+        ends: "Open Source",
+        link: "https://github.com/JordanRivera/Quill-UI/",
+        facts: ["Built Quill UI"],
+      },
+    ],
+  })
+  await runSkill("import_github", { username: "jordanrivera" }, context)
+  const joined = await query<{ title: string; facts: string[] }>(
+    `select e.title, array_agg(c.text order by c.created_at) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id`,
+  )
+  expect(joined).toEqual([
+    { title: "Quill UI", facts: ["Built Quill UI", ...facts.repos[0].facts] },
+  ])
+  expect(factIds).toHaveLength(1)
 })

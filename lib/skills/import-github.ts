@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { readRepos, type Repo } from "@/lib/github/read"
+import { projectAt } from "@/lib/knowledge/entries"
 import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting } from "@/lib/settings"
@@ -24,6 +25,17 @@ Leave a repository out when there is nothing to say about it beyond its name.`
 
 const extraction = z.object({
   repos: z.array(z.object({ fullName: z.string(), facts: z.array(z.string().min(1)) })),
+})
+
+/** A repository as a project of the user's background, named as GitHub names it. */
+const repoEntry = (repo: Repo) => ({
+  kind: "project" as const,
+  title: repo.fullName.split("/").at(-1) ?? repo.fullName,
+  organisation: repo.language,
+  place: "",
+  starts: "",
+  ends: "",
+  link: repo.url,
 })
 
 const describe = (repo: Repo) =>
@@ -96,13 +108,17 @@ export const importGithub = defineSkill({
         else facts.push(fact)
       }
       // The description of the repository is the document. It is stored even with no facts, so a repository
-      // with nothing to say is remembered as read and not sent to the model again.
+      // with nothing to say is remembered as read and not sent to the model again. A repository is a project
+      // entry, unless a project already links to it, such as one on the user's resume, which it then joins.
+      const project = facts.length ? await projectAt(repo.url) : null
       const { added, duplicate } = await ingest({
         collection: "github",
         origin: "github",
         name: repo.fullName,
         content: describe(repo),
-        facts,
+        ...(project || !facts.length
+          ? { facts, into: project ?? undefined }
+          : { facts: [], entries: [{ ...repoEntry(repo), facts }] }),
       })
       if (facts.length || leftOut.length)
         saved.push({ fullName: repo.fullName, url: repo.url, facts, added, duplicate, leftOut })
