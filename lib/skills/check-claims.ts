@@ -177,9 +177,14 @@ export async function checkClaims(
     kind: section.kind,
     lines: section.lines.flatMap(keep),
     // A role keeps its header with no lines: it is shown whether or not a bullet survives.
-    entries: section.entries.map(({ id: _id, lines, ...header }) => ({
-      ...header,
-      lines: lines.flatMap(keep),
+    entries: section.entries.map((entry) => ({
+      title: entry.title,
+      organisation: entry.organisation,
+      place: entry.place,
+      starts: entry.starts,
+      ends: entry.ends,
+      link: entry.link,
+      lines: entry.lines.flatMap(keep),
     })),
   }))
   return {
