@@ -1,5 +1,7 @@
 import type { z } from "zod"
 
+import type { Tier } from "@/lib/ai/provider"
+
 import type { skillResult } from "./results"
 
 /** Who a skill is running for. Unattended runs are held to the daily budget. */
@@ -25,6 +27,15 @@ type Skill<I extends z.ZodType = z.ZodType, R extends z.infer<typeof skillResult
   description: string
   input: I
   run: (input: z.infer<I>, context: SkillContext) => Promise<R>
+  /**
+   * For a skill that only runs on the user's say, such as writing a resume: what one run usually uses on each
+   * tier, for estimating its cost before it has run here, and whether an input would be answered from storage and
+   * spend nothing. A skill with a cost waits for the user's Go in a reply.
+   */
+  cost?: {
+    typical: Partial<Record<Tier, { input: number; output: number }>>
+    free?: (input: z.infer<I>) => Promise<boolean>
+  }
 }
 
 // Only here to infer a skill's types where it is written.

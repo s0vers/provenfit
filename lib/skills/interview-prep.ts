@@ -99,6 +99,8 @@ export const interviewPrep = defineSkill({
   description:
     "Prepare the user for an interview for one job: likely questions, each with what to say from their facts. It costs money, so use it when they have an interview or ask to prepare.",
   input: z.object({ jobId: z.uuid() }),
+  // The posting, its review and the facts in, the questions and what to say out, on the smart tier.
+  cost: { typical: { smart: { input: 4000, output: 2500 } } },
   run: async ({ jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")

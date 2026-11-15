@@ -1,5 +1,7 @@
 import { connectGithub } from "./connect-github"
 import { dailySearch } from "./daily-search"
+import { estimateRun } from "@/lib/ai/budget"
+
 import type { SkillContext } from "./define"
 import { findJobs } from "./find-jobs"
 import { importDocument } from "./import-document"
@@ -52,4 +54,23 @@ export async function runSkill(
   if (!skill) throw new UnknownSkill(`There is no skill called "${name}".`)
   const run = skill.run as (input: unknown, context: SkillContext) => Promise<unknown>
   return skillResult.parse(await run(skill.input.parse(input), { ...context, skill: name }))
+}
+
+/**
+ * What running a skill with this input would cost, for a skill that waits for the user's Go: `{ usd }`, with
+ * null when the model has no known price. Null when it would not wait: the skill has no cost, the input would be
+ * answered from storage, or the input is not one the skill takes, which running it will say.
+ */
+export async function estimate(
+  name: string,
+  input: unknown,
+): Promise<{ usd: number | null } | null> {
+  const skill = (skills as Record<string, (typeof skills)[SkillName]>)[name]
+  const cost = skill && "cost" in skill ? skill.cost : undefined
+  if (!cost) return null
+  const given = skill.input.safeParse(input)
+  if (!given.success) return null
+  const free = cost.free as ((input: unknown) => Promise<boolean>) | undefined
+  if (free && (await free(given.data))) return null
+  return { usd: await estimateRun(name, cost.typical) }
 }

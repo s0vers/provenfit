@@ -9,7 +9,7 @@ import { query } from "@/lib/db/client"
 import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
 import { changeLinks, getSetting } from "@/lib/settings"
 import { newLink } from "@/lib/settings/links"
-import { runSkill, UnknownSkill } from "@/lib/skills"
+import { estimate, runSkill, UnknownSkill } from "@/lib/skills"
 import { ownLinks } from "@/lib/skills/import-document"
 import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
@@ -125,6 +125,37 @@ test("a model call is recorded under the skill it ran in, and a chat round under
   expect(await query("select name, skill from model_calls")).toEqual([
     { name: "import-document", skill: "import_document" },
   ])
+})
+
+test("a paid step is estimated from its last runs priced at today's model, or from its usual size", async () => {
+  await query("truncate tasks cascade")
+  const job = "00000000-0000-4000-8000-000000000001"
+  answerWith()
+  // Never run here: 7,000 tokens in and 2,500 out on Sonnet's list price.
+  expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: 0.039 })
+  // A search spends nothing worth waiting for, and a wrong input is left for running to refuse.
+  expect(await estimate("find_jobs", { search: "x", titles: ["y"] })).toBeNull()
+  expect(await estimate("build_resume", { jobId: "nope" })).toBeNull()
+
+  // Six runs, each its writing and its claim check in one task, recorded on another model. The oldest is left
+  // out, and the median of the five left is the one with 1,000 tokens out in all.
+  for (const [index, output] of [9000, 100, 2000, 1000, 500, 3000].entries()) {
+    const [{ id }] = await query<{ id: string }>(
+      "insert into tasks (kind, state) values ('reply', 'done') returning id",
+    )
+    for (const name of ["build-resume", "check-claims"])
+      await query(
+        `insert into model_calls (name, skill, tier, model, task_id, unattended, input_tokens, output_tokens,
+           cost_usd, created_at)
+         values ($1, 'build_resume', 'mid', 'gpt-6-astra', $2, false, 500, $3, 1, now() + make_interval(secs => $4))`,
+        [name, id, output / 2, index],
+      )
+  }
+  expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: 0.012 })
+
+  // On a model with no known price, as on the user's own computer, the cost is not known.
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: answerWith(), id: "llama-local" })
+  expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: null })
 })
 
 test("importing the same document again saves nothing new and asks no model", async () => {

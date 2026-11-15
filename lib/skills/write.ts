@@ -93,11 +93,25 @@ const names: Record<DocumentKind, "build_resume" | "build_cv" | "write_cover_let
   cover_letter: "write_cover_letter",
 }
 
+// What one document and its claim check usually take on the middle tier, from the size of their prompts: the
+// facts offered and the posting in, the document out, then the document and its facts in again for the check.
+// #87 measured a cover letter at $0.026 to $0.031 through the gateway, which these come to.
+const typical: Record<DocumentKind, { input: number; output: number }> = {
+  resume: { input: 7000, output: 2500 },
+  cv: { input: 9000, output: 4000 },
+  cover_letter: { input: 6500, output: 1500 },
+}
+
 const writer = (kind: DocumentKind, description: string) =>
   defineSkill({
     name: names[kind],
     description,
     input: z.object({ jobId: z.uuid(), again: z.boolean().default(false) }),
+    // A document already written is shown again for free, unless a new one is asked for.
+    cost: {
+      typical: { mid: typical[kind] },
+      free: async ({ jobId, again }) => !again && (await currentDocument(jobId, kind)) !== null,
+    },
     run: async ({ jobId, again }, context): Promise<z.infer<typeof documentResult>> => {
       const job = await findJob(jobId)
       if (!job) throw new NoSuchJob("That posting is not stored.")

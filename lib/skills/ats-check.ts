@@ -51,6 +51,8 @@ export const atsCheck = defineSkill({
   description:
     "Check a written resume or CV against its posting as an applicant tracking system would. Use it after build_resume or build_cv.",
   input: z.object({ jobId: z.uuid(), document: z.enum(["resume", "cv"]).default("resume") }),
+  // The posting in and its terms out, on the fast tier.
+  cost: { typical: { fast: { input: 2500, output: 150 } } },
   run: async ({ jobId, document: kind }, context): Promise<z.infer<typeof atsCheckResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
