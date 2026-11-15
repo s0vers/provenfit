@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "vitest"
 
 import { pool } from "@/lib/db/client"
 import type { Fact } from "@/lib/knowledge/retrieve"
-import { checkClaims } from "@/lib/skills/check-claims"
+import { checkClaims, placed } from "@/lib/skills/check-claims"
 import { writeDocument } from "@/lib/skills/write"
 
 const posting = {
@@ -65,7 +65,7 @@ test.each(["resume", "cover_letter"] as const)(
 test("the claim check removes planted lies and keeps true lines", async () => {
   const labelled = new Map(facts.map((fact, index) => [`F${index + 1}`, fact]))
   const { document, removed } = await checkClaims(
-    {
+    placed({
       sections: [
         {
           heading: "Experience",
@@ -79,7 +79,7 @@ test("the claim check removes planted lies and keeps true lines", async () => {
           ],
         },
       ],
-    },
+    }),
     labelled,
     context,
   )

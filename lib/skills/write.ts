@@ -8,7 +8,7 @@ import { findJob } from "@/lib/jobs/job"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
 
-import { checkClaims, draft } from "./check-claims"
+import { checkClaims, draft, placed } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
 import type { documentResult } from "./results"
 import { NoSuchJob } from "./review-job"
@@ -84,7 +84,9 @@ export async function writeDocument(
     ...context,
   })
   // The job's own title and company may be named in a line without a fact behind them.
-  return checkClaims(written, labelled, context, `${posting.title} ${posting.company}`)
+  return checkClaims(placed(written), labelled, context, {
+    alsoKnown: `${posting.title} ${posting.company}`,
+  })
 }
 
 const names: Record<DocumentKind, "build_resume" | "build_cv" | "write_cover_letter"> = {

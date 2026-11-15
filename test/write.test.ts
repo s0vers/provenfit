@@ -6,6 +6,7 @@ import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
+import { checkClaims } from "@/lib/skills/check-claims"
 
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
@@ -253,4 +254,98 @@ test("a job that no search found is written for like any other", async () => {
 
   expect(result).toMatchObject({ kind: "build_resume", jobId, company: "Quillstack" })
   expect(await query("select stage from applications")).toEqual([{ stage: "written" }])
+})
+
+test("a line under a role that rests on a project's fact is removed, naming both, and no checker reads it", async () => {
+  const fact = (id: string, text: string, entryId: string | null) => ({
+    id,
+    text,
+    collection: "resume" as const,
+    source: { name: "resume.pdf", origin: "upload" },
+    entryId,
+    score: 1,
+  })
+  const facts = new Map([
+    ["F1", fact("f1", "Built modular REST APIs with Express at Brightline Labs", "role-1")],
+    ["F2", fact("f2", "Built real-time messaging in Parish Inbox with Socket.IO", "project-1")],
+    ["F3", fact("f3", "Has used AWS in a project", null)],
+  ])
+  const header = { place: "", starts: "", ends: "", link: "" }
+  const role = {
+    ...header,
+    id: "role-1",
+    title: "Full-Stack Developer",
+    organisation: "Brightline Labs",
+  }
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      says({
+        verdicts: [
+          { line: 1, verdict: "supported", reason: "" },
+          { line: 2, verdict: "supported", reason: "" },
+        ],
+      }),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+
+  const { document, removed } = await checkClaims(
+    {
+      sections: [
+        {
+          heading: "Summary",
+          kind: "summary",
+          lines: [{ text: "Has used AWS in a project", facts: ["F3"] }],
+          entries: [],
+        },
+        {
+          heading: "Experience",
+          kind: "roles",
+          lines: [],
+          entries: [
+            {
+              ...role,
+              starts: "October 2023",
+              ends: "December 2025",
+              lines: [
+                { text: "Built modular REST APIs with Express", facts: ["F1"] },
+                { text: "Built real-time messaging with Socket.IO", facts: ["F2"] },
+                { text: "Used AWS in projects", facts: ["F3"] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    facts,
+    context,
+    {
+      entries: new Map([
+        ["project-1", "Parish Inbox"],
+        ["role-1", "Full-Stack Developer at Brightline Labs"],
+      ]),
+    },
+  )
+
+  expect(removed).toEqual([
+    {
+      text: "Built real-time messaging with Socket.IO",
+      reason: "It rests on a fact about Parish Inbox, not Full-Stack Developer at Brightline Labs.",
+    },
+    {
+      text: "Used AWS in projects",
+      reason:
+        "It rests on a fact that belongs to no role or project, not Full-Stack Developer at Brightline Labs.",
+    },
+  ])
+  // Only the lines the rule let through were asked about, each with where it is listed.
+  const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(asked).not.toContain("Socket.IO")
+  expect(asked).toContain(
+    "under: Full-Stack Developer at Brightline Labs, October 2023 to December 2025",
+  )
+  expect(document.sections[1].entries[0]).toMatchObject({
+    title: "Full-Stack Developer",
+    lines: [{ text: "Built modular REST APIs with Express" }],
+  })
 })
