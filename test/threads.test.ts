@@ -296,6 +296,38 @@ test("work after the user's last message is shown with what it was given and fou
   expect(asked).toContain(JSON.stringify('[ran daily_search with {"day":"today"}:').slice(1, -1))
 })
 
+test("taken again from here, only what the agent said after the user's last message goes", async () => {
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Earlier")
+  await addMessage(thread, "agent", "Earlier answer")
+  await addMessage(thread, "user", "Find and read")
+  await addMessage(thread, "agent", "Looking")
+  await addMessage(thread, "agent", "", undefined, {
+    tool: { name: "fetch_page", input: { url: "https://a.example" }, output: "A" },
+  })
+  const report = { kind: "daily_search" as const, searches: [], stopped: null }
+  await addCard(thread, "find_jobs", { name: "x" }, report)
+  await addMessage(thread, "agent", "", undefined, {
+    tool: { name: "fetch_page", input: { url: "https://b.example" }, output: "gone", failed: true },
+  })
+  await addMessage(thread, "agent", "Half an answer")
+  await dropLastReply(thread, { keep: true })
+  const left = await messagesIn(thread)
+  expect(left.map((message) => message.text)).toEqual([
+    "Earlier",
+    "Earlier answer",
+    "Find and read",
+    "",
+    "",
+    "",
+  ])
+  expect(left.slice(3).map((message) => message.tool?.name)).toEqual([
+    "fetch_page",
+    "find_jobs",
+    "fetch_page",
+  ])
+})
+
 test("a document the user attaches is kept with their message", async () => {
   const thread = await newThread("general", "")
   await addMessage(thread, "user", "Uploaded resume.pdf", undefined, {

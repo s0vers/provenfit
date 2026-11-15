@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   connectGithubInChat,
   editMessage,
+  retryFromHere,
   retryReply,
   sendMessage,
   stopWork,
@@ -638,11 +639,19 @@ export function Conversation({
               <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">
                 <AlertDescription className="text-open-ink">{failure}</AlertDescription>
                 {/* In a new chat nothing was stored to answer again, as when a document could not be read. */}
+                {/* From here keeps what the turn already did; Try again takes the whole turn again. */}
                 {chat && (
-                  <AlertAction>
+                  <AlertAction className="flex gap-1.5">
                     <Button
                       size="xs"
                       variant="secondary"
+                      onClick={() => begin(null, () => retryFromHere(chat))}
+                    >
+                      Try again from here
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="ghost"
                       onClick={() => begin(null, () => retryReply(chat))}
                     >
                       Try again

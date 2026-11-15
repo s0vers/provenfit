@@ -57,7 +57,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
   Stop ends it and keeps what was written and stored so far. A task that fails says why under the message it
-  was answering and offers another try, and a page opened after the failure says the same until something more
+  was answering and offers to try again from there or whole, and a page opened after the failure says the same until something more
   is said. One task runs per thread at a time, and tasks in several chats run at once. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
@@ -68,7 +68,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Taking a turn again:** the user can edit a message they sent, or ask for the last answer again. Editing
   removes that message and everything said after it, and the new words are answered in its place. Asking
   again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,
-  and so is the card of what was read from a document the message carried.
+  and so is the card of what was read from a document the message carried. A turn that failed can also be taken again
+  from here: only what the agent said goes, and every tool and skill it ran stays and is shown to the model
+  with what it was given and what it found, so nothing that finished is read or paid for twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when

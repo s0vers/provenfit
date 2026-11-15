@@ -578,6 +578,28 @@ export async function retryReply(chat: string): Promise<Sent> {
 }
 
 /**
+ * Answers the user's last message again from where the failed or stopped turn got to. What the agent said is
+ * dropped and every tool and skill it ran is kept, so the new turn is shown that work and does not pay for it
+ * twice.
+ */
+export async function retryFromHere(chat: string): Promise<Sent> {
+  const into = z.uuid().parse(chat)
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  if (await documentUnread(into))
+    return { error: "That document was not read. Attach it and send it again." }
+  return startInChat(
+    into,
+    "reply",
+    async (thread) => {
+      await dropLastReply(thread, { keep: true })
+      return true
+    },
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
+}
+
+/**
  * Reads an uploaded document and starts a task that saves its facts and shows them in a chat, or in a new one.
  * Words sent with the document are part of the same message and are answered once the document is read.
  */

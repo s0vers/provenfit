@@ -13,6 +13,7 @@ import {
   readLink,
   renameChat,
   renameNode,
+  retryFromHere,
   retryReply,
   sendMessage,
   setHidden,
@@ -202,6 +203,29 @@ test("Try again and Edit act only on the chat they are pressed in", async () => 
     ["user", "First question"],
     ["agent", "First answer"],
   ])
+})
+
+test("Try again from here keeps what the failed turn did and shows it to the model with its output", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("The page says hello.")
+  const chat = await newThread("general", "")
+  await addMessage(chat, "user", "What does example.com say?")
+  await addMessage(chat, "agent", "", undefined, {
+    tool: { name: "fetch_page", input: { url: "https://example.com" }, output: "Hello" },
+  })
+  await addMessage(chat, "agent", "Let me read")
+
+  await ended(await retryFromHere(chat))
+  expect(await said(chat)).toEqual([
+    ["user", "What does example.com say?"],
+    ["agent", ""],
+    ["agent", "The page says hello."],
+  ])
+  const asked = JSON.stringify(replies.doStreamCalls[0].prompt)
+  expect(asked).toContain(
+    JSON.stringify('[used fetch_page with {"url":"https://example.com"}: Hello]').slice(1, -1),
+  )
+  expect(asked).not.toContain("Let me read")
 })
 
 test("a chat is named from its first message, beside the reply", async () => {

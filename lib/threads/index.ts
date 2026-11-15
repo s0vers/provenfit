@@ -255,9 +255,21 @@ export async function rewindTo(threadId: string, messageId: string) {
  * Removes what the agent said after the user's last message, before it answers that message again. When that
  * message carried a document, the card of what was read from it stays: the document was read once, is not
  * read again, and the answer that follows is about what the card shows. The morning report stays too: it was
- * put there by the daily search, not said in answer to anything.
+ * put there by the daily search, not said in answer to anything. With `keep`, see below.
  */
-export async function dropLastReply(threadId: string) {
+export async function dropLastReply(threadId: string, { keep = false } = {}) {
+  // Taken again from where it stopped, only what the agent said goes: every tool and skill it ran stays, failed
+  // ones too, so the new turn is shown them and goes on from there.
+  if (keep) {
+    await query(
+      `delete from messages
+       where thread_id = $1 and role = 'agent' and tool is null and result is null and created_at >
+         (select created_at from messages where thread_id = $1 and role = 'user'
+          order by created_at desc, ctid desc limit 1)`,
+      [threadId],
+    )
+    return
+  }
   await query(
     `with asked as (
        select created_at, file is not null as attached from messages
