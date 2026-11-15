@@ -157,9 +157,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as any job does when `read_posting` reads that from its page. A job seen again is open again.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
+- **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
+  roles, projects and education in its order, each fact filed under the entry it was listed under; GitHub adds a
+  project per repository, joined to the resume's project that links to it. That is the base, and the newest
+  uploaded resume replaces it. Each job's resume shows every role and qualification, the two or three projects
+  whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
+  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
+  the claim check asks a model, a line under a role or project may rest only on that entry's own facts. Older
+  facts a new resume says again are offered for retiring, never retired without the user's press.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
-  source; the rest are shown to the user as left out. A posting's title and company are copied from the posting
+  source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
   or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
@@ -322,8 +330,8 @@ prompts and the steps for one user-facing job.
 | `read_posting`        | Turn a pasted link or pasted text into a structured posting                    |
 | `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply                |
 | `review_job`          | Check one posting requirement by requirement, with the evidence for each       |
-| `build_resume`        | Write a resume for one job from the facts                                      |
-| `build_cv`            | Write a full CV from the facts                                                 |
+| `build_resume`        | Cut a one-page resume for one job from the user's resume and facts             |
+| `build_cv`            | Write a full CV from the user's resume and facts                               |
 | `write_cover_letter`  | Write a cover letter for one job                                               |
 | `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it  |
 | `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |

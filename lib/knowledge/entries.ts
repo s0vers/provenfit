@@ -4,6 +4,7 @@ import { query } from "@/lib/db/client"
 import { linkCore } from "@/lib/settings/links"
 
 import type { EntryHeader } from "./entry"
+import type { Fact } from "./retrieve"
 
 /** An entry as a document gives it: its header and the facts listed under it, in order. */
 export type NewEntry = EntryHeader & { facts: string[] }
@@ -178,4 +179,34 @@ export async function replaceBase(documentId: string) {
     [documentId],
   )
   return rows.map((row) => row.id)
+}
+
+/** An entry of the user's base, with the facts in use that belong to it, in the document's order. */
+export type Entry = EntryHeader & {
+  id: string
+  position: number
+  hidden: boolean
+  facts: Fact[]
+}
+
+/** The user's base: every entry in their order, with its facts. Hidden ones only when asked for. */
+export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
+  const entries = await query<Omit<Entry, "facts">>(
+    `select id, kind, position, title, organisation, place, starts, ends, link, hidden
+     from entries where $1 or not hidden order by position, id`,
+    [hidden],
+  )
+  const facts = await query<Omit<Fact, "source"> & { name: string; origin: string }>(
+    `select c.id, c.text, c.collection, d.name, d.origin, c.entry_id as "entryId", 0::float8 as score
+     from chunks c join documents d on d.id = c.document_id
+     where c.retired_at is null and c.entry_id = any($1)
+     order by c.created_at, c.id`,
+    [entries.map((entry) => entry.id)],
+  )
+  return entries.map((entry) => ({
+    ...entry,
+    facts: facts
+      .filter((fact) => fact.entryId === entry.id)
+      .map(({ name, origin, ...fact }) => ({ ...fact, source: { name, origin } })),
+  }))
 }

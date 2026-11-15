@@ -1,6 +1,8 @@
 import { afterAll, expect, test } from "vitest"
 
 import { pool } from "@/lib/db/client"
+import { documentLines } from "@/lib/applications/document"
+import type { Entry } from "@/lib/knowledge/entries"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { checkClaims, placed } from "@/lib/skills/check-claims"
 import { writeDocument } from "@/lib/skills/write"
@@ -26,9 +28,34 @@ const facts: Fact[] = [
   text,
   collection: "resume",
   source: { name: "resume.pdf", origin: "upload" },
-  entryId: null,
+  // The first five are the Ledgerly role's, the next two Northwind Atlas's, the last the degree's.
+  entryId: index < 5 ? "ledgerly" : index < 7 ? "northwind" : "davis",
   score: 1,
 }))
+const entry = (
+  id: string,
+  kind: Entry["kind"],
+  title: string,
+  organisation: string,
+  years: string[],
+) => ({
+  id,
+  kind,
+  position: ["ledgerly", "northwind", "davis"].indexOf(id),
+  title,
+  organisation,
+  place: "",
+  starts: years[0],
+  ends: years[1] ?? "",
+  link: "",
+  hidden: false,
+  facts: facts.filter((fact) => fact.entryId === id),
+})
+const base: Entry[] = [
+  entry("ledgerly", "role", "Senior Frontend Engineer", "Ledgerly", ["2021", "2024"]),
+  entry("northwind", "role", "Frontend Engineer", "Northwind Atlas", ["2018", "2021"]),
+  entry("davis", "education", "University of California, Davis", "BSc Computer Science", ["2018"]),
+]
 const allFacts = facts.map((fact) => fact.text).join("\n")
 const context = { unattended: false }
 
@@ -43,14 +70,17 @@ const inventedNumbers = (text: string) =>
 test.each(["resume", "cover_letter"] as const)(
   "a %s is tailored to the job, and nothing in it goes beyond the facts",
   async (kind) => {
-    const { document, removed } = await writeDocument(kind, posting, facts, context)
-    const lines = document.sections.flatMap((section) => section.lines)
+    const { document, removed } = await writeDocument(kind, posting, context, {
+      base,
+      close: facts,
+    })
+    const lines = documentLines(document).filter((one) => one.evidence.length)
     const text = lines.map((one) => one.text).join("\n")
     console.log(`${kind}: ${lines.length} lines kept, ${removed.length} removed`)
     for (const one of removed) console.log(`  removed: ${one.text} (${one.reason})`)
     console.log(text)
 
-    expect(lines.length).toBeGreaterThan(kind === "resume" ? 8 : 4)
+    expect(lines.length).toBeGreaterThan(kind === "resume" ? 6 : 4)
     // The writer should rarely need correcting: most of what it writes must survive the check.
     expect(removed.length).toBeLessThanOrEqual(Math.ceil(lines.length * 0.2))
     expect(inventedNumbers(text)).toEqual([])

@@ -52,12 +52,9 @@ function answerWith(...values: unknown[]) {
 }
 
 const written = {
-  sections: [
-    {
-      heading: "Experience",
-      lines: [{ text: "Led the React design system at Ledgerly.", facts: ["F1", "F2"] }],
-    },
-  ],
+  summary: [{ text: "Led the React design system at Ledgerly.", facts: ["F1", "F2"] }],
+  skills: [],
+  entries: [],
 }
 const supported = { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] }
 
