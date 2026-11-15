@@ -23,7 +23,8 @@ const applicationThing =
 
 /**
  * Turns a requirement as a posting states it into what is asked of the user. Rules, not a model: requirements
- * come in a few shapes, and a rule never names anything the requirement does not.
+ * come in a few shapes, and a rule never names anything the requirement does not. Migration 0021-question-facts
+ * copied these rules into SQL to reword the facts saved before them; a change here rewords nothing stored.
  */
 export function gapOf(requirement: string): Gap {
   const text = requirement
