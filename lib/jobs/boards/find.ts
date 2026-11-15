@@ -1,3 +1,4 @@
+import { PlainError } from "@/lib/ai/plain"
 import { decodeEntities, links } from "@/lib/web/html"
 import { fetchHtml } from "@/lib/web/page"
 import { readPage } from "@/lib/web/read"
@@ -127,7 +128,7 @@ async function careersPages(page: { url: URL; html: string }) {
   return allowed
 }
 
-export class NotABoard extends Error {}
+export class NotABoard extends PlainError {}
 
 type FoundBoard = { system: System; slug: string; name?: string; listings?: Listing[] }
 

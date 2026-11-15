@@ -3,6 +3,7 @@ import { extractText } from "unpdf"
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { GET } from "@/app/api/documents/route"
+import { reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
 import { pdfPath } from "@/lib/applications/document"
 import { query } from "@/lib/db/client"
@@ -152,10 +153,14 @@ test("a document's header lists only the links on the resume, as a resume writes
   expect(text).not.toContain("jordan-hidden")
 })
 
-test("the ATS check refuses a document that has not been written", async () => {
-  await expect(runSkill("ats_check", { jobId }, context)).rejects.toThrow(
-    "No resume has been written for that posting yet.",
+test("the ATS check refuses a document that has not been written, in its own words", async () => {
+  const refused = await runSkill("ats_check", { jobId }, context).catch((error) => error)
+  // Provenfit's own reason is said as it is, never blamed on the provider.
+  expect(reasonFor(refused)).toBe("No resume has been written for that posting yet.")
+  const gone = await runSkill("ats_check", { jobId: crypto.randomUUID() }, context).catch(
+    (error) => error,
   )
+  expect(reasonFor(gone)).toBe("That posting is not stored.")
 })
 
 test("a written document is served as a PDF, and one that is not written is not found", async () => {

@@ -1,8 +1,9 @@
+import { PlainError } from "@/lib/ai/plain"
 import { githubToken, hideKeys } from "@/lib/ai/connect"
 import { setSetting } from "@/lib/settings"
 
 /** GitHub could not be read, in words the user can act on. */
-export class GitHubError extends Error {}
+export class GitHubError extends PlainError {}
 
 /** A GitHub token in what the user wrote, or nothing. Read by rule, so it is never sent to a model. */
 export const githubTokenIn = (text: string) => text.match(githubToken)?.[0]

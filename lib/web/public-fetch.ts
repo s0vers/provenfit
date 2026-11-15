@@ -3,6 +3,8 @@ import { BlockList, isIP } from "node:net"
 
 import { Agent, fetch, type RequestInit } from "undici"
 
+import { PlainError } from "@/lib/ai/plain"
+
 // Links come from job boards and from what the user pastes, and the server fetches them, so a link must not
 // reach this machine, its Docker network, the local network, or a cloud metadata endpoint.
 const privateRanges = new BlockList()
@@ -29,7 +31,7 @@ for (const [address, prefix] of [
 ] as const)
   privateRanges.addSubnet(address, prefix, "ipv6")
 
-export class PrivateAddressError extends Error {
+export class PrivateAddressError extends PlainError {
   constructor() {
     super("That link points at this computer or a private network. Use a public link.")
   }

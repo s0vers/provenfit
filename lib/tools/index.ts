@@ -1,5 +1,7 @@
 import type { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
+
 import { connectBoardTool } from "./connect-board"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
@@ -29,7 +31,7 @@ export const tools = {
 
 export type ToolName = keyof typeof tools
 
-export class UnknownTool extends Error {}
+export class UnknownTool extends PlainError {}
 
 /** Runs a tool by name, checking what goes in and what comes out. This is the only way a tool is run. */
 export async function callTool<Name extends ToolName>(

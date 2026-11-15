@@ -28,7 +28,7 @@ import { jobById, pinJob } from "@/lib/jobs/job"
 import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
-import { documentText, UnreadableDocument } from "@/lib/knowledge/document"
+import { documentText } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
   keyNamed,
@@ -83,8 +83,6 @@ import {
 import { carryOn, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
-import { PageError } from "@/lib/web/page"
-import { PrivateAddressError } from "@/lib/web/public-fetch"
 import {
   lastTaskOfKind,
   runningTask,
@@ -535,7 +533,7 @@ export async function importMyGithub(chat: string | null): Promise<Sent> {
       )
       await addCard(thread, "import_github", { username }, result)
     },
-    (error) => (error instanceof GitHubError ? error.message : reasonFor(error)),
+    reasonFor,
   )
 }
 
@@ -643,7 +641,7 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
   try {
     content = await documentText(file)
   } catch (error) {
-    return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
+    return { error: reasonFor(error) }
   }
   const said = text(form, "text")
   return startInChat(
@@ -946,12 +944,6 @@ function reader(link: Link, pdfText: string) {
   }
 }
 
-// A link that cannot be read says why in its own words; anything else is the provider's doing.
-const readFailed = (error: unknown) =>
-  error instanceof GitHubError || error instanceof PageError || error instanceof PrivateAddressError
-    ? error.message
-    : reasonFor(error)
-
 /**
  * Reads one of the user's links in a new chat, named for it, which the page then opens: the request shows as
  * the user's message and what was saved as the agent's card. A LinkedIn row brings the PDF from LinkedIn's
@@ -973,7 +965,7 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
     try {
       pdfText = await documentText(file)
     } catch (error) {
-      return { error: error instanceof UnreadableDocument ? error.message : reasonFor(error) }
+      return { error: reasonFor(error) }
     }
   }
   const shown = shownLink(link.url)
@@ -999,7 +991,7 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
       })
       await addCard(thread, skill, input, result)
     },
-    readFailed,
+    reasonFor,
     `Read ${shown}`,
   )
   if (!sent.chat) return sent

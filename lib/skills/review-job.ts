@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { ungrounded } from "@/lib/ai/grounding"
@@ -125,7 +126,7 @@ export async function reviewPosting(
   return { summary: judged.summary, requirements }
 }
 
-export class NoSuchJob extends Error {}
+export class NoSuchJob extends PlainError {}
 
 export const reviewJob = defineSkill({
   name: "review_job",

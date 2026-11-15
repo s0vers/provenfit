@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
@@ -60,7 +61,7 @@ export async function readHeader(text: string, context: SkillContext) {
   }
 }
 
-class UnreadablePosting extends Error {}
+class UnreadablePosting extends PlainError {}
 
 type Read = { fields: PostingFields; url: string; externalId: string; closed: boolean }
 

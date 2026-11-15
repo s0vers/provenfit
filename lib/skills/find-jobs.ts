@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
 import { addMatches, rankJobs } from "@/lib/jobs/matches"
 import { savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
@@ -8,7 +9,7 @@ import { searchSources, sourceIds } from "@/lib/jobs/sources"
 import { defineSkill } from "./define"
 import type { findJobsResult } from "./results"
 
-export class NoSuchSearch extends Error {}
+export class NoSuchSearch extends PlainError {}
 
 export const findJobs = defineSkill({
   name: "find_jobs",

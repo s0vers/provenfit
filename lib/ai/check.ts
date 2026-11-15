@@ -2,7 +2,8 @@ import { APICallError, streamText } from "ai"
 
 import { clearSetting, setSetting } from "@/lib/settings"
 
-import { buildModel, NotConfigured, type ProviderChoice } from "./provider"
+import { PlainError } from "./plain"
+import { buildModel, type ProviderChoice } from "./provider"
 
 // A gateway can queue a request behind others, so the one call that tries it is given time.
 const timeoutMs = 45_000
@@ -25,7 +26,7 @@ export const rateLimited = (error: unknown) =>
 
 /** Why a model call failed, in words the user can act on. */
 export function reasonFor(error: unknown): string {
-  if (error instanceof NotConfigured) return error.message
+  if (error instanceof PlainError) return error.message
   if (error instanceof NoAnswer) return "The model did not do what was asked. Try again."
   if (rateLimited(error))
     return "The provider is turning requests down for now because too many are being made. Wait a minute and try again."

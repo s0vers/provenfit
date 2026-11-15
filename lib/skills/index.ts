@@ -1,5 +1,6 @@
 import { connectGithub } from "./connect-github"
 import { dailySearch } from "./daily-search"
+import { PlainError } from "@/lib/ai/plain"
 import { estimateRun } from "@/lib/ai/budget"
 
 import type { SkillContext } from "./define"
@@ -42,7 +43,7 @@ export const skills = {
 
 type SkillName = keyof typeof skills
 
-export class UnknownSkill extends Error {}
+export class UnknownSkill extends PlainError {}
 
 /** Runs a skill by name, checking what goes in and what comes out. This is the only way a skill is run. */
 export async function runSkill(

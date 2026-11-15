@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import type { LanguageModel } from "ai"
 
+import { PlainError } from "@/lib/ai/plain"
 import { getSetting, type SettingValue } from "@/lib/settings"
 
 export type Tier = "smart" | "mid" | "fast"
@@ -24,7 +25,7 @@ const defaults: Record<"anthropic" | "openai" | "google", Record<Tier, string>> 
 }
 
 /** The user has not finished the provider step of onboarding. The message says what is missing. */
-export class NotConfigured extends Error {}
+export class NotConfigured extends PlainError {}
 
 /** The model a choice gives for a tier, or NotConfigured naming the piece that is missing. */
 export function buildModel(

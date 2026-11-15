@@ -1,5 +1,6 @@
 import { extractText } from "unpdf"
 
+import { PlainError } from "@/lib/ai/plain"
 import { linkKind } from "@/lib/settings/links"
 
 import { PrivateAddressError, publicFetch } from "./public-fetch"
@@ -14,7 +15,7 @@ const timeoutMs = 20_000
 // whole site's data inline runs to several megabytes. Past this, a download is not a page.
 const maxBytes = 10_000_000
 
-export class PageError extends Error {
+export class PageError extends PlainError {
   /** The status the site answered with, when it answered at all. */
   status?: number
 }

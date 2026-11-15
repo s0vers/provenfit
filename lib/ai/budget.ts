@@ -1,10 +1,11 @@
+import { PlainError } from "@/lib/ai/plain"
 import { query } from "@/lib/db/client"
 import { costUsd, type Usage } from "@/lib/ai/prices"
 import { modelFor, type Tier } from "@/lib/ai/provider"
 import { getSetting } from "@/lib/settings"
 
 /** Unattended work stopped because today's spending reached the cap, or no cap is set. */
-export class BudgetReached extends Error {}
+export class BudgetReached extends PlainError {}
 
 /** Dollars spent on model calls since midnight in the user's time zone. A call with no known price counts as zero. */
 export async function spentToday(): Promise<number> {

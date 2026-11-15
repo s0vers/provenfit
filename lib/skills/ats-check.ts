@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { findDocument, saveAtsResult } from "@/lib/applications"
@@ -44,7 +45,7 @@ export async function readKeywords(
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
-class NotWritten extends Error {}
+class NotWritten extends PlainError {}
 
 export const atsCheck = defineSkill({
   name: "ats_check",

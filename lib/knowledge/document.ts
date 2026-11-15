@@ -1,9 +1,11 @@
 import { extractText } from "unpdf"
 
+import { PlainError } from "@/lib/ai/plain"
+
 // A resume is a few hundred kilobytes. This stops a mistaken upload from filling memory.
 const maxBytes = 10_000_000
 
-export class UnreadableDocument extends Error {}
+export class UnreadableDocument extends PlainError {}
 
 /** The text of an uploaded PDF, Markdown or plain-text file. */
 export async function documentText(file: File): Promise<string> {

@@ -1,10 +1,12 @@
 import puppeteer, { TimeoutError, type BrowserContext, type Page } from "puppeteer-core"
 
+import { PlainError } from "@/lib/ai/plain"
+
 /** Loads a page in a real browser engine and returns the HTML it built. Throws RenderError with a short reason. */
 export type RenderPage = (url: URL) => Promise<string>
 
 /** A render that failed, with a reason that can be shown as it is. */
-export class RenderError extends Error {}
+export class RenderError extends PlainError {}
 
 // How long a page may keep fetching before it is read as it stands.
 const idleMs = 8_000
