@@ -115,6 +115,19 @@ test("importing a resume saves its facts and hides contact details from the mode
   expect(rows).toEqual(extracted.facts.map((text) => ({ collection: "resume", text })))
 })
 
+test("the email or a placeholder the model gives as the address is not saved as the location", async () => {
+  for (const address of ["[EMAIL]", "jordan.rivera@example.com", "[PHONE]"]) {
+    await query("truncate documents, settings cascade")
+    answerWith(says(JSON.stringify({ ...extracted, contact: { name: "Jordan Rivera", address } })))
+    await runSkill(
+      "import_document",
+      { name: "resume.txt", text: resume, origin: "upload" },
+      { unattended: false },
+    )
+    expect((await getSetting("contact"))?.address).toBeUndefined()
+  }
+})
+
 test("a model call is recorded under the skill it ran in, and a chat round under none", async () => {
   answerWith(says(JSON.stringify(extracted)))
   await runSkill(

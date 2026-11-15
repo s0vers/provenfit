@@ -83,6 +83,17 @@ export function ownLinks(text: string, contact: Contact, page?: string) {
   return offered
 }
 
+/**
+ * The address the model read, or undefined. A model asked for an address on a resume that has none answers with
+ * the nearest thing in the header: a placeholder, which is restored as the email, or the email itself.
+ */
+function location(address: string, known: Contact) {
+  const read = address.trim()
+  if (!read || /^\[[A-Z_\d]+\]$/.test(read)) return undefined
+  const same = (value?: string) => value && value.replace(/\W/g, "") === read.replace(/\W/g, "")
+  return same(known.email) || same(known.phone) ? undefined : read
+}
+
 /** The model step on its own, which is what the skill's eval measures. It stores no facts. */
 export async function extractFacts(text: string, context: SkillContext, alsoHide?: string[]) {
   return generate({
@@ -153,7 +164,7 @@ export const importDocument = defineSkill({
     await setSetting("contact", {
       ...known,
       name: known.name ?? (contact.name.trim() || undefined),
-      address: known.address ?? (contact.address.trim() || undefined),
+      address: known.address ?? location(contact.address, known),
     })
     if (!facts.length)
       return {
