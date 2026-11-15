@@ -20,7 +20,12 @@ export type Message = {
   createdAt: string
 }
 
-type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean }
+/**
+ * A paid step waiting for the user's Go: what it was estimated to cost, null when the model has no known price,
+ * what it is for, such as the job, and whether the user has said go or no.
+ */
+export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
+type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean; held?: Held }
 type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
@@ -29,6 +34,13 @@ const toolUse = z.object({
   // A skill's card keeps only its name and input here, beside its result, and no output.
   output: z.unknown().optional(),
   failed: z.boolean().optional(),
+  held: z
+    .object({
+      usd: z.number().nullable(),
+      about: z.string(),
+      state: z.enum(["waiting", "approved", "declined"]),
+    })
+    .optional(),
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })
 

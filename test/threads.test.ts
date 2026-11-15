@@ -35,6 +35,7 @@ import { getSetting, setSetting } from "@/lib/settings"
 import { saveSearch } from "@/lib/jobs/searches"
 import { addFact } from "@/lib/knowledge/facts"
 import { callTool } from "@/lib/tools"
+import { saveDocument } from "@/lib/applications"
 
 // A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -237,11 +238,16 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
   await reply(thread).catch(() => undefined)
 })
 
-/** One round in which the model calls a tool or skill, as a stream. */
-const calling = (name: string, input: unknown, id = "call-1") => ({
+/** One round in which the model calls a tool or skill, or several at once, as a stream. */
+const calling = (name: string, input: unknown, ...more: [string, unknown][]) => ({
   stream: simulateReadableStream({
     chunks: [
-      { type: "tool-call" as const, toolCallId: id, toolName: name, input: JSON.stringify(input) },
+      ...[[name, input] as [string, unknown], ...more].map(([toolName, given], index) => ({
+        type: "tool-call" as const,
+        toolCallId: `call-${index + 1}`,
+        toolName,
+        input: JSON.stringify(given),
+      })),
       {
         type: "finish" as const,
         finishReason: { unified: "tool-calls" as const, raw: undefined },
@@ -269,6 +275,80 @@ test("a skill that fails is kept as a failed step that says why", async () => {
     failed: true,
   })
   expect(said.text).toBe("That job is not stored.")
+})
+
+/** A job to write for, stored as a board would store it. */
+const storedJob = async () => {
+  await query("truncate jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  return id
+}
+
+test("a reply that reaches a paid step stops there and holds it, with what it will cost", async () => {
+  const jobId = await storedJob()
+  const model = new MockLanguageModelV4({
+    doStream: [
+      calling(
+        "build_resume",
+        { jobId },
+        ["write_cover_letter", { jobId }],
+        ["build_resume", { jobId }],
+      ),
+      stream("This round is never asked for."),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Write a resume and a cover letter for it")
+  await reply(thread)
+
+  // Both steps the round asked for are held, the repeated one once, and no model is asked again.
+  expect(model.doStreamCalls).toHaveLength(1)
+  const [, resume, letter, ...rest] = await messagesIn(thread)
+  expect(rest).toEqual([])
+  const about = "Frontend Engineer at Quillstack"
+  expect(resume.tool).toEqual({
+    name: "build_resume",
+    input: { jobId, again: false },
+    held: { usd: 0.039, about, state: "waiting" },
+  })
+  expect(letter.tool).toMatchObject({
+    name: "write_cover_letter",
+    held: { usd: 0.028, about, state: "waiting" },
+  })
+  expect(await query("select skill from model_calls where skill is not null")).toEqual([])
+
+  // The next turn reads that it waited, and was not run.
+  await addMessage(thread, "user", "Never mind")
+  const next = new MockLanguageModelV4({ doStream: [stream("Fine.")] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: next, id: "claude-sonnet-5-5" })
+  await reply(thread)
+  expect(JSON.stringify(next.doStreamCalls[0].prompt)).toContain(
+    JSON.stringify(
+      `[build_resume with {"again":false,"jobId":"${jobId}"} waited for the user's Go]`,
+    ).slice(1, -1),
+  )
+})
+
+test("a paid step that would come back from storage runs at once and does not wait", async () => {
+  const jobId = await storedJob()
+  await saveDocument(jobId, "resume", { sections: [{ heading: "Summary", lines: [] }] }, [])
+  const model = new MockLanguageModelV4({
+    doStream: [calling("build_resume", { jobId }), stream("Here it is.")],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Show me the resume")
+  await reply(thread)
+  const [, card, said] = await messagesIn(thread)
+  expect(card.result).toMatchObject({ kind: "build_resume", jobId })
+  expect(card.tool?.held).toBeUndefined()
+  expect(said.text).toBe("Here it is.")
 })
 
 test("work after the user's last message is shown with what it was given and found, and older work is not", async () => {

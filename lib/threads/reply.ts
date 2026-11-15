@@ -1,11 +1,11 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { route } from "@/lib/knowledge/route"
-import { runSkill, skills } from "@/lib/skills"
+import { estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
-import { jobNote } from "@/lib/jobs/job"
+import { findJob, jobNote } from "@/lib/jobs/job"
 
 import { addCard, addMessage, findThread, messagesIn, shortened, type Message } from "./index"
 import { githubNote, linksNote, setupNote, stepRaised } from "./setup"
@@ -73,6 +73,16 @@ const messageLine = (
   message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
   { asked, now }: { asked: boolean; now: boolean },
 ) => {
+  // A paid step that waited for the user's Go says what became of it, so it is not asked for as if new.
+  if (message.tool?.held && !message.result) {
+    const { name, input, held } = message.tool
+    const what = `${name} with ${shown(input)}`
+    if (held.state === "declined") return `Provenfit: [${what} was not run: the user said no]`
+    if (held.state === "approved") return `Provenfit: [${what} was approved by the user]`
+    return now
+      ? `Provenfit: [${what} is waiting for the user's Go]`
+      : `Provenfit: [${what} waited for the user's Go]`
+  }
   // A card keeps its skill's input under `tool` too, and is read back as the skill it ran.
   if (message.tool && !message.result) {
     const { name, input, output, failed } = message.tool
@@ -226,12 +236,39 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
           }
         }),
     }
+  // A paid step, such as writing a resume, is not run but held, with what it will cost, until the user says go.
+  // Every paid step the model asks for in one round is held together, and the reply ends with that round.
+  const held = new Set<string>()
+  const hold = async (name: string, input: unknown, usd: number | null) => {
+    const call = `${name} ${JSON.stringify(input)}`
+    if (held.has(call)) return
+    held.add(call)
+    const jobId = (input as { jobId?: unknown }).jobId
+    const job = typeof jobId === "string" ? await findJob(jobId) : null
+    const about = job
+      ? [job.title, job.company].filter(Boolean).join(" at ")
+      : (workingOn(input) ?? "")
+    await addMessage(threadId, "agent", "", undefined, {
+      tool: { name, input: shortened(input), held: { usd, about, state: "waiting" } },
+    })
+    run.saved?.()
+  }
+  // The calls of one round start together. Whether each waits is decided one at a time, in the order the model
+  // asked, so the card lists them in that order.
+  let deciding: Promise<unknown> = Promise.resolve()
   for (const [name, skill] of Object.entries(skills))
     callables[name] = {
       description: skill.description,
       input: skill.input,
-      run: (input) =>
-        during(name, input, async () => {
+      run: async (input) => {
+        const decided = deciding.then(async () => {
+          const cost = await estimate(name, input)
+          if (cost) await hold(name, input, cost.usd)
+          return cost
+        })
+        deciding = decided.catch(() => undefined)
+        if (await decided) return "Waiting for the user's Go."
+        return during(name, input, async () => {
           // A skill with many parts says which one it is on, and the step shown to the user follows it.
           let result
           try {
@@ -260,7 +297,8 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
           await addCard(threadId, name, input, result)
           run.saved?.()
           return brief(result)
-        }),
+        })
+      },
     }
 
   let written = ""
@@ -283,6 +321,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
         reasoned = text
         run.reasoning?.(text)
       },
+      stop: () => held.size > 0,
     })
   // A provider that turns the request down for being one too many is asked once more after a pause. What the
   // turn already did is answered from the first time, so nothing is read or paid for twice.
@@ -302,10 +341,12 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     written = await patient(transcript)
     // Asked once more, told what went wrong. If it does the same again the turn fails and says so, which is
     // better than showing the line as the agent's answer.
-    if (recordOnly(written, names)) {
+    // A reply that ended on a held step has said all it will until the user answers.
+    if (!held.size && recordOnly(written, names)) {
       written = ""
       written = await patient(`${transcript}\n\n${doTheWork}`)
-      if (recordOnly(written, names)) {
+      // A reply that ended on a held step has said all it will until the user answers.
+      if (!held.size && recordOnly(written, names)) {
         written = ""
         throw new NoAnswer("The model wrote a record line in place of an answer.")
       }

@@ -37,6 +37,7 @@ import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
 import type { DoneStep, Ended, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
+import { HeldCard, type HeldStep } from "./held"
 import { ChatJob, SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
 
@@ -104,6 +105,10 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
       started?: number
     }
     return <Activity done={done} now={now} detail={detail} since={since} started={started} />
+  }
+  if (part.toolName === "held") {
+    const { steps, live } = part.args as unknown as { steps: HeldStep[]; live: boolean }
+    return <HeldCard steps={steps} live={live} />
   }
   if (part.toolName === "spent") {
     const { inputTokens, outputTokens, usd, seconds } = part.args as unknown as TurnSpent
@@ -318,7 +323,9 @@ function toThread(
     thread.push(message)
     return content
   }
-  for (const message of messages) {
+  // Paid steps wait for the user only while nothing has been said after them.
+  const lastAsked = messages.findLastIndex((message) => message.role === "user")
+  for (const [index, message] of messages.entries()) {
     if (message.role === "user") {
       thread.push(
         message.file
@@ -352,8 +359,23 @@ function toThread(
     }
     const content = reply(message.id)
     if (message.reasoning) content.push({ type: "reasoning", text: message.reasoning })
+    // Paid steps held in the same round are one card, with one Go.
+    if (message.tool?.held && !message.result) {
+      const step = { name: message.tool.name, held: message.tool.held }
+      const last = content.at(-1)
+      if (last?.type === "tool-call" && last.toolName === "held")
+        (last.args as unknown as { steps: HeldStep[] }).steps.push(step)
+      else
+        content.push({
+          type: "tool-call",
+          toolCallId: message.id,
+          toolName: "held",
+          args: { steps: [step], live: index > lastAsked } as never,
+          result: null,
+        })
+    }
     // A card keeps its skill's input under `tool` too, and is drawn as its card.
-    if (message.tool && !message.result)
+    else if (message.tool && !message.result)
       content.push({
         type: "tool-call",
         toolCallId: message.id,

@@ -251,6 +251,8 @@ export async function converse(
     onText?: (text: string) => void
     /** Given the whole of the model's reasoning so far each time it grows, for a model that shows it. */
     onReasoning?: (text: string) => void
+    /** Asked after each round: true ends the reply there, before another round is paid for. */
+    stop?: () => boolean
   },
 ) {
   const { model, id, queued, hide, restore } = await prepare(call)
@@ -298,7 +300,7 @@ export async function converse(
       prompt,
       tools,
       providerOptions: { anthropic: { effort: effortOf(call) } },
-      stopWhen: stepCountIs(maxRounds),
+      stopWhen: [stepCountIs(maxRounds), () => call.stop?.() ?? false],
       maxOutputTokens: call.maxOutputTokens ?? outputCeiling,
       maxRetries: 0,
       abortSignal: signal,
