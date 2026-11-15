@@ -7,7 +7,16 @@ import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { findJob, jobNote } from "@/lib/jobs/job"
 
-import { addCard, addMessage, findThread, messagesIn, shortened, type Message } from "./index"
+import {
+  addCard,
+  addMessage,
+  approvedHeld,
+  fillHeld,
+  findThread,
+  messagesIn,
+  shortened,
+  type Message,
+} from "./index"
 import { githubNote, linksNote, setupNote, stepRaised } from "./setup"
 import { workingOn } from "./working-on"
 
@@ -360,4 +369,26 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   }
   if (written.trim()) await said()
   if (setup.raising) await stepRaised(setup.raising)
+}
+
+/**
+ * Goes on with a turn from where it got to: first the paid steps the user said go to, each run with the input it
+ * was held with and its card put where it waited, then the reply, which is shown that work and finishes the
+ * turn. Running a step the user approved needs no model to ask for it again. A Go cut off by a failure or a
+ * restart is finished the same way, from Try again from here or Continue.
+ */
+export async function carryOn(threadId: string, run: ReplyRun = {}) {
+  for (const step of await approvedHeld(threadId)) {
+    run.step?.(step.name, step.about || undefined)
+    const result = await runSkill(step.name, step.input, {
+      unattended: false,
+      taskId: run.id,
+      signal: run.signal,
+      progress: (detail) => run.step?.(step.name, detail),
+    })
+    await fillHeld(step.id, result)
+    run.step?.(null)
+    run.saved?.()
+  }
+  await reply(threadId, run)
 }

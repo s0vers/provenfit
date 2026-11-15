@@ -5,9 +5,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import {
   askAboutNode,
   connectGithubInChat,
+  declineHeld,
   deleteChat,
   doWithJob,
   editMessage,
+  goAhead,
   mergeNode,
   notAFit,
   readLink,
@@ -23,6 +25,7 @@ import {
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
+import * as skillsModule from "@/lib/skills"
 import { changeLinks, setSetting } from "@/lib/settings"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
 import { refreshMap } from "@/lib/knowledge/map"
@@ -226,6 +229,66 @@ test("Try again from here keeps what the failed turn did and shows it to the mod
     JSON.stringify('[used fetch_page with {"url":"https://example.com"}: Hello]').slice(1, -1),
   )
   expect(asked).not.toContain("Let me read")
+})
+
+/** A chat whose last turn stopped at a paid step: writing a resume for a stored job. */
+async function waitingForGo(state: "waiting" | "approved" = "waiting") {
+  const chat = await newThread("general", "")
+  const jobId = "00000000-0000-4000-8000-0000000000aa"
+  await addMessage(chat, "user", "Write a resume for it")
+  await addMessage(chat, "agent", "", undefined, {
+    tool: {
+      name: "build_resume",
+      input: { jobId, again: false },
+      held: { usd: 0.04, about: "Frontend Engineer at Quillstack", state },
+    },
+  })
+  const card = {
+    kind: "build_resume" as const,
+    jobId,
+    title: "Frontend Engineer",
+    company: "Quillstack",
+    document: { sections: [] },
+    removed: [],
+  }
+  const ran = vi.spyOn(skillsModule, "runSkill").mockResolvedValue(card)
+  return { chat, jobId, card, ran }
+}
+
+test("Go runs the held step with its input, puts its card where it waited, and finishes the turn", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Your resume is ready.")
+  const { chat, jobId, card, ran } = await waitingForGo()
+
+  await ended(await goAhead(chat))
+  expect(ran).toHaveBeenCalledWith("build_resume", { jobId, again: false }, expect.anything())
+  const [, written, said] = await messagesIn(chat)
+  expect(written.result).toEqual(card)
+  expect(written.tool).toEqual({ name: "build_resume", input: { jobId, again: false } })
+  expect(said.text).toBe("Your resume is ready.")
+  expect(replies.doStreamCalls).toHaveLength(1)
+  // Pressed again, there is nothing left waiting.
+  expect(await goAhead(chat)).toEqual({ chat, error: "That step is no longer waiting." })
+})
+
+test("Cancel says no to the held step, with no task and no model", async () => {
+  const { chat, ran } = await waitingForGo()
+  expect(await declineHeld(chat)).toEqual({ chat })
+  const [, held] = await messagesIn(chat)
+  expect(held.tool?.held?.state).toBe("declined")
+  expect(ran).not.toHaveBeenCalled()
+  expect(await query("select 1 from tasks")).toEqual([])
+  expect(await query("select 1 from model_calls")).toEqual([])
+})
+
+test("a Go cut off before its step ran is finished by Try again from here", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Done.")
+  const { chat, card, ran } = await waitingForGo("approved")
+  await ended(await retryFromHere(chat))
+  expect(ran).toHaveBeenCalledOnce()
+  const [, written] = await messagesIn(chat)
+  expect(written.result).toEqual(card)
 })
 
 test("a chat is named from its first message, beside the reply", async () => {

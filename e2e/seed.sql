@@ -156,3 +156,28 @@ values ('33333333-3333-4333-8333-333333333302', 'agent', '',
            {"title":"Design Systems Engineer","company":"Lumen Ledger","proof":["proven","open"]}]}],
           "stopped":null}'::jsonb,
         now() - interval '1 day');
+
+-- A reply that stopped at two paid steps, waiting for the user's Go with what each will cost.
+insert into threads (id, kind, title, updated_at)
+values ('33333333-3333-4333-8333-333333333303', 'general', 'Writing for Quillstack', now() - interval '2 hours');
+insert into messages (thread_id, role, text, tool, created_at)
+select '33333333-3333-4333-8333-333333333303', role, body, tool::jsonb, now() - interval '2 hours' + (n || ' seconds')::interval
+from (values
+  (1, 'user', 'Write a resume and a cover letter for the Quillstack job', null),
+  (2, 'agent', '', '{"name":"build_resume","input":{"jobId":"22222222-2222-4222-8222-222222222201","again":false},"held":{"usd":0.039,"about":"Senior Frontend Engineer at Quillstack","state":"waiting"}}'),
+  (3, 'agent', '', '{"name":"write_cover_letter","input":{"jobId":"22222222-2222-4222-8222-222222222201","again":false},"held":{"usd":0.028,"about":"Senior Frontend Engineer at Quillstack","state":"waiting"}}'),
+  (4, 'agent', 'I will write both once you say go.', null)
+) as message(n, role, body, tool);
+
+-- A turn the user stopped after it read a page, with Continue under it.
+insert into threads (id, kind, title, updated_at)
+values ('33333333-3333-4333-8333-333333333304', 'general', 'Reading Quillstack''s page', now() - interval '3 hours');
+insert into messages (thread_id, role, text, tool, created_at)
+select '33333333-3333-4333-8333-333333333304', role, body, tool::jsonb, now() - interval '3 hours' + (n || ' seconds')::interval
+from (values
+  (1, 'user', 'What does Quillstack do?', null),
+  (2, 'agent', '', '{"name":"fetch_page","input":{"url":"https://example.com/quillstack"},"output":"Quillstack builds invoicing tools for small firms."}')
+) as message(n, role, body, tool);
+insert into tasks (kind, thread_id, state, started_at, finished_at)
+values ('reply', '33333333-3333-4333-8333-333333333304', 'cancelled', now() - interval '3 hours',
+        now() - interval '3 hours' + interval '1 minute');

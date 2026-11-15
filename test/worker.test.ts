@@ -178,6 +178,8 @@ test("with a budget it reviews the best three, and each review is recorded as un
             count(distinct task_id)::int as tasks from model_calls`,
   )
   expect(calls).toEqual({ calls: 6, unattended: true, tasks: 1 })
+  // Unattended work is held to the budget and never waits for the user's Go.
+  expect(await query("select 1 from messages where tool ? 'held'")).toEqual([])
 })
 
 test("the budget stops the reviews part way, and the run still finishes with its report", async () => {

@@ -72,6 +72,7 @@ import {
   deleteThread,
   documentUnread,
   dropLastReply,
+  moveHeld,
   findThread,
   jobThread,
   nameThread,
@@ -79,7 +80,7 @@ import {
   renameThread,
   rewindTo,
 } from "@/lib/threads"
-import { reply } from "@/lib/threads/reply"
+import { carryOn, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import { PageError } from "@/lib/web/page"
@@ -594,9 +595,37 @@ export async function retryFromHere(chat: string): Promise<Sent> {
       await dropLastReply(thread, { keep: true })
       return true
     },
-    (thread, task) => reply(thread, task),
+    // A Go the failure cut off is finished first, so the user is not asked for it twice.
+    (thread, task) => carryOn(thread, task),
     reasonFor,
   )
+}
+
+const notWaiting = "That step is no longer waiting."
+
+/**
+ * Runs the paid steps the chat's last turn stopped at, which the user has seen the cost of, then lets the agent
+ * finish the turn. They run straight away, with the input they were held with, so no model is asked again what
+ * was meant.
+ */
+export async function goAhead(chat: string): Promise<Sent> {
+  const into = z.uuid().parse(chat)
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  return startInChat(
+    into,
+    "reply",
+    async (thread) => (await moveHeld(thread, "waiting", "approved")) > 0 || { error: notWaiting },
+    (thread, task) => carryOn(thread, task),
+    reasonFor,
+  )
+}
+
+/** Says no to the paid steps the chat's last turn stopped at. Nothing runs and no model is asked. */
+export async function declineHeld(chat: string): Promise<Sent> {
+  const into = z.uuid().parse(chat)
+  if (!(await moveHeld(into, "waiting", "declined"))) return { error: notWaiting }
+  revalidatePath("/", "layout")
+  return { chat: into }
 }
 
 /**

@@ -49,8 +49,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   top few until the budget is reached. A run that found or reviewed something then writes its report into a chat
   of its own, titled "Morning report, 14 Nov" with the day where the user is, and sends a push notification that
   opens it if the user set one up. A run with nothing new makes no chat.
-- **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. Each shows its
-  estimated cost first.
+- **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. In a reply,
+  each waits for Go with its estimated cost first; a button that names one is the go itself. A reply that
+  reaches one that would spend stops after that round, with the step stored as waiting, so it holds no task
+  and a restart loses nothing. Its estimate is the median of the skill's last five runs priced at today's
+  models, or the skill's usual size before it has run. Go runs the step with the input it was held with and
+  lets the agent finish the turn; Cancel runs nothing. One that would come back from
+  storage, such as a resume already written, never waits.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
   `tasks.result` and says so as a `result` event, and its card reads the last such task, with its cost, on load.

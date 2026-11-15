@@ -132,6 +132,10 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **What a reply used.** Under each reply, one quiet line in the mono face: tokens in, tokens out, the cost
   when the model has a price, and how long the turn took.
 - **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
+- **Waiting for Go.** Where a reply stopped at a paid step, a card headed "Needs you" with an amber dot: one row
+  per step, what it is for, and "about $0.04", a total when there are several, then Go and Cancel. Go turns it
+  into the step's own card. Said no to, or passed over by the next message, it folds into "Not run: Write a
+  resume".
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.

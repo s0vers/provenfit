@@ -4,10 +4,15 @@ import { expect, test, type Page } from "@playwright/test"
 // The chat e2e/seed.sql fills with a little of everything.
 const seededChat = "/chat/33333333-3333-4333-8333-333333333301"
 const chatAddress = /\/chat\/[0-9a-f-]{36}$/
+// A reply that stopped at two paid steps, and a turn the user stopped.
+const waitingChat = "/chat/33333333-3333-4333-8333-333333333303"
+const stoppedChat = "/chat/33333333-3333-4333-8333-333333333304"
 
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
   { path: seededChat, title: "Finding frontend jobs", shot: "chat" },
+  { path: waitingChat, title: "Writing for Quillstack", shot: "chat-waiting" },
+  { path: stoppedChat, title: "Reading Quillstack's page", shot: "chat-stopped" },
   { path: "/jobs", title: "Jobs", shot: "jobs" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
@@ -58,6 +63,26 @@ test("every destination in the rail is reachable by keyboard and named", async (
   await expect(page).toHaveURL(/\/searches$/)
 })
 
+test("a reply that stopped at paid steps shows each with its cost, and Go and Cancel", async ({
+  page,
+}) => {
+  await page.goto(waitingChat)
+  const card = page.getByRole("region", { name: "Needs you" })
+  await expect(card.getByText("Write a resume")).toBeVisible()
+  await expect(card.getByText("about $0.039")).toBeVisible()
+  await expect(card.getByText("About $0.067 in all")).toBeVisible()
+  await expect(card.getByRole("button", { name: "Go" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Cancel" })).toBeVisible()
+})
+
+test("a turn the user stopped offers Continue, on a page opened afterwards", async ({ page }) => {
+  await page.goto(stoppedChat)
+  const stopped = page.getByRole("alert").filter({ hasText: "Stopped." })
+  await expect(stopped).toBeVisible()
+  await expect(stopped.getByRole("button", { name: "Continue" })).toBeVisible()
+  await expect(stopped.getByRole("button", { name: "Try again", exact: true })).toBeVisible()
+})
+
 // Each of these makes a chat of its own, so the light and dark runs never wait on each other.
 test("a message sent in a new chat moves to the chat's address, and a reply that fails says why there", async ({
   page,
@@ -84,7 +109,8 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
     .getByRole("complementary", { name: "Today" })
     .getByRole("region", { name: "Chats" })
   await expect(chats.locator('[aria-current="page"]')).toHaveText(/^Is anyone there\?/)
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Try again from here" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
 
   // A new chat stored nothing until it was spoken in, so it opens empty again.

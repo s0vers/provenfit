@@ -15,6 +15,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   connectGithubInChat,
   editMessage,
+  declineHeld,
+  goAhead,
   retryFromHere,
   retryReply,
   sendMessage,
@@ -37,7 +39,7 @@ import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
 import type { DoneStep, Ended, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
-import { HeldCard, type HeldStep } from "./held"
+import { HeldActions, HeldCard, type HeldStep } from "./held"
 import { ChatJob, SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
 
@@ -667,7 +669,18 @@ export function Conversation({
           <div className="flex min-h-0 flex-1 flex-col">
             {/* The thread fills its parent, so it has one of its own and the failure under it stays in the pane. */}
             <div className="min-h-0 flex-1">
-              <Thread components={components} />
+              <HeldActions
+                value={
+                  chat && !busy
+                    ? {
+                        go: () => begin(null, () => goAhead(chat)),
+                        cancel: () => begin(null, () => declineHeld(chat)),
+                      }
+                    : null
+                }
+              >
+                <Thread components={components} />
+              </HeldActions>
             </div>
             {failure && !busy && (
               <Alert className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-190 flex-none rounded-card border-transparent bg-open-wash text-open-ink">

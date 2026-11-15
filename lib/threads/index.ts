@@ -263,6 +263,43 @@ export async function rewindTo(threadId: string, messageId: string) {
   return removed.length > 0
 }
 
+// The messages of the turn in progress: those after the user's last message.
+const thisTurn = `created_at > (select created_at from messages where thread_id = $1 and role = 'user'
+                   order by created_at desc, ctid desc limit 1)`
+
+/**
+ * Moves the paid steps the chat's last turn holds from one state to another, as when the user says go or no,
+ * and answers how many moved. A step held before the user said anything since is no longer waiting on them.
+ */
+export async function moveHeld(threadId: string, from: Held["state"], to: Held["state"]) {
+  const moved = await query(
+    `update messages set tool = jsonb_set(tool, '{held,state}', to_jsonb($3::text))
+     where thread_id = $1 and result is null and tool->'held'->>'state' = $2 and ${thisTurn}
+     returning id`,
+    [threadId, from, to],
+  )
+  return moved.length
+}
+
+/** The paid steps the chat's last turn holds that the user said go to and that have not run, oldest first. */
+export async function approvedHeld(threadId: string) {
+  return query<{ id: string; name: string; input: unknown; about: string }>(
+    `select id, tool->>'name' as name, tool->'input' as input, tool->'held'->>'about' as about
+     from messages
+     where thread_id = $1 and result is null and tool->'held'->>'state' = 'approved' and ${thisTurn}
+     order by created_at, ctid`,
+    [threadId],
+  )
+}
+
+/** Puts a held step's card in its place once it has run, where the user saw it wait. */
+export async function fillHeld(messageId: string, result: SkillResult) {
+  await query("update messages set result = $2, tool = tool - 'held' where id = $1", [
+    messageId,
+    JSON.stringify(result),
+  ])
+}
+
 /**
  * Removes what the agent said after the user's last message, before it answers that message again. When that
  * message carried a document, the card of what was read from it stays: the document was read once, is not
@@ -275,9 +312,7 @@ export async function dropLastReply(threadId: string, { keep = false } = {}) {
   if (keep) {
     await query(
       `delete from messages
-       where thread_id = $1 and role = 'agent' and tool is null and result is null and created_at >
-         (select created_at from messages where thread_id = $1 and role = 'user'
-          order by created_at desc, ctid desc limit 1)`,
+       where thread_id = $1 and role = 'agent' and tool is null and result is null and ${thisTurn}`,
       [threadId],
     )
     return
