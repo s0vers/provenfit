@@ -192,3 +192,16 @@ insert into tasks (kind, thread_id, state, error, started_at, finished_at)
 values ('reply', '33333333-3333-4333-8333-333333333305', 'failed',
         'The provider is turning requests down for now because too many are being made. Wait a minute and try again.',
         now() - interval '4 hours', now() - interval '4 hours' + interval '10 seconds');
+
+-- An ATS check asked for before any resume was written, offering to write one.
+insert into threads (id, kind, title, updated_at)
+values ('33333333-3333-4333-8333-333333333306', 'general', 'Checking for Lumen Ledger', now() - interval '5 hours');
+insert into messages (thread_id, role, text, tool, created_at)
+select '33333333-3333-4333-8333-333333333306', role, body, tool::jsonb, now() - interval '5 hours' + (n || ' seconds')::interval
+from (values
+  (1, 'user', 'Run the ATS check on my resume for "Design Systems Engineer" at Lumen Ledger.', null),
+  (2, 'agent', '', '{"name":"ats_check","input":{"jobId":"22222222-2222-4222-8222-222222222202"},"output":"No resume has been written for that posting yet.","failed":true,"needs":{"name":"build_resume","about":"Design Systems Engineer at Lumen Ledger"}}')
+) as message(n, role, body, tool);
+insert into tasks (kind, thread_id, state, started_at, finished_at)
+values ('skill', '33333333-3333-4333-8333-333333333306', 'done', now() - interval '5 hours',
+        now() - interval '5 hours' + interval '1 second');
