@@ -2,7 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { gapOf } from "@/lib/learning/gaps"
-import { openQuestions } from "@/lib/learning/questions"
+import { answerQuestion, openQuestions } from "@/lib/learning/questions"
+import { setSetting } from "@/lib/settings"
 
 // Every fact gets the same vector: these tests compare what is stored, not what it means.
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -26,7 +27,7 @@ test("a gap question asks about the user in plain words, not in the posting's", 
     ["Removing unnecessary coding, creating innovation", 2],
     ["Kubernetes", 1],
   )
-  expect((await openQuestions(3)).map((one) => one.question)).toEqual([
+  expect((await openQuestions(3)).map((one) => one.kind === "ask" && one.question)).toEqual([
     "Have you used AWS in a project?",
     "Do you have experience removing unnecessary coding, creating innovation?",
     "Have you worked with Kubernetes?",
@@ -81,4 +82,66 @@ test.each([
   ["Testing", "Do you have experience testing?", "Has experience testing"],
 ])("%s is asked as %s", (requirement, question, fact) => {
   expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})
+
+const applying = [
+  ["Provide GitHub profile", 8],
+  ["Other git hosting profile if no GitHub", 7],
+  ["Submit a cover letter", 6],
+  ["Link to your LinkedIn profile", 5],
+  ["Kubernetes", 1],
+] as [string, number][]
+
+test("an instruction to applicants is never asked, and a link they ask for is asked for once", async () => {
+  await asked(...applying)
+  expect(await openQuestions(5)).toMatchObject([
+    { requirement: "Provide GitHub profile", kind: "link", link: "github", askedBy: 8 },
+    { requirement: "Link to your LinkedIn profile", kind: "link", link: "linkedin" },
+    { requirement: "Kubernetes", kind: "ask", question: "Have you worked with Kubernetes?" },
+  ])
+})
+
+test("a link the user already has is not asked for", async () => {
+  await asked(...applying)
+  await setSetting("contact", {
+    links: [{ url: "github.com/jordanrivera", kind: "github", onResume: true }],
+  })
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Link to your LinkedIn profile",
+    "Kubernetes",
+  ])
+})
+
+test("No to a link answers every requirement that asks for that kind, and saves nothing", async () => {
+  await asked(...applying)
+  const [github] = await openQuestions(1)
+  await answerQuestion(github.id, false)
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Link to your LinkedIn profile",
+    "Kubernetes",
+  ])
+  const answered = await query("select requirement from questions where answer = 'no' order by 1")
+  expect(answered).toEqual([
+    { requirement: "Other git hosting profile if no GitHub" },
+    { requirement: "Provide GitHub profile" },
+  ])
+  const [{ count }] = await query<{ count: string }>("select count(*) from documents")
+  expect(count).toBe("0")
+})
+
+test.each([
+  ["Provide GitHub profile", { kind: "link", link: "github" }],
+  ["Other git hosting profile if no GitHub", { kind: "link", link: "github" }],
+  ["GitLab or Bitbucket profile", { kind: "link", link: "github" }],
+  ["Share your LinkedIn URL", { kind: "link", link: "linkedin" }],
+  ["Portfolio of shipped work", { kind: "link", link: "site" }],
+  ["Link to a personal website", { kind: "link", link: "site" }],
+  ["Submit a cover letter", { kind: "instruction" }],
+  ["Please include your CV", { kind: "instruction" }],
+  ["Provide two references", { kind: "instruction" }],
+  ["Resume", { kind: "instruction" }],
+  ["Experience with GitHub Actions", { kind: "ask" }],
+  ["Provide technical leadership", { kind: "ask" }],
+])("%s is %o", (requirement, gap) => {
+  expect(gapOf(requirement)).toMatchObject(gap)
 })

@@ -1,11 +1,25 @@
 import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
+import { getSetting } from "@/lib/settings"
+import type { LinkKind } from "@/lib/settings/links"
 
 import { gapOf } from "./gaps"
 
-/** A gap question: the requirement as the postings state it, and what the user is asked about it. */
-export type Question = { id: string; requirement: string; question: string; askedBy: number }
+type Row = { id: string; requirement: string; askedBy: number }
+
+/**
+ * A gap question: the requirement as the postings state it, and what the user is asked about it, a question
+ * about them or a kind of link to add.
+ */
+export type Question = Row & ({ kind: "ask"; question: string } | { kind: "link"; link: LinkKind })
+
+const unanswered = () =>
+  query<Row>(
+    `select id, requirement, asked_by as "askedBy" from questions
+     where answer is null and asked_by > 0
+     order by asked_by desc, created_at, id`,
+  )
 
 /**
  * Rebuilds the gap questions from the reviews as they stand: one per requirement that is open in some review,
@@ -25,15 +39,23 @@ export async function refreshQuestions() {
   )
 }
 
-/** The unanswered questions the most reviews are waiting on. */
+/**
+ * The unanswered questions the most reviews are waiting on. An instruction to applicants is never asked, and a
+ * kind of link is asked for once, and only while the user has no link of that kind.
+ */
 export async function openQuestions(limit: number): Promise<Question[]> {
-  const rows = await query<Omit<Question, "question">>(
-    `select id, requirement, asked_by as "askedBy" from questions
-     where answer is null and asked_by > 0
-     order by asked_by desc, created_at, id limit $1`,
-    [limit],
-  )
-  return rows.map((row) => ({ ...row, question: gapOf(row.requirement).question }))
+  const [rows, contact] = await Promise.all([unanswered(), getSetting("contact")])
+  const had = new Set<LinkKind>(contact?.links?.map((link) => link.kind))
+  const questions: Question[] = []
+  for (const row of rows) {
+    const gap = gapOf(row.requirement)
+    if (gap.kind === "ask") questions.push({ ...row, kind: "ask", question: gap.question })
+    else if (gap.kind === "link" && !had.has(gap.link)) {
+      had.add(gap.link)
+      questions.push({ ...row, kind: "link", link: gap.link })
+    }
+  }
+  return questions.slice(0, limit)
 }
 
 /**
@@ -79,6 +101,23 @@ export async function afterFactRetired(factId: string) {
  * fastest way the facts grow. A no is remembered so the question is not asked again.
  */
 export async function answerQuestion(id: string, yes: boolean) {
+  const [asked] = await query<{ requirement: string }>(
+    "select requirement from questions where id = $1 and answer is null",
+    [id],
+  )
+  const gap = asked && gapOf(asked.requirement)
+  // A link is added on Profile, not by answering. No dismisses every requirement asking for that kind.
+  if (gap?.kind === "link") {
+    if (yes) return
+    const same = (await unanswered()).filter((row) => {
+      const other = gapOf(row.requirement)
+      return other.kind === "link" && other.link === gap.link
+    })
+    await query("update questions set answer = 'no', answered_at = now() where id = any($1)", [
+      same.map((row) => row.id),
+    ])
+    return
+  }
   const [question] = await query<{ requirement: string }>(
     `update questions set answer = $2, answered_at = now() where id = $1 and answer is null
      returning requirement`,

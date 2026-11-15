@@ -1,11 +1,28 @@
-/** What the user is asked about an open requirement, and the fact a yes saves. */
-export type Gap = { kind: "ask"; question: string; fact: string }
+import type { LinkKind } from "@/lib/settings/links"
+
+/**
+ * What an open requirement becomes when the user is asked about it: a yes/no question about them with the fact
+ * a yes saves, a prompt to add a kind of link, or nothing, for an instruction to applicants such as "Submit a
+ * cover letter".
+ */
+export type Gap =
+  | { kind: "ask"; question: string; fact: string }
+  | { kind: "link"; link: LinkKind }
+  | { kind: "instruction" }
 
 const ask = (question: string, fact: string): Gap => ({ kind: "ask", question, fact })
 const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1)
 
+const linkNamed = /\b(github|gitlab|bitbucket|git hosting|linkedin|website)\b/i
+const asksForLink =
+  /^(please\s+)?(provide|share|include|submit|send|attach|add|links?|upload)\b|\b(profile|url|link)s?\b/i
+const instructionVerb =
+  /^(please\s+)?(provide|submit|send|include|attach|upload|apply|complete|fill)\b/i
+const applicationThing =
+  /\b(resume|cv|cover letter|references?|transcripts?|samples?|salary|application|form|availability|notice period)\b/i
+
 /**
- * Turns a requirement as a posting states it into a question about the user. Rules, not a model: requirements
+ * Turns a requirement as a posting states it into what is asked of the user. Rules, not a model: requirements
  * come in a few shapes, and a rule never names anything the requirement does not.
  */
 export function gapOf(requirement: string): Gap {
@@ -13,6 +30,19 @@ export function gapOf(requirement: string): Gap {
     .trim()
     .replace(/\s+/g, " ")
     .replace(/[.?!]+$/, "")
+
+  if (/\bportfolio\b/i.test(text)) return { kind: "link", link: "site" }
+  const named = text.match(linkNamed)?.[1].toLowerCase()
+  if (named && asksForLink.test(text))
+    return {
+      kind: "link",
+      link: named === "linkedin" ? "linkedin" : named === "website" ? "site" : "github",
+    }
+  if (
+    (instructionVerb.test(text) && applicationThing.test(text)) ||
+    /^(a\s+)?(resume|cv|cover letter|references)$/i.test(text)
+  )
+    return { kind: "instruction" }
 
   const years = text.match(
     /^(\d+\+?)\s*(?:\+\s*)?years?(?:\s+of)?(?:\s+(?:professional|hands-on|relevant|commercial|industry))?(?:\s+experience)?(?:\s+(with|in|using|of))?(?:\s+(.+))?$/i,

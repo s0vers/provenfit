@@ -1,10 +1,12 @@
 import { answerGap, decideProposal } from "@/app/actions"
+import { ButtonLink } from "@/components/button-link"
 import { Submit } from "@/components/submit"
 import { Button } from "@/components/ui/button"
 import { dailySearchNeedsBudget } from "@/lib/jobs/searches"
 import { listLearnings } from "@/lib/learning/learnings"
 import { openQuestions, type Question } from "@/lib/learning/questions"
 import { getSetting } from "@/lib/settings"
+import type { LinkKind } from "@/lib/settings/links"
 
 import { BudgetAsk } from "./budget-ask"
 
@@ -21,9 +23,10 @@ function Ask({
 }: {
   title: string
   detail: string
-  yes: string
+  /** The yes button's words, or a link where the yes is done. */
+  yes: React.ReactNode
   no: string
-  onYes: () => Promise<void>
+  onYes?: () => Promise<void>
   onNo: () => Promise<void>
 }) {
   return (
@@ -32,9 +35,13 @@ function Ask({
         <div className="text-sm font-medium">{title}</div>
         <div className="truncate text-[13px] text-muted-foreground">{detail}</div>
       </div>
-      <form action={onYes}>
-        <Submit size="sm">{yes}</Submit>
-      </form>
+      {onYes ? (
+        <form action={onYes}>
+          <Submit size="sm">{yes}</Submit>
+        </form>
+      ) : (
+        yes
+      )}
       <form action={onNo}>
         <Button type="submit" size="sm" variant="secondary">
           {no}
@@ -44,16 +51,41 @@ function Ask({
   )
 }
 
-/** A gap question, answered Yes or No in place. A yes becomes a fact. */
+const linkNames: Record<LinkKind, string> = {
+  github: "GitHub profile",
+  linkedin: "LinkedIn profile",
+  site: "website",
+}
+
+/**
+ * A gap question, answered in place. A yes to a question becomes a fact. A posting that asks for a link is
+ * answered by adding one on Profile, and No stops asking for that kind.
+ */
 export function GapQuestion({ question }: { question: Question }) {
+  const detail = `${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`
+  const no = answerGap.bind(null, question.id, false)
+  if (question.kind === "link")
+    return (
+      <Ask
+        title={`Add your ${linkNames[question.link]}`}
+        detail={detail}
+        yes={
+          <ButtonLink href="/profile#links" size="sm">
+            Add
+          </ButtonLink>
+        }
+        no="No"
+        onNo={no}
+      />
+    )
   return (
     <Ask
       title={question.question}
-      detail={`${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`}
+      detail={detail}
       yes="Yes"
       no="No"
       onYes={answerGap.bind(null, question.id, true)}
-      onNo={answerGap.bind(null, question.id, false)}
+      onNo={no}
     />
   )
 }
