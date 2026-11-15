@@ -87,7 +87,8 @@ export type Restated = { id: string; text: string; source: string }
 /**
  * The older facts a new resume restates, and the dates they give that it does not. Older facts are those in
  * use in `resume` and `other` that belong to no entry, and those of the entries given in `replaced`; the facts
- * this upload wrote are never older. Nothing is retired here: the user decides on the card.
+ * this upload wrote are never older. `gone` are the replaced entries' facts it does not restate. Nothing is
+ * retired here: the user decides on the card.
  */
 export async function restatedBy(documentId: string, written: string[], replaced: string[] = []) {
   const fresh = await query<{ text: string; title: string; starts: string }>(
@@ -96,8 +97,8 @@ export async function restatedBy(documentId: string, written: string[], replaced
      where e.document_id = $1 and c.retired_at is null`,
     [documentId],
   )
-  const older = await query<{ id: string; text: string; source: string }>(
-    `select c.id, c.text, d.name as source
+  const older = await query<{ id: string; text: string; source: string; entry_id: string | null }>(
+    `select c.id, c.text, d.name as source, c.entry_id
      from chunks c join documents d on d.id = c.document_id
      where c.retired_at is null and c.collection in ('resume', 'other') and not (c.id = any($1))
        and (c.entry_id is null or c.entry_id = any($2))
@@ -105,9 +106,11 @@ export async function restatedBy(documentId: string, written: string[], replaced
     [written, replaced],
   )
   const known: Restated[] = []
+  const gone: Restated[] = []
   const disagrees = new Set<string>()
-  for (const fact of older) {
+  for (const { entry_id, ...fact } of older) {
     const twins = fresh.filter((one) => overlap(fact.text, one.text) >= restating)
+    if (!twins.length && entry_id) gone.push(fact)
     if (!twins.length) continue
     known.push(fact)
     const said = firstDate(fact.text)
@@ -119,5 +122,21 @@ export async function restatedBy(documentId: string, written: string[], replaced
         )
     }
   }
-  return { known, disagrees: [...disagrees] }
+  return { known, gone, disagrees: [...disagrees] }
+}
+
+/**
+ * Hides the entries of every resume uploaded before this one: the newest resume is the user's roles, projects
+ * and education from now on. Entries made from GitHub, the user's site or their answers stay. Hidden, not
+ * deleted, so their facts keep their entry and can be shown again on Profile. Returns the ids hidden.
+ */
+export async function replaceBase(documentId: string) {
+  const rows = await query<{ id: string }>(
+    `update entries set hidden = true
+     where not hidden and document_id in (
+       select id from documents where collection = 'resume' and origin = 'upload' and id <> $1)
+     returning id`,
+    [documentId],
+  )
+  return rows.map((row) => row.id)
 }

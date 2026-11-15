@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { query } from "@/lib/db/client"
 import { dimensions } from "@/lib/knowledge/embed"
 import { addFact, changeFact, listFacts, removeFact } from "@/lib/knowledge/facts"
-import { overlap, restatedBy, restating } from "@/lib/knowledge/entries"
+import { overlap, replaceBase, restatedBy, restating } from "@/lib/knowledge/entries"
 import { ingest } from "@/lib/knowledge/ingest"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
@@ -230,4 +230,67 @@ test("older facts a resume says again are listed, with a start date that disagre
     "select count(*) from chunks where retired_at is not null",
   )
   expect(count).toBe("0")
+})
+
+test("a second resume replaces the base, and lists what it no longer says; GitHub keeps its entries", async () => {
+  const role = { ...header, kind: "role" as const, title: "Full-Stack Developer" }
+  const first = await ingest({
+    ...resume,
+    content: "first resume",
+    facts: [],
+    entries: [
+      {
+        ...role,
+        facts: [
+          "Built ERP modules for retail clients at Brightline Labs",
+          "Ran the weekly release train at Brightline Labs",
+        ],
+      },
+    ],
+  })
+  await ingest({
+    collection: "github",
+    origin: "github",
+    name: "rowan-ashby/next-i18n-starter",
+    content: "repository",
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "project",
+        title: "next-i18n-starter",
+        facts: ["Wrote a Next.js starter"],
+      },
+    ],
+  })
+  const second = await ingest({
+    ...resume,
+    content: "second resume",
+    facts: [],
+    entries: [{ ...role, facts: ["Built ERP modules for retail clients at Brightline Labs."] }],
+  })
+
+  const replaced = await replaceBase(second.documentId!)
+  const { known, gone } = await restatedBy(second.documentId!, second.factIds!, replaced)
+
+  expect(known.map((fact) => fact.text)).toEqual([
+    "Built ERP modules for retail clients at Brightline Labs",
+  ])
+  expect(gone.map((fact) => fact.text)).toEqual(["Ran the weekly release train at Brightline Labs"])
+  const shown = await query<{ title: string; document_id: string; hidden: boolean }>(
+    "select title, document_id, hidden from entries order by position",
+  )
+  expect(
+    shown.map(({ document_id, hidden }) => [document_id === first.documentId, hidden]),
+  ).toEqual([
+    [true, true],
+    [false, false],
+    [false, false],
+  ])
+  // The hidden entry's facts still say which entry they belong to, so Profile can show it again.
+  const [{ count }] = await query<{ count: string }>(
+    "select count(*) from chunks where entry_id = any($1)",
+    [replaced],
+  )
+  expect(count).toBe("2")
 })

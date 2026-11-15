@@ -12,6 +12,8 @@ import { entryHeader } from "@/lib/knowledge/entry"
 /** A statement that was not saved, with the details in it that its source does not state. */
 const leftOut = z.object({ text: z.string(), missing: z.array(z.string()) })
 
+const restated = z.object({ id: z.string(), text: z.string(), source: z.string() })
+
 export const importDocumentResult = z.object({
   kind: z.literal("import_document"),
   name: z.string(),
@@ -27,7 +29,9 @@ export const importDocumentResult = z.object({
   /** Addresses the card offers to add to the user's links. Only the card reads them; no model is told. */
   links: z.array(z.string()).default([]),
   /** Older facts a resume says again, which the card offers to retire. */
-  known: z.array(z.object({ id: z.string(), text: z.string(), source: z.string() })).optional(),
+  known: z.array(restated).optional(),
+  /** Facts of the resume this one replaced that it does not say again, which the card offers to retire. */
+  gone: z.array(restated).optional(),
   /** Where an older fact gives a date the resume does not, said in one sentence each. */
   disagrees: z.array(z.string()).optional(),
 })

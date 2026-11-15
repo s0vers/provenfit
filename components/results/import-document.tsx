@@ -99,7 +99,11 @@ export function ImportDocumentCard({ result }: { result: z.infer<typeof importDo
         </Collapsible>
       )}
       <LeftOutList leftOut={leftOut} />
-      <KnownFacts known={result.known ?? []} disagrees={result.disagrees ?? []} />
+      <KnownFacts
+        known={result.known ?? []}
+        gone={result.gone ?? []}
+        disagrees={result.disagrees ?? []}
+      />
       <AddLinks links={result.links} />
     </section>
   )

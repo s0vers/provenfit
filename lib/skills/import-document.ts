@@ -3,7 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { withLinks } from "@/lib/knowledge/document"
-import { restatedBy } from "@/lib/knowledge/entries"
+import { replaceBase, restatedBy } from "@/lib/knowledge/entries"
 import { entryHeader } from "@/lib/knowledge/entry"
 import {
   fileUnderEntries,
@@ -254,11 +254,19 @@ export const importDocument = defineSkill({
     const { added, duplicate } = saved
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
-    // Older facts that say what this resume says are offered for retiring, and nothing is retired until then.
-    const { known: older, disagrees } =
-      collection === "resume" && saved.documentId && entries.length
-        ? await restatedBy(saved.documentId, saved.factIds)
-        : { known: [], disagrees: [] }
+    // A resume with entries is the user's base from now on. Older facts that say what it says, and the facts of
+    // the one it replaces that it does not, are offered for retiring, and nothing is retired until then.
+    const {
+      known: older,
+      gone,
+      disagrees,
+    } = collection === "resume" && saved.documentId && entries.length
+      ? await restatedBy(
+          saved.documentId,
+          saved.factIds,
+          origin === "upload" ? await replaceBase(saved.documentId) : [],
+        )
+      : { known: [], gone: [], disagrees: [] }
     return {
       kind: "import_document",
       name,
@@ -269,6 +277,7 @@ export const importDocument = defineSkill({
       duplicate,
       leftOut,
       known: older,
+      gone,
       disagrees,
       links: await offer(),
     }
