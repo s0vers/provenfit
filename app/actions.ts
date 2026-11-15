@@ -67,6 +67,7 @@ import {
 import { runSkill } from "@/lib/skills"
 import type { SkillResult } from "@/lib/skills/results"
 import {
+  addCard,
   addMessage,
   deleteThread,
   documentUnread,
@@ -414,13 +415,14 @@ export async function doWithJob(
     "skill",
     (thread) => userSaid(thread, `${chosen.words} "${title}" at ${company}.`),
     async (thread, task) => {
+      const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
       task.step(chosen.skill, title)
-      const result = await runSkill(
-        chosen.skill,
-        { jobId, ...("input" in chosen ? chosen.input : {}) },
-        { unattended: false, taskId: task.id, signal: task.signal },
-      )
-      await addMessage(thread, "agent", "", result)
+      const result = await runSkill(chosen.skill, given, {
+        unattended: false,
+        taskId: task.id,
+        signal: task.signal,
+      })
+      await addCard(thread, chosen.skill, given, result)
     },
     reasonFor,
   )
@@ -479,7 +481,7 @@ export async function connectGithubInChat(chat: string | null): Promise<Sent> {
     async (thread, task) => {
       task.step("connect_github")
       const result = await runSkill("connect_github", {}, { unattended: false, taskId: task.id })
-      await addMessage(thread, "agent", "", result)
+      await addCard(thread, "connect_github", {}, result)
     },
     (error) => (error instanceof GitHubError ? error.message : "GitHub could not be reached."),
   )
@@ -530,7 +532,7 @@ export async function importMyGithub(chat: string | null): Promise<Sent> {
           progress: (detail) => task.step("import_github", detail),
         },
       )
-      await addMessage(thread, "agent", "", result)
+      await addCard(thread, "import_github", { username }, result)
     },
     (error) => (error instanceof GitHubError ? error.message : reasonFor(error)),
   )
@@ -606,12 +608,13 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
     },
     async (thread, task) => {
       task.step("import_document", file.name)
-      const result = await runSkill(
-        "import_document",
-        { name: file.name, text: content, origin: "upload" },
-        { unattended: false, taskId: task.id, signal: task.signal },
-      )
-      await addMessage(thread, "agent", "", result)
+      const given = { name: file.name, text: content, origin: "upload" }
+      const result = await runSkill("import_document", given, {
+        unattended: false,
+        taskId: task.id,
+        signal: task.signal,
+      })
+      await addCard(thread, "import_document", given, result)
       // Words sent with the document are answered. So is a new user's first resume, to take them on to the
       // next step; otherwise the card is the answer.
       if (said || (await openSetup()).length) {
@@ -943,7 +946,7 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
         signal: task.signal,
         progress: (detail) => task.step(skill, detail),
       })
-      await addMessage(thread, "agent", "", result)
+      await addCard(thread, skill, input, result)
     },
     readFailed,
     `Read ${shown}`,

@@ -194,6 +194,22 @@ export async function addMessage(
   return message.id
 }
 
+// Enough of what a tool was given or gave back to see what it was, without storing whole pages or documents in
+// the conversation: a fetched page can be twenty thousand characters, and a document's import is given all of it.
+const keptChars = 2000
+export const shortened = (value: unknown): unknown => {
+  const text = typeof value === "string" ? value : JSON.stringify(value)
+  if (text === undefined || text.length <= keptChars) return value
+  return `${text.slice(0, keptChars)}… (${text.length - keptChars} more characters)`
+}
+
+/**
+ * Stores a skill's card with the input it ran with, so a turn taken again from here can be shown what the skill
+ * was asked as well as what it found.
+ */
+export const addCard = (threadId: string, name: string, input: unknown, result: SkillResult) =>
+  addMessage(threadId, "agent", "", result, { tool: { name, input: shortened(input) } })
+
 /** A thread's messages, oldest first. With a limit, the most recent ones. */
 export async function messagesIn(threadId: string, limit?: number): Promise<Message[]> {
   const rows = await query<{

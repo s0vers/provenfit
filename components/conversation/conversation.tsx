@@ -113,8 +113,9 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
       </p>
     )
   }
-  // A skill stored without a card to show, which only happens for a turn already over.
-  if (isSkill(part.toolName)) return null
+  // A skill stored without a card to show, which only happens for a turn already over. One that failed shows as
+  // a failed step that says why.
+  if (isSkill(part.toolName) && !part.isError) return null
   return <ToolRow {...part} />
 }
 
@@ -350,7 +351,8 @@ function toThread(
     }
     const content = reply(message.id)
     if (message.reasoning) content.push({ type: "reasoning", text: message.reasoning })
-    if (message.tool)
+    // A card keeps its skill's input under `tool` too, and is drawn as its card.
+    if (message.tool && !message.result)
       content.push({
         type: "tool-call",
         toolCallId: message.id,

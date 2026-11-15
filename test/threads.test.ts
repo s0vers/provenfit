@@ -234,6 +234,40 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
   await reply(thread).catch(() => undefined)
 })
 
+/** One round in which the model calls a tool or skill, as a stream. */
+const calling = (name: string, input: unknown, id = "call-1") => ({
+  stream: simulateReadableStream({
+    chunks: [
+      { type: "tool-call" as const, toolCallId: id, toolName: name, input: JSON.stringify(input) },
+      {
+        type: "finish" as const,
+        finishReason: { unified: "tool-calls" as const, raw: undefined },
+        usage: answer("").usage,
+      },
+    ],
+  }),
+})
+
+test("a skill that fails is kept as a failed step that says why", async () => {
+  const missing = "00000000-0000-4000-8000-000000000000"
+  const model = new MockLanguageModelV4({
+    doStream: [calling("review_job", { jobId: missing }), stream("That job is not stored.")],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Review it")
+  await reply(thread)
+  const [, failed, said] = await messagesIn(thread)
+  expect(failed.result).toBeNull()
+  expect(failed.tool).toEqual({
+    name: "review_job",
+    input: { jobId: missing, again: false },
+    output: "That posting is not stored.",
+    failed: true,
+  })
+  expect(said.text).toBe("That job is not stored.")
+})
+
 test("a document the user attaches is kept with their message", async () => {
   const thread = await newThread("general", "")
   await addMessage(thread, "user", "Uploaded resume.pdf", undefined, {

@@ -7,7 +7,7 @@ import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { jobNote } from "@/lib/jobs/job"
 
-import { addMessage, findThread, messagesIn, type Message } from "./index"
+import { addCard, addMessage, findThread, messagesIn, shortened, type Message } from "./index"
 import { githubNote, linksNote, setupNote, stepRaised } from "./setup"
 import { workingOn } from "./working-on"
 
@@ -57,12 +57,18 @@ const rememberedChars = 1200
 // The facts put in front of the model before it writes, so an ordinary question needs no round to look them up.
 const factsGiven = 6
 
+const isSkill = (name: string) => name in skills
+
 const messageLine = (
   message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
   latest: boolean,
 ) => {
   // What a tool returned was read by the model in the turn it was called; later turns only need to know it ran.
-  if (message.tool) return `Provenfit: [used ${message.tool.name}]`
+  // A card keeps its skill's input under `tool` too, and is read back as the skill it ran.
+  if (message.tool && !message.result)
+    return message.tool.failed && isSkill(message.tool.name)
+      ? `Provenfit: [ran ${message.tool.name}, which failed]`
+      : `Provenfit: [used ${message.tool.name}]`
   const speaker = message.role === "user" ? "User" : "Provenfit"
   const ran = message.result
     ? ` [ran ${message.result.kind}: ${JSON.stringify(brief(message.result))}]`
@@ -74,14 +80,6 @@ const messageLine = (
   // The document itself is read by import_document; the model only needs to know one came with the words.
   const attached = message.file ? ` [attached ${message.file.name}]` : ""
   return `${speaker}:${ran}${attached} ${text}`.trim()
-}
-
-// Enough of a tool's answer to see what it found, without storing whole pages in the conversation.
-const keptChars = 2000
-const shortened = (output: unknown): unknown => {
-  const text = typeof output === "string" ? output : JSON.stringify(output)
-  if (text.length <= keptChars) return output
-  return `${text.slice(0, keptChars)}… (${text.length - keptChars} more characters)`
 }
 
 /**
@@ -214,11 +212,31 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       run: (input) =>
         during(name, input, async () => {
           // A skill with many parts says which one it is on, and the step shown to the user follows it.
-          const result = await runSkill(name, input, {
-            ...context,
-            progress: (detail) => run.step?.(name, detail),
-          })
-          await addMessage(threadId, "agent", "", result)
+          let result
+          try {
+            result = await runSkill(name, input, {
+              ...context,
+              progress: (detail) => run.step?.(name, detail),
+            })
+          } catch (error) {
+            // Kept as a failed step that says why, so the turn shows which skill failed, and a turn taken
+            // again from here runs it again.
+            await addMessage(threadId, "agent", "", undefined, {
+              tool: {
+                name,
+                input: shortened(input),
+                output: run.signal?.aborted
+                  ? "Stopped"
+                  : error instanceof Error
+                    ? error.message
+                    : String(error),
+                failed: true,
+              },
+            })
+            run.saved?.()
+            throw error
+          }
+          await addCard(threadId, name, input, result)
           run.saved?.()
           return brief(result)
         }),
