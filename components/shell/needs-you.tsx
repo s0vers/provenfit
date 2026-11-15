@@ -58,12 +58,15 @@ export async function NeedsYou() {
   const proposed = learnings.filter((learning) => learning.state === "proposed")
   if (!searchOff && !proposed.length && !questions.length) return null
   return (
-    <section className="mb-4">
-      <h4 className="mb-2.5 flex items-center gap-2 px-0.5 text-[13px] font-medium text-muted-foreground">
+    // Its own part of the Today panel, above Jobs, so it never scrolls away with them. Capped, so a long list
+    // scrolls here and leaves Jobs and Chats their room.
+    <section aria-label="Needs you" className="flex max-h-[30%] min-h-0 flex-none flex-col">
+      <h3 className="mt-5 mb-1 flex flex-none items-center gap-2 px-5.5 text-[13px] font-medium text-muted-foreground">
         <span className="size-1.5 rounded-full bg-open" aria-hidden="true" />
         Needs you
-      </h4>
-      <ul className="flex flex-col gap-2">
+      </h3>
+      {/* Padded inside the scrolling, so the cards' shadows are not clipped at its edges. */}
+      <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 pt-1.5 pb-3">
         {searchOff && <BudgetAsk timeZone={timeZone} />}
         {proposed.map((learning) => (
           <Ask

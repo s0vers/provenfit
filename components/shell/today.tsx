@@ -59,8 +59,8 @@ function Area({
 }
 
 /**
- * The side panel: how Provenfit is doing and what today cost, fixed at the top; under it the jobs (what needs the
- * user, and the best matches of each search) and the chats, each scrolling on its own.
+ * The side panel: how Provenfit is doing and what today cost, fixed at the top; under it what needs the user, then
+ * the best matches of each search and the chats, each scrolling on its own.
  */
 export async function Today({
   chat,
@@ -122,8 +122,8 @@ export async function Today({
           />
         )}
       </div>
+      <NeedsYou />
       <Area title="Jobs" large>
-        <NeedsYou />
         {found.map(({ search, matches }) => (
           <section key={search.id} className="mb-4 last:mb-0">
             <h4 className="mb-2.5 px-0.5 text-[13px] font-medium text-muted-foreground">

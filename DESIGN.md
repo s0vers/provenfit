@@ -15,11 +15,11 @@ same components the conversation does.
 Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
 `components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
-| Zone        | Width | Holds                                                                                                                                                                                             |
-| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                            |
-| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                     |
-| Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
+| Zone        | Width | Holds                                                                                                                                                                                                                                                  |
+| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                 |
+| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                          |
+| Today panel | 392px | Kept rate, responses and spend, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its

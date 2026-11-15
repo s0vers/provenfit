@@ -171,6 +171,25 @@ test("Jobs takes three parts of the Today panel to Chats' two", async ({ page })
   expect(jobs!.height / chats!.height).toBeLessThan(1.65)
 })
 
+test("Needs you has its own place above Jobs, short enough to leave both lists room", async ({
+  page,
+}) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333301")
+  const panel = page.getByRole("complementary", { name: "Today" })
+  const needs = panel.getByRole("region", { name: "Needs you" })
+  const jobs = panel.getByRole("region", { name: "Jobs" })
+  await expect(needs).toBeVisible()
+  // Not inside the jobs, so it never scrolls away with them.
+  await expect(jobs.getByRole("region", { name: "Needs you" })).toHaveCount(0)
+  const [needsBox, jobsBox, panelBox] = await Promise.all([
+    needs.boundingBox(),
+    jobs.boundingBox(),
+    panel.boundingBox(),
+  ])
+  expect(needsBox!.y + needsBox!.height).toBeLessThanOrEqual(jobsBox!.y + 1)
+  expect(needsBox!.height).toBeLessThanOrEqual(panelBox!.height * 0.34)
+})
+
 test("the Today panel lists the chats, each a way back to it", async ({ page }) => {
   await page.goto("/")
   const chats = page
@@ -241,13 +260,18 @@ test("New chat in a chat's header opens an empty chat", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
 })
 
-test("below 1280px the chats open as a side sheet", async ({ page }) => {
+test("below 1280px the chats open as a side sheet", async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto("/")
   await expect(page.getByRole("complementary", { name: "Today" })).toBeHidden()
   await page.getByRole("button", { name: "Chats" }).click()
   const sheet = page.getByRole("dialog", { name: "Chats" })
   await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
+  // Taken once the sheet has slid in, not halfway.
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  )
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-chats-sheet.png` })
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze()
