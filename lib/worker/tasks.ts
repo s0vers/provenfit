@@ -152,8 +152,13 @@ export async function runningThreads() {
   return new Set(rows.filter(({ id }) => live.has(id)).map((row) => row.thread_id))
 }
 
-/** How a conversation's last task ended, when it did not finish: why it failed, or that the user stopped it. */
-export type Ended = { state: "failed"; error: string } | { state: "cancelled" }
+/**
+ * How a conversation's last task ended, when it did not finish: why it failed, or that the user stopped it, and
+ * whether a button started it, asking no model, so that taking it again asks none either.
+ */
+export type Ended = ({ state: "failed"; error: string } | { state: "cancelled" }) & {
+  pressed: boolean
+}
 
 /**
  * How the conversation's last task ended, when it failed or was stopped and nothing has been said since, or
@@ -161,16 +166,22 @@ export type Ended = { state: "failed"; error: string } | { state: "cancelled" }
  * so it asks, and offers to go on from there.
  */
 export async function lastEnd(threadId: string): Promise<Ended | null> {
-  const [last] = await query<{ state: string; error: string | null; answered: boolean }>(
-    `select state, error, exists (
+  const [last] = await query<{
+    state: string
+    error: string | null
+    answered: boolean
+    pressed: boolean
+  }>(
+    `select state, error, kind = 'skill' as pressed, exists (
        select 1 from messages where thread_id = $1 and created_at > tasks.finished_at
      ) as answered
      from tasks where thread_id = $1 order by created_at desc limit 1`,
     [threadId],
   )
   if (!last || last.answered) return null
-  if (last.state === "failed") return { state: "failed", error: last.error ?? restarted }
-  return last.state === "cancelled" ? { state: "cancelled" } : null
+  const { pressed } = last
+  if (last.state === "failed") return { state: "failed", error: last.error ?? restarted, pressed }
+  return last.state === "cancelled" ? { state: "cancelled", pressed } : null
 }
 
 /** What one finished turn of a conversation used: the tokens sent and written, the cost, and how long it took. */

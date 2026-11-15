@@ -377,6 +377,40 @@ test("a Go on a step that cannot run yet puts what it needs in its place and ask
   expect(replies.doStreamCalls).toHaveLength(0)
 })
 
+test("taking again a job's button that failed runs its skill again, with no model", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("A model was asked.")
+  const jobId = await unwrittenJob()
+  const chat = await newThread("general", "Frontend Engineer at Quillstack")
+  const card = {
+    kind: "build_resume" as const,
+    jobId,
+    title: "Frontend Engineer",
+    company: "Quillstack",
+    document: { sections: [] },
+    removed: [],
+  }
+  const ran = vi
+    .spyOn(skillsModule, "runSkill")
+    .mockRejectedValueOnce(new Error("timed out"))
+    .mockRejectedValueOnce(new Error("timed out"))
+    .mockResolvedValueOnce(card)
+
+  await ended(await doWithJob(chat, "resume", jobId))
+  expect(await lastEnd(chat)).toMatchObject({ state: "failed" })
+  // Both ways back run the button's skill again, as the button did.
+  await ended(await retryFromHere(chat))
+  await ended(await retryReply(chat))
+
+  expect(ran).toHaveBeenCalledTimes(3)
+  for (const call of ran.mock.calls) expect(call.slice(0, 2)).toEqual(["build_resume", { jobId }])
+  expect(replies.doStreamCalls).toHaveLength(0)
+  const [asked, written, ...rest] = await messagesIn(chat)
+  expect(asked.text).toBe('Write a resume for "Frontend Engineer" at Quillstack.')
+  expect(written.result).toEqual(card)
+  expect(rest).toEqual([])
+})
+
 test("a chat is named from its first message, beside the reply", async () => {
   await setSetting("provider", "anthropic")
   const { namer } = answering("Here are three.", async () => "Frontend roles in Berlin")
@@ -471,7 +505,16 @@ test("a turn started by a button, with no model asked to reply, is named too", a
   await ended(sent)
 
   await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Connecting GitHub"))
-  expect(await said(sent.chat!)).toEqual([["user", "Connect GitHub"]])
+  // The failed step stays, with why, so Try again runs the sign-in again and asks no model.
+  expect(await said(sent.chat!)).toEqual([
+    ["user", "Connect GitHub"],
+    ["agent", ""],
+  ])
+  expect((await messagesIn(sent.chat!))[1].tool).toMatchObject({
+    name: "connect_github",
+    output: "GitHub could not be reached.",
+    failed: true,
+  })
   expect(await query("select state, error from tasks")).toEqual([
     { state: "failed", error: "GitHub could not be reached." },
   ])

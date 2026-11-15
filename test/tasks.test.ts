@@ -109,7 +109,7 @@ test("a stopped task ends as cancelled, and a failed one says why in the user's 
   expect((await first.ended).at(-1)).toEqual({ type: "end", state: "cancelled" })
   expect(await taskRow(stopped)).toMatchObject({ state: "cancelled", error: null })
   // A page opened afterwards offers to continue, until something more is said.
-  expect(await lastEnd(thread)).toEqual({ state: "cancelled" })
+  expect(await lastEnd(thread)).toEqual({ state: "cancelled", pressed: false })
 
   const failed = await startTask(
     "reply",
@@ -137,7 +137,7 @@ test("a task cut off by a restart is closed, so its conversation is not left bus
   expect(await taskRow(id)).toMatchObject({ state: "failed", error: restarted })
   expect(await follow(id).ended).toEqual([{ type: "end", state: "failed", error: restarted }])
   // The chat says so, and offers to go on from where the turn got to.
-  expect(await lastEnd(thread)).toEqual({ state: "failed", error: restarted })
+  expect(await lastEnd(thread)).toEqual({ state: "failed", error: restarted, pressed: false })
 })
 
 test("a reply the user stops keeps what was written so far, under its task", async () => {
@@ -201,6 +201,7 @@ test("a page opened after a task failed is told why, until something more is sai
   expect(await lastEnd(thread)).toEqual({
     state: "failed",
     error: "The provider answered with an error.",
+    pressed: true,
   })
 
   // Once the conversation has moved on, the old failure is no longer what the user is looking at.

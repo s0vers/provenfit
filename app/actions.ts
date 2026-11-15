@@ -53,7 +53,7 @@ import {
   hasChosenRepositories,
   type SignInState,
 } from "@/lib/github/app"
-import { GitHubError, keepGithubToken } from "@/lib/github/token"
+import { keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
 import {
   githubUser,
@@ -86,6 +86,7 @@ import { addNotReady, carryOn, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
+  lastEnd,
   lastTaskOfKind,
   runningTask,
   runningTaskOfKind,
@@ -415,23 +416,73 @@ export async function doWithJob(
     into,
     "skill",
     (thread) => userSaid(thread, `${chosen.words} "${title}" at ${company}.`),
-    async (thread, task) => {
-      const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
-      task.step(chosen.skill, title)
-      let result
-      try {
-        result = await runSkill(chosen.skill, given, {
-          unattended: false,
-          taskId: task.id,
-          signal: task.signal,
-        })
-      } catch (error) {
-        // Not a failure to try again: the card offers the step it needs, such as writing the resume.
-        if (!(error instanceof NotReady)) throw error
-        return addNotReady(thread, chosen.skill, given, error)
-      }
-      await addCard(thread, chosen.skill, given, result)
+    (thread, task) =>
+      runPressed(
+        thread,
+        task,
+        chosen.skill,
+        { jobId, ...("input" in chosen ? chosen.input : {}) },
+        title,
+      ),
+    reasonFor,
+  )
+}
+
+/**
+ * Runs the one skill a button named, in a chat, with no model: its card when it is done, or, when it cannot
+ * run yet, the card offering the step it needs, which is not a failure to try again. A failure is kept as a
+ * failed step with what the skill was given, so taking the turn again runs the same skill and asks no model.
+ */
+async function runPressed(
+  thread: string,
+  task: TaskHandle,
+  name: string,
+  input: Record<string, unknown>,
+  detail?: string,
+) {
+  task.step(name, detail)
+  let result
+  try {
+    result = await runSkill(name, input, {
+      unattended: false,
+      taskId: task.id,
+      signal: task.signal,
+      progress: (now) => task.step(name, now),
+    })
+  } catch (error) {
+    if (error instanceof NotReady) return addNotReady(thread, name, input, error)
+    await addMessage(thread, "agent", "", undefined, {
+      tool: {
+        name,
+        input,
+        output: task.signal.aborted ? "Stopped" : reasonFor(error),
+        failed: true,
+      },
+    })
+    throw error
+  }
+  await addCard(thread, name, input, result)
+}
+
+/**
+ * Takes again a turn a button started, which failed or was stopped: its skill runs again with what it was given,
+ * as the button ran it, with no model asked what was meant. Null when the last turn was not a button's.
+ */
+async function pressAgain(chat: string): Promise<Sent | null> {
+  if (!(await lastEnd(chat))?.pressed) return null
+  const turn = await messagesIn(chat, 10)
+  const step = turn
+    .slice(turn.findLastIndex((message) => message.role === "user") + 1)
+    .find((message) => message.tool?.failed && !message.result)?.tool
+  if (!step) return null
+  return startInChat(
+    chat,
+    "skill",
+    async (thread) => {
+      await dropLastReply(thread)
+      return true
     },
+    (thread, task) => runPressed(thread, task, step.name, step.input as Record<string, unknown>),
     reasonFor,
   )
 }
@@ -473,7 +524,7 @@ export async function startGithub(): Promise<SkillResult | { error: string }> {
   try {
     return await runSkill("connect_github", {}, { unattended: false })
   } catch (error) {
-    return { error: error instanceof GitHubError ? error.message : "GitHub could not be reached." }
+    return { error: reasonFor(error) }
   }
 }
 
@@ -486,12 +537,8 @@ export async function connectGithubInChat(chat: string | null): Promise<Sent> {
     chatId.parse(chat),
     "skill",
     (thread) => userSaid(thread, "Connect GitHub"),
-    async (thread, task) => {
-      task.step("connect_github")
-      const result = await runSkill("connect_github", {}, { unattended: false, taskId: task.id })
-      await addCard(thread, "connect_github", {}, result)
-    },
-    (error) => (error instanceof GitHubError ? error.message : "GitHub could not be reached."),
+    (thread, task) => runPressed(thread, task, "connect_github", {}),
+    reasonFor,
   )
 }
 
@@ -528,20 +575,8 @@ export async function importMyGithub(chat: string | null): Promise<Sent> {
     into,
     "skill",
     (thread) => userSaid(thread, "Read my GitHub repositories."),
-    async (thread, task) => {
-      task.step("import_github", `github.com/${username}`)
-      const result = await runSkill(
-        "import_github",
-        { username },
-        {
-          unattended: false,
-          taskId: task.id,
-          signal: task.signal,
-          progress: (detail) => task.step("import_github", detail),
-        },
-      )
-      await addCard(thread, "import_github", { username }, result)
-    },
+    (thread, task) =>
+      runPressed(thread, task, "import_github", { username }, `github.com/${username}`),
     reasonFor,
   )
 }
@@ -573,6 +608,8 @@ export async function retryReply(chat: string): Promise<Sent> {
   // The document is not kept, so there is nothing here to read again and nothing to answer about.
   if (await documentUnread(into))
     return { error: "That document was not read. Attach it and send it again." }
+  const pressed = await pressAgain(into)
+  if (pressed) return pressed
   return startInChat(
     into,
     "reply",
@@ -595,6 +632,8 @@ export async function retryFromHere(chat: string): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   if (await documentUnread(into))
     return { error: "That document was not read. Attach it and send it again." }
+  const pressed = await pressAgain(into)
+  if (pressed) return pressed
   return startInChat(
     into,
     "reply",

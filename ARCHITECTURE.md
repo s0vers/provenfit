@@ -78,7 +78,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,
   and so is the card of what was read from a document the message carried. A turn that failed can also be taken again
   from here: only what the agent said goes, and every tool and skill it ran stays and is shown to the model
-  with what it was given and what it found, so nothing that finished is read or paid for twice.
+  with what it was given and what it found, so nothing that finished is read or paid for twice. A turn a
+  button started asked no model, and is taken again the same way: its skill runs again with what it was given.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
