@@ -13,6 +13,8 @@ import { workingOn } from "./working-on"
 
 // Enough of the conversation for the reply to follow it, without sending a long thread on every turn.
 const remembered = 20
+// Room for what one turn stores after the user's message: a step per call, a few calls a round, six rounds.
+const turnMessages = 40
 
 const system = `You are Provenfit, a job-search agent that runs on the user's own computer.
 You speak plainly and briefly, in the first person.
@@ -37,7 +39,7 @@ back, call track_application. When they have an interview or ask to prepare, cal
 To write for a posting, call build_resume, build_cv or write_cover_letter with its jobId. A skill's full result appears to the user as a card, and you are given only a short account
 of it, so do not describe what the card shows, and never list again the jobs or facts a card already lists; say in
 a sentence what you found and what they could do next.
-Never call the same tool twice with the same input.
+Never call the same tool twice with the same input, even one this turn already ran unless it failed.
 In the conversation below, a line in square brackets such as [ran find_jobs: ...] or [used fetch_page] is the
 app's record of work already done. Never write such a line yourself: it does nothing and the user would see it.
 To do something, call the tool; to say something, say it in words.
@@ -59,22 +61,34 @@ const factsGiven = 6
 
 const isSkill = (name: string) => name in skills
 
+const shown = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value))
+
+/**
+ * One message as the model reads it. `asked` is the user's last message, which is never cut. `now` is work this
+ * turn already did after it, as when a turn is taken again from where it stopped: it is shown with what each
+ * step was given and what it found, so the model uses it and does not ask for it again. Earlier turns only need
+ * to know a step ran.
+ */
 const messageLine = (
   message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
-  latest: boolean,
+  { asked, now }: { asked: boolean; now: boolean },
 ) => {
-  // What a tool returned was read by the model in the turn it was called; later turns only need to know it ran.
   // A card keeps its skill's input under `tool` too, and is read back as the skill it ran.
-  if (message.tool && !message.result)
-    return message.tool.failed && isSkill(message.tool.name)
-      ? `Provenfit: [ran ${message.tool.name}, which failed]`
-      : `Provenfit: [used ${message.tool.name}]`
+  if (message.tool && !message.result) {
+    const { name, input, output, failed } = message.tool
+    if (now)
+      return `Provenfit: [${isSkill(name) ? "ran" : "used"} ${name} with ${shown(input)}${failed ? ", which failed" : ""}: ${shown(output)}]`
+    return failed && isSkill(name)
+      ? `Provenfit: [ran ${name}, which failed]`
+      : `Provenfit: [used ${name}]`
+  }
   const speaker = message.role === "user" ? "User" : "Provenfit"
+  const given = now && message.tool ? ` with ${shown(message.tool.input)}` : ""
   const ran = message.result
-    ? ` [ran ${message.result.kind}: ${JSON.stringify(brief(message.result))}]`
+    ? ` [ran ${message.result.kind}${given}: ${JSON.stringify(brief(message.result))}]`
     : ""
   const text =
-    latest || message.text.length <= rememberedChars
+    asked || message.text.length <= rememberedChars
       ? message.text
       : `${message.text.slice(0, rememberedChars)} [the rest of this message is left out]`
   // The document itself is read by import_document; the model only needs to know one came with the words.
@@ -133,14 +147,21 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   const names = [...chatTools, ...Object.keys(skills)]
   // A record line an earlier reply wrote in place of an answer is left out: read back, it looks like work
   // that was done, and the model then tells the user it was.
-  const messages = (await messagesIn(threadId, remembered)).filter(
+  const stored = (await messagesIn(threadId, remembered + turnMessages)).filter(
     (message) =>
       message.role === "user" || message.result || message.tool || !recordOnly(message.text, names),
   )
+  // The window is counted back from the user's last message, so the work a stopped turn left after it never
+  // pushes that message out.
+  const last = stored.findLastIndex((message) => message.role === "user")
+  const messages = stored.slice(Math.max(0, last - (remembered - 1)))
+  const askedAt = messages.findLastIndex((message) => message.role === "user")
   const transcript = messages
-    .map((message, index) => messageLine(message, index === messages.length - 1))
+    .map((message, index) =>
+      messageLine(message, { asked: index === askedAt, now: askedAt >= 0 && index > askedAt }),
+    )
     .join("\n\n")
-  const asked = messages.findLast((message) => message.role === "user")?.text ?? ""
+  const asked = messages[askedAt]?.text ?? ""
   // Found on this machine, so it costs nothing, and it saves the model a round spent asking for the same.
   // The first lookup after a start loads the embedding model, which takes seconds, so the user is told what is
   // happening. If the lookup fails the reply still goes ahead: the model can ask for facts itself.

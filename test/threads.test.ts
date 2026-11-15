@@ -6,6 +6,7 @@ import { checkProvider, reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import {
+  addCard,
   addMessage,
   documentUnread,
   dropLastReply,
@@ -266,6 +267,33 @@ test("a skill that fails is kept as a failed step that says why", async () => {
     failed: true,
   })
   expect(said.text).toBe("That job is not stored.")
+})
+
+test("work after the user's last message is shown with what it was given and found, and older work is not", async () => {
+  const model = new MockLanguageModelV4({ doStream: [stream("Here is what the page says.")] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Read my old site")
+  await addMessage(thread, "agent", "", undefined, {
+    tool: { name: "fetch_page", input: { url: "https://old.example" }, output: "Old words" },
+  })
+  await addMessage(thread, "agent", "Done.")
+  await addMessage(thread, "user", "Now read the new one")
+  await addMessage(thread, "agent", "", undefined, {
+    tool: { name: "fetch_page", input: { url: "https://new.example" }, output: "New words" },
+  })
+  const report = { kind: "daily_search" as const, searches: [], stopped: null }
+  await addCard(thread, "daily_search", { day: "today" }, report)
+  await reply(thread)
+  const asked = JSON.stringify(model.doStreamCalls[0].prompt)
+  expect(asked).toContain("Provenfit: [used fetch_page]")
+  expect(asked).not.toContain("Old words")
+  expect(asked).toContain(
+    JSON.stringify(
+      'Provenfit: [used fetch_page with {"url":"https://new.example"}: New words]',
+    ).slice(1, -1),
+  )
+  expect(asked).toContain(JSON.stringify('[ran daily_search with {"day":"today"}:').slice(1, -1))
 })
 
 test("a document the user attaches is kept with their message", async () => {
