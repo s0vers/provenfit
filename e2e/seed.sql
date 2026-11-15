@@ -45,6 +45,19 @@ from doc, unnest(array[
   'ledger-ui has accessible form controls tested with Playwright.'
 ]) as fact;
 
+-- The resume's role and the repository as entries, which the map shows as a role and a project.
+insert into entries (id, kind, position, title, organisation, starts, ends, link, document_id)
+select '77777777-7777-4777-8777-777777777701'::uuid, 'role', 0, 'Senior Frontend Engineer', 'Ledgerly', '2021',
+       '2024', '', id
+from documents where content_hash = 'demo-seed'
+union all
+select '77777777-7777-4777-8777-777777777702', 'project', 1, 'ledger-ui', '', '', '',
+       'https://github.com/jordanrivera/ledger-ui', id
+from documents where content_hash = 'demo-seed-repo';
+update chunks set entry_id = '77777777-7777-4777-8777-777777777701'
+where collection = 'resume' and text like '%at Ledgerly%';
+update chunks set entry_id = '77777777-7777-4777-8777-777777777702' where collection = 'github';
+
 -- Two nodes the user hid, one for each theme's check to show again.
 insert into map_names (key, hidden) values ('tool:sass', true), ('tool:webpack', true);
 
