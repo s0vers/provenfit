@@ -230,6 +230,8 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
   expect(await query("select input_tokens, output_tokens from model_calls")).toEqual([
     { input_tokens: 20, output_tokens: 10 },
   ])
+  // A chat round runs in no skill.
+  expect(await query("select skill from model_calls")).toEqual([{ skill: null }])
   // The next turn is told the tool ran, not sent its whole answer again.
   await addMessage(thread, "user", "Thanks")
   await reply(thread).catch(() => undefined)

@@ -51,5 +51,5 @@ export async function runSkill(
   const skill = (skills as Record<string, (typeof skills)[SkillName]>)[name]
   if (!skill) throw new UnknownSkill(`There is no skill called "${name}".`)
   const run = skill.run as (input: unknown, context: SkillContext) => Promise<unknown>
-  return skillResult.parse(await run(skill.input.parse(input), context))
+  return skillResult.parse(await run(skill.input.parse(input), { ...context, skill: name }))
 }

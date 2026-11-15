@@ -253,7 +253,7 @@ site/           the public homepage, a separate Next.js project
 | `threads`        | What the conversation is about: a job, a question, a learning, a report, or general; a chat's title, empty until named      |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
 | `tasks`          | Long-running work: kind, state, progress, trace, the thread it reports into, or for one with none, what it made             |
-| `model_calls`    | Every model call: what it was for, tier, model, tokens, cost, the task it ran in                                            |
+| `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
 

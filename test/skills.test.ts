@@ -115,6 +115,18 @@ test("importing a resume saves its facts and hides contact details from the mode
   expect(rows).toEqual(extracted.facts.map((text) => ({ collection: "resume", text })))
 })
 
+test("a model call is recorded under the skill it ran in, and a chat round under none", async () => {
+  answerWith(says(JSON.stringify(extracted)))
+  await runSkill(
+    "import_document",
+    { name: "resume.txt", text: resume, origin: "upload" },
+    { unattended: false },
+  )
+  expect(await query("select name, skill from model_calls")).toEqual([
+    { name: "import-document", skill: "import_document" },
+  ])
+})
+
 test("importing the same document again saves nothing new and asks no model", async () => {
   const model = answerWith(says(JSON.stringify(extracted)))
   const input = { name: "resume.txt", text: resume, origin: "upload" }

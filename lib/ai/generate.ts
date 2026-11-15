@@ -49,6 +49,8 @@ type Call = {
    */
   budgetChecked?: boolean
   taskId?: string
+  /** The skill the call is made in, for estimating what that skill costs. None for the conversation itself. */
+  skill?: string
   /**
    * Links to hide for this call only, beside the ones the user saved. A document names links that may be other
    * people's, so they are not saved as the user's own, yet none of them reaches the provider either.
@@ -128,8 +130,8 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
   await query(
     `insert into model_calls
        (name, tier, model, task_id, unattended, input_tokens, output_tokens,
-        cache_read_tokens, cache_write_tokens, cost_usd, error)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        cache_read_tokens, cache_write_tokens, cost_usd, error, skill)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       call.name,
       call.tier,
@@ -142,6 +144,7 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
       usage?.cacheWriteTokens ?? 0,
       usage ? costUsd(model, usage) : null,
       error === undefined ? null : error instanceof Error ? error.message : String(error),
+      call.skill ?? null,
     ],
   )
 }

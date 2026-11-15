@@ -10,6 +10,8 @@ export type SkillContext = {
   budgetChecked?: boolean
   /** Aborts when the user stops the task the skill runs in. Every model call the skill makes is given it. */
   signal?: AbortSignal
+  /** The skill this runs in, set by `runSkill`, so every model call it makes is recorded under it. */
+  skill?: string
   /** Says what a skill with many parts is on now, such as the repository being read, for the user to see. */
   progress?: (detail: string) => void
 }
