@@ -7,6 +7,10 @@ import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
 import { checkClaims } from "@/lib/skills/check-claims"
+import { writtenDocument } from "@/lib/applications/document"
+import { fitOnePage } from "@/lib/applications/fit"
+import { renderPdf } from "@/lib/applications/pdf"
+import { extractText } from "unpdf"
 
 import * as fixture from "./fixtures/resume-entries"
 
@@ -477,4 +481,76 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   expect(asked).toContain(
     "role, Full-Stack Developer at Brightline Labs, October 2023 to December 2025",
   )
+})
+
+test("a resume too long for a page is fitted: projects go first, then the longest entries' last lines, a role keeps one", async () => {
+  const line = (text: string) => ({ text, evidence: [] })
+  const header = { organisation: "Brightline Labs", place: "Porto, Portugal", link: "" }
+  const bullets = (what: string, count: number) =>
+    Array.from({ length: count }, (_, at) =>
+      line(
+        `${what} ${at + 1}: delivered client web applications with Next.js, React and TypeScript for housing teams, and owned planning, code reviews and releases with the clients who asked for them.`,
+      ),
+    )
+  const long = writtenDocument.parse({
+    sections: [
+      {
+        heading: "Summary",
+        kind: "summary",
+        lines: [line("Team lead."), line("Mentors developers.")],
+      },
+      {
+        heading: "Experience",
+        kind: "roles",
+        entries: [
+          {
+            ...header,
+            title: "Team Lead",
+            starts: "January 2026",
+            ends: "Present",
+            lines: bullets("Lead", 10),
+          },
+          {
+            ...header,
+            title: "Full-Stack Developer",
+            starts: "October 2023",
+            ends: "December 2025",
+            lines: bullets("Built", 10),
+          },
+        ],
+      },
+      {
+        heading: "Projects",
+        kind: "projects",
+        entries: ["Parish Inbox", "Ledger Lens", "Tide Tables"].map((title) => ({
+          ...header,
+          title,
+          organisation: "TypeScript",
+          starts: "",
+          ends: "",
+          lines: bullets(title, 3),
+        })),
+      },
+    ],
+  })
+
+  const { document, trimmed, pages } = await fitOnePage(long, { name: "Rowan Ashby" })
+
+  expect(pages).toBe(1)
+  const [, roles, projects] = document.sections
+  // The last project went before any role lost a line.
+  expect(projects.entries.map((entry) => entry.title)).toEqual(["Parish Inbox", "Ledger Lens"])
+  expect(trimmed.slice(0, 3)).toEqual(bullets("Tide Tables", 3).map((one) => one.text))
+  for (const role of roles.entries) expect(role.lines.length).toBeGreaterThanOrEqual(1)
+  // Every line is either still in the document or listed as left out.
+  const kept = document.sections.reduce(
+    (sum, section) =>
+      sum +
+      section.lines.length +
+      section.entries.reduce((all, entry) => all + entry.lines.length, 0),
+    0,
+  )
+  expect(kept + trimmed.length).toBe(2 + 20 + 9)
+  const read = await extractText(new Uint8Array(await renderPdf("resume", document, {})))
+  expect(read.totalPages).toBe(1)
 })

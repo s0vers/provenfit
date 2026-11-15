@@ -163,8 +163,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   uploaded resume replaces it. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
   the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
-  the claim check asks a model, a line under a role or project may rest only on that entry's own facts. Older
-  facts a new resume says again are offered for retiring, never retired without the user's press.
+  the claim check asks a model, a line under a role or project may rest only on that entry's own facts. A resume
+  is fitted to one page by leaving lines out in a fixed order, the last project while more than two show, then
+  the last line of the longest entry, never a role's only line, then the summary's last line, and says what was
+  left out; a CV is not fitted. Older facts a new resume says again are offered for retiring, never retired
+  without the user's press.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -274,7 +277,7 @@ site/           the public homepage, a separate Next.js project
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
 | `matches`        | Which search found which posting                                                                                            |
-| `applications`   | One per job: its documents, claim check, ATS result, stage, stale marker                                                    |
+| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, stage, stale marker                      |
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |

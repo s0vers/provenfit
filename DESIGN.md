@@ -149,7 +149,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   linked. Section headings in small capitals with a thin rule under each. A role is its title in bold with its
   dates on the right, then its company in italics with the place on the right, then "•" bullets. A project is
   its name in bold and what it is built with in italics, dates on the right. A role or project never breaks
-  across a page. The card shows the same parts in the app's own type. The cover letter shares the header.
+  across a page. The card shows the same parts in the app's own type, and under them "3 lines left out to fit
+  one page" when the fit took any. The cover letter shares the header.
 - **A resume read.** The import card lists what was read as the resume reads: each part with its dates on the
   right, its organisation and place under it, and its facts as bullets. Under it, when older facts say the same,
   "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then

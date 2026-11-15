@@ -4,11 +4,13 @@ import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { untrusted } from "@/lib/ai/untrusted"
 import { currentDocument, saveDocument } from "@/lib/applications"
+import { fitOnePage } from "@/lib/applications/fit"
 import { datesOf, type DocumentKind, type Section } from "@/lib/applications/document"
 import { findJob } from "@/lib/jobs/job"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
+import { getSetting } from "@/lib/settings"
 
 import { checkClaims, draft, placed, type PlacedDraft } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
@@ -311,9 +313,15 @@ const writer = (kind: DocumentKind, description: string) =>
       const stored = again ? null : await currentDocument(job.id, kind)
       if (stored) return { kind: names[kind], jobId: id, title, company, ...stored }
 
-      const { document, removed } = await writeDocument(kind, job, context)
-      await saveDocument(job.id, kind, document, removed)
-      return { kind: names[kind], jobId: id, title, company, document, removed }
+      const written = await writeDocument(kind, job, context)
+      const { removed } = written
+      // A resume is one page; what it took to fit is kept with the document, and a CV runs as long as it needs.
+      const { document, trimmed, pages } =
+        kind === "resume"
+          ? await fitOnePage(written.document, (await getSetting("contact")) ?? {})
+          : { ...written, trimmed: [], pages: 1 }
+      await saveDocument(job.id, kind, document, removed, { trimmed, pages })
+      return { kind: names[kind], jobId: id, title, company, document, removed, trimmed, pages }
     },
   })
 

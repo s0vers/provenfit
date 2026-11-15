@@ -195,9 +195,14 @@ function Header({ contact }: { contact: Contact }) {
 
 /**
  * Renders a written document as a PDF. This is the one place the user's contact details join the text: the
- * model that wrote it never saw them.
+ * model that wrote it never saw them. `counted` is told how many pages it runs to, as it is laid out.
  */
-export function renderPdf(kind: DocumentKind, document: WrittenDocument, contact: Contact) {
+export function renderPdf(
+  kind: DocumentKind,
+  document: WrittenDocument,
+  contact: Contact,
+  counted?: (pages: number) => void,
+) {
   const letter = kind === "cover_letter"
   return renderToBuffer(
     <Document
@@ -206,6 +211,16 @@ export function renderPdf(kind: DocumentKind, document: WrittenDocument, contact
       producer={creator}
     >
       <Page size="LETTER" style={styles.page}>
+        {counted && (
+          // Drawn on every page and empty, so the page count is known without reading the PDF back.
+          <Text
+            fixed
+            render={({ totalPages }) => {
+              counted(totalPages)
+              return ""
+            }}
+          />
+        )}
         <Header contact={contact} />
         {document.sections.map((section, index) =>
           letter ? (

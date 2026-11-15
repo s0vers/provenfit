@@ -19,6 +19,7 @@ export async function saveDocument(
   kind: DocumentKind,
   document: WrittenDocument,
   removed: RemovedLine[],
+  fit: { trimmed: string[]; pages: number } = { trimmed: [], pages: 1 },
 ) {
   // The kind is one of three fixed names, so it is safe to place in the statement as a column.
   await query(
@@ -30,9 +31,12 @@ export async function saveDocument(
        stage = case when applications.stage = 'reviewed' then 'written' else applications.stage end,
        stale = false,
        updated_at = now()`,
-    [jobId, JSON.stringify(document), kind, JSON.stringify({ removed })],
+    [jobId, JSON.stringify(document), kind, JSON.stringify({ removed, ...fit })],
   )
 }
+
+/** What the claim check and the fit to one page left out of a document, and the pages it runs to. */
+type Fit = { removed: RemovedLine[]; trimmed: string[]; pages: number }
 
 /** The stored document of one kind for a job, or null when none has been written. */
 export async function findDocument(
@@ -53,14 +57,24 @@ export async function findDocument(
 export async function currentDocument(
   jobId: string,
   kind: DocumentKind,
-): Promise<{ document: WrittenDocument; removed: RemovedLine[] } | null> {
-  const [row] = await query<{ document: unknown; removed: RemovedLine[] | null }>(
-    `select ${kind} as document, claim_check->$2->'removed' as removed
+): Promise<{
+  document: WrittenDocument
+  removed: RemovedLine[]
+  trimmed: string[]
+  pages: number
+} | null> {
+  const [row] = await query<{ document: unknown; check: Partial<Fit> | null }>(
+    `select ${kind} as document, claim_check->$2 as check
      from applications where job_id = $1 and not stale`,
     [jobId, kind],
   )
   if (!row?.document) return null
-  return { document: writtenDocument.parse(row.document), removed: row.removed ?? [] }
+  return {
+    document: writtenDocument.parse(row.document),
+    removed: row.check?.removed ?? [],
+    trimmed: row.check?.trimmed ?? [],
+    pages: row.check?.pages ?? 1,
+  }
 }
 
 /** Stores the ATS result for one of an application's documents beside the others. */

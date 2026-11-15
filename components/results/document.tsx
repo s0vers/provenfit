@@ -33,7 +33,19 @@ function Written({ line, bullet }: { line: Line; bullet?: boolean }) {
 
 /** A written document. Every line shown is proven or claims nothing; what could not be proven is listed apart. */
 export function DocumentCard({ result }: { result: z.infer<typeof documentResult> }) {
-  const { kind, jobId, title, company, document, removed } = result
+  const { kind, jobId, title, company, document, removed, trimmed = [], pages = 1 } = result
+  // A resume cut from entries with no role among them, which only the user can fill.
+  const noRoles =
+    kind === "build_resume" &&
+    document.sections.some((section) => section.kind !== "plain") &&
+    !document.sections.some((section) => section.kind === "roles")
+  const notes = [
+    ...(trimmed.length
+      ? [`${trimmed.length} ${trimmed.length === 1 ? "line" : "lines"} left out to fit one page`]
+      : []),
+    ...(pages > 1 ? [`It runs to ${pages} pages: nothing more could be left out.`] : []),
+    ...(noRoles ? ["Add a resume or tell me about your roles to fill Experience."] : []),
+  ]
   const pdf = pdfPath(jobId, kinds[kind])
   const proven = documentLines(document).filter((one) => one.evidence.length).length
   return (
@@ -94,6 +106,11 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           </div>
         ))}
       </div>
+      {notes.map((note) => (
+        <p key={note} className="mt-3 text-[13px] text-muted-foreground">
+          {note}
+        </p>
+      ))}
       {removed.length > 0 && (
         <div className="mt-3.5 rounded-xl bg-open-wash px-3 py-2.5 text-[13px] text-open-ink">
           <h4 className="font-medium">

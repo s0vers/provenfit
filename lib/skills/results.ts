@@ -96,6 +96,10 @@ export const documentResult = z.object({
   company: z.string(),
   document: writtenDocument,
   removed: z.array(removedLine),
+  /** Lines left out to fit a resume on one page. A card stored before has none. */
+  trimmed: z.array(z.string()).optional(),
+  /** More than one only when a resume could not be fitted to one page. */
+  pages: z.number().optional(),
 })
 
 export const atsCheckResult = z.object({
