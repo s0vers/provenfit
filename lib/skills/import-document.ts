@@ -3,7 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { withLinks } from "@/lib/knowledge/document"
-import { replaceBase, restatedBy } from "@/lib/knowledge/entries"
+import { joinRepositories, replaceBase, restatedBy } from "@/lib/knowledge/entries"
 import { entryHeader } from "@/lib/knowledge/entry"
 import {
   fileUnderEntries,
@@ -252,6 +252,7 @@ export const importDocument = defineSkill({
       ? { ...(await fileUnderEntries({ ...document, collection: "resume" })), duplicate: false }
       : await ingest(document)
     const { added, duplicate } = saved
+    if (saved.documentId && entries.length) await joinRepositories(saved.documentId)
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
     // A resume with entries is the user's base from now on. Older facts that say what it says, and the facts of

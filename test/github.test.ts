@@ -424,3 +424,47 @@ test("a repository is a project entry, and joins the resume's project that links
   ])
   expect(factIds).toHaveLength(1)
 })
+
+test("a resume read after its repository takes the repository's facts into its own project", async () => {
+  await query("truncate settings")
+  answerGitHub()
+  answerModel(facts)
+  await runSkill("import_github", { username: "jordanrivera" }, context)
+  const text = "Quill UI | React, TypeScript\n- Built Quill UI"
+  answerModel({
+    collection: "resume",
+    facts: [],
+    entries: [
+      {
+        kind: "project",
+        title: "Quill UI",
+        organisation: "React, TypeScript",
+        place: "",
+        starts: "",
+        ends: "",
+        link: "https://github.com/JordanRivera/quill-ui",
+        facts: ["Built Quill UI"],
+      },
+    ],
+    contact: { name: "", address: "", title: "" },
+  })
+  await runSkill(
+    "import_document",
+    {
+      name: "resume.pdf",
+      text,
+      links: ["https://github.com/JordanRivera/quill-ui"],
+      origin: "upload",
+    },
+    context,
+  )
+  const projects = await query<{ title: string; facts: string[] }>(
+    `select e.title, array_agg(c.text order by c.created_at) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id`,
+  )
+  expect(projects).toEqual([
+    { title: "Quill UI", facts: [...facts.repos[0].facts, "Built Quill UI"] },
+  ])
+  const [{ count }] = await query<{ count: string }>("select count(*) from entries")
+  expect(count).toBe("1")
+})

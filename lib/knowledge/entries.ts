@@ -138,6 +138,33 @@ export async function projectAt(link: string) {
 }
 
 /**
+ * Moves the facts of each repository read earlier into the project of this document that links to it, and
+ * drops the repository's own entry, so the project the user named on their resume holds what its repository
+ * shows. A repository read later joins it on its own (`projectAt`).
+ */
+export async function joinRepositories(documentId: string) {
+  const [projects, repositories] = await Promise.all([
+    query<{ id: string; link: string }>(
+      "select id, link from entries where document_id = $1 and kind = 'project' and link <> ''",
+      [documentId],
+    ),
+    query<{ id: string; link: string }>(
+      `select e.id, e.link from entries e join documents d on d.id = e.document_id
+       where d.collection = 'github' and e.kind = 'project' and e.link <> ''`,
+    ),
+  ])
+  for (const project of projects)
+    for (const repository of repositories)
+      if (linkCore(repository.link) === linkCore(project.link)) {
+        await query("update chunks set entry_id = $2 where entry_id = $1", [
+          repository.id,
+          project.id,
+        ])
+        await query("delete from entries where id = $1", [repository.id])
+      }
+}
+
+/**
  * Hides the entries of every resume uploaded before this one: the newest resume is the user's roles, projects
  * and education from now on. Entries made from GitHub, the user's site or their answers stay. Hidden, not
  * deleted, so their facts keep their entry and can be shown again on Profile. Returns the ids hidden.
