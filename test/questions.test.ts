@@ -145,3 +145,15 @@ test.each([
 ])("%s is %o", (requirement, gap) => {
   expect(gapOf(requirement)).toMatchObject(gap)
 })
+
+test("a yes saves a plain statement about the user, and a no saves nothing", async () => {
+  await asked(["Project experience using AWS", 2], ["Project experience using Firebase", 1])
+  const [aws, firebase] = await openQuestions(2)
+  await answerQuestion(aws.id, true)
+  await answerQuestion(firebase.id, false)
+  const facts = await query(
+    `select c.text, c.collection from chunks c join documents d on d.id = c.document_id
+     where d.origin = 'question'`,
+  )
+  expect(facts).toEqual([{ text: "Has used AWS in a project", collection: "other" }])
+})

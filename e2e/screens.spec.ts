@@ -692,7 +692,7 @@ test("a gap question answered Yes on Memory adds a fact the map shows", async ({
     timeout: 60_000,
   })
   const card = await openNode(page, cluster, requirement)
-  await expect(card).toContainText(`Has ${requirement}, as the user confirmed when asked.`)
+  await expect(card).toContainText(`Has worked with ${requirement}`)
 })
 
 test("Ask in chat on a node opens a chat holding the node's card", async ({ page }, info) => {

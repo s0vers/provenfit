@@ -105,9 +105,10 @@ export async function answerQuestion(id: string, yes: boolean) {
     "select requirement from questions where id = $1 and answer is null",
     [id],
   )
-  const gap = asked && gapOf(asked.requirement)
+  if (!asked) return
+  const gap = gapOf(asked.requirement)
   // A link is added on Profile, not by answering. No dismisses every requirement asking for that kind.
-  if (gap?.kind === "link") {
+  if (gap.kind === "link") {
     if (yes) return
     const same = (await unanswered()).filter((row) => {
       const other = gapOf(row.requirement)
@@ -123,13 +124,14 @@ export async function answerQuestion(id: string, yes: boolean) {
      returning requirement`,
     [id, yes ? "yes" : "no"],
   )
-  if (!question || !yes) return
+  // An instruction to applicants is never asked, so it never saves a fact.
+  if (!question || !yes || gap.kind !== "ask") return
   await ingest({
     collection: "other",
     origin: "question",
     name: `Your answer: ${question.requirement}`,
     content: `question ${id}: ${question.requirement}`,
-    facts: [`Has ${question.requirement}, as the user confirmed when asked.`],
+    facts: [gap.fact],
   })
   await afterFactsChanged()
 }

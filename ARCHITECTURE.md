@@ -190,7 +190,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. Each is asked
    as a question about the user, worked out from the requirement's wording by rule with no model
    (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS in a project?". A yes
-   becomes a fact with the user as its source. An instruction to applicants, such as "Submit a cover letter", is
+   becomes a fact with the user as its source, in the same words: "Has used AWS in a project". A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is
    never asked. One that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link
    on Profile, once for the kind and only while they have none; No stops asking for it.
 5. **Refresh.** `reevaluate` re-ranks stale matches automatically. A full review re-runs only for the top few or on
