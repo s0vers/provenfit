@@ -685,10 +685,12 @@ test("a gap question answered Yes on Memory adds a fact the map shows", async ({
   await page
     .getByRole("main")
     .getByRole("listitem")
-    .filter({ hasText: `${requirement}?` })
+    .filter({ hasText: `Have you worked with ${requirement}?` })
     .getByRole("button", { name: "Yes" })
     .click()
-  await expect(page.getByText(`${requirement}?`)).toHaveCount(0, { timeout: 60_000 })
+  await expect(page.getByText(`Have you worked with ${requirement}?`)).toHaveCount(0, {
+    timeout: 60_000,
+  })
   const card = await openNode(page, cluster, requirement)
   await expect(card).toContainText(`Has ${requirement}, as the user confirmed when asked.`)
 })

@@ -2,7 +2,10 @@ import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { ingest } from "@/lib/knowledge/ingest"
 
-export type Question = { id: string; requirement: string; askedBy: number }
+import { gapOf } from "./gaps"
+
+/** A gap question: the requirement as the postings state it, and what the user is asked about it. */
+export type Question = { id: string; requirement: string; question: string; askedBy: number }
 
 /**
  * Rebuilds the gap questions from the reviews as they stand: one per requirement that is open in some review,
@@ -24,12 +27,13 @@ export async function refreshQuestions() {
 
 /** The unanswered questions the most reviews are waiting on. */
 export async function openQuestions(limit: number): Promise<Question[]> {
-  return query<Question>(
+  const rows = await query<Omit<Question, "question">>(
     `select id, requirement, asked_by as "askedBy" from questions
      where answer is null and asked_by > 0
      order by asked_by desc, created_at, id limit $1`,
     [limit],
   )
+  return rows.map((row) => ({ ...row, question: gapOf(row.requirement).question }))
 }
 
 /**

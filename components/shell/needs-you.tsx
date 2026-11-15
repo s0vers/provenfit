@@ -48,7 +48,7 @@ function Ask({
 export function GapQuestion({ question }: { question: Question }) {
   return (
     <Ask
-      title={`${question.requirement}?`}
+      title={question.question}
       detail={`${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`}
       yes="Yes"
       no="No"

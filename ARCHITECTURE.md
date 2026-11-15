@@ -187,8 +187,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
    profile map is hidden, renamed, re-spelled or merged on Memory, and the change outlasts every rebuild.
 3. **New input.** New facts are checked against existing ones, and conflicts go to the user. Affected matches are
    marked stale.
-4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. A yes becomes a
-   fact with the user as its source.
+4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. Each is asked
+   as a question about the user, worked out from the requirement's wording by rule with no model
+   (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS in a project?". A yes
+   becomes a fact with the user as its source.
 5. **Refresh.** `reevaluate` re-ranks stale matches automatically. A full review re-runs only for the top few or on
    request, because it costs money.
 6. **Compounding.** Every correction also becomes a test case for the skill that got it wrong.
