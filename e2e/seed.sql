@@ -96,8 +96,10 @@ insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222
 insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
--- One gap question for each theme's check to answer.
-insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2);
+-- One gap question for each theme's check to answer, a link the seeded links lack, and two that are never
+-- asked: a GitHub profile, which the seeded links hold, and an instruction to applicants.
+insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2),
+  ('Link to your LinkedIn profile', 1), ('Provide GitHub profile', 9), ('Submit a cover letter', 9);
 
 -- One chat with a little of everything in it, at a fixed address the checks open.
 insert into threads (id, kind, title)

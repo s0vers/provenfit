@@ -1,6 +1,6 @@
 import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
-import { ingest } from "@/lib/knowledge/ingest"
+import { forget, ingest } from "@/lib/knowledge/ingest"
 import { getSetting } from "@/lib/settings"
 import type { LinkKind } from "@/lib/settings/links"
 
@@ -96,20 +96,24 @@ export async function afterFactRetired(factId: string) {
   )
 }
 
+// The document a yes is stored as, so Undo finds it again.
+const answerOf = (id: string, requirement: string) => `question ${id}: ${requirement}`
+
 /**
  * Records the user's answer to a gap question. A yes becomes a fact with the user as its source, which is the
- * fastest way the facts grow. A no is remembered so the question is not asked again.
+ * fastest way the facts grow. A no is remembered so the question is not asked again. Returns the fact saved, or
+ * null when nothing was.
  */
-export async function answerQuestion(id: string, yes: boolean) {
+export async function answerQuestion(id: string, yes: boolean): Promise<string | null> {
   const [asked] = await query<{ requirement: string }>(
     "select requirement from questions where id = $1 and answer is null",
     [id],
   )
-  if (!asked) return
+  if (!asked) return null
   const gap = gapOf(asked.requirement)
   // A link is added on Profile, not by answering. No dismisses every requirement asking for that kind.
   if (gap.kind === "link") {
-    if (yes) return
+    if (yes) return null
     const same = (await unanswered()).filter((row) => {
       const other = gapOf(row.requirement)
       return other.kind === "link" && other.link === gap.link
@@ -117,7 +121,7 @@ export async function answerQuestion(id: string, yes: boolean) {
     await query("update questions set answer = 'no', answered_at = now() where id = any($1)", [
       same.map((row) => row.id),
     ])
-    return
+    return null
   }
   const [question] = await query<{ requirement: string }>(
     `update questions set answer = $2, answered_at = now() where id = $1 and answer is null
@@ -125,13 +129,27 @@ export async function answerQuestion(id: string, yes: boolean) {
     [id, yes ? "yes" : "no"],
   )
   // An instruction to applicants is never asked, so it never saves a fact.
-  if (!question || !yes || gap.kind !== "ask") return
+  if (!question || !yes || gap.kind !== "ask") return null
   await ingest({
     collection: "other",
     origin: "question",
     name: `Your answer: ${question.requirement}`,
-    content: `question ${id}: ${question.requirement}`,
+    content: answerOf(id, question.requirement),
     facts: [gap.fact],
   })
   await afterFactsChanged()
+  return gap.fact
+}
+
+/**
+ * Takes an answer back, as the user does with Undo just after giving it: the fact a yes saved is deleted, not
+ * kept as history, and the question is asked again.
+ */
+export async function undoAnswer(id: string) {
+  const [question] = await query<{ requirement: string }>(
+    `update questions set answer = null, answered_at = null where id = $1 and answer is not null
+     returning requirement`,
+    [id],
+  )
+  if (question && (await forget(answerOf(id, question.requirement)))) await afterFactsChanged()
 }

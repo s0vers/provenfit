@@ -46,7 +46,12 @@ import {
   editLearning,
   setLearningEnabled,
 } from "@/lib/learning/learnings"
-import { afterFactRetired, afterFactsChanged, answerQuestion } from "@/lib/learning/questions"
+import {
+  afterFactRetired,
+  afterFactsChanged,
+  answerQuestion,
+  undoAnswer,
+} from "@/lib/learning/questions"
 import {
   checkGithubSignIn,
   forgetGithub,
@@ -811,9 +816,19 @@ export async function askAboutNode(key: string): Promise<Sent> {
   )
 }
 
-/** Answers a gap question. A yes becomes a fact, and everything is ranked again. */
+/**
+ * Answers a gap question. A yes becomes a fact, and everything is ranked again. The fact saved is returned for
+ * the question's row to show, and that row refreshes the page once it has, so the page is left as it is here.
+ */
 export async function answerGap(id: string, yes: boolean) {
-  await answerQuestion(z.uuid().parse(id), yes)
+  const saved = await answerQuestion(z.uuid().parse(id), yes)
+  if (!saved) revalidatePath("/", "layout")
+  return saved
+}
+
+/** Takes back the answer just given to a gap question, deleting the fact it saved. */
+export async function undoGap(id: string) {
+  await undoAnswer(z.uuid().parse(id))
   revalidatePath("/", "layout")
 }
 

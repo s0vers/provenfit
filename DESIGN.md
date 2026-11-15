@@ -136,7 +136,10 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   per step, what it is for, and "about $0.04", a total when there are several, then Go and Cancel. Go turns it
   into the step's own card. Said no to, or passed over by the next message, it folds into "Not run: Write a
   resume".
-- **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form,
+- **Needs-you card.** A question or a proposed learning with its two answers as buttons. A yes to a gap question
+  turns its row into "Saved to your profile: Has used AWS in a project" with Undo for a few seconds, and then the
+  row leaves. A posting's request for a link the user lacks reads "Add your LinkedIn profile", with Add, which
+  opens Profile's links, and No. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.

@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { gapOf } from "@/lib/learning/gaps"
-import { answerQuestion, openQuestions } from "@/lib/learning/questions"
+import { answerQuestion, openQuestions, undoAnswer } from "@/lib/learning/questions"
 import { setSetting } from "@/lib/settings"
 
 // Every fact gets the same vector: these tests compare what is stored, not what it means.
@@ -156,4 +156,31 @@ test("a yes saves a plain statement about the user, and a no saves nothing", asy
      where d.origin = 'question'`,
   )
   expect(facts).toEqual([{ text: "Has used AWS in a project", collection: "other" }])
+})
+
+const saved = () =>
+  query<{ text: string; retired: boolean }>(
+    `select c.text, c.retired_at is not null as retired from chunks c
+     join documents d on d.id = c.document_id where d.origin = 'question'`,
+  )
+
+test("a yes says what it saved, and Undo removes it and asks the question again", async () => {
+  await asked(["Project experience using AWS", 2])
+  const [aws] = await openQuestions(1)
+  expect(await answerQuestion(aws.id, true)).toBe("Has used AWS in a project")
+  expect(await saved()).toEqual([{ text: "Has used AWS in a project", retired: false }])
+
+  await undoAnswer(aws.id)
+  expect(await saved()).toEqual([])
+  expect(await openQuestions(1)).toMatchObject([{ id: aws.id }])
+
+  // Undone, the answer can be given again, and is saved again.
+  expect(await answerQuestion(aws.id, true)).toBe("Has used AWS in a project")
+  expect(await saved()).toEqual([{ text: "Has used AWS in a project", retired: false }])
+})
+
+test("a no says nothing was saved", async () => {
+  await asked(["Kubernetes", 1])
+  const [kubernetes] = await openQuestions(1)
+  expect(await answerQuestion(kubernetes.id, false)).toBeNull()
 })
