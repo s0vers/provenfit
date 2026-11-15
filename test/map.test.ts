@@ -29,14 +29,43 @@ vi.mock("@/lib/knowledge/embed", () => {
 })
 
 beforeEach(async () => {
-  await query("truncate documents, settings, model_calls, map_names, map_nodes, map_build cascade")
+  await query(
+    "truncate documents, entries, settings, model_calls, map_names, map_nodes, map_build cascade",
+  )
   vi.restoreAllMocks()
 })
 
 const resume = (facts: string[], content = facts.join("\n")) =>
   ingest({ collection: "resume", origin: "upload", name: "resume.pdf", content, facts })
+const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
+/** A repository as import_github stores it: a project entry holding its facts. */
 const repository = (name: string, facts: string[]) =>
-  ingest({ collection: "github", origin: "github", name, content: facts.join("\n"), facts })
+  ingest({
+    collection: "github",
+    origin: "github",
+    name,
+    content: facts.join("\n"),
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "project",
+        title: name.split("/")[1],
+        link: `https://github.com/${name}`,
+        facts,
+      },
+    ],
+  })
+/** A resume whose one role holds the facts given. */
+const role = (title: string, organisation: string, facts: string[], loose: string[] = []) =>
+  ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: [title, ...facts, ...loose].join("\n"),
+    facts: loose,
+    entries: [{ ...header, kind: "role", title, organisation, facts }],
+  })
 
 const idOf = async (text: string) =>
   (
@@ -71,11 +100,12 @@ test("no facts make no nodes", async () => {
 })
 
 test("a build asks no model and makes the same rows each time", async () => {
-  await resume([
-    "Built the billing service in Go with PostgreSQL and Redis",
-    "Wrote the dashboard in React and TypeScript",
-    "Senior Frontend Engineer at Ledgerly",
-  ])
+  await role(
+    "Senior Frontend Engineer",
+    "Ledgerly",
+    ["Wrote the dashboard in React and TypeScript"],
+    ["Built the billing service in Go with PostgreSQL and Redis"],
+  )
   await refreshMap()
   const first = await stored()
   expect(first.map((node) => node.key)).toEqual([
@@ -170,11 +200,13 @@ test("a spoken language is found at the start of a sentence too", async () => {
   )
 })
 
-test("roles and personal details are found by their patterns, and every gist is one of the node's facts", async () => {
-  await resume([
-    "Senior Frontend Engineer at Ledgerly, building the design system in React",
-    "6 years of experience building for the web",
-  ])
+test("roles come from entries, personal details from their patterns, and every gist is one of the node's facts", async () => {
+  await role(
+    "Senior Frontend Engineer",
+    "Ledgerly",
+    ["Built the design system in React"],
+    ["6 years of experience building for the web"],
+  )
   await refreshMap()
   const nodes = await stored()
   expect(nodes.map((node) => [node.key, node.cluster])).toEqual([
@@ -399,4 +431,43 @@ test("a node proves the requirements a job's latest review cites its current fac
     requirements: 2,
     jobs: 1,
   })
+})
+
+test("a role whose facts never say where, and a project with no repository, each hold their facts", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "role",
+        title: "Full-Stack Developer",
+        organisation: "Brightline Labs",
+        facts: ["Delivered 3+ applications across housing and parking", "Built modular REST APIs"],
+      },
+      {
+        ...header,
+        kind: "project",
+        title: "Parish Inbox",
+        facts: ["Primary contributor across nine repositories"],
+      },
+    ],
+  })
+  await refreshMap()
+  expect(await factsOf("role:full-stack developer at brightline labs")).toEqual([
+    "Built modular REST APIs",
+    "Delivered 3+ applications across housing and parking",
+  ])
+  expect(await factsOf("project:parish inbox")).toEqual([
+    "Primary contributor across nine repositories",
+  ])
+
+  // A node the user hid stays hidden when an edit to its entry rebuilds the map.
+  await setHidden("project:parish inbox", true)
+  await query("update entries set organisation = 'Next.js' where title = 'Parish Inbox'")
+  await refreshMap()
+  expect(await nodeOf("project:parish inbox")).toMatchObject({ hidden: true })
 })
