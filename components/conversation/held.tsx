@@ -30,6 +30,8 @@ const dollars = (usd: number) => `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`
 export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) {
   const actions = use(HeldActions)
   const declined = steps.every((step) => step.held.state === "declined")
+  // Asked for again in words, the steps ran in the turn after, where their cards are.
+  if (!live && steps.every((step) => step.held.state === "approved")) return null
   if (!live || declined)
     return (
       <p className="my-1.5 text-[13px] text-muted-foreground">

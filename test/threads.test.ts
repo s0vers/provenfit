@@ -36,6 +36,7 @@ import { saveSearch } from "@/lib/jobs/searches"
 import { addFact } from "@/lib/knowledge/facts"
 import { callTool } from "@/lib/tools"
 import { saveDocument } from "@/lib/applications"
+import * as skillsModule from "@/lib/skills"
 
 // A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -333,6 +334,51 @@ test("a reply that reaches a paid step stops there and holds it, with what it wi
       `[build_resume with {"again":false,"jobId":"${jobId}"} waited for the user's Go]`,
     ).slice(1, -1),
   )
+})
+
+test("a held step the user answers in words runs when asked for again, and another one waits", async () => {
+  const jobId = await storedJob()
+  const [{ id: other }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '2', 'https://example.com/2', 'React Developer', 'Ottervale', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Write a resume for it")
+  await addMessage(thread, "agent", "", undefined, {
+    tool: {
+      name: "build_resume",
+      input: { again: false, jobId },
+      held: { usd: 0.039, about: "Frontend Engineer at Quillstack", state: "waiting" },
+    },
+  })
+  await addMessage(thread, "user", "Yes, go ahead, and one for Ottervale too")
+  const card = {
+    kind: "build_resume" as const,
+    jobId,
+    title: "Frontend Engineer",
+    company: "Quillstack",
+    document: { sections: [] },
+    removed: [],
+  }
+  const ran = vi.spyOn(skillsModule, "runSkill").mockResolvedValue(card)
+  const model = new MockLanguageModelV4({
+    doStream: [calling("build_resume", { jobId }, ["build_resume", { jobId: other }])],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  await reply(thread)
+
+  expect(ran).toHaveBeenCalledOnce()
+  expect(ran).toHaveBeenCalledWith("build_resume", { jobId, again: false }, expect.anything())
+  const [, answered, , written, waiting] = await messagesIn(thread)
+  expect(answered.tool?.held?.state).toBe("approved")
+  expect(written.result).toEqual(card)
+  expect(waiting.tool).toMatchObject({
+    name: "build_resume",
+    input: { jobId: other },
+    held: { about: "React Developer at Ottervale", state: "waiting" },
+  })
 })
 
 test("a paid step that would come back from storage runs at once and does not wait", async () => {

@@ -11,6 +11,7 @@ import {
   addCard,
   addMessage,
   approvedHeld,
+  approveHeld,
   fillHeld,
   findThread,
   messagesIn,
@@ -69,6 +70,19 @@ const rememberedChars = 1200
 const factsGiven = 6
 
 const isSkill = (name: string) => name in skills
+
+// The same call however its input's keys are ordered: an input read back from storage has its keys sorted.
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, inner]) => [key, sorted(inner)]),
+        )
+      : value
+const sameCall = (name: string, input: unknown) => `${name} ${JSON.stringify(sorted(input))}`
 
 const shown = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value))
 
@@ -262,6 +276,14 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     })
     run.saved?.()
   }
+  // A step the last turn stopped at, which the user answered in words rather than with Go, runs when this turn
+  // asks for it again with the same input: they saw its cost and said something that led back to it. It is
+  // marked approved, so the history stays true.
+  const answeredInWords = new Map<string, string>()
+  const askedBefore = messages.slice(0, askedAt).findLastIndex((message) => message.role === "user")
+  for (const message of messages.slice(askedBefore + 1, askedAt))
+    if (message.tool?.held?.state === "waiting" && !message.result)
+      answeredInWords.set(sameCall(message.tool.name, message.tool.input), message.id)
   // The calls of one round start together. Whether each waits is decided one at a time, in the order the model
   // asked, so the card lists them in that order.
   let deciding: Promise<unknown> = Promise.resolve()
@@ -272,6 +294,11 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       run: async (input) => {
         const decided = deciding.then(async () => {
           const cost = await estimate(name, input)
+          const answered = cost && answeredInWords.get(sameCall(name, input))
+          if (answered) {
+            await approveHeld(answered)
+            return null
+          }
           if (cost) await hold(name, input, cost.usd)
           return cost
         })

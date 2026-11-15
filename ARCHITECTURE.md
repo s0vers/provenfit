@@ -54,7 +54,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   reaches one that would spend stops after that round, with the step stored as waiting, so it holds no task
   and a restart loses nothing. Its estimate is the median of the skill's last five runs priced at today's
   models, or the skill's usual size before it has run. Go runs the step with the input it was held with and
-  lets the agent finish the turn; Cancel runs nothing. One that would come back from
+  lets the agent finish the turn; Cancel runs nothing. A step the user's next words ask for again with the
+  same input runs without waiting again, since they have seen its cost. One that would come back from
   storage, such as a resume already written, never waits.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in

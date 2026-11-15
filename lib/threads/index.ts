@@ -281,6 +281,14 @@ export async function moveHeld(threadId: string, from: Held["state"], to: Held["
   return moved.length
 }
 
+/** Marks one held step approved: the user asked for it again in words, and it runs in the turn that followed. */
+export async function approveHeld(messageId: string) {
+  await query(
+    `update messages set tool = jsonb_set(tool, '{held,state}', '"approved"') where id = $1`,
+    [messageId],
+  )
+}
+
 /** The paid steps the chat's last turn holds that the user said go to and that have not run, oldest first. */
 export async function approvedHeld(threadId: string) {
   return query<{ id: string; name: string; input: unknown; about: string }>(
