@@ -476,3 +476,59 @@ test("a resume's roles and projects are stored in its order, and a date it does 
   ])
   expect((await getSetting("contact"))?.title).toBe("Software Engineer")
 })
+
+test("a resume stored before its parts were read is read once more, and keeps the facts it gave", async () => {
+  const before = {
+    collection: "resume",
+    facts: [
+      "Leads delivery of client projects at Typetech-IT.",
+      "Built ERP modules at Typetech-IT.",
+    ],
+    contact: { name: "Sam Lee", address: "" },
+  }
+  const model = answerWith(
+    says(JSON.stringify(before)),
+    says(
+      JSON.stringify({
+        collection: "resume",
+        facts: [],
+        entries: [
+          entry("role", "Team Lead", { organisation: "Typetech-IT" }, [before.facts[0]]),
+          entry("role", "Full-Stack Developer", { organisation: "Typetech-IT" }, [before.facts[1]]),
+          entry("project", "Adventist Inbox", {}, ["Built a shared inbox for churches."]),
+        ],
+        contact: { name: "Sam Lee", address: "", title: "" },
+      }),
+    ),
+  )
+  const input = { name: "resume.pdf", text: structured, origin: "upload" }
+  await runSkill("import_document", input, { unattended: false })
+  // As before entries existed: stored as facts with no entry, and its parts never asked for.
+  await query("update documents set entries_read = false")
+  const ids = await query<{ id: string; text: string }>("select id, text from chunks order by text")
+
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    added: 1,
+    duplicate: false,
+  })
+  // The model was shown the facts already saved, so a fact that says the same is written the same.
+  expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(before.facts[1])
+  const filed = await query<{ id: string; text: string; title: string }>(
+    `select c.id, c.text, e.title from chunks c join entries e on e.id = c.entry_id order by e.position`,
+  )
+  expect(filed).toEqual([
+    { ...ids.find((one) => one.text === before.facts[0]), title: "Team Lead" },
+    { ...ids.find((one) => one.text === before.facts[1]), title: "Full-Stack Developer" },
+    {
+      id: expect.any(String),
+      text: "Built a shared inbox for churches.",
+      title: "Adventist Inbox",
+    },
+  ])
+
+  // Read once: the same resume again is already saved, and asks no model.
+  expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
+    duplicate: true,
+  })
+  expect(model.doGenerateCalls).toHaveLength(2)
+})

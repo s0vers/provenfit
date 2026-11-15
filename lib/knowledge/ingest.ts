@@ -20,6 +20,7 @@ type NewDocument = {
 }
 
 const hashOf = (content: string) => createHash("sha256").update(content).digest("hex")
+const clean = (texts: string[]) => texts.map((fact) => fact.trim()).filter(Boolean)
 
 /**
  * The collection this exact text is already stored in, or null. Asked before a model reads a document, so the
@@ -58,7 +59,6 @@ export async function forget(content: string) {
 /** Stores a document and its facts in one collection. A document already stored there is left as it is. */
 export async function ingest(document: NewDocument) {
   const hash = hashOf(document.content)
-  const clean = (texts: string[]) => texts.map((fact) => fact.trim()).filter(Boolean)
   const entries = (document.entries ?? []).map((entry) => ({ ...entry, facts: clean(entry.facts) }))
   const facts = [
     ...clean(document.facts).map((text) => ({ text, entry: -1 })),
@@ -98,6 +98,83 @@ export async function ingest(document: NewDocument) {
       )
     await client.query("commit")
     return { documentId, added: facts.length, duplicate: false }
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+/**
+ * The live facts stored from this exact text as a resume, and whether its entries were read. Null when it is not
+ * stored. A resume stored before entries existed is read once more for its structure.
+ */
+export async function storedResume(content: string) {
+  const rows = await query<{ text: string | null; structured: boolean }>(
+    `select c.text, d.entries_read as structured
+     from documents d left join chunks c on c.document_id = d.id and c.retired_at is null
+     where d.collection = 'resume' and d.content_hash = $1
+     order by c.created_at, c.id`,
+    [hashOf(content)],
+  )
+  if (!rows.length) return null
+  return { structured: rows[0].structured, facts: rows.flatMap((row) => row.text ?? []) }
+}
+
+/**
+ * Files the facts of a stored resume under the entries now read from it. A fact whose words are unchanged keeps
+ * its id, so a document that cites it still does and its history stays; a new one is added. Returns how many
+ * were added.
+ */
+export async function fileUnderEntries(document: NewDocument & { entries: NewEntry[] }) {
+  const entries = document.entries.map((entry) => ({ ...entry, facts: clean(entry.facts) }))
+  const facts = [
+    ...clean(document.facts).map((text) => ({ text, entry: -1 })),
+    ...entries.flatMap((entry, at) => entry.facts.map((text) => ({ text, entry: at }))),
+  ]
+  const [stored] = await query<{ id: string }>(
+    "select id from documents where collection = $1 and content_hash = $2",
+    [document.collection, hashOf(document.content)],
+  )
+  if (!stored) return 0
+  const known = await query<{ id: string; text: string }>(
+    "select id, text from chunks where document_id = $1 and retired_at is null order by created_at, id",
+    [stored.id],
+  )
+  const unused = [...known]
+  const matched = facts.map((fact) => {
+    const at = unused.findIndex((one) => one.text === fact.text)
+    return at < 0 ? null : unused.splice(at, 1)[0].id
+  })
+  const fresh = facts.filter((_, index) => !matched[index])
+  // Embedding takes seconds, so it runs before the transaction opens.
+  const vectors = await embed(
+    fresh.map((fact) => fact.text),
+    "document",
+  )
+  const client = await pool.connect()
+  try {
+    await client.query("begin")
+    await client.query("update documents set entries_read = true where id = $1", [stored.id])
+    const entryIds = await insertEntries(client, stored.id, entries)
+    let next = 0
+    for (const [index, fact] of facts.entries()) {
+      const entryId = entryIds[fact.entry] ?? null
+      if (matched[index])
+        await client.query("update chunks set entry_id = $2 where id = $1", [
+          matched[index],
+          entryId,
+        ])
+      else
+        await client.query(
+          `insert into chunks (document_id, collection, text, embedding, entry_id)
+           values ($1, $2, $3, $4, $5)`,
+          [stored.id, document.collection, fact.text, JSON.stringify(vectors[next++]), entryId],
+        )
+    }
+    await client.query("commit")
+    return fresh.length
   } catch (error) {
     await client.query("rollback")
     throw error

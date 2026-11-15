@@ -4,7 +4,13 @@ import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { withLinks } from "@/lib/knowledge/document"
 import { entryHeader } from "@/lib/knowledge/entry"
-import { ingest, nameDocument, storedCollection } from "@/lib/knowledge/ingest"
+import {
+  fileUnderEntries,
+  ingest,
+  nameDocument,
+  storedCollection,
+  storedResume,
+} from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting, type Contact } from "@/lib/settings"
 import { linkCore, linkKind, newLink, sameLinkAt } from "@/lib/settings/links"
@@ -140,14 +146,30 @@ function location(address: string, known: Contact) {
   return same(known.email) || same(known.phone) ? undefined : read
 }
 
-/** The model step on its own, which is what the skill's eval measures. It stores no facts. */
-export async function extractFacts(text: string, context: SkillContext, alsoHide?: string[]) {
+/**
+ * The model step on its own, which is what the skill's eval measures. It stores no facts. `saved` are the facts
+ * already stored from this text, whose words a fact that says the same keeps, so it keeps its id too.
+ */
+export async function extractFacts(
+  text: string,
+  context: SkillContext,
+  alsoHide?: string[],
+  saved: string[] = [],
+) {
   return generate({
     name: "import-document",
     tier: "mid",
     schema: extraction,
     system,
-    prompt: text.slice(0, maxChars),
+    prompt: [
+      text.slice(0, maxChars),
+      ...(saved.length
+        ? [
+            "Facts already saved from this document. Where a fact says what one of these says, write it exactly as it is written here:",
+            saved.map((fact) => `- ${fact}`).join("\n"),
+          ]
+        : []),
+    ].join("\n\n"),
     timeoutMs: 90_000,
     ...context,
     alsoHide,
@@ -183,10 +205,13 @@ export const importDocument = defineSkill({
     const shown = withLinks({ text, links: behind })
     const found = linksIn(shown)
     const offer = async () => ownLinks(shown, (await getSetting("contact")) ?? {}, url)
-    // The same text was read before, so its facts are already stored and there is nothing to pay for.
+    // The same text was read before, so its facts are already stored and there is nothing to pay for, unless it
+    // is a resume stored before its parts were read: that is read once more, and keeps the facts it gave.
     const stored = await storedCollection(text)
     if (stored && link) await nameDocument(text, link)
-    if (stored)
+    const earlier = stored === "resume" ? await storedResume(text) : null
+    const again = earlier && !earlier.structured ? earlier.facts : null
+    if (stored && !again)
       return {
         kind: "import_document",
         name,
@@ -198,7 +223,7 @@ export const importDocument = defineSkill({
         links: await offer(),
       }
     await rememberContact(text)
-    const read = await extractFacts(shown, context, found)
+    const read = await extractFacts(shown, context, found, again ?? [])
     const { collection, contact } = read
     const { facts, entries, title, leftOut } = grounded(read, shown)
     // The name and address can only be read by the model, so they are hidden from the next call on.
@@ -221,14 +246,10 @@ export const importDocument = defineSkill({
         leftOut,
         links: await offer(),
       }
-    const { added, duplicate } = await ingest({
-      collection,
-      origin,
-      name,
-      content: text,
-      facts,
-      entries,
-    })
+    const document = { collection, origin, name, content: text, facts, entries }
+    const { added, duplicate } = again
+      ? { added: await fileUnderEntries({ ...document, collection: "resume" }), duplicate: false }
+      : await ingest(document)
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
     return {

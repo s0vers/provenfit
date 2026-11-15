@@ -24,5 +24,10 @@ create index entries_document on entries (document_id);
 
 alter table chunks add column entry_id uuid references entries (id) on delete set null;
 create index chunks_entry on chunks (entry_id);
+
+-- A resume stored before entries existed is read once more for them, when the user gives it again; one read
+-- since is not, even when its model gave none.
+alter table documents add column entries_read boolean not null default false;
+alter table documents alter column entries_read set default true;
 `,
 }

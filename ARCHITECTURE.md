@@ -253,7 +253,7 @@ site/           the public homepage, a separate Next.js project
 | `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
+| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
 | `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
 |                  | the document it was read from, hidden                                                                                       |
