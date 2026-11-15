@@ -91,7 +91,8 @@ where jobs.id = seeded.id;
 insert into matches (search_id, job_id)
 select '11111111-1111-4111-8111-111111111111', id from jobs;
 
-insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222222201', 'applied');
+insert into applications (job_id, stage, resume) values ('22222222-2222-4222-8222-222222222201', 'applied',
+  '{"sections":[{"heading":"Experience","lines":[{"text":"Led the React design system at Ledgerly.","facts":["F1"]}]}]}');
 
 insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),

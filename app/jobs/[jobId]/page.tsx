@@ -67,6 +67,7 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
         <JobActions
           job={{ id: job.id, title: job.title, company: job.company }}
           reviewed={review !== null}
+          written={written}
         />
       </Group>
 

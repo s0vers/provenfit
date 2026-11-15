@@ -735,3 +735,12 @@ for (const [width, name] of [
     )
     await alert.screenshot({ path: `e2e/shots/${info.project.name}-chat-failed-${name}.png` })
   })
+
+test("the ATS check is offered only once a resume is written for the job", async ({ page }) => {
+  // Lumen Ledger has nothing written for it; Quillstack has a resume.
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222202")
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "ATS check" })).toHaveCount(0)
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222201")
+  await expect(page.getByRole("button", { name: "ATS check" })).toBeVisible()
+})
