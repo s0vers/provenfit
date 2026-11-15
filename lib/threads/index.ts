@@ -310,6 +310,11 @@ export async function approvedHeld(threadId: string) {
   )
 }
 
+/** Puts what became of a held step in its place, where the user saw it wait, when it could not run. */
+export async function setTool(messageId: string, tool: ToolUse) {
+  await query("update messages set tool = $2 where id = $1", [messageId, JSON.stringify(tool)])
+}
+
 /** Puts a held step's card in its place once it has run, where the user saw it wait. */
 export async function fillHeld(messageId: string, result: SkillResult) {
   await query("update messages set result = $2, tool = tool - 'held' where id = $1", [

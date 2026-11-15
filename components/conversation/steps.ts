@@ -7,6 +7,8 @@ export const skillSteps: Record<string, string> = {
   spent: "What this reply used",
   // Nor this: the paid steps a reply stopped at, waiting for the user's Go. Listed so it shows on its own.
   held: "Waiting for your Go",
+  // Nor this: a step that could not run yet, offering the step it needs. Listed so it shows on its own.
+  "not-ready": "Needs a step first",
   ask_gaps: "Finding open questions",
   ats_check: "Running the ATS check",
   build_cv: "Writing the CV",

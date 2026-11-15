@@ -65,6 +65,7 @@ import {
   type LinkKind,
 } from "@/lib/settings/links"
 import { runSkill } from "@/lib/skills"
+import { NotReady } from "@/lib/skills/define"
 import type { SkillResult } from "@/lib/skills/results"
 import {
   addCard,
@@ -81,7 +82,7 @@ import {
   renameThread,
   rewindTo,
 } from "@/lib/threads"
-import { carryOn, reply } from "@/lib/threads/reply"
+import { addNotReady, carryOn, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
@@ -417,11 +418,18 @@ export async function doWithJob(
     async (thread, task) => {
       const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
       task.step(chosen.skill, title)
-      const result = await runSkill(chosen.skill, given, {
-        unattended: false,
-        taskId: task.id,
-        signal: task.signal,
-      })
+      let result
+      try {
+        result = await runSkill(chosen.skill, given, {
+          unattended: false,
+          taskId: task.id,
+          signal: task.signal,
+        })
+      } catch (error) {
+        // Not a failure to try again: the card offers the step it needs, such as writing the resume.
+        if (!(error instanceof NotReady)) throw error
+        return addNotReady(thread, chosen.skill, given, error)
+      }
       await addCard(thread, chosen.skill, given, result)
     },
     reasonFor,

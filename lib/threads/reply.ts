@@ -14,6 +14,7 @@ import {
   approvedHeld,
   approveHeld,
   fillHeld,
+  setTool,
   findThread,
   messagesIn,
   shortened,
@@ -170,19 +171,22 @@ const aboutOf = async (input: unknown) => {
   return job ? [job.title, job.company].filter(Boolean).join(" at ") : (workingOn(input) ?? "")
 }
 
+/** A step that cannot run yet as it is stored: why, and the step it needs, offered to the user as a button. */
+const notReadyStep = async (name: string, input: unknown, error: NotReady) => ({
+  name,
+  input: shortened(input),
+  output: error.message,
+  failed: true,
+  needs: { name: error.needs, about: await aboutOf(input) },
+})
+
 /**
  * Keeps a step that cannot run yet as one that says why, with the step it needs offered as a button. It is not
  * the turn failing: running it again would fail the same way, and the step it needs is the way on.
  */
 export async function addNotReady(threadId: string, name: string, input: unknown, error: NotReady) {
   await addMessage(threadId, "agent", "", undefined, {
-    tool: {
-      name,
-      input: shortened(input),
-      output: error.message,
-      failed: true,
-      needs: { name: error.needs, about: await aboutOf(input) },
-    },
+    tool: await notReadyStep(name, input, error),
   })
 }
 
@@ -445,17 +449,26 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
  * restart is finished the same way, from Try again from here or Continue.
  */
 export async function carryOn(threadId: string, run: ReplyRun = {}) {
+  // A step that turns out not to be ready, as when it was held before the check existed, says what it needs
+  // where it waited. That card is the turn's answer: a model asked to finish it would only ask for the step again.
+  let notReady = false
   for (const step of await approvedHeld(threadId)) {
     run.step?.(step.name, step.about || undefined)
-    const result = await runSkill(step.name, step.input, {
-      unattended: false,
-      taskId: run.id,
-      signal: run.signal,
-      progress: (detail) => run.step?.(step.name, detail),
-    })
-    await fillHeld(step.id, result)
+    try {
+      const result = await runSkill(step.name, step.input, {
+        unattended: false,
+        taskId: run.id,
+        signal: run.signal,
+        progress: (detail) => run.step?.(step.name, detail),
+      })
+      await fillHeld(step.id, result)
+    } catch (error) {
+      if (!(error instanceof NotReady)) throw error
+      await setTool(step.id, await notReadyStep(step.name, step.input, error))
+      notReady = true
+    }
     run.step?.(null)
     run.saved?.()
   }
-  await reply(threadId, run)
+  if (!notReady) await reply(threadId, run)
 }

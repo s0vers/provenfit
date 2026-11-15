@@ -31,7 +31,7 @@ import { changeLinks, setSetting } from "@/lib/settings"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
 import { refreshMap } from "@/lib/knowledge/map"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
-import { startTask, watchTask } from "@/lib/worker/tasks"
+import { lastEnd, startTask, watchTask } from "@/lib/worker/tasks"
 
 // Server actions run outside a request here, where Next has no cache to revalidate.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
@@ -318,6 +318,62 @@ test("the step a step that could not run needs is started from its button, with 
   const last = (await messagesIn(chat)).slice(-2)
   expect(last[0].text).toBe('Write a resume for "Frontend Engineer" at Quillstack.')
   expect(last[1].result).toEqual(card)
+  expect(replies.doStreamCalls).toHaveLength(0)
+})
+
+/** A stored job with nothing written for it. */
+const unwrittenJob = async () => {
+  await query("truncate jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  return id
+}
+
+const notReady = (jobId: string) => ({
+  name: "ats_check",
+  input: { jobId, document: "resume" },
+  output: "No resume has been written for that posting yet.",
+  failed: true,
+  needs: { name: "build_resume", about: "Frontend Engineer at Quillstack" },
+})
+
+test("a job's button for a step that cannot run yet offers what it needs, and the turn has not failed", async () => {
+  await setSetting("provider", "anthropic")
+  answering("")
+  const jobId = await unwrittenJob()
+  const chat = await newThread("general", "Frontend Engineer at Quillstack")
+
+  await ended(await doWithJob(chat, "ats", jobId))
+  const [, step, ...rest] = await messagesIn(chat)
+  expect(rest).toEqual([])
+  expect(step.tool).toEqual({ ...notReady(jobId), input: { jobId } })
+  // Nothing failed, so there is no Try again to offer.
+  expect(await lastEnd(chat)).toBeNull()
+})
+
+test("a Go on a step that cannot run yet puts what it needs in its place and asks no model", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Done.")
+  const jobId = await unwrittenJob()
+  const chat = await newThread("general", "")
+  await addMessage(chat, "user", "Run the ATS check on it")
+  await addMessage(chat, "agent", "", undefined, {
+    tool: {
+      name: "ats_check",
+      input: { jobId, document: "resume" },
+      held: { usd: 0.0003, about: "Frontend Engineer at Quillstack", state: "waiting" },
+    },
+  })
+
+  await ended(await goAhead(chat))
+  const [, step, ...rest] = await messagesIn(chat)
+  expect(rest).toEqual([])
+  expect(step.tool).toEqual(notReady(jobId))
+  expect(await lastEnd(chat)).toBeNull()
   expect(replies.doStreamCalls).toHaveLength(0)
 })
 
