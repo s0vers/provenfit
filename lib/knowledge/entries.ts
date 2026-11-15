@@ -1,5 +1,7 @@
 import type { PoolClient } from "pg"
 
+import { query } from "@/lib/db/client"
+
 import type { EntryHeader } from "./entry"
 
 /** An entry as a document gives it: its header and the facts listed under it, in order. */
@@ -35,4 +37,87 @@ export async function insertEntries(client: PoolClient, documentId: string, entr
     ids.push(rows[0].id)
   }
   return ids
+}
+
+// Words that carry no claim of their own, left out when two facts are compared.
+const small = new Set(
+  "a an and as at by for from in into of on or the to with while its it is was were has had have this that their including across".split(
+    " ",
+  ),
+)
+
+/** A fact's words as compared: lower case, small words left out, and -s, -ed and -ing taken off. */
+function wordsOf(text: string) {
+  return new Set(
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+      .filter((word) => !small.has(word))
+      .map((word) => word.replace(/(?:ing|ed|es|s)$/, "") || word),
+  )
+}
+
+/**
+ * How much of the shorter fact the longer one says, from 0 to 1: the share of its words found in the other.
+ * Measured on a user's resume and site, a fact and its restatement score 0.75 to 1, and two different facts at
+ * most 0.67, which embeddings could not tell apart.
+ */
+export function overlap(a: string, b: string) {
+  const [shorter, longer] = [wordsOf(a), wordsOf(b)].sort((x, y) => x.size - y.size)
+  if (!shorter.size) return 0
+  let found = 0
+  for (const word of shorter) if (longer.has(word)) found++
+  return found / shorter.size
+}
+
+/** The score at or above which one fact restates another. */
+export const restating = 0.7
+
+const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ")
+
+/** The first date a text gives, as a year and a month when it names one: "Oct 2024" is "2024-10". */
+function firstDate(text: string) {
+  const found = text.match(/\b(?:([a-z]{3})[a-z]*\.?\s+)?((?:19|20)\d\d)\b/i)
+  if (!found) return null
+  const month = months.indexOf(found[1]?.toLowerCase() ?? "")
+  return { shown: found[0], key: month < 0 ? found[2] : `${found[2]}-${month + 1}` }
+}
+
+/** An older fact that says what a fact of the new resume says, and where it came from. */
+export type Restated = { id: string; text: string; source: string }
+
+/**
+ * The older facts a new resume restates, and the dates they give that it does not. Older facts are those in
+ * use in `resume` and `other` that belong to no entry, and those of the entries given in `replaced`; the facts
+ * this upload wrote are never older. Nothing is retired here: the user decides on the card.
+ */
+export async function restatedBy(documentId: string, written: string[], replaced: string[] = []) {
+  const fresh = await query<{ text: string; title: string; starts: string }>(
+    `select c.text, e.title, case when e.kind = 'role' then e.starts else '' end as starts
+     from chunks c join entries e on e.id = c.entry_id
+     where e.document_id = $1 and c.retired_at is null`,
+    [documentId],
+  )
+  const older = await query<{ id: string; text: string; source: string }>(
+    `select c.id, c.text, d.name as source
+     from chunks c join documents d on d.id = c.document_id
+     where c.retired_at is null and c.collection in ('resume', 'other') and not (c.id = any($1))
+       and (c.entry_id is null or c.entry_id = any($2))
+     order by d.added_at, c.created_at, c.id`,
+    [written, replaced],
+  )
+  const known: Restated[] = []
+  const disagrees = new Set<string>()
+  for (const fact of older) {
+    const twins = fresh.filter((one) => overlap(fact.text, one.text) >= restating)
+    if (!twins.length) continue
+    known.push(fact)
+    const said = firstDate(fact.text)
+    for (const twin of twins) {
+      const stated = firstDate(twin.starts)
+      if (said && stated && said.key !== stated.key)
+        disagrees.add(
+          `${fact.source} says ${twin.title} began ${said.shown}; this resume says ${twin.starts}.`,
+        )
+    }
+  }
+  return { known, disagrees: [...disagrees] }
 }

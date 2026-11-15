@@ -96,6 +96,8 @@ test("importing a resume saves its facts and hides contact details from the mode
     added: 2,
     duplicate: false,
     leftOut: [],
+    known: [],
+    disagrees: [],
     // The resume names its own GitHub account, which the card offers to keep.
     links: ["https://github.com/jordanrivera"],
   })

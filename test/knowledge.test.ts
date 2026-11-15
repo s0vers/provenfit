@@ -3,8 +3,11 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { query } from "@/lib/db/client"
 import { dimensions } from "@/lib/knowledge/embed"
 import { addFact, changeFact, listFacts, removeFact } from "@/lib/knowledge/facts"
+import { overlap, restatedBy, restating } from "@/lib/knowledge/entries"
 import { ingest } from "@/lib/knowledge/ingest"
 import { retrieve } from "@/lib/knowledge/retrieve"
+
+import * as fixture from "./fixtures/resume-entries"
 
 // A stand-in for the embedding model: each word lights one position, so texts that share words point the same way.
 vi.mock("@/lib/knowledge/embed", () => {
@@ -174,4 +177,57 @@ test("a document's entries are stored in its order, each fact under the entry it
     "select entry_id from chunks where text = 'Built Adventist Inbox in Next.js'",
   )
   expect(changed.entry_id).toBe(entries[2].id)
+})
+
+test("older facts a resume says again are listed, with a start date that disagrees, and none retired", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "chat",
+    name: fixture.site.name,
+    content: "site",
+    facts: fixture.site.facts,
+  })
+  await ingest({
+    collection: "other",
+    origin: "question",
+    name: "Your answers",
+    content: "answers",
+    facts: fixture.gapAnswers,
+  })
+  // The flat list the resume gave before its parts were read, which the four groups now say.
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "old.pdf",
+    content: "old",
+    facts: [fixture.flatSkills],
+  })
+  const stored = await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: fixture.text,
+    facts: [],
+    entries: fixture.entries,
+  })
+
+  const { known, disagrees } = await restatedBy(stored.documentId!, stored.factIds!)
+
+  expect(known.map((fact) => fact.text)).toEqual([...fixture.site.facts, fixture.flatSkills])
+  expect(known[0].source).toBe(fixture.site.name)
+  expect(disagrees).toEqual([
+    `${fixture.site.name} says Full-Stack Developer began Oct 2024; this resume says October 2023.`,
+  ])
+  // Each listed fact has a twin at 0.70 or more, and no two of the resume's own facts come near.
+  const own = fixture.entries.flatMap((entry) => entry.facts)
+  for (const fact of fixture.site.facts)
+    expect(Math.max(...own.map((one) => overlap(fact, one)))).toBeGreaterThanOrEqual(restating)
+  for (const fact of fixture.gapAnswers)
+    expect(Math.max(...own.map((one) => overlap(fact, one)))).toBeLessThan(restating)
+  for (const [index, fact] of own.entries())
+    for (const other of own.slice(index + 1)) expect(overlap(fact, other)).toBeLessThan(restating)
+  const [{ count }] = await query<{ count: string }>(
+    "select count(*) from chunks where retired_at is not null",
+  )
+  expect(count).toBe("0")
 })

@@ -84,10 +84,13 @@ export async function ingest(document: NewDocument) {
     }
     const documentId = inserted.rows[0].id
     const entryIds = await insertEntries(client, documentId, entries)
-    for (const [index, fact] of facts.entries())
-      await client.query(
-        `insert into chunks (document_id, collection, text, embedding, entry_id)
-         values ($1, $2, $3, $4, $5)`,
+    const factIds: string[] = []
+    // Each fact is stamped as it is written, not with the transaction's time, so the bullets under an entry
+    // keep the document's order.
+    for (const [index, fact] of facts.entries()) {
+      const { rows } = await client.query<{ id: string }>(
+        `insert into chunks (document_id, collection, text, embedding, entry_id, created_at)
+         values ($1, $2, $3, $4, $5, clock_timestamp()) returning id`,
         [
           documentId,
           document.collection,
@@ -96,8 +99,10 @@ export async function ingest(document: NewDocument) {
           entryIds[fact.entry] ?? null,
         ],
       )
+      factIds.push(rows[0].id)
+    }
     await client.query("commit")
-    return { documentId, added: facts.length, duplicate: false }
+    return { documentId, factIds, added: facts.length, duplicate: false }
   } catch (error) {
     await client.query("rollback")
     throw error
@@ -125,7 +130,7 @@ export async function storedResume(content: string) {
 /**
  * Files the facts of a stored resume under the entries now read from it. A fact whose words are unchanged keeps
  * its id, so a document that cites it still does and its history stays; a new one is added. Returns how many
- * were added.
+ * were added, and every fact it filed or wrote.
  */
 export async function fileUnderEntries(document: NewDocument & { entries: NewEntry[] }) {
   const entries = document.entries.map((entry) => ({ ...entry, facts: clean(entry.facts) }))
@@ -137,7 +142,7 @@ export async function fileUnderEntries(document: NewDocument & { entries: NewEnt
     "select id from documents where collection = $1 and content_hash = $2",
     [document.collection, hashOf(document.content)],
   )
-  if (!stored) return 0
+  if (!stored) return { documentId: null, factIds: [], added: 0 }
   const known = await query<{ id: string; text: string }>(
     "select id, text from chunks where document_id = $1 and retired_at is null order by created_at, id",
     [stored.id],
@@ -159,22 +164,22 @@ export async function fileUnderEntries(document: NewDocument & { entries: NewEnt
     await client.query("update documents set entries_read = true where id = $1", [stored.id])
     const entryIds = await insertEntries(client, stored.id, entries)
     let next = 0
+    const factIds: string[] = []
     for (const [index, fact] of facts.entries()) {
       const entryId = entryIds[fact.entry] ?? null
-      if (matched[index])
-        await client.query("update chunks set entry_id = $2 where id = $1", [
-          matched[index],
-          entryId,
-        ])
-      else
-        await client.query(
-          `insert into chunks (document_id, collection, text, embedding, entry_id)
-           values ($1, $2, $3, $4, $5)`,
-          [stored.id, document.collection, fact.text, JSON.stringify(vectors[next++]), entryId],
-        )
+      const id = matched[index]
+      if (id) await client.query("update chunks set entry_id = $2 where id = $1", [id, entryId])
+      const { rows } = id
+        ? { rows: [{ id }] }
+        : await client.query<{ id: string }>(
+            `insert into chunks (document_id, collection, text, embedding, entry_id, created_at)
+             values ($1, $2, $3, $4, $5, clock_timestamp()) returning id`,
+            [stored.id, document.collection, fact.text, JSON.stringify(vectors[next++]), entryId],
+          )
+      factIds.push(rows[0].id)
     }
     await client.query("commit")
-    return fresh.length
+    return { documentId: stored.id, factIds, added: fresh.length }
   } catch (error) {
     await client.query("rollback")
     throw error

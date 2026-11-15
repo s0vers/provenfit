@@ -26,6 +26,10 @@ export const importDocumentResult = z.object({
   leftOut: z.array(leftOut).default([]),
   /** Addresses the card offers to add to the user's links. Only the card reads them; no model is told. */
   links: z.array(z.string()).default([]),
+  /** Older facts a resume says again, which the card offers to retire. */
+  known: z.array(z.object({ id: z.string(), text: z.string(), source: z.string() })).optional(),
+  /** Where an older fact gives a date the resume does not, said in one sentence each. */
+  disagrees: z.array(z.string()).optional(),
 })
 
 export const findJobsResult = z.object({

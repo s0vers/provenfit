@@ -16,6 +16,7 @@ import {
   renameChat,
   renameNode,
   retryFromHere,
+  retireFacts,
   retryReply,
   sendMessage,
   setHidden,
@@ -848,4 +849,27 @@ test("Ask in chat on a node opens a chat named for it, holding the question, the
   )
   expect(namer.doStreamCalls).toHaveLength(0)
   expect(await askAboutNode("tool:kafka")).toEqual({ error: "That is no longer on the map." })
+})
+
+test("Retire them retires only the facts ticked, and a resume citing one goes stale", async () => {
+  await query("truncate documents cascade")
+  const [kept] = (await addFact("Served as Team Lead at Brightline Labs from Jan 2026")).factIds!
+  const [retired] = (
+    await addFact("Served as Full-Stack Developer at Brightline Labs from Oct 2024")
+  ).factIds!
+  const jobId = await unwrittenJob()
+  const cites = { factId: retired, text: "x", source: { name: "Added by you", origin: "you" } }
+  await query(`insert into applications (job_id, stage, resume) values ($1, 'written', $2)`, [
+    jobId,
+    JSON.stringify({
+      sections: [{ heading: "Experience", lines: [{ text: "x", evidence: [cites] }] }],
+    }),
+  ])
+
+  expect(await retireFacts([retired])).toBe(1)
+  // A second press finds nothing left to retire.
+  expect(await retireFacts([retired])).toBe(0)
+  expect((await listFacts()).map((fact) => fact.id)).toEqual([kept])
+  const [{ stale }] = await query<{ stale: boolean }>("select stale from applications")
+  expect(stale).toBe(true)
 })

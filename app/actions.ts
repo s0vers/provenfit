@@ -959,6 +959,22 @@ export async function removeProfileFact(id: string) {
   revalidatePath("/", "layout")
 }
 
+/**
+ * Retires the older facts a resume card listed as saying what the resume says. They are kept as history, as a
+ * corrected fact is, and what cited them goes stale. How many were still in use.
+ */
+export async function retireFacts(ids: string[]) {
+  let retired = 0
+  for (const id of z.array(z.uuid()).max(200).parse(ids))
+    if (await removeFact(id)) {
+      await afterFactRetired(id)
+      retired++
+    }
+  if (retired) await rankJobs()
+  revalidatePath("/", "layout")
+  return retired
+}
+
 /** Saves the contact details that go on written documents. A field left empty is cleared. */
 export async function saveContact(_: FormState, form: FormData): Promise<FormState> {
   const checked = check(contactForm, form)

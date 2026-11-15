@@ -144,6 +144,11 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   opens Profile's links, and No. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.
+- **A resume read.** The import card lists what was read as the resume reads: each part with its dates on the
+  right, its organisation and place under it, and its facts as bullets. Under it, when older facts say the same,
+  "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then
+  each date an older fact gives that the resume does not, as "Disagrees: …". Nothing is retired until the
+  button is pressed.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
 
 ## Shape, depth and type

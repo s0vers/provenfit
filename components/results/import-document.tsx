@@ -5,6 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { importDocumentResult } from "@/lib/skills/results"
 
 import { AddLinks } from "./add-link"
+import { KnownFacts } from "./known-facts"
 import { LeftOutList } from "./left-out"
 
 // The first few facts show what was understood; the rest are one click away.
@@ -98,6 +99,7 @@ export function ImportDocumentCard({ result }: { result: z.infer<typeof importDo
         </Collapsible>
       )}
       <LeftOutList leftOut={leftOut} />
+      <KnownFacts known={result.known ?? []} disagrees={result.disagrees ?? []} />
       <AddLinks links={result.links} />
     </section>
   )

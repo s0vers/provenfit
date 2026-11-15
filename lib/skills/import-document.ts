@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
 import { withLinks } from "@/lib/knowledge/document"
+import { restatedBy } from "@/lib/knowledge/entries"
 import { entryHeader } from "@/lib/knowledge/entry"
 import {
   fileUnderEntries,
@@ -247,11 +248,17 @@ export const importDocument = defineSkill({
         links: await offer(),
       }
     const document = { collection, origin, name, content: text, facts, entries }
-    const { added, duplicate } = again
-      ? { added: await fileUnderEntries({ ...document, collection: "resume" }), duplicate: false }
+    const saved = again
+      ? { ...(await fileUnderEntries({ ...document, collection: "resume" })), duplicate: false }
       : await ingest(document)
+    const { added, duplicate } = saved
     // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
+    // Older facts that say what this resume says are offered for retiring, and nothing is retired until then.
+    const { known: older, disagrees } =
+      collection === "resume" && saved.documentId && entries.length
+        ? await restatedBy(saved.documentId, saved.factIds)
+        : { known: [], disagrees: [] }
     return {
       kind: "import_document",
       name,
@@ -261,6 +268,8 @@ export const importDocument = defineSkill({
       added,
       duplicate,
       leftOut,
+      known: older,
+      disagrees,
       links: await offer(),
     }
   },
