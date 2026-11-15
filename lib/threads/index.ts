@@ -25,16 +25,7 @@ export type Message = {
  * what it is for, such as the job, and whether the user has said go or no.
  */
 export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
-/** The step a step that could not run needs first, such as writing the resume an ATS check reads, and its job. */
-export type Needs = { name: string; about: string }
-type ToolUse = {
-  name: string
-  input: unknown
-  output?: unknown
-  failed?: boolean
-  held?: Held
-  needs?: Needs
-}
+type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean; held?: Held }
 type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
@@ -50,7 +41,6 @@ const toolUse = z.object({
       state: z.enum(["waiting", "approved", "declined"]),
     })
     .optional(),
-  needs: z.object({ name: z.string(), about: z.string() }).optional(),
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })
 
@@ -310,7 +300,7 @@ export async function approvedHeld(threadId: string) {
   )
 }
 
-/** Puts what became of a held step in its place, where the user saw it wait, when it could not run. */
+/** Puts another step in a held step's place, where the user saw it wait, as when it must wait behind one. */
 export async function setTool(messageId: string, tool: ToolUse) {
   await query("update messages set tool = $2 where id = $1", [messageId, JSON.stringify(tool)])
 }

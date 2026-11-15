@@ -796,18 +796,9 @@ const AssistantActionBar: FC = () => {
           <ThumbsDownIcon />
         </ActionBarPrimitive.FeedbackNegative>
       </AuiIf>
-      {/* Provenfit: a step that could not run fails the same way when asked again; its card offers what it needs. */}
-      <AuiIf
-        condition={(s) =>
-          !s.message.content.some(
-            (part) => part.type === "tool-call" && part.toolName === "not-ready",
-          )
-        }
-      >
-        <ActionBarPrimitive.Reload render={<TooltipIconButton tooltip="Refresh" />}>
-          <RefreshCwIcon />
-        </ActionBarPrimitive.Reload>
-      </AuiIf>
+      <ActionBarPrimitive.Reload render={<TooltipIconButton tooltip="Refresh" />}>
+        <RefreshCwIcon />
+      </ActionBarPrimitive.Reload>
       <ActionBarMorePrimitive.Root>
         <ActionBarMorePrimitive.Trigger
           render={<TooltipIconButton tooltip="More" className="data-[state=open]:bg-accent" />}

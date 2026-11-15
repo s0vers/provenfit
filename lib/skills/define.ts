@@ -6,14 +6,13 @@ import type { Tier } from "@/lib/ai/provider"
 import type { skillResult } from "./results"
 
 /**
- * A step that cannot run yet, such as an ATS check before a resume is written: why, in plain words, and the skill
- * that would make it ready, run for the same job. Running it again would only fail again, so the user is offered
- * that skill instead.
+ * A step that cannot run yet, such as an ATS check before a resume is written: why, in plain words, and the step
+ * that makes it ready. Where a step waits for the user's Go, that step waits with it, first, on the same card.
  */
 export class NotReady extends PlainError {
   constructor(
     message: string,
-    readonly needs: string,
+    readonly first: { name: string; input: Record<string, unknown> },
   ) {
     super(message)
   }

@@ -44,12 +44,12 @@ export async function readKeywords(
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
-// The check reads a written document, so until there is one, writing it is the step to offer.
-const notWritten = (kind: "resume" | "cv") =>
-  new NotReady(
-    `No ${kind} has been written for that posting yet.`,
-    kind === "resume" ? "build_resume" : "build_cv",
-  )
+// The check reads a written document, so until there is one, writing it comes first.
+const notWritten = (kind: "resume" | "cv", jobId: string) =>
+  new NotReady(`No ${kind} has been written for that posting yet.`, {
+    name: kind === "resume" ? "build_resume" : "build_cv",
+    input: { jobId },
+  })
 
 export const atsCheck = defineSkill({
   name: "ats_check",
@@ -58,15 +58,15 @@ export const atsCheck = defineSkill({
   input: z.object({ jobId: z.uuid(), document: z.enum(["resume", "cv"]).default("resume") }),
   // The posting in and its terms out, on the fast tier.
   cost: { typical: { fast: { input: 2500, output: 150 } } },
-  // A posting that is not stored is not a step to offer; running says so.
+  // A posting that is not stored is not a step to hold; running says so.
   ready: async ({ jobId, document: kind }) => {
-    if ((await findJob(jobId)) && !(await findDocument(jobId, kind))) throw notWritten(kind)
+    if ((await findJob(jobId)) && !(await findDocument(jobId, kind))) throw notWritten(kind, jobId)
   },
   run: async ({ jobId, document: kind }, context): Promise<z.infer<typeof atsCheckResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
     const written = await findDocument(job.id, kind)
-    if (!written) throw notWritten(kind)
+    if (!written) throw notWritten(kind, jobId)
 
     const text = written.sections
       .flatMap((section) => [section.heading, ...section.lines.map((one) => one.text)])

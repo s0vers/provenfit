@@ -40,7 +40,7 @@ import type { Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
 import type { DoneStep, Ended, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
-import { HeldActions, HeldCard, NotReadyCard, type HeldStep } from "./held"
+import { HeldActions, HeldCard, type HeldStep } from "./held"
 import { ChatJob, SendContext } from "./send"
 import { isSkill, stepLabels, toolDone } from "./steps"
 
@@ -113,8 +113,6 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
     const { steps, live } = part.args as unknown as { steps: HeldStep[]; live: boolean }
     return <HeldCard steps={steps} live={live} />
   }
-  if (part.toolName === "not-ready")
-    return <NotReadyCard {...(part.args as unknown as Parameters<typeof NotReadyCard>[0])} />
   if (part.toolName === "spent") {
     const { inputTokens, outputTokens, usd, seconds } = part.args as unknown as TurnSpent
     return (
@@ -379,21 +377,6 @@ function toThread(
           result: null,
         })
     }
-    // A step that could not run yet offers what it needs, while nothing has been said after it.
-    else if (message.tool?.needs && !message.result)
-      content.push({
-        type: "tool-call",
-        toolCallId: message.id,
-        toolName: "not-ready",
-        args: {
-          name: message.tool.name,
-          reason: String(message.tool.output ?? ""),
-          needs: message.tool.needs,
-          message: message.id,
-          live: index > lastAsked,
-        } as never,
-        result: null,
-      })
     // A card keeps its skill's input under `tool` too, and is drawn as its card.
     else if (message.tool && !message.result)
       content.push({

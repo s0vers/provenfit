@@ -17,12 +17,12 @@ import {
   renameNode,
   retryFromHere,
   retryReply,
-  runNeeded,
   sendMessage,
   setHidden,
   setSpellings,
   type Sent,
 } from "@/app/actions"
+import { PlainError } from "@/lib/ai/plain"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
@@ -292,35 +292,6 @@ test("a Go cut off before its step ran is finished by Try again from here", asyn
   expect(written.result).toEqual(card)
 })
 
-test("the step a step that could not run needs is started from its button, with no model", async () => {
-  await setSetting("provider", "anthropic")
-  const { replies } = answering("")
-  const { chat, jobId, card, ran } = await waitingForGo()
-  await query("truncate jobs cascade")
-  await query(
-    `insert into jobs (id, source, external_id, url, title, company, posting, embedding)
-     values ($1, 'remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
-             array_fill(0.03::float8, array[768])::vector)`,
-    [jobId],
-  )
-  const step = await addMessage(chat, "agent", "", undefined, {
-    tool: {
-      name: "ats_check",
-      input: { jobId, document: "resume" },
-      output: "No resume has been written for that posting yet.",
-      failed: true,
-      needs: { name: "build_resume", about: "Frontend Engineer at Quillstack" },
-    },
-  })
-
-  await ended(await runNeeded(chat, step))
-  expect(ran).toHaveBeenCalledWith("build_resume", { jobId }, expect.anything())
-  const last = (await messagesIn(chat)).slice(-2)
-  expect(last[0].text).toBe('Write a resume for "Frontend Engineer" at Quillstack.')
-  expect(last[1].result).toEqual(card)
-  expect(replies.doStreamCalls).toHaveLength(0)
-})
-
 /** A stored job with nothing written for it. */
 const unwrittenJob = async () => {
   await query("truncate jobs cascade")
@@ -333,29 +304,84 @@ const unwrittenJob = async () => {
   return id
 }
 
-const notReady = (jobId: string) => ({
-  name: "ats_check",
-  input: { jobId, document: "resume" },
-  output: "No resume has been written for that posting yet.",
-  failed: true,
-  needs: { name: "build_resume", about: "Frontend Engineer at Quillstack" },
+/** A skill's card for the stored job, as a skill that finished would return it. */
+const cardFor = (kind: "build_resume" | "ats_check", jobId: string) =>
+  kind === "build_resume"
+    ? {
+        kind,
+        jobId,
+        title: "Frontend Engineer",
+        company: "Quillstack",
+        document: { sections: [] },
+        removed: [],
+      }
+    : {
+        kind,
+        jobId,
+        title: "Frontend Engineer",
+        company: "Quillstack",
+        document: "resume" as const,
+        found: 1,
+        total: 1,
+        keywords: [{ term: "React", found: true, inFacts: false }],
+      }
+
+test("an ATS check asked for with no resume holds the resume and the check, and Go runs both in order", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Both are done.")
+  const jobId = await unwrittenJob()
+  const chat = await newThread("general", "Frontend Engineer at Quillstack")
+
+  const pressed = await doWithJob(chat, "ats", jobId)
+  // Nothing runs until the user says go, so nothing is working in the chat.
+  expect(pressed).toEqual({ chat, waiting: true })
+  const [, resume, check, ...rest] = await messagesIn(chat)
+  expect(rest).toEqual([])
+  const about = "Frontend Engineer at Quillstack"
+  expect(resume.tool).toMatchObject({
+    name: "build_resume",
+    input: { jobId, again: false },
+    held: { about, state: "waiting" },
+  })
+  expect(check.tool).toMatchObject({
+    name: "ats_check",
+    input: { jobId, document: "resume" },
+    held: { about, state: "waiting" },
+  })
+  expect(replies.doStreamCalls).toHaveLength(0)
+
+  const ran = vi
+    .spyOn(skillsModule, "runSkill")
+    .mockImplementation(async (name, input) =>
+      cardFor(name as never, (input as { jobId: string }).jobId),
+    )
+  await ended(await goAhead(chat))
+  expect(ran.mock.calls.map(([name]) => name)).toEqual(["build_resume", "ats_check"])
+  const [, written, checked, said] = await messagesIn(chat)
+  expect(written.result).toEqual(cardFor("build_resume", jobId))
+  expect(checked.result).toEqual(cardFor("ats_check", jobId))
+  expect(said.text).toBe("Both are done.")
 })
 
-test("a job's button for a step that cannot run yet offers what it needs, and the turn has not failed", async () => {
+test("when the resume cannot be written the ATS check does not run, and the failure says why", async () => {
   await setSetting("provider", "anthropic")
   answering("")
   const jobId = await unwrittenJob()
   const chat = await newThread("general", "Frontend Engineer at Quillstack")
+  await doWithJob(chat, "ats", jobId)
+  const ran = vi
+    .spyOn(skillsModule, "runSkill")
+    .mockRejectedValue(new PlainError("No facts are stored yet to write from."))
 
-  await ended(await doWithJob(chat, "ats", jobId))
-  const [, step, ...rest] = await messagesIn(chat)
-  expect(rest).toEqual([])
-  expect(step.tool).toEqual({ ...notReady(jobId), input: { jobId } })
-  // Nothing failed, so there is no Try again to offer.
-  expect(await lastEnd(chat)).toBeNull()
+  await ended(await goAhead(chat))
+  expect(ran.mock.calls.map(([name]) => name)).toEqual(["build_resume"])
+  expect(await lastEnd(chat)).toMatchObject({
+    state: "failed",
+    error: "No facts are stored yet to write from.",
+  })
 })
 
-test("a Go on a step that cannot run yet puts what it needs in its place and asks no model", async () => {
+test("a Go on an ATS check held before the resume was needed holds the resume first and asks no model", async () => {
   await setSetting("provider", "anthropic")
   const { replies } = answering("Done.")
   const jobId = await unwrittenJob()
@@ -370,9 +396,10 @@ test("a Go on a step that cannot run yet puts what it needs in its place and ask
   })
 
   await ended(await goAhead(chat))
-  const [, step, ...rest] = await messagesIn(chat)
+  const [, resume, check, ...rest] = await messagesIn(chat)
   expect(rest).toEqual([])
-  expect(step.tool).toEqual(notReady(jobId))
+  expect(resume.tool).toMatchObject({ name: "build_resume", held: { state: "waiting" } })
+  expect(check.tool).toMatchObject({ name: "ats_check", held: { state: "waiting" } })
   expect(await lastEnd(chat)).toBeNull()
   expect(replies.doStreamCalls).toHaveLength(0)
 })

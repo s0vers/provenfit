@@ -64,7 +64,7 @@ import {
   type Link,
   type LinkKind,
 } from "@/lib/settings/links"
-import { runSkill } from "@/lib/skills"
+import { checkReady, runSkill } from "@/lib/skills"
 import { NotReady } from "@/lib/skills/define"
 import type { SkillResult } from "@/lib/skills/results"
 import {
@@ -82,7 +82,7 @@ import {
   renameThread,
   rewindTo,
 } from "@/lib/threads"
-import { addNotReady, carryOn, reply } from "@/lib/threads/reply"
+import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
@@ -140,8 +140,11 @@ export async function saveBudget(_: FormState, form: FormData): Promise<FormStat
   return { saved: true }
 }
 
-/** What sending something into a chat answers with: the chat it went into, the task now working on it, or why not. */
-export type Sent = { chat?: string; taskId?: string; error?: string }
+/**
+ * What sending something into a chat answers with: the chat it went into, the task now working on it, or why not.
+ * `waiting` says it is held in that chat for the user's Go, with nothing running yet.
+ */
+export type Sent = { chat?: string; taskId?: string; error?: string; waiting?: boolean }
 
 const busy = "Provenfit is still working on the last message."
 const connectFirst = "Connect a model first: paste your API key in a message."
@@ -412,25 +415,40 @@ export async function doWithJob(
   const { title, company } = found.job
   const into = asked.data.chat ?? (await jobThread(jobId))
   if (!into) return { error: "That job could not be found." }
+  const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
+  const words = `${chosen.words} "${title}" at ${company}.`
+  // A step that needs another first, such as an ATS check before the resume, costs more than the button
+  // named, so both wait on one card for the user's Go. Nothing runs meanwhile, so no task is started.
+  const unready = await checkReady(chosen.skill, given).then(
+    () => null,
+    (error: unknown) => {
+      if (error instanceof NotReady) return error
+      throw error
+    },
+  )
+  if (unready)
+    return startInChat(
+      into,
+      "skill",
+      async (thread) => {
+        await userSaid(thread, words)
+        await holdWithFirst(thread, chosen.skill, given, unready)
+        return { waiting: true }
+      },
+      async () => {},
+      reasonFor,
+    )
   return startInChat(
     into,
     "skill",
-    (thread) => userSaid(thread, `${chosen.words} "${title}" at ${company}.`),
-    (thread, task) =>
-      runPressed(
-        thread,
-        task,
-        chosen.skill,
-        { jobId, ...("input" in chosen ? chosen.input : {}) },
-        title,
-      ),
+    (thread) => userSaid(thread, words),
+    (thread, task) => runPressed(thread, task, chosen.skill, given, title),
     reasonFor,
   )
 }
 
 /**
- * Runs the one skill a button named, in a chat, with no model: its card when it is done, or, when it cannot
- * run yet, the card offering the step it needs, which is not a failure to try again. A failure is kept as a
+ * Runs the one skill a button named, in a chat, with no model, and puts its card there. A failure is kept as a
  * failed step with what the skill was given, so taking the turn again runs the same skill and asks no model.
  */
 async function runPressed(
@@ -450,7 +468,6 @@ async function runPressed(
       progress: (now) => task.step(name, now),
     })
   } catch (error) {
-    if (error instanceof NotReady) return addNotReady(thread, name, input, error)
     await addMessage(thread, "agent", "", undefined, {
       tool: {
         name,
@@ -672,26 +689,6 @@ export async function declineHeld(chat: string): Promise<Sent> {
   if (!(await moveHeld(into, "waiting", "declined"))) return { error: notWaiting }
   revalidatePath("/", "layout")
   return { chat: into }
-}
-
-/**
- * Runs what a step that could not run needs, such as writing the resume an ATS check reads, from the button that
- * offers it. The step and its job are read from the stored message, so the button only says which message, and
- * it runs as that job's button does, with no model asked.
- */
-export async function runNeeded(chat: string | null, messageId: string): Promise<Sent> {
-  const into = chatId.parse(chat)
-  const id = z.uuid().safeParse(messageId)
-  const tool =
-    into && id.success
-      ? (await messagesIn(into, 20)).find((message) => message.id === id.data)?.tool
-      : null
-  const jobId = (tool?.input as { jobId?: unknown } | undefined)?.jobId
-  const action = (Object.keys(jobActions) as JobAction[]).find(
-    (key) => jobActions[key].skill === tool?.needs?.name && !("input" in jobActions[key]),
-  )
-  if (!action || typeof jobId !== "string") return { error: "That step can no longer be started." }
-  return doWithJob(into, action, jobId)
 }
 
 /**

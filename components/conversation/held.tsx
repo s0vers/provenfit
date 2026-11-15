@@ -2,12 +2,9 @@
 
 import { createContext, use } from "react"
 
-import { runNeeded } from "@/app/actions"
 import { Button } from "@/components/ui/button"
 import { dollars } from "@/lib/ai/prices"
-import type { Held, Needs } from "@/lib/threads"
-
-import { SendContext } from "./send"
+import type { Held } from "@/lib/threads"
 
 /** A paid step a reply stopped at, as the conversation draws it. */
 export type HeldStep = { name: string; held: Held }
@@ -25,6 +22,8 @@ const asked: Record<string, string> = {
 }
 
 const named = (name: string) => asked[name] ?? name
+// An estimate is "about" a figure; one too small to show is already said as a bound.
+const estimated = (usd: number) => (usd < 0.001 ? dollars(usd) : `about ${dollars(usd)}`)
 
 /**
  * The paid steps a reply stopped at, with what each will cost, and Go and Cancel while they wait at the end of
@@ -58,7 +57,7 @@ export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) 
             <span className="flex-none font-medium">{named(step.name)}</span>
             <span className="min-w-0 truncate text-muted-foreground">{step.held.about}</span>
             <span className="ml-auto flex-none text-[13px] text-muted-foreground tabular-nums">
-              {step.held.usd === null ? "Cost not known" : `about ${dollars(step.held.usd)}`}
+              {step.held.usd === null ? "Cost not known" : estimated(step.held.usd)}
             </span>
           </li>
         ))}
@@ -75,59 +74,6 @@ export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) 
           </Button>
           <Button size="sm" variant="secondary" onClick={actions.cancel}>
             Cancel
-          </Button>
-        </div>
-      )}
-    </section>
-  )
-}
-
-/**
- * A step that could not run yet: what it is for, why not, and while it ends the chat, the step it needs as a
- * button, which runs at once as the job's own button does. Running the step again would only fail the same way,
- * so it is not offered. Once something else is said, it folds into one quiet line.
- */
-export function NotReadyCard({
-  name,
-  reason,
-  needs,
-  message,
-  live,
-}: {
-  name: string
-  reason: string
-  needs: Needs
-  /** The stored message, which says which step and job the button starts. */
-  message: string
-  live: boolean
-}) {
-  const chat = use(SendContext)
-  if (!live)
-    return (
-      <p className="my-1.5 text-[13px] text-muted-foreground">
-        Not run: {named(name)}. {reason}
-      </p>
-    )
-  return (
-    <section className="my-2.5 rounded-card px-4 py-3.5 shadow-card" aria-label="Needs you">
-      <h4 className="mb-2 flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-        <span className="size-1.5 rounded-full bg-open" aria-hidden="true" />
-        Needs you
-      </h4>
-      <p className="flex min-w-0 items-baseline gap-3 text-sm">
-        <span className="flex-none font-medium">{named(name)}</span>
-        <span className="min-w-0 truncate text-muted-foreground">{needs.about}</span>
-      </p>
-      <p className="mt-1 text-[13px] text-muted-foreground">{reason}</p>
-      {chat && (
-        <div className="mt-3">
-          <Button
-            size="sm"
-            onClick={() =>
-              chat.run(`${named(needs.name)} for ${needs.about}.`, (id) => runNeeded(id, message))
-            }
-          >
-            {named(needs.name)}
           </Button>
         </div>
       )}

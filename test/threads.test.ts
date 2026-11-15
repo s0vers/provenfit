@@ -336,7 +336,7 @@ test("a reply that reaches a paid step stops there and holds it, with what it wi
   )
 })
 
-test("a reply that reaches a step that cannot run yet says why and offers what it needs, with no Go", async () => {
+test("a reply asked for an ATS check with no resume holds the resume first and the check after it", async () => {
   const jobId = await storedJob()
   const model = new MockLanguageModelV4({
     doStream: [calling("ats_check", { jobId }), stream("This round is never asked for.")],
@@ -346,26 +346,22 @@ test("a reply that reaches a step that cannot run yet says why and offers what i
   await addMessage(thread, "user", "Run the ATS check on my resume for it")
   await reply(thread)
 
-  // Nothing waits for a Go it could not use, and the turn ends with the round that asked for it.
+  // One card holds both, in the order they will run, and the turn ends with the round that asked.
   expect(model.doStreamCalls).toHaveLength(1)
-  const [, step, ...rest] = await messagesIn(thread)
+  const [, resume, check, ...rest] = await messagesIn(thread)
   expect(rest).toEqual([])
-  expect(step.tool).toEqual({
+  const about = "Frontend Engineer at Quillstack"
+  expect(resume.tool).toEqual({
+    name: "build_resume",
+    input: { jobId, again: false },
+    held: { usd: 0.039, about, state: "waiting" },
+  })
+  expect(check.tool).toEqual({
     name: "ats_check",
     input: { jobId, document: "resume" },
-    output: "No resume has been written for that posting yet.",
-    failed: true,
-    needs: { name: "build_resume", about: "Frontend Engineer at Quillstack" },
+    held: { usd: expect.any(Number), about, state: "waiting" },
   })
-
-  // The next turn reads that it could not run, and what it needed.
-  await addMessage(thread, "user", "Never mind")
-  const next = new MockLanguageModelV4({ doStream: [stream("Fine.")] })
-  vi.spyOn(provider, "modelFor").mockResolvedValue({ model: next, id: "claude-sonnet-5-5" })
-  await reply(thread)
-  expect(JSON.stringify(next.doStreamCalls[0].prompt)).toContain(
-    "[ats_check could not run: No resume has been written for that posting yet. It needs build_resume first]",
-  )
+  expect(check.tool?.held?.usd).toBeGreaterThan(0)
 })
 
 test("a held step the user answers in words runs when asked for again, and another one waits", async () => {

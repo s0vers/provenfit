@@ -98,9 +98,6 @@ const messageLine = (
   message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
   { asked, now }: { asked: boolean; now: boolean },
 ) => {
-  // A step that could not run says what it needed, so the model offers that and does not try it again.
-  if (message.tool?.needs && !message.result)
-    return `Provenfit: [${message.tool.name} could not run: ${shown(message.tool.output)} It needs ${message.tool.needs.name} first]`
   // A paid step that waited for the user's Go says what became of it, so it is not asked for as if new.
   if (message.tool?.held && !message.result) {
     const { name, input, held } = message.tool
@@ -171,23 +168,35 @@ const aboutOf = async (input: unknown) => {
   return job ? [job.title, job.company].filter(Boolean).join(" at ") : (workingOn(input) ?? "")
 }
 
-/** A step that cannot run yet as it is stored: why, and the step it needs, offered to the user as a button. */
-const notReadyStep = async (name: string, input: unknown, error: NotReady) => ({
-  name,
-  input: shortened(input),
-  output: error.message,
-  failed: true,
-  needs: { name: error.needs, about: await aboutOf(input) },
-})
+/**
+ * A paid step as it waits for the user's Go: its input as the skill reads it, so the same step asked for again
+ * is known, what it will cost, and what it is for.
+ */
+const heldStep = async (name: string, input: unknown) => {
+  const parsed = skills[name as keyof typeof skills]?.input.safeParse(input)
+  const given: unknown = parsed?.success ? parsed.data : input
+  const usd = (await estimate(name, given))?.usd ?? null
+  return {
+    name,
+    input: shortened(given),
+    held: { usd, about: await aboutOf(given), state: "waiting" as const },
+  }
+}
 
 /**
- * Keeps a step that cannot run yet as one that says why, with the step it needs offered as a button. It is not
- * the turn failing: running it again would fail the same way, and the step it needs is the way on.
+ * Holds a step that cannot run yet behind the step that makes it ready, such as writing the resume an ATS
+ * check reads, as one card: one Go runs both in order, and Cancel runs neither.
  */
-export async function addNotReady(threadId: string, name: string, input: unknown, error: NotReady) {
-  await addMessage(threadId, "agent", "", undefined, {
-    tool: await notReadyStep(name, input, error),
-  })
+export async function holdWithFirst(
+  threadId: string,
+  name: string,
+  input: unknown,
+  error: NotReady,
+) {
+  for (const step of [error.first, { name, input }])
+    await addMessage(threadId, "agent", "", undefined, {
+      tool: await heldStep(step.name, step.input),
+    })
 }
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
@@ -293,25 +302,14 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
   // A paid step, such as writing a resume, is not run but held, with what it will cost, until the user says go.
   // Every paid step the model asks for in one round is held together, and the reply ends with that round.
   const held = new Set<string>()
-  const hold = async (name: string, input: unknown, usd: number | null) => {
-    const call = `${name} ${JSON.stringify(input)}`
+  const hold = async (name: string, input: unknown) => {
+    const step = await heldStep(name, input)
+    const call = sameCall(step.name, step.input)
     if (held.has(call)) return
     held.add(call)
-    const about = await aboutOf(input)
-    await addMessage(threadId, "agent", "", undefined, {
-      tool: { name, input: shortened(input), held: { usd, about, state: "waiting" } },
-    })
+    await addMessage(threadId, "agent", "", undefined, { tool: step })
     run.saved?.()
   }
-  // A step that cannot run yet ends the turn too: what it needs is the user's to start, with the button offered.
-  let notReady = false
-  const stopAt = async (name: string, input: unknown, error: NotReady) => {
-    notReady = true
-    await addNotReady(threadId, name, input, error)
-    run.saved?.()
-    return `Not run: ${error.message} The user is offered ${error.needs}.`
-  }
-  const paused = () => held.size > 0 || notReady
   // A step the last turn stopped at, which the user answered in words rather than with Go, runs when this turn
   // asks for it again with the same input: they saw its cost and said something that led back to it. It is
   // marked approved, so the history stays true.
@@ -329,24 +327,27 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       input: skill.input,
       run: async (input) => {
         const decided = deciding.then(async () => {
-          // Asked before any Go: a cost is never put to the user for a step that would only fail.
-          await checkReady(name, input)
+          // Asked before any Go. A step that would only fail waits behind the step that makes it ready,
+          // such as the resume an ATS check reads, so the one Go runs both in order.
+          try {
+            await checkReady(name, input)
+          } catch (error) {
+            if (!(error instanceof NotReady)) throw error
+            await hold(error.first.name, error.first.input)
+            await hold(name, input)
+            return true
+          }
           const cost = await estimate(name, input)
           const answered = cost && answeredInWords.get(sameCall(name, input))
           if (answered) {
             await approveHeld(answered)
             return null
           }
-          if (cost) await hold(name, input, cost.usd)
+          if (cost) await hold(name, input)
           return cost
         })
         deciding = decided.catch(() => undefined)
-        try {
-          if (await decided) return "Waiting for the user's Go."
-        } catch (error) {
-          if (error instanceof NotReady) return stopAt(name, input, error)
-          throw error
-        }
+        if (await decided) return "Waiting for the user's Go."
         return during(name, input, async () => {
           // A skill with many parts says which one it is on, and the step shown to the user follows it.
           let result
@@ -356,7 +357,6 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
               progress: (detail) => run.step?.(name, detail),
             })
           } catch (error) {
-            if (error instanceof NotReady) return stopAt(name, input, error)
             // Kept as a failed step that says why, so the turn shows which skill failed, and a turn taken
             // again from here runs it again.
             await addMessage(threadId, "agent", "", undefined, {
@@ -401,7 +401,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
         reasoned = text
         run.reasoning?.(text)
       },
-      stop: paused,
+      stop: () => held.size > 0,
     })
   // A provider that turns the request down for being one too many is asked once more after a pause. What the
   // turn already did is answered from the first time, so nothing is read or paid for twice.
@@ -421,12 +421,12 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     written = await patient(transcript)
     // Asked once more, told what went wrong. If it does the same again the turn fails and says so, which is
     // better than showing the line as the agent's answer.
-    // A reply that ended on a held step, or one that could not run, has said all it will until the user answers.
-    if (!paused() && recordOnly(written, names)) {
+    // A reply that ended on a held step has said all it will until the user answers.
+    if (!held.size && recordOnly(written, names)) {
       written = ""
       written = await patient(`${transcript}\n\n${doTheWork}`)
-      // A reply that ended on a held step, or one that could not run, has said all it will until the user answers.
-      if (!paused() && recordOnly(written, names)) {
+      // A reply that ended on a held step has said all it will until the user answers.
+      if (!held.size && recordOnly(written, names)) {
         written = ""
         throw new NoAnswer("The model wrote a record line in place of an answer.")
       }
@@ -449,9 +449,10 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
  * restart is finished the same way, from Try again from here or Continue.
  */
 export async function carryOn(threadId: string, run: ReplyRun = {}) {
-  // A step that turns out not to be ready, as when it was held before the check existed, says what it needs
-  // where it waited. That card is the turn's answer: a model asked to finish it would only ask for the step again.
-  let notReady = false
+  // A step that turns out not to be ready, as when it was held before the check existed, waits again where it
+  // waited, behind the step that makes it ready, so the user sees what that costs before it is spent. That card
+  // is the turn's answer: a model asked to finish it would only ask for the steps again.
+  let heldAgain = false
   for (const step of await approvedHeld(threadId)) {
     run.step?.(step.name, step.about || undefined)
     try {
@@ -464,11 +465,14 @@ export async function carryOn(threadId: string, run: ReplyRun = {}) {
       await fillHeld(step.id, result)
     } catch (error) {
       if (!(error instanceof NotReady)) throw error
-      await setTool(step.id, await notReadyStep(step.name, step.input, error))
-      notReady = true
+      await setTool(step.id, await heldStep(error.first.name, error.first.input))
+      await addMessage(threadId, "agent", "", undefined, {
+        tool: await heldStep(step.name, step.input),
+      })
+      heldAgain = true
     }
     run.step?.(null)
     run.saved?.()
   }
-  if (!notReady) await reply(threadId, run)
+  if (!heldAgain) await reply(threadId, run)
 }

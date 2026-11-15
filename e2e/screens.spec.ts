@@ -9,8 +9,8 @@ const waitingChat = "/chat/33333333-3333-4333-8333-333333333303"
 const stoppedChat = "/chat/33333333-3333-4333-8333-333333333304"
 // A turn that failed with a long reason.
 const failedChat = "/chat/33333333-3333-4333-8333-333333333305"
-// An ATS check that could not run, offering to write the resume.
-const notReadyChat = "/chat/33333333-3333-4333-8333-333333333306"
+// An ATS check waiting behind the resume it needs, on one card.
+const behindChat = "/chat/33333333-3333-4333-8333-333333333306"
 
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
@@ -18,7 +18,7 @@ const screens = [
   { path: waitingChat, title: "Writing for Quillstack", shot: "chat-waiting" },
   { path: stoppedChat, title: "Reading Quillstack's page", shot: "chat-stopped" },
   { path: failedChat, title: "Searching while busy", shot: "chat-failed" },
-  { path: notReadyChat, title: "Checking for Lumen Ledger", shot: "chat-not-ready" },
+  { path: behindChat, title: "Checking for Lumen Ledger", shot: "chat-resume-first" },
   { path: "/jobs", title: "Jobs", shot: "jobs" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
@@ -748,15 +748,20 @@ test("the ATS check is offered only once a resume is written for the job", async
   await expect(page.getByRole("button", { name: "ATS check" })).toBeVisible()
 })
 
-test("a step that could not run says why and offers the step it needs, with no cost and no retry", async ({
+test("an ATS check with no resume waits behind the resume on one card, with both costs and Go", async ({
   page,
 }) => {
-  await page.goto(notReadyChat)
+  await page.goto(behindChat)
   const card = page.getByRole("region", { name: "Needs you" })
-  await expect(card.getByText("Run the ATS check")).toBeVisible()
-  await expect(card.getByText("No resume has been written for that posting yet.")).toBeVisible()
-  await expect(card.getByRole("button", { name: "Write a resume" })).toBeVisible()
-  await expect(card.getByText(/\$/)).toHaveCount(0)
-  await expect(page.getByRole("button", { name: /Try again/ })).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0)
+  const rows = card.getByRole("listitem")
+  await expect(rows).toHaveCount(2)
+  // In the order they run: the resume, then the check on it.
+  await expect(rows.nth(0)).toContainText("Write a resume")
+  await expect(rows.nth(0)).toContainText("about $0.039")
+  await expect(rows.nth(1)).toContainText("Run the ATS check")
+  await expect(rows.nth(1)).toContainText("under $0.001")
+  await expect(rows.nth(1)).not.toContainText("about")
+  await expect(card.getByText("About $0.039 in all")).toBeVisible()
+  await expect(card.getByRole("button", { name: "Go" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Cancel" })).toBeVisible()
 })

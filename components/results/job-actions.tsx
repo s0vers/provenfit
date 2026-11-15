@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useContext, useEffect, useRef, useState, useTransition } from "react"
 
@@ -77,6 +78,8 @@ export function JobActions({
   ]
   const unfit = `${name} (job ${job.id}) is not a fit for me.`
   const [refused, setRefused] = useState<string>()
+  // The chat where steps this row asked for wait for the user's Go, when they cost more than the button named.
+  const [waitingIn, setWaitingIn] = useState<string>()
   const [following, setFollowing] = useState<string | null>(null)
   const [working, work] = useTransition()
   const reread = changed ?? (() => router.refresh())
@@ -89,8 +92,10 @@ export function JobActions({
   const onPage = (start: () => Promise<Sent | void>) =>
     work(async () => {
       setRefused(undefined)
+      setWaitingIn(undefined)
       const sent = await start()
       if (sent?.error) setRefused(sent.error)
+      else if (sent?.waiting && sent.chat) setWaitingIn(sent.chat)
       else if (sent?.taskId) setFollowing(sent.taskId)
       else reread()
     })
@@ -152,6 +157,13 @@ export function JobActions({
         >
           <Spinner className="size-3.5" />
           {(step && stepLabels[step]) ?? "Working"}
+        </p>
+      )}
+      {waitingIn && (
+        <p role="status" className="w-full text-[13px] text-muted-foreground">
+          <Link href={`/chat/${waitingIn}`} className="underline underline-offset-3">
+            Waiting for your Go in this job&apos;s chat
+          </Link>
         </p>
       )}
       {refused && (
