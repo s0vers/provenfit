@@ -1,8 +1,23 @@
 import type { z } from "zod"
 
+import { PlainError } from "@/lib/ai/plain"
 import type { Tier } from "@/lib/ai/provider"
 
 import type { skillResult } from "./results"
+
+/**
+ * A step that cannot run yet, such as an ATS check before a resume is written: why, in plain words, and the skill
+ * that would make it ready, run for the same job. Running it again would only fail again, so the user is offered
+ * that skill instead.
+ */
+export class NotReady extends PlainError {
+  constructor(
+    message: string,
+    readonly needs: string,
+  ) {
+    super(message)
+  }
+}
 
 /** Who a skill is running for. Unattended runs are held to the daily budget. */
 export type SkillContext = {
@@ -36,6 +51,11 @@ type Skill<I extends z.ZodType = z.ZodType, R extends z.infer<typeof skillResult
     typical: Partial<Record<Tier, { input: number; output: number }>>
     free?: (input: z.infer<I>) => Promise<boolean>
   }
+  /**
+   * Throws `NotReady` when this input cannot run yet. Asked before the skill runs and before it waits for a Go,
+   * so the user is never asked to approve a cost for a step that would only fail.
+   */
+  ready?: (input: z.infer<I>) => Promise<void>
 }
 
 // Only here to infer a skill's types where it is written.

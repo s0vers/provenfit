@@ -56,7 +56,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   models, or the skill's usual size before it has run. Go runs the step with the input it was held with and
   lets the agent finish the turn; Cancel runs nothing. A step the user's next words ask for again with the
   same input runs without waiting again, since they have seen its cost. One that would come back from
-  storage, such as a resume already written, never waits.
+  storage, such as a resume already written, never waits. Nor does one that cannot run yet, such as an ATS
+  check before a resume is written: the skill's `ready` says so before any estimate, the reply stops there,
+  and the step says why and offers the step it needs as a button that runs at once.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
   `tasks.result` and says so as a `result` event, and its card reads the last such task, with its cost, on load.

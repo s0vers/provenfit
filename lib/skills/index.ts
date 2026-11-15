@@ -58,6 +58,17 @@ export async function runSkill(
 }
 
 /**
+ * Throws `NotReady` when a skill cannot run with this input yet, as its `ready` says. A skill without one, or an
+ * input it does not take, passes: running it says what is wrong.
+ */
+export async function checkReady(name: string, input: unknown) {
+  const skill = (skills as Record<string, (typeof skills)[SkillName]>)[name]
+  const ready = skill && "ready" in skill ? skill.ready : undefined
+  const given = skill?.input.safeParse(input)
+  if (ready && given?.success) await (ready as (input: unknown) => Promise<void>)(given.data)
+}
+
+/**
  * What running a skill with this input would cost, for a skill that waits for the user's Go: `{ usd }`, with
  * null when the model has no known price. Null when it would not wait: the skill has no cost, the input would be
  * answered from storage, or the input is not one the skill takes, which running it will say.

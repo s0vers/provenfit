@@ -17,6 +17,7 @@ import {
   renameNode,
   retryFromHere,
   retryReply,
+  runNeeded,
   sendMessage,
   setHidden,
   setSpellings,
@@ -289,6 +290,35 @@ test("a Go cut off before its step ran is finished by Try again from here", asyn
   expect(ran).toHaveBeenCalledOnce()
   const [, written] = await messagesIn(chat)
   expect(written.result).toEqual(card)
+})
+
+test("the step a step that could not run needs is started from its button, with no model", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("")
+  const { chat, jobId, card, ran } = await waitingForGo()
+  await query("truncate jobs cascade")
+  await query(
+    `insert into jobs (id, source, external_id, url, title, company, posting, embedding)
+     values ($1, 'remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)`,
+    [jobId],
+  )
+  const step = await addMessage(chat, "agent", "", undefined, {
+    tool: {
+      name: "ats_check",
+      input: { jobId, document: "resume" },
+      output: "No resume has been written for that posting yet.",
+      failed: true,
+      needs: { name: "build_resume", about: "Frontend Engineer at Quillstack" },
+    },
+  })
+
+  await ended(await runNeeded(chat, step))
+  expect(ran).toHaveBeenCalledWith("build_resume", { jobId }, expect.anything())
+  const last = (await messagesIn(chat)).slice(-2)
+  expect(last[0].text).toBe('Write a resume for "Frontend Engineer" at Quillstack.')
+  expect(last[1].result).toEqual(card)
+  expect(replies.doStreamCalls).toHaveLength(0)
 })
 
 test("a chat is named from its first message, beside the reply", async () => {

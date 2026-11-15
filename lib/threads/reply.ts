@@ -1,8 +1,9 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { route } from "@/lib/knowledge/route"
-import { estimate, runSkill, skills } from "@/lib/skills"
+import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
+import { NotReady } from "@/lib/skills/define"
 import { callTool, tools, type ToolName } from "@/lib/tools"
 
 import { findJob, jobNote } from "@/lib/jobs/job"
@@ -96,6 +97,9 @@ const messageLine = (
   message: Pick<Message, "role" | "text" | "result" | "tool" | "file">,
   { asked, now }: { asked: boolean; now: boolean },
 ) => {
+  // A step that could not run says what it needed, so the model offers that and does not try it again.
+  if (message.tool?.needs && !message.result)
+    return `Provenfit: [${message.tool.name} could not run: ${shown(message.tool.output)} It needs ${message.tool.needs.name} first]`
   // A paid step that waited for the user's Go says what became of it, so it is not asked for as if new.
   if (message.tool?.held && !message.result) {
     const { name, input, held } = message.tool
@@ -158,6 +162,29 @@ const rateLimitPauseMs = 20_000
 
 const doTheWork = `Your last answer was only a line in square brackets. That is the app's record of work already
 done; writing one does nothing. Call the tool now, or answer the user in words.`
+
+/** What a step is for, as the user knows it: for a job, "Title at Company". */
+const aboutOf = async (input: unknown) => {
+  const jobId = (input as { jobId?: unknown }).jobId
+  const job = typeof jobId === "string" ? await findJob(jobId) : null
+  return job ? [job.title, job.company].filter(Boolean).join(" at ") : (workingOn(input) ?? "")
+}
+
+/**
+ * Keeps a step that cannot run yet as one that says why, with the step it needs offered as a button. It is not
+ * the turn failing: running it again would fail the same way, and the step it needs is the way on.
+ */
+export async function addNotReady(threadId: string, name: string, input: unknown, error: NotReady) {
+  await addMessage(threadId, "agent", "", undefined, {
+    tool: {
+      name,
+      input: shortened(input),
+      output: error.message,
+      failed: true,
+      needs: { name: error.needs, about: await aboutOf(input) },
+    },
+  })
+}
 
 /** How a reply reports while it is being written, and how it is told to stop. A task provides all of it. */
 type ReplyRun = {
@@ -266,16 +293,21 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     const call = `${name} ${JSON.stringify(input)}`
     if (held.has(call)) return
     held.add(call)
-    const jobId = (input as { jobId?: unknown }).jobId
-    const job = typeof jobId === "string" ? await findJob(jobId) : null
-    const about = job
-      ? [job.title, job.company].filter(Boolean).join(" at ")
-      : (workingOn(input) ?? "")
+    const about = await aboutOf(input)
     await addMessage(threadId, "agent", "", undefined, {
       tool: { name, input: shortened(input), held: { usd, about, state: "waiting" } },
     })
     run.saved?.()
   }
+  // A step that cannot run yet ends the turn too: what it needs is the user's to start, with the button offered.
+  let notReady = false
+  const stopAt = async (name: string, input: unknown, error: NotReady) => {
+    notReady = true
+    await addNotReady(threadId, name, input, error)
+    run.saved?.()
+    return `Not run: ${error.message} The user is offered ${error.needs}.`
+  }
+  const paused = () => held.size > 0 || notReady
   // A step the last turn stopped at, which the user answered in words rather than with Go, runs when this turn
   // asks for it again with the same input: they saw its cost and said something that led back to it. It is
   // marked approved, so the history stays true.
@@ -293,6 +325,8 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
       input: skill.input,
       run: async (input) => {
         const decided = deciding.then(async () => {
+          // Asked before any Go: a cost is never put to the user for a step that would only fail.
+          await checkReady(name, input)
           const cost = await estimate(name, input)
           const answered = cost && answeredInWords.get(sameCall(name, input))
           if (answered) {
@@ -303,7 +337,12 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
           return cost
         })
         deciding = decided.catch(() => undefined)
-        if (await decided) return "Waiting for the user's Go."
+        try {
+          if (await decided) return "Waiting for the user's Go."
+        } catch (error) {
+          if (error instanceof NotReady) return stopAt(name, input, error)
+          throw error
+        }
         return during(name, input, async () => {
           // A skill with many parts says which one it is on, and the step shown to the user follows it.
           let result
@@ -313,6 +352,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
               progress: (detail) => run.step?.(name, detail),
             })
           } catch (error) {
+            if (error instanceof NotReady) return stopAt(name, input, error)
             // Kept as a failed step that says why, so the turn shows which skill failed, and a turn taken
             // again from here runs it again.
             await addMessage(threadId, "agent", "", undefined, {
@@ -357,7 +397,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
         reasoned = text
         run.reasoning?.(text)
       },
-      stop: () => held.size > 0,
+      stop: paused,
     })
   // A provider that turns the request down for being one too many is asked once more after a pause. What the
   // turn already did is answered from the first time, so nothing is read or paid for twice.
@@ -377,12 +417,12 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     written = await patient(transcript)
     // Asked once more, told what went wrong. If it does the same again the turn fails and says so, which is
     // better than showing the line as the agent's answer.
-    // A reply that ended on a held step has said all it will until the user answers.
-    if (!held.size && recordOnly(written, names)) {
+    // A reply that ended on a held step, or one that could not run, has said all it will until the user answers.
+    if (!paused() && recordOnly(written, names)) {
       written = ""
       written = await patient(`${transcript}\n\n${doTheWork}`)
-      // A reply that ended on a held step has said all it will until the user answers.
-      if (!held.size && recordOnly(written, names)) {
+      // A reply that ended on a held step, or one that could not run, has said all it will until the user answers.
+      if (!paused() && recordOnly(written, names)) {
         written = ""
         throw new NoAnswer("The model wrote a record line in place of an answer.")
       }

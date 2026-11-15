@@ -135,7 +135,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **Waiting for Go.** Where a reply stopped at a paid step, a card headed "Needs you" with an amber dot: one row
   per step, what it is for, and "about $0.04", a total when there are several, then Go and Cancel. Go turns it
   into the step's own card. Said no to, or passed over by the next message, it folds into "Not run: Write a
-  resume".
+  resume". A step that cannot run yet uses the same card with no cost: the step, why not, and the step it
+  needs as the one button ("Write a resume"). Passed over, it folds into "Not run: Run the ATS check." and why.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.

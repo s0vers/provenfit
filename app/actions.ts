@@ -75,6 +75,7 @@ import {
   moveHeld,
   findThread,
   jobThread,
+  messagesIn,
   nameThread,
   newThread,
   renameThread,
@@ -624,6 +625,26 @@ export async function declineHeld(chat: string): Promise<Sent> {
   if (!(await moveHeld(into, "waiting", "declined"))) return { error: notWaiting }
   revalidatePath("/", "layout")
   return { chat: into }
+}
+
+/**
+ * Runs what a step that could not run needs, such as writing the resume an ATS check reads, from the button that
+ * offers it. The step and its job are read from the stored message, so the button only says which message, and
+ * it runs as that job's button does, with no model asked.
+ */
+export async function runNeeded(chat: string | null, messageId: string): Promise<Sent> {
+  const into = chatId.parse(chat)
+  const id = z.uuid().safeParse(messageId)
+  const tool =
+    into && id.success
+      ? (await messagesIn(into, 20)).find((message) => message.id === id.data)?.tool
+      : null
+  const jobId = (tool?.input as { jobId?: unknown } | undefined)?.jobId
+  const action = (Object.keys(jobActions) as JobAction[]).find(
+    (key) => jobActions[key].skill === tool?.needs?.name && !("input" in jobActions[key]),
+  )
+  if (!action || typeof jobId !== "string") return { error: "That step can no longer be started." }
+  return doWithJob(into, action, jobId)
 }
 
 /**

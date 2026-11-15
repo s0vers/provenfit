@@ -25,7 +25,16 @@ export type Message = {
  * what it is for, such as the job, and whether the user has said go or no.
  */
 export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
-type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean; held?: Held }
+/** The step a step that could not run needs first, such as writing the resume an ATS check reads, and its job. */
+export type Needs = { name: string; about: string }
+type ToolUse = {
+  name: string
+  input: unknown
+  output?: unknown
+  failed?: boolean
+  held?: Held
+  needs?: Needs
+}
 type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
@@ -41,6 +50,7 @@ const toolUse = z.object({
       state: z.enum(["waiting", "approved", "declined"]),
     })
     .optional(),
+  needs: z.object({ name: z.string(), about: z.string() }).optional(),
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })
 

@@ -1,6 +1,5 @@
 import { z } from "zod"
 
-import { PlainError } from "@/lib/ai/plain"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { findDocument, saveAtsResult } from "@/lib/applications"
@@ -8,7 +7,7 @@ import { findJob } from "@/lib/jobs/job"
 import { mentions } from "@/lib/jobs/terms"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
-import { defineSkill, type SkillContext } from "./define"
+import { defineSkill, NotReady, type SkillContext } from "./define"
 import type { atsCheckResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
@@ -45,7 +44,12 @@ export async function readKeywords(
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
-class NotWritten extends PlainError {}
+// The check reads a written document, so until there is one, writing it is the step to offer.
+const notWritten = (kind: "resume" | "cv") =>
+  new NotReady(
+    `No ${kind} has been written for that posting yet.`,
+    kind === "resume" ? "build_resume" : "build_cv",
+  )
 
 export const atsCheck = defineSkill({
   name: "ats_check",
@@ -54,11 +58,15 @@ export const atsCheck = defineSkill({
   input: z.object({ jobId: z.uuid(), document: z.enum(["resume", "cv"]).default("resume") }),
   // The posting in and its terms out, on the fast tier.
   cost: { typical: { fast: { input: 2500, output: 150 } } },
+  // A posting that is not stored is not a step to offer; running says so.
+  ready: async ({ jobId, document: kind }) => {
+    if ((await findJob(jobId)) && !(await findDocument(jobId, kind))) throw notWritten(kind)
+  },
   run: async ({ jobId, document: kind }, context): Promise<z.infer<typeof atsCheckResult>> => {
     const job = await findJob(jobId)
     if (!job) throw new NoSuchJob("That posting is not stored.")
     const written = await findDocument(job.id, kind)
-    if (!written) throw new NotWritten(`No ${kind} has been written for that posting yet.`)
+    if (!written) throw notWritten(kind)
 
     const text = written.sections
       .flatMap((section) => [section.heading, ...section.lines.map((one) => one.text)])
