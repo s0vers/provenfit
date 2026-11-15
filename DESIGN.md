@@ -114,8 +114,7 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **A turn that did not finish.** Under it, in the open wash: why it failed, with Try again from here and Try
   again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
 - **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
-  its stage, and a button for every next step. A step is offered once it can run: ATS check appears when a
-  resume is written for the job. Nothing about a job needs leaving the conversation. Closed and
+  its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
   beside it; a Not a fit row offers Move back instead of the job's buttons. Discuss is among the buttons

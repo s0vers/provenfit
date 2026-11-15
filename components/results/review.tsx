@@ -68,7 +68,7 @@ export function ReviewJobCard({ result }: { result: Review }) {
       <ReviewFindings summary={summary} requirements={requirements} />
       {/* What to do with the job now that it is reviewed, without typing or leaving the conversation. */}
       <div className="border-t border-border py-2.5">
-        <JobActions job={{ id: jobId, title, company }} reviewed written={[]} />
+        <JobActions job={{ id: jobId, title, company }} reviewed />
       </div>
     </section>
   )

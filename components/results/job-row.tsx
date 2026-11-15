@@ -70,7 +70,6 @@ function JobDetails({
         <JobActions
           job={{ id: jobId, title: job.title, company: job.company }}
           reviewed={job.review !== null}
-          written={job.written}
           changed={changed}
         />
       )}

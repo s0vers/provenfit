@@ -739,15 +739,6 @@ for (const [width, name] of [
     await alert.screenshot({ path: `e2e/shots/${info.project.name}-chat-failed-${name}.png` })
   })
 
-test("the ATS check is offered only once a resume is written for the job", async ({ page }) => {
-  // Lumen Ledger has nothing written for it; Quillstack has a resume.
-  await page.goto("/jobs/22222222-2222-4222-8222-222222222202")
-  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
-  await expect(page.getByRole("button", { name: "ATS check" })).toHaveCount(0)
-  await page.goto("/jobs/22222222-2222-4222-8222-222222222201")
-  await expect(page.getByRole("button", { name: "ATS check" })).toBeVisible()
-})
-
 test("an ATS check with no resume waits behind the resume on one card, with both costs and Go", async ({
   page,
 }) => {
@@ -764,4 +755,22 @@ test("an ATS check with no resume waits behind the resume on one card, with both
   await expect(card.getByText("About $0.039 in all")).toBeVisible()
   await expect(card.getByRole("button", { name: "Go" })).toBeVisible()
   await expect(card.getByRole("button", { name: "Cancel" })).toBeVisible()
+})
+
+test("ATS check pressed on a job with no resume holds the resume first and says where the Go waits", async ({
+  page,
+}, info) => {
+  // Each theme presses a job of its own, with nothing written for it.
+  const job = info.project.name === "light" ? "203" : "204"
+  await page.goto(`/jobs/22222222-2222-4222-8222-222222222${job}`)
+  await page.getByRole("button", { name: "ATS check" }).click()
+  const waiting = page.getByRole("link", { name: "Waiting for your Go in this job's chat" })
+  await expect(waiting).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-ats-waiting.png` })
+  await waiting.click()
+  const rows = page.getByRole("region", { name: "Needs you" }).getByRole("listitem")
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText("Write a resume")
+  await expect(rows.nth(1)).toContainText("Run the ATS check")
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-chat-ats-pressed.png` })
 })

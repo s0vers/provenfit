@@ -74,7 +74,6 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
         <JobActions
           job={{ id: result.jobId, title: result.title, company: result.company }}
           reviewed
-          written={[kinds[result.kind]]}
         />
       </div>
     </section>
