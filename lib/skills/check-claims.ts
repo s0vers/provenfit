@@ -114,5 +114,8 @@ export async function checkClaims(
       return []
     }),
   }))
-  return { document: { sections: sections.filter((section) => section.lines.length) }, removed }
+  const kept = sections
+    .filter((section) => section.lines.length)
+    .map((section) => ({ ...section, kind: "plain" as const, entries: [] }))
+  return { document: { sections: kept }, removed }
 }

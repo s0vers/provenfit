@@ -144,6 +144,12 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   opens Profile's links, and No. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.
+- **A written resume.** Its PDF follows Jake's Resume on US Letter in Times: the name large and centred, the
+  title in italics under it, then phone | email | place | each link written out (`linkedin.com/in/you`) and
+  linked. Section headings in small capitals with a thin rule under each. A role is its title in bold with its
+  dates on the right, then its company in italics with the place on the right, then "•" bullets. A project is
+  its name in bold and what it is built with in italics, dates on the right. A role or project never breaks
+  across a page. The card shows the same parts in the app's own type. The cover letter shares the header.
 - **A resume read.** The import card lists what was read as the resume reads: each part with its dates on the
   right, its organisation and place under it, and its facts as bullets. Under it, when older facts say the same,
   "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then

@@ -411,7 +411,12 @@ test("a held step the user answers in words runs when asked for again, and anoth
 
 test("a paid step that would come back from storage runs at once and does not wait", async () => {
   const jobId = await storedJob()
-  await saveDocument(jobId, "resume", { sections: [{ heading: "Summary", lines: [] }] }, [])
+  await saveDocument(
+    jobId,
+    "resume",
+    { sections: [{ heading: "Summary", kind: "summary", lines: [], entries: [] }] },
+    [],
+  )
   const model = new MockLanguageModelV4({
     doStream: [calling("build_resume", { jobId }), stream("Here it is.")],
   })

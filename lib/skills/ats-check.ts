@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { findDocument, saveAtsResult } from "@/lib/applications"
+import { documentLines } from "@/lib/applications/document"
 import { findJob } from "@/lib/jobs/job"
 import { mentions } from "@/lib/jobs/terms"
 import { retrieve } from "@/lib/knowledge/retrieve"
@@ -68,9 +69,10 @@ export const atsCheck = defineSkill({
     const written = await findDocument(job.id, kind)
     if (!written) throw notWritten(kind, jobId)
 
-    const text = written.sections
-      .flatMap((section) => [section.heading, ...section.lines.map((one) => one.text)])
-      .join("\n")
+    const text = [
+      ...written.sections.map((section) => section.heading),
+      ...documentLines(written).map((one) => one.text),
+    ].join("\n")
     const terms = await readKeywords(job, context)
     const keywords = await Promise.all(
       terms.map(async (term) => {

@@ -1,7 +1,13 @@
 import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import {
+  datesOf,
+  documentLines,
+  pdfPath,
+  type DocumentKind,
+  type Line,
+} from "@/lib/applications/document"
 import type { documentResult } from "@/lib/skills/results"
 import { ButtonLink } from "@/components/button-link"
 import { JobActions } from "./job-actions"
@@ -13,13 +19,23 @@ const kinds: Record<string, DocumentKind> = {
   write_cover_letter: "cover_letter",
 }
 
+/** One written line, with the facts behind it for anyone who hovers to check it. */
+function Written({ line, bullet }: { line: Line; bullet?: boolean }) {
+  return (
+    <li
+      className={bullet ? "ml-4 list-disc text-sm" : "list-none text-sm"}
+      title={line.evidence.map((fact) => `${fact.text} (${fact.source.name})`).join("\n")}
+    >
+      {line.text}
+    </li>
+  )
+}
+
 /** A written document. Every line shown is proven or claims nothing; what could not be proven is listed apart. */
 export function DocumentCard({ result }: { result: z.infer<typeof documentResult> }) {
   const { kind, jobId, title, company, document, removed } = result
   const pdf = pdfPath(jobId, kinds[kind])
-  const proven = document.sections
-    .flatMap((section) => section.lines)
-    .filter((one) => one.evidence.length).length
+  const proven = documentLines(document).filter((one) => one.evidence.length).length
   return (
     <section className="rounded-card px-4 py-3.5 shadow-card">
       <header className="flex items-center gap-2.5">
@@ -42,15 +58,38 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
             {section.heading && (
               <h4 className="mb-1 text-xs font-medium text-muted-foreground">{section.heading}</h4>
             )}
-            {section.lines.map((one, position) => (
-              <p
-                key={position}
-                className="text-sm"
-                // The facts behind a line, for anyone who hovers to check it.
-                title={one.evidence.map((fact) => `${fact.text} (${fact.source.name})`).join("\n")}
-              >
-                {one.text}
-              </p>
+            <ul className="flex flex-col gap-0.5">
+              {section.lines.map((one, position) => (
+                <Written key={position} line={one} />
+              ))}
+            </ul>
+            {section.entries.map((entry, position) => (
+              <div key={position} className="mt-2 first:mt-0">
+                <div className="flex items-baseline gap-2.5 text-sm">
+                  <span className="min-w-0 flex-1 font-medium">
+                    {entry.title}
+                    {section.kind === "projects" && entry.organisation && (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        · {entry.organisation}
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                    {datesOf(entry)}
+                  </span>
+                </div>
+                {section.kind !== "projects" && (entry.organisation || entry.place) && (
+                  <p className="text-[13px] text-muted-foreground">
+                    {[entry.organisation, entry.place].filter(Boolean).join(", ")}
+                  </p>
+                )}
+                <ul className="mt-0.5 flex flex-col gap-0.5">
+                  {entry.lines.map((one, index) => (
+                    <Written key={index} line={one} bullet />
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
         ))}
@@ -63,7 +102,7 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           <ul className="mt-1 flex flex-col gap-1.5">
             {removed.map((one, index) => (
               <li key={index}>
-                {one.text} <span className="opacity-80">{one.reason}</span>
+                {one.text} <span className="italic">{one.reason}</span>
               </li>
             ))}
           </ul>
