@@ -41,6 +41,17 @@ export async function nameDocument(content: string, name: string) {
   ])
 }
 
+/**
+ * Deletes the stored copy of this text and its facts, as if it had never been given: an answer the user took
+ * back at once. Whether there was one to delete.
+ */
+export async function forget(content: string) {
+  const rows = await query("delete from documents where content_hash = $1 returning id", [
+    hashOf(content),
+  ])
+  return rows.length > 0
+}
+
 /** Stores a document and its facts in one collection. A document already stored there is left as it is. */
 export async function ingest(document: NewDocument) {
   const hash = hashOf(document.content)

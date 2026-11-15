@@ -15,11 +15,11 @@ same components the conversation does.
 Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
 `components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
-| Zone        | Width | Holds                                                                                                                                                                                             |
-| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                            |
-| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                     |
-| Today panel | 392px | Kept rate, responses and spend, fixed; under them Jobs (Needs you and the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
+| Zone        | Width | Holds                                                                                                                                                                                                                                                  |
+| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                 |
+| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                          |
+| Today panel | 392px | Kept rate, responses and spend, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its
@@ -138,7 +138,10 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   resume". A step that needs another first lists that one above it: "Write a resume", then "Run the ATS
   check", each with its estimate and the total under them. Pressed on a page, the row says "Waiting for your
   Go in this job's chat" and links there.
-- **Needs-you card.** A question or a proposed learning with its two answers as buttons. Answering never needs a form,
+- **Needs-you card.** A question or a proposed learning with its two answers as buttons. A yes to a gap question
+  turns its row into "Saved to your profile: Has used AWS in a project" with Undo for a few seconds, and then the
+  row leaves. A posting's request for a link the user lacks reads "Add your LinkedIn profile", with Add, which
+  opens Profile's links, and No. Answering never needs a form,
   but for one: while a search runs daily and no budget is set, "Your daily search is off" holds a budget field
   and Save, the Settings page's own form, and goes once a budget is saved.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.

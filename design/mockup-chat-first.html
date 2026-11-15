@@ -92,6 +92,8 @@
   .ask > div { flex: 1; min-width: 0; }
   .area { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   .area > .label { flex: none; }
+  .needs { flex: none; max-height: 30%; min-height: 0; display: flex; flex-direction: column; }
+  .needs .scroll { min-height: 0; overflow-y: auto; margin: 0 -20px; padding: 2px 20px 8px; }
   .area .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -20px; padding: 2px 20px 8px; }
   .row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 12px; }
   .row.on { background: #ECEBE6; }
@@ -183,6 +185,20 @@
       <div class="stat"><div class="muted small">Spend</div><div class="n">$0.84</div></div>
     </div>
 
+    <section class="needs">
+    <div class="label">Needs you</div>
+    <div class="scroll">
+    <div class="ask">
+      <div><div class="strong">Have you used Kubernetes?</div><div class="muted small">6 jobs ask for it</div></div>
+      <button class="btn primary sm">Yes</button><button class="btn sm">No</button>
+    </div>
+    <div class="ask">
+      <div><div class="strong">Avoid on-call roles?</div><div class="muted small">Learned from Ironbark</div></div>
+      <button class="btn primary sm">Accept</button><button class="btn sm">Decline</button>
+    </div>
+    </div>
+    </section>
+
     <section class="area">
     <div class="label">Jobs</div>
     <div class="scroll">
@@ -200,15 +216,6 @@
       <div class="strip"><i></i><i></i><i class="o"></i><i class="o"></i><i class="n"></i></div>
     </div>
 
-    <div class="label">Needs you</div>
-    <div class="ask">
-      <div><div class="strong">Have you used Kubernetes?</div><div class="muted small">6 jobs ask for it</div></div>
-      <button class="btn primary sm">Yes</button><button class="btn sm">No</button>
-    </div>
-    <div class="ask">
-      <div><div class="strong">Avoid on-call roles?</div><div class="muted small">Learned from Ironbark</div></div>
-      <button class="btn primary sm">Accept</button><button class="btn sm">Decline</button>
-    </div>
     </div>
     </section>
 

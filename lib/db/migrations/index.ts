@@ -19,6 +19,7 @@ import { jobThreads } from "./0017-job-threads"
 import { profileMap } from "./0018-profile-map"
 import { modelCallSkill } from "./0019-model-call-skill"
 import { noTrace } from "./0020-no-trace"
+import { questionFacts } from "./0021-question-facts"
 
 // In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
@@ -42,4 +43,5 @@ export const migrations: Migration[] = [
   profileMap,
   modelCallSkill,
   noTrace,
+  questionFacts,
 ]

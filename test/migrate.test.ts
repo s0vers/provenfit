@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
+import { gapOf } from "@/lib/learning/gaps"
 
 test("the schema has every table in ARCHITECTURE.md", async () => {
   const rows = await query<{ table_name: string }>(
@@ -36,7 +37,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("20")
+  expect(count).toBe("21")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -258,4 +259,116 @@ test("the search that held added jobs goes, and the jobs stay pinned with their 
     { title: "Frontend", pinned: false, summary: "newer", stage: "interview" },
     { title: "React", pinned: false, summary: null, stage: "applied" },
   ])
+})
+
+// The five facts a user saved before questions were worded about them, then one for each wording rule.
+const answered = [
+  "Project experience using AWS",
+  "Project experience using Firebase",
+  "Removing unnecessary coding, creating innovation",
+  "Proactively growing and expanding role",
+  "Provide GitHub profile",
+]
+const shapes = [
+  "Production experience with Kafka",
+  "5+ years of experience with React.",
+  "3 years in fintech",
+  "Experience with large teams",
+  "Experience using Figma",
+  "Experience building design systems",
+  "Ability to mentor engineers",
+  "Knowledge of Docker",
+  "Bachelor's degree in Computer Science",
+  "Spring Boot",
+  "Testing",
+  "Link to your LinkedIn profile",
+  "Portfolio of shipped work",
+  "Submit a cover letter",
+]
+const oldFact = (requirement: string) => `Has ${requirement}, as the user confirmed when asked.`
+
+test("facts saved from gap questions before are reworded or retired, keeping history and the answers", async () => {
+  await migrate({ pool: old, until: "0020-no-trace" })
+  const requirements = [...answered, ...shapes]
+  await old.query(
+    `insert into questions (requirement, asked_by, answer, answered_at)
+     select r, 1, 'yes', now() from unnest($1::text[]) r`,
+    [requirements],
+  )
+  await old.query(
+    `with doc as (
+       insert into documents (collection, origin, name, content_hash)
+       select 'other', 'question', 'Your answer: ' || r, 'q ' || r from unnest($1::text[]) r
+       returning id, name
+     )
+     insert into chunks (document_id, collection, text, embedding)
+     select id, 'other', $2 || substring(name from 14) || $3, ${vector} from doc`,
+    [requirements, "Has ", ", as the user confirmed when asked."],
+  )
+  // A review that cites one of them, and a fact from elsewhere in the same words, which is left alone.
+  const { rows: cited } = await old.query<{ id: string }>("select id from chunks where text = $1", [
+    oldFact("Provide GitHub profile"),
+  ])
+  await old.query(`
+    insert into jobs (id, source, external_id, url, title, company, posting, embedding, review) values
+      ('22222222-2222-4222-8222-222222222221', 'remotive', '21', 'u', 'Platform', 'Quillstack', '{}', ${vector},
+       '{"summary":"s","requirements":[{"text":"GitHub","status":"proven","evidence":[{"factId":"${cited[0].id}"}]}]}');
+    with doc as (
+      insert into documents (collection, origin, name, content_hash) values ('resume', 'upload', 'r', 'r1')
+      returning id
+    )
+    insert into chunks (document_id, collection, text, embedding)
+    select id, 'resume', '${oldFact("AWS")}', ${vector} from doc;
+  `)
+
+  await migrate({ pool: old, until: "0021-question-facts" })
+
+  const { rows: now } = await old.query<{ requirement: string; text: string }>(
+    `select substring(d.name from 14) as requirement, c.text from chunks c
+     join documents d on d.id = c.document_id
+     where d.origin = 'question' and c.retired_at is null
+     order by 1`,
+  )
+  const expected = requirements
+    .flatMap((requirement) => {
+      const gap = gapOf(requirement)
+      return gap.kind === "ask" ? [{ requirement, text: gap.fact }] : []
+    })
+    .sort((a, b) => (a.requirement < b.requirement ? -1 : 1))
+  expect(now).toEqual(expected)
+  expect(
+    now
+      .filter((row) => answered.includes(row.requirement))
+      .map((row) => row.text)
+      .sort(),
+  ).toEqual([
+    "Has experience proactively growing and expanding role",
+    "Has experience removing unnecessary coding, creating innovation",
+    "Has used AWS in a project",
+    "Has used Firebase in a project",
+  ])
+
+  // Every old fact is kept as history, and each new one says which it replaces.
+  const { rows: history } = await old.query<{ retired: boolean; replaced: boolean }>(
+    `select c.retired_at is not null as retired,
+            exists (select 1 from chunks n where n.replaces = c.id) as replaced
+     from chunks c join documents d on d.id = c.document_id
+     where d.origin = 'question' and c.text like '%, as the user confirmed when asked.'`,
+  )
+  expect(history).toHaveLength(requirements.length)
+  expect(history.every((row) => row.retired)).toBe(true)
+  expect(history.filter((row) => row.replaced)).toHaveLength(expected.length)
+
+  const { rows: answers } = await old.query(
+    "select count(*)::int as n from questions where answer = 'yes'",
+  )
+  expect(answers).toEqual([{ n: requirements.length }])
+  const { rows: stale } = await old.query(
+    "select review_stale from jobs where id = '22222222-2222-4222-8222-222222222221'",
+  )
+  expect(stale).toEqual([{ review_stale: true }])
+  const { rows: elsewhere } = await old.query("select retired_at from chunks where text = $1", [
+    oldFact("AWS"),
+  ])
+  expect(elsewhere).toEqual([{ retired_at: null }])
 })

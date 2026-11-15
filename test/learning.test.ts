@@ -215,7 +215,7 @@ test("an open requirement becomes a question, a yes becomes a fact, and the revi
   )
   expect(facts).toEqual([
     {
-      text: "Has Kubernetes, as the user confirmed when asked.",
+      text: "Has worked with Kubernetes",
       collection: "other",
       origin: "question",
     },

@@ -1,0 +1,186 @@
+import { beforeEach, expect, test, vi } from "vitest"
+
+import { query } from "@/lib/db/client"
+import { gapOf } from "@/lib/learning/gaps"
+import { answerQuestion, openQuestions, undoAnswer } from "@/lib/learning/questions"
+import { setSetting } from "@/lib/settings"
+
+// Every fact gets the same vector: these tests compare what is stored, not what it means.
+vi.mock("@/lib/knowledge/embed", () => ({
+  dimensions: 768,
+  embed: async (texts: string[]) => texts.map(() => new Array<number>(768).fill(0.03)),
+}))
+
+const asked = (...rows: [string, number][]) =>
+  query(
+    `insert into questions (requirement, asked_by) select * from unnest($1::text[], $2::int[])`,
+    [rows.map(([requirement]) => requirement), rows.map(([, count]) => count)],
+  )
+
+beforeEach(async () => {
+  await query("truncate documents, questions, settings cascade")
+})
+
+test("a gap question asks about the user in plain words, not in the posting's", async () => {
+  await asked(
+    ["Project experience using AWS", 3],
+    ["Removing unnecessary coding, creating innovation", 2],
+    ["Kubernetes", 1],
+  )
+  expect((await openQuestions(3)).map((one) => one.kind === "ask" && one.question)).toEqual([
+    "Have you used AWS in a project?",
+    "Do you have experience removing unnecessary coding, creating innovation?",
+    "Have you worked with Kubernetes?",
+  ])
+})
+
+test.each([
+  [
+    "Project experience using Firebase",
+    "Have you used Firebase in a project?",
+    "Has used Firebase in a project",
+  ],
+  [
+    "Production experience with Kafka",
+    "Have you used Kafka in production?",
+    "Has used Kafka in production",
+  ],
+  [
+    "Proactively growing and expanding role",
+    "Do you have experience proactively growing and expanding role?",
+    "Has experience proactively growing and expanding role",
+  ],
+  [
+    "5+ years of experience with React.",
+    "Do you have 5+ years of experience with React?",
+    "Has 5+ years of experience with React",
+  ],
+  [
+    "3 years in fintech",
+    "Do you have 3 years of experience in fintech?",
+    "Has 3 years of experience in fintech",
+  ],
+  [
+    "Experience with large teams",
+    "Have you worked with large teams?",
+    "Has worked with large teams",
+  ],
+  ["Experience using Figma", "Have you used Figma?", "Has used Figma"],
+  [
+    "Experience building design systems",
+    "Do you have experience building design systems?",
+    "Has experience building design systems",
+  ],
+  ["Ability to mentor engineers", "Can you mentor engineers?", "Can mentor engineers"],
+  ["Knowledge of Docker", "Do you have knowledge of Docker?", "Has knowledge of Docker"],
+  [
+    "Bachelor's degree in Computer Science",
+    "Do you have a Bachelor's degree in Computer Science?",
+    "Has a Bachelor's degree in Computer Science",
+  ],
+  ["Spring Boot", "Have you worked with Spring Boot?", "Has worked with Spring Boot"],
+  ["Testing", "Do you have experience testing?", "Has experience testing"],
+])("%s is asked as %s", (requirement, question, fact) => {
+  expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})
+
+const applying = [
+  ["Provide GitHub profile", 8],
+  ["Other git hosting profile if no GitHub", 7],
+  ["Submit a cover letter", 6],
+  ["Link to your LinkedIn profile", 5],
+  ["Kubernetes", 1],
+] as [string, number][]
+
+test("an instruction to applicants is never asked, and a link they ask for is asked for once", async () => {
+  await asked(...applying)
+  expect(await openQuestions(5)).toMatchObject([
+    { requirement: "Provide GitHub profile", kind: "link", link: "github", askedBy: 8 },
+    { requirement: "Link to your LinkedIn profile", kind: "link", link: "linkedin" },
+    { requirement: "Kubernetes", kind: "ask", question: "Have you worked with Kubernetes?" },
+  ])
+})
+
+test("a link the user already has is not asked for", async () => {
+  await asked(...applying)
+  await setSetting("contact", {
+    links: [{ url: "github.com/jordanrivera", kind: "github", onResume: true }],
+  })
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Link to your LinkedIn profile",
+    "Kubernetes",
+  ])
+})
+
+test("No to a link answers every requirement that asks for that kind, and saves nothing", async () => {
+  await asked(...applying)
+  const [github] = await openQuestions(1)
+  await answerQuestion(github.id, false)
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Link to your LinkedIn profile",
+    "Kubernetes",
+  ])
+  const answered = await query("select requirement from questions where answer = 'no' order by 1")
+  expect(answered).toEqual([
+    { requirement: "Other git hosting profile if no GitHub" },
+    { requirement: "Provide GitHub profile" },
+  ])
+  const [{ count }] = await query<{ count: string }>("select count(*) from documents")
+  expect(count).toBe("0")
+})
+
+test.each([
+  ["Provide GitHub profile", { kind: "link", link: "github" }],
+  ["Other git hosting profile if no GitHub", { kind: "link", link: "github" }],
+  ["GitLab or Bitbucket profile", { kind: "link", link: "github" }],
+  ["Share your LinkedIn URL", { kind: "link", link: "linkedin" }],
+  ["Portfolio of shipped work", { kind: "link", link: "site" }],
+  ["Link to a personal website", { kind: "link", link: "site" }],
+  ["Submit a cover letter", { kind: "instruction" }],
+  ["Please include your CV", { kind: "instruction" }],
+  ["Provide two references", { kind: "instruction" }],
+  ["Resume", { kind: "instruction" }],
+  ["Experience with GitHub Actions", { kind: "ask" }],
+  ["Provide technical leadership", { kind: "ask" }],
+])("%s is %o", (requirement, gap) => {
+  expect(gapOf(requirement)).toMatchObject(gap)
+})
+
+test("a yes saves a plain statement about the user, and a no saves nothing", async () => {
+  await asked(["Project experience using AWS", 2], ["Project experience using Firebase", 1])
+  const [aws, firebase] = await openQuestions(2)
+  await answerQuestion(aws.id, true)
+  await answerQuestion(firebase.id, false)
+  const facts = await query(
+    `select c.text, c.collection from chunks c join documents d on d.id = c.document_id
+     where d.origin = 'question'`,
+  )
+  expect(facts).toEqual([{ text: "Has used AWS in a project", collection: "other" }])
+})
+
+const saved = () =>
+  query<{ text: string; retired: boolean }>(
+    `select c.text, c.retired_at is not null as retired from chunks c
+     join documents d on d.id = c.document_id where d.origin = 'question'`,
+  )
+
+test("a yes says what it saved, and Undo removes it and asks the question again", async () => {
+  await asked(["Project experience using AWS", 2])
+  const [aws] = await openQuestions(1)
+  expect(await answerQuestion(aws.id, true)).toBe("Has used AWS in a project")
+  expect(await saved()).toEqual([{ text: "Has used AWS in a project", retired: false }])
+
+  await undoAnswer(aws.id)
+  expect(await saved()).toEqual([])
+  expect(await openQuestions(1)).toMatchObject([{ id: aws.id }])
+
+  // Undone, the answer can be given again, and is saved again.
+  expect(await answerQuestion(aws.id, true)).toBe("Has used AWS in a project")
+  expect(await saved()).toEqual([{ text: "Has used AWS in a project", retired: false }])
+})
+
+test("a no says nothing was saved", async () => {
+  await asked(["Kubernetes", 1])
+  const [kubernetes] = await openQuestions(1)
+  expect(await answerQuestion(kubernetes.id, false)).toBeNull()
+})

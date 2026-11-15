@@ -50,7 +50,8 @@ export default async function Profile() {
         </CardContent>
       </Card>
 
-      <Card>
+      {/* Where a posting's request for a link in Needs you leads. */}
+      <Card id="links">
         <CardHeader>
           <CardTitle>Links</CardTitle>
         </CardHeader>

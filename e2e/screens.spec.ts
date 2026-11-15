@@ -177,6 +177,25 @@ test("Jobs takes three parts of the Today panel to Chats' two", async ({ page })
   expect(jobs!.height / chats!.height).toBeLessThan(1.65)
 })
 
+test("Needs you has its own place above Jobs, short enough to leave both lists room", async ({
+  page,
+}) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333301")
+  const panel = page.getByRole("complementary", { name: "Today" })
+  const needs = panel.getByRole("region", { name: "Needs you" })
+  const jobs = panel.getByRole("region", { name: "Jobs" })
+  await expect(needs).toBeVisible()
+  // Not inside the jobs, so it never scrolls away with them.
+  await expect(jobs.getByRole("region", { name: "Needs you" })).toHaveCount(0)
+  const [needsBox, jobsBox, panelBox] = await Promise.all([
+    needs.boundingBox(),
+    jobs.boundingBox(),
+    panel.boundingBox(),
+  ])
+  expect(needsBox!.y + needsBox!.height).toBeLessThanOrEqual(jobsBox!.y + 1)
+  expect(needsBox!.height).toBeLessThanOrEqual(panelBox!.height * 0.34)
+})
+
 test("the Today panel lists the chats, each a way back to it", async ({ page }) => {
   await page.goto("/")
   const chats = page
@@ -247,13 +266,18 @@ test("New chat in a chat's header opens an empty chat", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
 })
 
-test("below 1280px the chats open as a side sheet", async ({ page }) => {
+test("below 1280px the chats open as a side sheet", async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto("/")
   await expect(page.getByRole("complementary", { name: "Today" })).toBeHidden()
   await page.getByRole("button", { name: "Chats" }).click()
   const sheet = page.getByRole("dialog", { name: "Chats" })
   await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
+  // Taken once the sheet has slid in, not halfway.
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  )
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-chats-sheet.png` })
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze()
@@ -684,19 +708,50 @@ test("a fact edited in a node's card changes on Profile", async ({ page }, info)
   await expect(page.getByText(before, { exact: true })).toHaveCount(0)
 })
 
-test("a gap question answered Yes on Memory adds a fact the map shows", async ({ page }, info) => {
+test("a gap question answered Yes says what it saved, Undo takes it back, and the map shows it", async ({
+  page,
+}, info) => {
   test.setTimeout(90_000)
   const [cluster, requirement] = nodesFor(info.project.name).gap
+  const question = `Have you worked with ${requirement}?`
+  const fact = `Has worked with ${requirement}`
   await page.goto("/memory")
-  await page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ hasText: `${requirement}?` })
-    .getByRole("button", { name: "Yes" })
-    .click()
-  await expect(page.getByText(`${requirement}?`)).toHaveCount(0, { timeout: 60_000 })
+  const pane = page.getByRole("main")
+  const asked = () => pane.getByRole("listitem").filter({ hasText: question })
+  // Facts are embedded as they are stored, and the first one after a start loads the model.
+  await asked().getByRole("button", { name: "Yes" }).click()
+  const saved = pane.getByRole("status").filter({ hasText: `Saved to your profile: ${fact}` })
+  await expect(saved).toBeVisible({ timeout: 60_000 })
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-gap-saved.png` })
+
+  await pane.getByRole("button", { name: "Undo" }).click()
+  await expect(asked()).toBeVisible()
+  await page.goto("/profile")
+  await expect(page.getByText(fact, { exact: true })).toHaveCount(0)
+
+  await page.goto("/memory")
+  await asked().getByRole("button", { name: "Yes" }).click()
+  await expect(saved).toBeVisible({ timeout: 60_000 })
+  // The line leaves by itself after a few seconds, and the question does not come back.
+  await expect(saved).toHaveCount(0, { timeout: 15_000 })
+  await expect(asked()).toHaveCount(0)
   const card = await openNode(page, cluster, requirement)
-  await expect(card).toContainText(`Has ${requirement}, as the user confirmed when asked.`)
+  await expect(card).toContainText(fact)
+})
+
+test("a posting that asks for a link the user lacks asks them to add it; instructions are never asked", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const today = page.getByRole("complementary", { name: "Today" })
+  const prompt = today.getByRole("listitem").filter({ hasText: "Add your LinkedIn profile" })
+  await expect(prompt).toBeVisible()
+  // The seeded links hold a GitHub profile, so the request for one is not made.
+  await expect(today.getByText(/Add your GitHub|GitHub profile/)).toHaveCount(0)
+  await expect(today.getByText(/cover letter/i)).toHaveCount(0)
+  await prompt.getByRole("link", { name: "Add" }).click()
+  await expect(page).toHaveURL(/\/profile#links$/)
+  await expect(page.locator("#links").getByText("Links", { exact: true })).toBeVisible()
 })
 
 test("Ask in chat on a node opens a chat holding the node's card", async ({ page }, info) => {
