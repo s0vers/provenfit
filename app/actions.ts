@@ -28,7 +28,7 @@ import { jobById, pinJob } from "@/lib/jobs/job"
 import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
-import { documentText } from "@/lib/knowledge/document"
+import { documentText, type ReadDocument } from "@/lib/knowledge/document"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
   keyNamed,
@@ -707,7 +707,7 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
   if (!file.size) return { error: `${file.name} is empty.` }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   // Read before anything is stored: a file that cannot be read is not part of the chat, nor makes one.
-  let content: string
+  let content: ReadDocument
   try {
     content = await documentText(file)
   } catch (error) {
@@ -727,7 +727,7 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
     },
     async (thread, task) => {
       task.step("import_document", file.name)
-      const given = { name: file.name, text: content, origin: "upload" }
+      const given = { name: file.name, ...content, origin: "upload" }
       const result = await runSkill("import_document", given, {
         unattended: false,
         taskId: task.id,
@@ -1010,7 +1010,7 @@ export async function changeLink(url: string, change: { kind?: LinkKind; onResum
  * The skill that reads a link of each kind, and what it is given. A LinkedIn profile is never fetched, so its
  * row is read from the PDF LinkedIn makes, whose text is passed in.
  */
-function reader(link: Link, pdfText: string) {
+function reader(link: Link, pdf?: ReadDocument) {
   switch (link.kind) {
     case "github":
       return { skill: "import_github", input: { username: githubUser(link.url) ?? link.url } }
@@ -1019,7 +1019,7 @@ function reader(link: Link, pdfText: string) {
     case "linkedin":
       return {
         skill: "import_document",
-        input: { name: link.url, text: pdfText, origin: "upload" },
+        input: { name: link.url, ...pdf, origin: "upload" },
       }
   }
 }
@@ -1038,24 +1038,24 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
   const link = linkKind(row.url) === "linkedin" ? { ...row, kind: "linkedin" as const } : row
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const file = form.get("file")
-  let pdfText = ""
+  let pdf: ReadDocument | undefined
   if (link.kind === "linkedin") {
     if (!(file instanceof File) || !file.size)
       return { error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.' }
     try {
-      pdfText = await documentText(file)
+      pdf = await documentText(file)
     } catch (error) {
       return { error: reasonFor(error) }
     }
   }
   const shown = shownLink(link.url)
-  const { skill, input } = reader(link, pdfText)
+  const { skill, input } = reader(link, pdf)
   const sent = await startInChat(
     null,
     "import",
     async (thread) => {
       const attached =
-        file instanceof File && pdfText
+        file instanceof File && pdf
           ? { file: { name: file.name, type: file.type || "application/pdf" } }
           : undefined
       await addMessage(thread, "user", `Read ${shown}.`, undefined, attached)

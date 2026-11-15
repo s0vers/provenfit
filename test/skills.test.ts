@@ -356,9 +356,10 @@ test("in a conversation the agent saves what the user says and shows the result 
 })
 
 test("an uploaded text file is read, and an empty one is refused", async () => {
-  expect(await documentText(new File([resume], "resume.txt", { type: "text/plain" }))).toContain(
-    "Ledgerly",
-  )
+  expect(await documentText(new File([resume], "resume.txt", { type: "text/plain" }))).toEqual({
+    text: resume,
+    links: [],
+  })
   await expect(documentText(new File(["  "], "empty.md"))).rejects.toThrow(UnreadableDocument)
 })
 

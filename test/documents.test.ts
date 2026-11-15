@@ -8,9 +8,11 @@ import * as provider from "@/lib/ai/provider"
 import { pdfPath } from "@/lib/applications/document"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
+import { documentText, withLinks } from "@/lib/knowledge/document"
 import { ingest } from "@/lib/knowledge/ingest"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
+import { ownLinks } from "@/lib/skills/import-document"
 import { mentions } from "@/lib/jobs/terms"
 import { callTool } from "@/lib/tools"
 
@@ -193,4 +195,27 @@ test("a written document is served as a PDF, and one that is not written is not 
   await expect(callTool("make_pdf", { jobId, kind: "cv" })).rejects.toThrow(
     "No cv has been written",
   )
+})
+
+test("the links behind a PDF's words are read with its text, and the user's own are offered", async () => {
+  const { Document, Link, Page, Text, renderToBuffer } = await import("@react-pdf/renderer")
+  const { createElement: h } = await import("react")
+  const pdf = await renderToBuffer(
+    h(
+      Document,
+      null,
+      h(
+        Page,
+        null,
+        h(Text, null, "Jordan Rivera"),
+        h(Link, { src: "https://github.com/you" }, "GitHub"),
+        h(Link, { src: "mailto:jordan@example.com" }, "Email"),
+        h(Link, { src: "tel:+14155550134" }, "Phone"),
+      ),
+    ),
+  )
+  const read = await documentText(new File([new Uint8Array(pdf)], "resume.pdf"))
+  expect(read.text).toContain("GitHub")
+  expect(read.links).toEqual(["https://github.com/you"])
+  expect(ownLinks(withLinks(read), {})).toEqual(["https://github.com/you"])
 })

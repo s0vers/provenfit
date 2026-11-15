@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
+import { withLinks } from "@/lib/knowledge/document"
 import { ingest, nameDocument, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting, type Contact } from "@/lib/settings"
@@ -116,10 +117,12 @@ export const importDocument = defineSkill({
     name: z.string().min(1),
     text: z.string().min(1).optional(),
     url: z.string().min(1).optional(),
+    /** The addresses behind a PDF's words, read beside its text. */
+    links: z.array(z.string()).optional(),
     origin: z.enum(["upload", "chat"]),
   }),
   run: async (
-    { name, text: given, url, origin },
+    { name, text: given, url, links: behind = [], origin },
     context,
   ): Promise<z.infer<typeof importDocumentResult>> => {
     // A page is read here and not copied in by the model: copying it costs a second pass through the model,
@@ -131,8 +134,10 @@ export const importDocument = defineSkill({
     const rows = (await getSetting("contact"))?.links ?? []
     const link = rows[sameLinkAt(rows, url ?? name)]?.url ?? url
     if (link) name = link
-    const found = linksIn(text)
-    const offer = async () => ownLinks(text, (await getSetting("contact")) ?? {}, url)
+    // The model reads the links behind the words too, but the document is known by its own text.
+    const shown = withLinks({ text, links: behind })
+    const found = linksIn(shown)
+    const offer = async () => ownLinks(shown, (await getSetting("contact")) ?? {}, url)
     // The same text was read before, so its facts are already stored and there is nothing to pay for.
     const stored = await storedCollection(text)
     if (stored && link) await nameDocument(text, link)
@@ -148,14 +153,14 @@ export const importDocument = defineSkill({
         links: await offer(),
       }
     await rememberContact(text)
-    const read = await extractFacts(text, context, found)
+    const read = await extractFacts(shown, context, found)
     const { collection, contact } = read
     // A fact may only say what the document says. One that names a number, tool or employer the document does
     // not is left out and shown to the user, who can add it by hand if it is true.
     const facts: string[] = []
     const leftOut: { text: string; missing: string[] }[] = []
     for (const fact of read.facts) {
-      const missing = ungrounded(fact, [text])
+      const missing = ungrounded(fact, [shown])
       if (missing.length) leftOut.push({ text: fact, missing })
       else facts.push(fact)
     }
