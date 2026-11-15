@@ -3,6 +3,7 @@
 import { createContext, use } from "react"
 
 import { Button } from "@/components/ui/button"
+import { dollars } from "@/lib/ai/prices"
 import type { Held } from "@/lib/threads"
 
 /** A paid step a reply stopped at, as the conversation draws it. */
@@ -21,7 +22,6 @@ const asked: Record<string, string> = {
 }
 
 const named = (name: string) => asked[name] ?? name
-const dollars = (usd: number) => `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`
 
 /**
  * The paid steps a reply stopped at, with what each will cost, and Go and Cancel while they wait at the end of

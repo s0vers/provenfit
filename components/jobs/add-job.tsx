@@ -9,10 +9,9 @@ import { JobRow } from "@/components/results/job-row"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { dollars } from "@/lib/ai/prices"
 import type { JobListRow } from "@/lib/jobs/list"
 import type { TaskEvent } from "@/lib/worker/tasks"
-
-const dollars = (usd: number) => (usd > 0 && usd < 0.01 ? "under $0.01" : `$${usd.toFixed(2)}`)
 
 /**
  * Adds one job from a link or a posting's text. It runs as a task, so leaving the page does not stop it; the card

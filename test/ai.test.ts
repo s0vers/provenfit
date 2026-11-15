@@ -5,7 +5,7 @@ import { z } from "zod"
 import { BudgetReached } from "@/lib/ai/budget"
 import { generate } from "@/lib/ai/generate"
 import { mapStrings, placeholders } from "@/lib/ai/placeholders"
-import { costUsd } from "@/lib/ai/prices"
+import { costUsd, dollars } from "@/lib/ai/prices"
 import { modelFor, NotConfigured } from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
@@ -63,6 +63,21 @@ test("a known model is priced and an unknown one is not", () => {
   const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 }
   expect(costUsd("claude-sonnet-5-5", usage)).toBeCloseTo(0.007)
   expect(costUsd("llama-on-my-laptop", usage)).toBeNull()
+})
+
+test("a cost is shown to a tenth of a cent, and one smaller says so, never as $0.000", () => {
+  // What an ATS check usually uses on the fast tier, which rounded to "$0.000" on its Go card.
+  const atsCheck = costUsd("claude-haiku-5-5", {
+    inputTokens: 2500,
+    outputTokens: 150,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+  })!
+  expect(dollars(atsCheck)).toBe("under $0.001")
+  expect(dollars(0.0094)).toBe("$0.009")
+  expect(dollars(0.041)).toBe("$0.041")
+  expect(dollars(1.234)).toBe("$1.23")
+  expect(dollars(0)).toBe("$0")
 })
 
 test("a long prompt and an announced price change are charged at their own rates", () => {

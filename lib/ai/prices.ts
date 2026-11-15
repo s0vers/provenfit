@@ -67,3 +67,10 @@ export function costUsd(model: string, usage: Usage, on = new Date()): number | 
     1_000_000
   )
 }
+
+/**
+ * Dollars as the user is shown them: to a tenth of a cent under ten cents, since one step can cost that little,
+ * and to the cent above. Less than a tenth of a cent says so, rather than rounding to a cost of nothing.
+ */
+export const dollars = (usd: number) =>
+  usd === 0 ? "$0" : usd < 0.001 ? "under $0.001" : `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`

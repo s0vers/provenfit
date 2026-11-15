@@ -33,6 +33,7 @@ import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { hideKeys } from "@/lib/ai/connect"
+import { dollars } from "@/lib/ai/prices"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Message as Stored } from "@/lib/threads"
@@ -117,7 +118,7 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
     return (
       <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
         {formatTokenCount(inputTokens)} in · {formatTokenCount(outputTokens)} out
-        {usd !== null && ` · $${usd.toFixed(usd < 0.1 ? 3 : 2)}`} · {elapsed(seconds)}
+        {usd !== null && ` · ${dollars(usd)}`} · {elapsed(seconds)}
       </p>
     )
   }
