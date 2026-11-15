@@ -20,13 +20,14 @@ export type Message = {
   createdAt: string
 }
 
-type ToolUse = { name: string; input: unknown; output: unknown; failed?: boolean }
+type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean }
 type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
   name: z.string(),
   input: z.unknown(),
-  output: z.unknown(),
+  // A skill's card keeps only its name and input here, beside its result, and no output.
+  output: z.unknown().optional(),
   failed: z.boolean().optional(),
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })

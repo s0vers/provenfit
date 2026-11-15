@@ -72,6 +72,17 @@ beforeEach(async () => {
   await query("truncate threads, settings, model_calls cascade")
 })
 
+test("a skill's card keeps the input it ran with, which has no output", async () => {
+  const thread = await newThread("general", "")
+  const report = { kind: "daily_search" as const, searches: [], stopped: null }
+  await addMessage(thread, "agent", "", report, {
+    tool: { name: "daily_search", input: { day: "today" } },
+  })
+  const [card] = await messagesIn(thread)
+  expect(card.result).toEqual(report)
+  expect(card.tool).toEqual({ name: "daily_search", input: { day: "today" } })
+})
+
 test("each new chat is a chat of its own, and its messages come back oldest first", async () => {
   const thread = await newThread("general", "")
   const other = await newThread("general", "")
