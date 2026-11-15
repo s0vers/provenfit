@@ -33,7 +33,7 @@ const resume = {
   ],
 }
 
-beforeEach(() => query("truncate documents cascade"))
+beforeEach(() => query("truncate documents, entries cascade"))
 
 test("a document's facts are stored in its collection with vectors of the schema's size", async () => {
   expect(await ingest(resume)).toMatchObject({ added: 3, duplicate: false })
@@ -118,4 +118,60 @@ test("a removed fact leaves the list, and a fact the user types is stored once",
   expect(typed.map((fact) => [fact.text, fact.collection])).toEqual([
     ["Speaks Bengali and English", "other"],
   ])
+})
+
+const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
+
+test("a document's entries are stored in its order, each fact under the entry it was listed under", async () => {
+  await ingest({
+    ...resume,
+    facts: ["Speaks English and Bengali"],
+    entries: [
+      {
+        ...header,
+        kind: "role",
+        title: "Team Lead",
+        organisation: "Typetech-IT",
+        starts: "January 2026",
+        ends: "Present",
+        facts: ["Leads delivery at Typetech-IT"],
+      },
+      {
+        ...header,
+        kind: "role",
+        title: "Full-Stack Developer",
+        organisation: "Typetech-IT",
+        facts: ["Built ERP modules at Typetech-IT", "Wrote CI pipelines at Typetech-IT"],
+      },
+      { ...header, kind: "project", title: "Adventist Inbox", facts: ["Built Adventist Inbox"] },
+    ],
+  })
+  const entries = await query<{ id: string; kind: string; title: string; starts: string }>(
+    "select id, kind, title, starts from entries order by position",
+  )
+  expect(entries.map(({ kind, title, starts }) => [kind, title, starts])).toEqual([
+    ["role", "Team Lead", "January 2026"],
+    ["role", "Full-Stack Developer", ""],
+    ["project", "Adventist Inbox", ""],
+  ])
+  const facts = await query<{ text: string; entry_id: string | null }>(
+    "select text, entry_id from chunks order by text",
+  )
+  const under = (id: string | null) =>
+    facts.filter((fact) => fact.entry_id === id).map((f) => f.text)
+  expect(under(entries[0].id)).toEqual(["Leads delivery at Typetech-IT"])
+  expect(under(entries[1].id)).toEqual([
+    "Built ERP modules at Typetech-IT",
+    "Wrote CI pipelines at Typetech-IT",
+  ])
+  expect(under(entries[2].id)).toEqual(["Built Adventist Inbox"])
+  expect(under(null)).toEqual(["Speaks English and Bengali"])
+  // A fact found by meaning says which entry it belongs to, and a corrected fact stays in it.
+  const [found] = await retrieve("Adventist Inbox")
+  expect(found.entryId).toBe(entries[2].id)
+  await changeFact(found.id, "Built Adventist Inbox in Next.js")
+  const [changed] = await query<{ entry_id: string }>(
+    "select entry_id from chunks where text = 'Built Adventist Inbox in Next.js'",
+  )
+  expect(changed.entry_id).toBe(entries[2].id)
 })

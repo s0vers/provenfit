@@ -43,20 +43,24 @@ export async function changeFact(id: string, text: string) {
   const client = await pool.connect()
   try {
     await client.query("begin")
-    const retired = await client.query<{ document_id: string; collection: Collection }>(
+    const retired = await client.query<{
+      document_id: string
+      collection: Collection
+      entry_id: string | null
+    }>(
       `update chunks set retired_at = now() where id = $1 and retired_at is null
-       returning document_id, collection`,
+       returning document_id, collection, entry_id`,
       [id],
     )
     if (!retired.rowCount) {
       await client.query("rollback")
       return false
     }
-    const { document_id, collection } = retired.rows[0]
+    const { document_id, collection, entry_id } = retired.rows[0]
     await client.query(
-      `insert into chunks (document_id, collection, text, embedding, replaces)
-       values ($1, $2, $3, $4, $5)`,
-      [document_id, collection, text, JSON.stringify(vector), id],
+      `insert into chunks (document_id, collection, text, embedding, replaces, entry_id)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [document_id, collection, text, JSON.stringify(vector), id, entry_id],
     )
     await client.query("commit")
     return true

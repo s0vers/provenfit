@@ -20,7 +20,7 @@ async function mapFacts(text: string, order: Fact[], collections: readonly Colle
   const unfound = [...count.keys()].filter((id) => !rank.has(id))
   const read = unfound.length
     ? await query<Omit<Fact, "source"> & { name: string; origin: string }>(
-        `select c.id, c.text, c.collection, d.name, d.origin, 0::float8 as score
+        `select c.id, c.text, c.collection, d.name, d.origin, c.entry_id as "entryId", 0::float8 as score
          from chunks c join documents d on d.id = c.document_id
          where c.id = any($1) and c.retired_at is null and c.collection = any($2)`,
         [unfound, collections],

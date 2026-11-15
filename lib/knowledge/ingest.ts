@@ -4,6 +4,7 @@ import { pool, query } from "@/lib/db/client"
 
 import type { Collection } from "./collections"
 import { embed } from "./embed"
+import { insertEntries, type NewEntry } from "./entries"
 
 type NewDocument = {
   collection: Collection
@@ -12,8 +13,10 @@ type NewDocument = {
   name: string
   /** The whole original text. Its hash is how a second copy of the same document is recognised. */
   content: string
-  /** The statements taken from it, one fact each. */
+  /** The statements taken from it that belong to no entry, one fact each. */
   facts: string[]
+  /** The parts of the user's background it lists, in its order, each with the facts listed under it. */
+  entries?: NewEntry[]
 }
 
 const hashOf = (content: string) => createHash("sha256").update(content).digest("hex")
@@ -55,9 +58,17 @@ export async function forget(content: string) {
 /** Stores a document and its facts in one collection. A document already stored there is left as it is. */
 export async function ingest(document: NewDocument) {
   const hash = hashOf(document.content)
-  const facts = document.facts.map((fact) => fact.trim()).filter(Boolean)
+  const clean = (texts: string[]) => texts.map((fact) => fact.trim()).filter(Boolean)
+  const entries = (document.entries ?? []).map((entry) => ({ ...entry, facts: clean(entry.facts) }))
+  const facts = [
+    ...clean(document.facts).map((text) => ({ text, entry: -1 })),
+    ...entries.flatMap((entry, at) => entry.facts.map((text) => ({ text, entry: at }))),
+  ]
   // Embedding takes seconds, so it runs before the transaction opens.
-  const vectors = await embed(facts, "document")
+  const vectors = await embed(
+    facts.map((fact) => fact.text),
+    "document",
+  )
 
   const client = await pool.connect()
   try {
@@ -72,10 +83,18 @@ export async function ingest(document: NewDocument) {
       return { added: 0, duplicate: true }
     }
     const documentId = inserted.rows[0].id
+    const entryIds = await insertEntries(client, documentId, entries)
     for (const [index, fact] of facts.entries())
       await client.query(
-        "insert into chunks (document_id, collection, text, embedding) values ($1, $2, $3, $4)",
-        [documentId, document.collection, fact, JSON.stringify(vectors[index])],
+        `insert into chunks (document_id, collection, text, embedding, entry_id)
+         values ($1, $2, $3, $4, $5)`,
+        [
+          documentId,
+          document.collection,
+          fact.text,
+          JSON.stringify(vectors[index]),
+          entryIds[fact.entry] ?? null,
+        ],
       )
     await client.query("commit")
     return { documentId, added: facts.length, duplicate: false }

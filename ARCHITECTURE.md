@@ -29,6 +29,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Term        | Meaning                                                                                                         |
 | ----------- | --------------------------------------------------------------------------------------------------------------- |
 | Fact        | One statement about the user, with its source and collection                                                    |
+| Entry       | One part of the user's background as a resume shows it: the summary, a skill group, a role, a project           |
+|             | or a qualification, with its header and the facts listed under it                                               |
 | Node        | A thing facts are about: a skill, tool, project, role, certification or personal detail, with its spellings     |
 | Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several              |
 | Posting     | One job from one source                                                                                         |
@@ -252,7 +254,9 @@ site/           the public homepage, a separate Next.js project
 |                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |
+| `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
+| `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
+|                  | the document it was read from, hidden                                                                                       |
 | `map_names`      | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
 | `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
 | `map_node_facts` | Which facts each node is about                                                                                              |

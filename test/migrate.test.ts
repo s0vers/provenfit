@@ -15,6 +15,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
     "boards",
     "chunks",
     "documents",
+    "entries",
     "feedback",
     "jobs",
     "learnings",
@@ -37,7 +38,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("21")
+  expect(count).toBe("22")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
