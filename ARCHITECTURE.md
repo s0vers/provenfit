@@ -317,6 +317,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 | `make_pdf`      | Render a document to PDF from one of the built-in templates                                                     |
 | `notify`        | Send a push notification through ntfy                                                                           |
 | `save_settings` | Save the budget, job age limit, notification address, skipped steps or a change to the user's links from a chat |
+| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat      |
 
 ## Skills
 

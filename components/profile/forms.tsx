@@ -20,6 +20,15 @@ export function ContactForm({ contact }: { contact: Contact | null }) {
               <Input {...control} autoComplete="name" defaultValue={contact?.name ?? ""} />
             )}
           </FormField>
+          <FormField name="title" label="Title">
+            {(control) => (
+              <Input
+                {...control}
+                autoComplete="organization-title"
+                defaultValue={contact?.title ?? ""}
+              />
+            )}
+          </FormField>
           <FormField name="email" label="Email">
             {(control) => (
               <Input

@@ -8,6 +8,7 @@ import {
   budgetForm,
   check,
   contactForm,
+  entryForm,
   factForm,
   jobsForm,
   learningForm,
@@ -29,6 +30,7 @@ import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, type ReadDocument } from "@/lib/knowledge/document"
+import { editEntry, moveFact, setEntryHidden } from "@/lib/knowledge/entries"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
   keyNamed,
@@ -975,17 +977,44 @@ export async function retireFacts(ids: string[]) {
   return retired
 }
 
+/** Changes the header of one entry of the user's resume, as written documents then show it. */
+export async function changeEntry(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(entryForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  if (!(await editEntry(z.uuid().parse(id), checked.values)))
+    return { error: "That entry is no longer there." }
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+/** Hides an entry from the writer and the map, or shows it again. The map follows when jobs are ranked. */
+export async function showEntry(id: string, shown: boolean) {
+  if (!(await setEntryHidden(z.uuid().parse(id), !shown))) return
+  await rankJobs()
+  revalidatePath("/", "layout")
+}
+
+/**
+ * Files a fact under another entry, or none. What cited it rested on where it was filed, so it goes stale.
+ */
+export async function moveEntryFact(factId: string, entryId: string | null) {
+  const id = z.uuid().parse(factId)
+  if (!(await moveFact(id, z.uuid().nullable().parse(entryId)))) return
+  await afterFactRetired(id)
+  await rankJobs()
+  revalidatePath("/", "layout")
+}
+
 /** Saves the contact details that go on written documents. A field left empty is cleared. */
 export async function saveContact(_: FormState, form: FormData): Promise<FormState> {
   const checked = check(contactForm, form)
   if (!checked.ok) return { errors: checked.errors }
-  const { name, email, phone, address } = checked.values
-  // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are, and the
-  // title read from a resume too.
-  const { links, title } = (await getSetting("contact")) ?? {}
+  const { name, title, email, phone, address } = checked.values
+  // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are.
+  const { links } = (await getSetting("contact")) ?? {}
   await setSetting("contact", {
     name: name || undefined,
-    title,
+    title: title || undefined,
     email: email || undefined,
     phone: phone || undefined,
     address: address || undefined,

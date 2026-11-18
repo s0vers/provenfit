@@ -110,6 +110,7 @@ export const linkForm = {
 export const contactForm = {
   schema: z.object({
     name: z.string().max(100, "Keep the name under 100 characters."),
+    title: z.string().max(100, "Keep the title under 100 characters."),
     email: z.union([z.literal(""), z.email("Enter an email address, like you@example.com.")]),
     phone: z.union([
       z.literal(""),
@@ -121,9 +122,31 @@ export const contactForm = {
   }),
   read: (data: FormData) => ({
     name: text(data, "name"),
+    title: text(data, "title"),
     email: text(data, "email"),
     phone: text(data, "phone"),
     address: text(data, "address"),
+  }),
+}
+
+// The header of one resume entry, as the Profile page changes it. A field left empty is cleared.
+const entryField = (label: string) => z.string().max(120, `Keep the ${label} under 120 characters.`)
+export const entryForm = {
+  schema: z.object({
+    title: z.string().min(1, "Give it a title.").max(120, "Keep the title under 120 characters."),
+    organisation: entryField("organisation"),
+    place: entryField("place"),
+    starts: entryField("start"),
+    ends: entryField("end"),
+    link: entryField("link"),
+  }),
+  read: (data: FormData) => ({
+    title: text(data, "title"),
+    organisation: text(data, "organisation"),
+    place: text(data, "place"),
+    starts: text(data, "starts"),
+    ends: text(data, "ends"),
+    link: text(data, "link"),
   }),
 }
 

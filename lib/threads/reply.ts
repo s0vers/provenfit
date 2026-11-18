@@ -63,7 +63,13 @@ Some contact details appear as placeholders such as [NAME] or [EMAIL]. Use them 
 // The tools a conversation may use, kept to what no skill already does for it, because the whole list is sent
 // again on every round. ingest and save_jobs are for skills, which check the input first. scrape and
 // search_jobs are what read_posting and find_jobs do, and a written document's card already links its PDF.
-export const chatTools: ToolName[] = ["retrieve", "fetch_page", "connect_board", "save_settings"]
+export const chatTools: ToolName[] = [
+  "retrieve",
+  "fetch_page",
+  "connect_board",
+  "save_settings",
+  "edit_entry",
+]
 
 // A pasted posting or resume is acted on in the turn it arrives. After that the conversation only needs to
 // remember that it was said, not carry all of it into every later turn.

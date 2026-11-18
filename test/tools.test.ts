@@ -5,6 +5,8 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { z } from "zod"
 
 import { query } from "@/lib/db/client"
+import { readBase } from "@/lib/knowledge/entries"
+import { ingest } from "@/lib/knowledge/ingest"
 import { skills } from "@/lib/skills"
 import { callTool, tools, UnknownTool } from "@/lib/tools"
 import * as page from "@/lib/web/page"
@@ -126,4 +128,43 @@ test("ingest and retrieve work through the registry", async () => {
   await expect(
     callTool("retrieve", { question: "x", collections: ["secrets" as never] }),
   ).rejects.toThrow()
+})
+
+test("edit_entry changes an entry named as the user names it, moves a fact, and hides it from the writer", async () => {
+  const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "a resume",
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "role",
+        title: "Developer",
+        organisation: "Brightline Labs",
+        facts: ["Built ERP modules for retail clients", "Wrote Parish Inbox, a mail client"],
+      },
+      { ...header, kind: "project", title: "Parish Inbox", facts: [] },
+    ],
+  })
+
+  expect(
+    await callTool("edit_entry", {
+      entry: "developer at brightline labs",
+      title: "Full-Stack Developer",
+      starts: "Oct 2023",
+      move: { fact: "Wrote Parish Inbox, a mail client", to: "Parish Inbox" },
+    }),
+  ).toEqual({ entry: "developer at brightline labs", changed: ["title", "starts", "moved"] })
+  const [role, project] = await readBase()
+  expect(role).toMatchObject({ title: "Full-Stack Developer", starts: "Oct 2023" })
+  expect(project.facts.map((fact) => fact.text)).toEqual(["Wrote Parish Inbox, a mail client"])
+
+  await callTool("edit_entry", { entry: "Parish Inbox", hidden: true })
+  expect((await readBase()).map((entry) => entry.title)).toEqual(["Full-Stack Developer"])
+  await expect(callTool("edit_entry", { entry: "Ledgerly" })).rejects.toThrow(
+    "Your resume has nothing called Ledgerly.",
+  )
 })

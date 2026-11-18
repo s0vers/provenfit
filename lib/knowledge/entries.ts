@@ -210,3 +210,59 @@ export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
       .map(({ name, origin, ...fact }) => ({ ...fact, source: { name, origin } })),
   }))
 }
+
+/**
+ * The entry the user means by a name, hidden ones too so one can be shown again: its title, or "Title at
+ * Organisation", in any case. A visible entry wins over a hidden one of the same name.
+ */
+export async function entryNamed(name: string): Promise<Entry | null> {
+  const wanted = name.trim().toLowerCase()
+  const base = await readBase({ hidden: true })
+  const named = base.filter(
+    (entry) =>
+      entry.title.trim().toLowerCase() === wanted ||
+      `${entry.title} at ${entry.organisation}`.trim().toLowerCase() === wanted,
+  )
+  return named.find((entry) => !entry.hidden) ?? named[0] ?? null
+}
+
+/** The header fields the user can change; one left out is kept. */
+export type HeaderChange = Partial<Omit<EntryHeader, "kind">>
+
+/** Changes an entry's header. Whether it was there to change. */
+export async function editEntry(id: string, change: HeaderChange) {
+  const rows = await query<{ id: string }>(
+    `update entries set title = coalesce($2, title), organisation = coalesce($3, organisation),
+       place = coalesce($4, place), starts = coalesce($5, starts), ends = coalesce($6, ends),
+       link = coalesce($7, link)
+     where id = $1 returning id`,
+    [
+      id,
+      change.title ?? null,
+      change.organisation ?? null,
+      change.place ?? null,
+      change.starts ?? null,
+      change.ends ?? null,
+      change.link ?? null,
+    ],
+  )
+  return rows.length > 0
+}
+
+/** Hides an entry from the writer and the map, or shows it again. Whether it was there. */
+export async function setEntryHidden(id: string, hidden: boolean) {
+  const rows = await query<{ id: string }>(
+    "update entries set hidden = $2 where id = $1 returning id",
+    [id, hidden],
+  )
+  return rows.length > 0
+}
+
+/** Files a fact in use under another entry, or under none. Whether the fact was in use. */
+export async function moveFact(factId: string, entryId: string | null) {
+  const rows = await query<{ id: string }>(
+    "update chunks set entry_id = $2 where id = $1 and retired_at is null returning id",
+    [factId, entryId],
+  )
+  return rows.length > 0
+}
