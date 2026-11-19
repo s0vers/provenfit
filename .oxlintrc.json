@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["nextjs", "react", "typescript", "jsx-a11y", "import"],
+  "jsPlugins": ["./lint/no-comments.mjs"],
   "categories": {
     "correctness": "off"
   },
@@ -13,6 +14,8 @@
     "teach/**"
   ],
   "rules": {
+    "provenfit/no-comments": "error",
+
     "no-var": "error",
     "prefer-const": "error",
     "prefer-rest-params": "error",
@@ -99,5 +102,11 @@
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
     "typescript/triple-slash-reference": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["components/ui/**"],
+      "rules": { "provenfit/no-comments": "off" }
+    }
+  ]
 }
