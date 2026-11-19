@@ -11,16 +11,12 @@ const testDatabaseOf = (address: string) => {
 export default defineConfig(({ mode }) => {
   const resolve = { alias: { "@": import.meta.dirname } }
 
-  // `pnpm eval` measures a skill against the real provider saved in settings, so it uses the real database and
-  // costs money. An eval only calls a skill's model step; it stores no facts.
   if (mode === "eval")
     return {
       resolve,
       test: { include: ["evals/**/*.eval.ts"], testTimeout: 180_000, fileParallelism: false },
     }
 
-  // `pnpm eval:replay` runs the evals with no provider: each model call is answered from evals/replay/runs, and
-  // one with no answer there saves its prompt for someone to answer. Free, and run on the test database.
   if (mode === "replay") {
     process.env.DATABASE_URL = testDatabaseOf(server)
     return {
@@ -35,8 +31,6 @@ export default defineConfig(({ mode }) => {
     }
   }
 
-  // Tests use their own database on the same server, so they never touch the user's data.
-  // The setup that creates the database runs in this process, and the test workers inherit it.
   process.env.DATABASE_URL = testDatabaseOf(server)
   return {
     resolve,
