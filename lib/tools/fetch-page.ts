@@ -5,7 +5,6 @@ import { readPage } from "@/lib/web/read"
 
 import { defineTool } from "./define"
 
-// Enough for a long posting, and small enough that one page cannot fill a prompt.
 const textLimit = 20_000
 
 export const fetchPage = defineTool({

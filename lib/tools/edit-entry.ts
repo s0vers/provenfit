@@ -42,7 +42,6 @@ export const editEntryTool = defineTool({
       if (move.to !== null && !to)
         throw new NoSuchEntry(`Your resume has nothing called ${move.to}.`)
       await moveFact(fact.id, to?.id ?? null)
-      // What cited the fact rested on where it was filed, so it is written again.
       await afterFactRetired(fact.id)
       changed.push("moved")
     }

@@ -28,9 +28,7 @@ export const saveSettings = defineTool({
   }),
   output: z.object({
     saved: z.array(z.string()),
-    /** Whether the test notification was accepted, when a topic address was saved. */
     notified: z.boolean().optional(),
-    /** The links each change reached, and the ones refused: a new one that is not a link, or GitHub for a page. */
     links: z
       .object({
         added: z.array(z.string()),
@@ -60,7 +58,6 @@ export const saveSettings = defineTool({
     if (pushUrl === undefined) return { saved, ...(changed && { links: changed }) }
     await setSetting("pushUrl", pushUrl)
     saved.push("pushUrl")
-    // One notification at once, so the user sees on their phone that the address works.
     const { sent } = await notify.run({ title: "Provenfit", message: "Notifications are set up." })
     return { saved, notified: sent, ...(changed && { links: changed }) }
   },

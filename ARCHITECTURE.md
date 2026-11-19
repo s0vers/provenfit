@@ -51,6 +51,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   top few until the budget is reached. A run that found or reviewed something then writes its report into a chat
   of its own, titled "Morning report, 14 Nov" with the day where the user is, and sends a push notification that
   opens it if the user set one up. A run with nothing new makes no chat.
+- **Push notifications:** a notification opens a page of Provenfit at its address on this machine, the only place
+  it listens. ntfy takes the title as a header, which must be plain ASCII, so a title with an accent or a dash is
+  sent encoded for ntfy to decode, and a company named Zoë keeps its name. Saving a notification address sends one
+  test notification at once, so the user sees on their phone that the address works.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. In a reply,
   each waits for Go with its estimated cost first; a button that names one is the go itself. A reply that
   reaches one that would spend stops after that round, with the step stored as waiting, so it holds no task
@@ -119,6 +123,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   followed one hop at a time so each address is checked before it is asked for: LinkedIn shows a profile only
   to people signed in. The renderer follows redirects on its own, so a page that leads it to a profile is refused
   and nothing it read is kept. The user attaches the PDF its "Save to PDF" makes instead.
+  A page's text is cut at twenty thousand characters: enough for a long posting, and small enough that one page
+  cannot fill a prompt. Structured data is often added by script, so a page that declares none as served is read
+  in the renderer before `scrape` gives up on it.
 - **The user's links:** each is read on request, by its kind: a website as a page, a GitHub account through
   `import_github`, a LinkedIn profile from its PDF. A read opens a chat named for the link, so no model names it,
   and a page or PDF is stored under the link's address, so its facts are listed there however it was reached.
@@ -306,6 +313,11 @@ API keys are write-only from the browser: settings pages show whether a key is s
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
 knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
 A tool is built in the step that first uses it, so the registry grows with the build order.
+
+The registry is the only way a tool runs. It checks what goes in and what comes out on every call, so a tool can
+trust what it is given and its caller can trust what comes back, and a tool it does not list cannot be called.
+Moving a fact to another entry with `edit_entry` retires it where it was filed, so what cited it is written again:
+a line under an entry may rest only on that entry's facts.
 
 | Tool            | Does                                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |

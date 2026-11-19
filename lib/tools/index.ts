@@ -15,7 +15,6 @@ import { saveSettings } from "./save-settings"
 import { scrape } from "./scrape"
 import { searchJobs } from "./search-jobs"
 
-/** Every tool, by the name the model calls it. A tool that is not listed here cannot be called. */
 export const tools = {
   connect_board: connectBoardTool,
   edit_entry: editEntryTool,
@@ -35,7 +34,6 @@ export type ToolName = keyof typeof tools
 
 export class UnknownTool extends PlainError {}
 
-/** Runs a tool by name, checking what goes in and what comes out. This is the only way a tool is run. */
 export async function callTool<Name extends ToolName>(
   name: Name,
   input: z.input<(typeof tools)[Name]["input"]>,

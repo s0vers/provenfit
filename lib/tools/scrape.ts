@@ -13,7 +13,6 @@ export const scrape = defineTool({
   input: z.object({ url: z.string() }),
   output: z.object({ url: z.string(), posting: postingFields.nullable(), closed: z.boolean() }),
   run: async ({ url }) => {
-    // Structured data is often added by script, so a page that declares none as served is read in the browser.
     const page = await readPage(url, {
       enough: (html, at) => jobPostingFromJsonLd(html, at) !== null,
     })
