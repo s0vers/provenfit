@@ -33,6 +33,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: No comments in code
+        run: |
+          pnpm exec oxlint -A all -D provenfit/no-comments
+          pnpm exec oxlint -c site/.oxlintrc.json -A all -D provenfit/no-comments site
+          pnpm vitest run test/no-comments.test.ts
       - run: pnpm check
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
