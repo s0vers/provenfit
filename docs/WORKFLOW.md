@@ -23,11 +23,13 @@ and kept up to date by the orchestrator at the end of each piece of work.
    the user before anything is built. Something uncertain is prototyped first, with a report beside the design.
 2. **The brief.** The orchestrator starts a worker with the issue, the files involved, what done looks like, and
    the rules below. A worker asks before building if anything is unclear.
-3. **The build.** Tests first for a bug. One change per commit. The worker runs `pnpm check` (typecheck, oxlint, the
-   oxfmt check and the tests) and the evals its change touches (see Evals).
+3. **The build.** Tests first for a bug. One change per commit. No comments in code: a reason the code cannot say
+   goes in ARCHITECTURE.md or DESIGN.md in the same commit. The worker runs `pnpm check` (typecheck, oxlint, the
+   oxfmt check and the tests, which together fail on any comment) and the evals its change touches (see Evals).
 4. **The review.** The orchestrator reads every branch's diff: the code, the tests, and any change to
-   ARCHITECTURE.md, which every change that needs something the design lacks must make in the same commit. Fixes go
-   back to the worker that has the context.
+   ARCHITECTURE.md, which every change that needs something the design lacks must make in the same commit. A
+   comment added to code is sent back, with where its reason belongs. Fixes go back to the worker that has the
+   context.
 5. **The merge.** Into `master` with `git merge --no-ff`, then the checks again on `master`.
 6. **The push.** Only when the user says "push". Pushing includes anything that changes GitHub: a branch, a tag, a
    pull request, a release.

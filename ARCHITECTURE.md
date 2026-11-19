@@ -235,6 +235,10 @@ rejection is not a rule: a learning is proposed when the user gives a reason or 
 - Oxc for lint and format: oxlint with its built-in Next, React, TypeScript, jsx-a11y and import rules, and oxfmt
   with its Tailwind class sorting. `site/` has its own of each.
 - Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
+- No comments in code. The reason for anything that is not obvious is written here or in DESIGN.md. Three checks
+  hold it, all skipping the vendored `components/ui/` and `components/assistant-ui/` and allowing directives: the
+  oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`; `test/no-comments.test.ts`, which reads every
+  tracked source file, CSS, SQL, Dockerfile and Compose and workflow YAML too; and a CI step of its own that runs both.
 
 ## Layout
 
@@ -257,6 +261,7 @@ lib/
   worker/       scheduler and task runner
 test/           mirrors lib/
 evals/          one file per skill, run against the real provider with `pnpm eval`
+lint/           the oxlint plugin that keeps comments out of code
 design/         mockups
 site/           the public homepage, a separate Next.js project
 ```
