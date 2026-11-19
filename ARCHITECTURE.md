@@ -54,6 +54,15 @@ It is built for any job seeker, and first for tech workers. It works in English.
   top few until the budget is reached. A run that found or reviewed something then writes its report into a chat
   of its own, titled "Morning report, 14 Nov" with the day where the user is, and sends a push notification that
   opens it if the user set one up. A run with nothing new makes no chat.
+  The run starts once seven o'clock has passed where the user is, so its report is fresh when they look. A run
+  that fails is recorded and not tried again until the next day, so a broken provider is not asked over and over.
+- **The worker's schedule:** it checks once a minute, and its first check waits for the server to finish
+  starting. The daily search runs once a day, and the company boards are read every six hours. A board is due
+  when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
+  every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
+  minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
+  never holds the daily search back. Each kind of work runs one at a time, and a failure is logged and waits for
+  its next turn, so one bad run never stops the schedule.
 - **Push notifications:** a notification opens a page of Provenfit at its address on this machine, the only place
   it listens. ntfy takes the title as a header, which must be plain ASCII, so a title with an accent or a dash is
   sent encoded for ntfy to decode, and a company named Zoë keeps its name. Saving a notification address sends one
@@ -89,6 +98,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   already did answered from the first time. The first lookup of facts after a start loads the embedding model,
   which takes seconds, so the user is told; a lookup that fails does not stop the reply, since the model can ask
   for facts itself.
+  A task the database calls running that this process does not hold was cut off by a restart, so it is closed
+  as failed when its chat is opened, and the chat is free again; the list of chats only reads and closes
+  nothing. A task is claimed before anything is stored, and the work then stores what it answers, such as the
+  user's message, or gives the claim back, so of two requests that arrive together the one that finds the chat
+  busy stores nothing. A task whose end cannot be saved still leaves memory, or its chat stays busy. The job a
+  task with no chat makes is kept at once, so a page opened in the middle shows it. In development Next can load
+  a module once per route, so the running tasks, like the seeding of the board lists, are kept once per process.
 - **Record lines:** the conversation the model is given marks past work with a line in square brackets, such as
   `[ran find_jobs: ...]`. A model sometimes writes that mark in place of calling the tool, so a reply that is
   only a record line is never shown, not even while it is written, and is left out of the history, where it

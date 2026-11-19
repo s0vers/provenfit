@@ -1,18 +1,8 @@
 import { query } from "@/lib/db/client"
 
-/** What a running task tells whoever is watching it. */
 export type TaskEvent =
-  /** The reply written so far, whole, so a watcher that joins late or reconnects needs nothing earlier. */
   | { type: "text"; text: string }
-  /** The reasoning the model has shown so far, whole, for the same reason. */
   | { type: "reasoning"; text: string }
-  /**
-   * The tool or skill running now, by name, or null between them. `detail` is what it is working on, such as
-   * the page being read or the titles being searched for, so the user sees more than the name of a step.
-   * `since` is when it began and `done` is every step finished before it, whole, so a watcher that joins late
-   * shows the same list and the same times as one that was there from the start. `started` is when the task
-   * began, for how long the whole turn has taken.
-   */
   | {
       type: "step"
       name: string | null
@@ -21,16 +11,12 @@ export type TaskEvent =
       started: number
       done: DoneStep[]
     }
-  /** A message was stored in the conversation, so it can be shown before the task ends. */
   | { type: "saved" }
-  /** The job a task with no chat stored, such as one added from the Jobs page, as soon as it is stored. */
   | { type: "result"; jobId: string }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
 
-/** A step a task has finished, and how long it took. */
 export type DoneStep = { name: string; detail?: string; seconds: number }
 
-/** What the work inside a task is given: its id for the record of what it spent, and ways to report and to stop. */
 export type TaskHandle = {
   id: string
   signal: AbortSignal
@@ -38,7 +24,6 @@ export type TaskHandle = {
   reasoning: (text: string) => void
   step: (name: string | null, detail?: string) => void
   saved: () => void
-  /** Keeps the job the task made, for a task with no chat to put a card in. */
   result: (jobId: string) => Promise<void>
 }
 
@@ -55,9 +40,8 @@ type Live = {
   listeners: Set<(event: TaskEvent) => void>
 }
 
-// In development Next can load this module once per route, and they must all see the same running tasks.
-const shared = globalThis as { provenfitTasks?: Map<string, Live> }
-const live = (shared.provenfitTasks ??= new Map<string, Live>())
+const perProcess = globalThis as { provenfitTasks?: Map<string, Live> }
+const live = (perProcess.provenfitTasks ??= new Map<string, Live>())
 
 const stepOf = (task: Live): TaskEvent => ({
   type: "step",
@@ -70,10 +54,6 @@ const stepOf = (task: Live): TaskEvent => ({
 
 const restarted = "Provenfit restarted before this finished."
 
-/**
- * The task still running for a conversation, or null. A task the database calls running that this process does
- * not hold was cut off by a restart, so it is closed as failed and the conversation is free again.
- */
 export async function runningTask(threadId: string) {
   const rows = await query<{ id: string }>(
     "select id from tasks where thread_id = $1 and state = 'running'",
@@ -89,10 +69,6 @@ export async function runningTask(threadId: string) {
   return null
 }
 
-/**
- * The running task of a kind that reports into no chat, such as adding a job, or null. A row this process does
- * not hold was cut off by a restart and is closed as failed, as `runningTask` does for a chat.
- */
 export async function runningTaskOfKind(kind: string) {
   const rows = await query<{ id: string }>(
     "select id from tasks where kind = $1 and thread_id is null and state = 'running'",
@@ -108,10 +84,6 @@ export async function runningTaskOfKind(kind: string) {
   return null
 }
 
-/**
- * The last task of a kind that reports into no chat: whether it runs, what it made, why it failed, and what its
- * model calls cost. Null when there has been none. A page opened after it ended shows it from this.
- */
 export async function lastTaskOfKind(kind: string) {
   await runningTaskOfKind(kind)
   const [row] = await query<{
@@ -140,11 +112,6 @@ export async function lastTaskOfKind(kind: string) {
     : null
 }
 
-/**
- * The chats a task is working in now, for the list of chats. It only reads: a row this process does not hold is
- * left for `runningTask` to close when its chat is opened, and a row with no chat, such as the worker's daily
- * run, is never touched from here.
- */
 export async function runningThreads() {
   const rows = await query<{ id: string; thread_id: string }>(
     "select id, thread_id from tasks where state = 'running' and thread_id is not null",
@@ -152,19 +119,10 @@ export async function runningThreads() {
   return new Set(rows.filter(({ id }) => live.has(id)).map((row) => row.thread_id))
 }
 
-/**
- * How a conversation's last task ended, when it did not finish: why it failed, or that the user stopped it, and
- * whether a button started it, asking no model, so that taking it again asks none either.
- */
 export type Ended = ({ state: "failed"; error: string } | { state: "cancelled" }) & {
   pressed: boolean
 }
 
-/**
- * How the conversation's last task ended, when it failed or was stopped and nothing has been said since, or
- * null. A page opened afterwards, as when a button on another page started the work, was not there to be told,
- * so it asks, and offers to go on from there.
- */
 export async function lastEnd(threadId: string): Promise<Ended | null> {
   const [last] = await query<{
     state: string
@@ -184,21 +142,15 @@ export async function lastEnd(threadId: string): Promise<Ended | null> {
   return last.state === "cancelled" ? { state: "cancelled", pressed } : null
 }
 
-/** What one finished turn of a conversation used: the tokens sent and written, the cost, and how long it took. */
 export type TurnSpent = {
   from: string
   to: string
   inputTokens: number
   outputTokens: number
-  /** Null when the model has no known price, as with a model on the user's own computer. */
   usd: number | null
   seconds: number
 }
 
-/**
- * What each finished task of a conversation spent, oldest first, summed over its model calls. A task that
- * called no model is left out. The conversation shows it under the reply the task wrote.
- */
 export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
   const rows = await query<{
     started_at: Date
@@ -225,19 +177,9 @@ export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
   }))
 }
 
-// Postgres's code for a unique violation: here, another task already running in the conversation.
-const alreadyRunning = (error: unknown) => (error as { code?: string }).code === "23505"
+const uniqueViolation = "23505"
+const alreadyRunning = (error: unknown) => (error as { code?: string }).code === uniqueViolation
 
-/**
- * Starts work for a conversation without waiting for it, and returns its id, or null when it did not start. The
- * work carries on when the request that started it has been answered, so it survives the user leaving the page.
- * `reason` puts a failure into words the user can act on. Work that reports into no chat, such as adding a job
- * from the Jobs page, is given no conversation and keeps what it made with `result`.
- *
- * The task is claimed before anything is stored. `first` then stores what the work answers, such as the user's
- * message, and may decline, which gives the claim back. So when two requests arrive together, the one that
- * finds the conversation busy stores nothing.
- */
 export async function startTask(
   kind: string,
   threadId: string | null,
@@ -266,7 +208,6 @@ export async function startTask(
       [kind, threadId],
     )
   } catch (error) {
-    // A caller with no `first` stored nothing to give back and has no busy answer to give, so it is an error.
     if (first && alreadyRunning(error)) return null
     throw error
   }
@@ -280,7 +221,6 @@ export async function startTask(
     done: [],
     listeners: new Set(),
   }
-  // Held before `first` runs, so a page that looks for the running task meanwhile does not close it as cut off.
   live.set(id, task)
   const giveBack = async () => {
     live.delete(id)
@@ -336,7 +276,6 @@ export async function startTask(
     },
     saved: () => tell({ type: "saved" }),
     result: async (jobId) => {
-      // Kept at once, not when the task ends, so a page opened in the middle shows the job already stored.
       await query("update tasks set result = $2 where id = $1", [id, JSON.stringify({ jobId })])
       task.jobId = jobId
       tell({ type: "result", jobId })
@@ -347,7 +286,6 @@ export async function startTask(
       (error) =>
         task.controller.signal.aborted ? finish("cancelled") : finish("failed", reason(error)),
     )
-    // Only the database failing gets here. The task must still leave memory, or its conversation stays busy.
     .catch(() => {
       live.delete(id)
       tell({ type: "end", state: "failed", error: "The result could not be saved." })
@@ -355,15 +293,10 @@ export async function startTask(
   return id
 }
 
-/** Stops a running task. Work that is between two model calls stops at the next one. */
 export function stopTask(id: string) {
   live.get(id)?.controller.abort()
 }
 
-/**
- * Tells `listener` everything a task reports from now on, starting with where it stands. A task that is no
- * longer running reports how it ended at once. Returns the way to stop listening.
- */
 export async function watchTask(id: string, listener: (event: TaskEvent) => void) {
   const task = live.get(id)
   if (task) {
