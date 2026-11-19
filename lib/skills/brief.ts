@@ -1,3 +1,5 @@
+import { documentLines } from "@/lib/applications/document"
+
 import type { SkillResult } from "./results"
 
 const count = (statuses: string[], wanted: string) =>
@@ -80,7 +82,7 @@ export function brief(result: SkillResult): unknown {
         jobId: result.jobId,
         title: result.title,
         company: result.company,
-        lines: result.document.sections.reduce((sum, section) => sum + section.lines.length, 0),
+        lines: documentLines(result.document).length,
         removedAsUnproven: result.removed.length,
       }
     case "ats_check":

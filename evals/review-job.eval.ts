@@ -32,6 +32,7 @@ const facts: Fact[] = [
   text,
   collection: "resume",
   source: { name: "resume.pdf", origin: "upload" },
+  entryId: null,
   score: 1,
 }))
 

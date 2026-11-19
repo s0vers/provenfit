@@ -4,6 +4,7 @@ import { line, removedLine, writtenDocument } from "@/lib/applications/document"
 import { stages } from "@/lib/applications/stages"
 import { requirement, statuses } from "@/lib/jobs/requirement"
 import { collections } from "@/lib/knowledge/collections"
+import { entryHeader } from "@/lib/knowledge/entry"
 
 // What each skill returns. This file holds only shapes, so the components that render results can import it
 // without pulling server code into the browser.
@@ -11,17 +12,28 @@ import { collections } from "@/lib/knowledge/collections"
 /** A statement that was not saved, with the details in it that its source does not state. */
 const leftOut = z.object({ text: z.string(), missing: z.array(z.string()) })
 
+const restated = z.object({ id: z.string(), text: z.string(), source: z.string() })
+
 export const importDocumentResult = z.object({
   kind: z.literal("import_document"),
   name: z.string(),
   collection: z.enum(collections),
+  /** The facts that belong to no entry. */
   facts: z.array(z.string()),
+  /** The parts of the user's background the document lists, in its order. A card stored before has none. */
+  entries: z.array(entryHeader.extend({ facts: z.array(z.string()) })).optional(),
   added: z.number(),
   duplicate: z.boolean(),
   /** Statements the model wrote that name something the document does not, so they were not saved. */
   leftOut: z.array(leftOut).default([]),
   /** Addresses the card offers to add to the user's links. Only the card reads them; no model is told. */
   links: z.array(z.string()).default([]),
+  /** Older facts a resume says again, which the card offers to retire. */
+  known: z.array(restated).optional(),
+  /** Facts of the resume this one replaced that it does not say again, which the card offers to retire. */
+  gone: z.array(restated).optional(),
+  /** Where an older fact gives a date the resume does not, said in one sentence each. */
+  disagrees: z.array(z.string()).optional(),
 })
 
 export const findJobsResult = z.object({
@@ -84,6 +96,10 @@ export const documentResult = z.object({
   company: z.string(),
   document: writtenDocument,
   removed: z.array(removedLine),
+  /** Lines left out to fit a resume on one page. A card stored before has none. */
+  trimmed: z.array(z.string()).optional(),
+  /** More than one only when a resume could not be fitted to one page. */
+  pages: z.number().optional(),
 })
 
 export const atsCheckResult = z.object({

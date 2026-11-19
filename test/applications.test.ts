@@ -106,9 +106,9 @@ test("writing a document does not move an application back from a later stage", 
   await track("Quillstack", "interview")
   answerWith(
     {
-      sections: [
-        { heading: "Experience", lines: [{ text: "Led a design system.", facts: ["F1", "F2"] }] },
-      ],
+      summary: [{ text: "Led a design system.", facts: ["F1", "F2"] }],
+      skills: [],
+      entries: [],
     },
     { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] },
   )

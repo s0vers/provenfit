@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
+import { extractText } from "unpdf"
 
 // The chat e2e/seed.sql fills with a little of everything.
 const seededChat = "/chat/33333333-3333-4333-8333-333333333301"
@@ -11,6 +12,8 @@ const stoppedChat = "/chat/33333333-3333-4333-8333-333333333304"
 const failedChat = "/chat/33333333-3333-4333-8333-333333333305"
 // An ATS check waiting behind the resume it needs, on one card.
 const behindChat = "/chat/33333333-3333-4333-8333-333333333306"
+// A resume read into its parts with older facts it says again, and a resume written from it.
+const resumeChat = "/chat/33333333-3333-4333-8333-333333333307"
 
 const screens = [
   { path: "/", title: "New chat", shot: "new-chat" },
@@ -19,6 +22,7 @@ const screens = [
   { path: stoppedChat, title: "Reading Quillstack's page", shot: "chat-stopped" },
   { path: failedChat, title: "Searching while busy", shot: "chat-failed" },
   { path: behindChat, title: "Checking for Lumen Ledger", shot: "chat-resume-first" },
+  { path: resumeChat, title: "Resume for Quillstack", shot: "chat-resume" },
   { path: "/jobs", title: "Jobs", shot: "jobs" },
   { path: "/profile", title: "Profile", shot: "profile" },
   { path: "/searches", title: "Searches", shot: "searches" },
@@ -828,4 +832,62 @@ test("ATS check pressed on a job with no resume holds the resume first and says 
   await expect(rows.nth(0)).toContainText("Write a resume")
   await expect(rows.nth(1)).toContainText("Run the ATS check")
   await page.screenshot({ path: `e2e/shots/${info.project.name}-chat-ats-pressed.png` })
+})
+
+test("a written resume's PDF is one page in the template, and its text reads back cleanly", async ({
+  page,
+}, info) => {
+  const pdf = `/api/documents?jobId=22222222-2222-4222-8222-222222222201&kind=resume`
+  const bytes = await (await page.request.get(pdf)).body()
+  const read = await extractText(new Uint8Array(bytes), { mergePages: false })
+  expect(read.totalPages).toBe(1)
+  const text = read.text[0]
+  for (const heading of ["SUMMARY", "TECHNICAL SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION"])
+    expect(text).toContain(heading)
+  expect(text).toContain("Senior Frontend Engineer 2021 – 2024")
+  expect(text).toContain("• Led the design system used by six product teams")
+  expect(text).toContain("github.com/jordanrivera")
+
+  // The first page drawn in the browser by pdf.js, for a picture of what the user downloads. pdf.js and the
+  // page that draws it are served to this browser only; the app is not changed for it.
+  await page.route("**/__pdfjs.mjs", (route) =>
+    route.fulfill({ path: "node_modules/unpdf/dist/pdfjs.mjs", contentType: "text/javascript" }),
+  )
+  await page.route("**/__pdf-page", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><html lang="en"><title>Resume PDF</title><body style="margin:0;background:#888">
+<canvas id="page" style="display:block;margin:16px auto;background:#fff"></canvas>
+<script type="module">
+  const pdfjs = await import("/__pdfjs.mjs")
+  const data = new Uint8Array(await (await fetch(${JSON.stringify(pdf)})).arrayBuffer())
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
+  const first = await doc.getPage(1)
+  const viewport = first.getViewport({ scale: 1.5 })
+  const canvas = document.getElementById("page")
+  canvas.width = viewport.width
+  canvas.height = viewport.height
+  await first.render({ canvasContext: canvas.getContext("2d"), viewport }).promise
+  document.body.dataset.drawn = "yes"
+</script></body></html>`,
+    }),
+  )
+  await page.setViewportSize({ width: 960, height: 1220 })
+  await page.goto("/__pdf-page")
+  await expect(page.locator("body[data-drawn=yes]")).toBeAttached({ timeout: 15_000 })
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-resume-pdf.png` })
+})
+
+test("a written resume's card shows each role with its dates and bullets, and what was removed", async ({
+  page,
+}, info) => {
+  await page.goto(resumeChat)
+  const card = page.locator("section", {
+    has: page.getByRole("heading", { name: "Resume", exact: true }),
+  })
+  await expect(card.getByText("Senior Frontend Engineer", { exact: true })).toBeVisible()
+  await expect(card.getByText("2021 – 2024")).toBeVisible()
+  await expect(card.getByText("Ledgerly, Lisbon, Portugal")).toBeVisible()
+  await expect(card.getByText("1 line removed")).toBeVisible()
+  await card.screenshot({ path: `e2e/shots/${info.project.name}-resume-card.png` })
 })

@@ -8,8 +8,17 @@ import { technologies } from "@/lib/jobs/technologies"
 
 type NodeKind = "skill" | "tool" | "project" | "role" | "certification" | "personal"
 
-/** A fact as the build reads it: its text and the name of the document it came from. */
-type MapFact = { id: string; text: string; collection: string; document: string }
+/** A fact as the build reads it: its text and the entry it belongs to. */
+type MapFact = { id: string; text: string; entry: string | null }
+
+/** A visible role or project of the user's background, which is a node holding the facts that belong to it. */
+type MapEntry = {
+  id: string
+  kind: "role" | "project"
+  title: string
+  organisation: string
+  link: string
+}
 
 /** A node the build can make, before it knows which facts are about it. */
 type Candidate = {
@@ -76,12 +85,6 @@ export function names(text: string, spelling: string) {
   return false
 }
 
-const roleWords =
-  "Developer|Engineer|Lead|Manager|Designer|Architect|Contributor|Consultant|Intern|Analyst|Scientist"
-const rolePattern = new RegExp(
-  `((?:[A-Z][\\w-]*\\s*/?\\s*)*?(?:${roleWords})(?:\\s*/\\s*[A-Z][\\w ]*?(?:${roleWords}))?)\\s+(?:at|on)\\s+([A-Z][\\w.-]*(?:[ -][A-Z][\\w.-]*)*)`,
-  "g",
-)
 const personalPatterns: { name: (match: RegExpMatchArray) => string; pattern: RegExp }[] = [
   { name: (m) => `${m[1]} years of experience`, pattern: /(\d+\+?) years of experience/i },
   {
@@ -116,8 +119,39 @@ function grouped(found: { name: string; factId: string }[], kind: NodeKind, clus
   return [...byKey.values()]
 }
 
-/** Every node the facts could make: each term of the list, each repository, each role and personal detail. */
-function candidates(facts: MapFact[]): Candidate[] {
+/**
+ * A role or project as a node. A repository keeps the key it had when repositories were read by their document,
+ * `project:owner/name`, so the user's renames and hides of it still apply.
+ */
+function entryNode(entry: MapEntry, facts: MapFact[]): Candidate {
+  const linked = facts.filter((fact) => fact.entry === entry.id).map((fact) => fact.id)
+  if (entry.kind === "role") {
+    const name = entry.organisation ? `${entry.title} at ${entry.organisation}` : entry.title
+    return { ...roleNode(name), linked }
+  }
+  const repository = entry.link.match(/github\.com\/([^/?#]+\/[^/?#]+)/i)?.[1]
+  return {
+    key: keyOf("project", repository ?? entry.title),
+    name: entry.title,
+    kind: "project",
+    cluster: "Projects",
+    spellings: repository ? [entry.title, repository] : [entry.title],
+    matched: [],
+    linked,
+  }
+}
+
+const roleNode = (name: string) => ({
+  key: keyOf("role", name),
+  name,
+  kind: "role" as const,
+  cluster: "Roles",
+  spellings: [name],
+  matched: [],
+})
+
+/** Every node the facts could make: each term of the list, each role and project, each personal detail. */
+function candidates(facts: MapFact[], entries: MapEntry[]): Candidate[] {
   const terms = technologies.map((tech): Candidate => {
     const spellings = [tech.name, ...tech.spellings]
     return {
@@ -130,44 +164,22 @@ function candidates(facts: MapFact[]): Candidate[] {
       linked: [],
     }
   })
-  // A repository's facts name only its short name, if anything, so they are joined by their document.
-  const projects = new Map<string, Candidate>()
-  for (const fact of facts) {
-    if (fact.collection !== "github" || !fact.document.includes("/")) continue
-    const key = `project:${fact.document.toLowerCase()}`
-    const short = fact.document.split("/")[1]
-    const project = projects.get(key) ?? {
-      key,
-      name: short,
-      kind: "project" as const,
-      cluster: "Projects",
-      spellings: [short, fact.document],
-      matched: [],
-      linked: [],
-    }
-    project.linked.push(fact.id)
-    projects.set(key, project)
+  // A role's or project's facts often name neither, so they are joined by the entry they belong to. Two
+  // entries with one name, such as a project on the resume and in a repository, are one node.
+  const byEntry = new Map<string, Candidate>()
+  for (const entry of entries) {
+    const node = entryNode(entry, facts)
+    const same = byEntry.get(node.key)
+    if (same) same.linked.push(...node.linked)
+    else byEntry.set(node.key, node)
   }
-  const roles = facts
-    .filter((fact) => fact.collection === "resume")
-    .flatMap((fact) =>
-      [...fact.text.matchAll(rolePattern)].map((match) => ({
-        name: `${match[1].trim()} at ${match[2].trim()}`,
-        factId: fact.id,
-      })),
-    )
   const personal = facts.flatMap((fact) =>
     personalPatterns.flatMap(({ name, pattern }) => {
       const match = fact.text.match(pattern)
       return match ? [{ name: name(match), factId: fact.id }] : []
     }),
   )
-  return [
-    ...terms,
-    ...projects.values(),
-    ...grouped(roles, "role", "Roles"),
-    ...grouped(personal, "personal", "About"),
-  ]
+  return [...terms, ...byEntry.values(), ...grouped(personal, "personal", "About")]
 }
 
 /** The user's change to one node: a name to show, the spellings it is matched by, whether it is hidden. */
@@ -187,9 +199,9 @@ const identity = (candidate: Candidate) =>
  * The map the facts and the user's names make: the nodes that have facts, each with the facts about it and a
  * gist. A node whose name a row lists among its spellings is merged into that row's node.
  */
-function buildMap(facts: MapFact[], rows: NameRow[]): Node[] {
+function buildMap(facts: MapFact[], entries: MapEntry[], rows: NameRow[]): Node[] {
   const ordered = [...facts].sort((a, b) => a.id.localeCompare(b.id))
-  const found = candidates(ordered)
+  const found = candidates(ordered, entries)
   const byKey = new Map(found.map((candidate) => [candidate.key, candidate]))
   const rowOf = new Map(rows.map((row) => [row.key, row]))
   const listing = rows
@@ -284,17 +296,21 @@ const lockKey = 75860086
 // A change to the term list changes what a build makes, so it counts as a change to what the build reads.
 const termsHash = createHash("md5").update(JSON.stringify(technologies)).digest("hex")
 
-type Hashed = { stored: string | null; facts: string; names: string }
+type Hashed = { stored: string | null; facts: string; entries: string; names: string }
 const readHash = /* sql */ `
   select (select hash from map_build) as stored,
-         (select md5(coalesce(string_agg(json_build_array(c.id, d.name)::text, ',' order by c.id), ''))
-          from chunks c join documents d on d.id = c.document_id
+         (select md5(coalesce(string_agg(json_build_array(c.id, c.entry_id)::text, ',' order by c.id), ''))
+          from chunks c
           where c.retired_at is null) as facts,
+         (select md5(coalesce(string_agg(
+                   json_build_array(e.id, e.kind, e.title, e.organisation, e.link, e.hidden)::text, ','
+                   order by e.id), ''))
+          from entries e) as entries,
          (select md5(coalesce(string_agg(row_to_json(n)::text, ',' order by n.key), ''))
           from map_names n) as names`
 
 const hashOf = (row: Hashed) =>
-  createHash("md5").update(`${row.facts}|${row.names}|${termsHash}`).digest("hex")
+  createHash("md5").update(`${row.facts}|${row.entries}|${row.names}|${termsHash}`).digest("hex")
 
 async function write(client: PoolClient, nodes: Node[], hash: string) {
   await client.query("delete from map_nodes")
@@ -339,14 +355,16 @@ async function build() {
       }
       const started = performance.now()
       const facts = await client.query<MapFact>(
-        `select c.id, c.text, c.collection, d.name as document
-         from chunks c join documents d on d.id = c.document_id
-         where c.retired_at is null`,
+        "select id, text, entry_id as entry from chunks where retired_at is null",
+      )
+      const entries = await client.query<MapEntry>(
+        `select id, kind, title, organisation, link from entries
+         where not hidden and kind in ('role', 'project')`,
       )
       const names = await client.query<NameRow>(
         "select key, name, spellings, hidden from map_names",
       )
-      const nodes = buildMap(facts.rows, names.rows)
+      const nodes = buildMap(facts.rows, entries.rows, names.rows)
       await write(client, nodes, hash)
       await client.query("commit")
       console.log(

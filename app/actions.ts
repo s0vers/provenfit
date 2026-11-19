@@ -8,6 +8,7 @@ import {
   budgetForm,
   check,
   contactForm,
+  entryForm,
   factForm,
   jobsForm,
   learningForm,
@@ -28,7 +29,8 @@ import { jobById, pinJob } from "@/lib/jobs/job"
 import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
-import { documentText } from "@/lib/knowledge/document"
+import { documentText, type ReadDocument } from "@/lib/knowledge/document"
+import { editEntry, moveFact, setEntryHidden } from "@/lib/knowledge/entries"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
   keyNamed,
@@ -707,7 +709,7 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
   if (!file.size) return { error: `${file.name} is empty.` }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   // Read before anything is stored: a file that cannot be read is not part of the chat, nor makes one.
-  let content: string
+  let content: ReadDocument
   try {
     content = await documentText(file)
   } catch (error) {
@@ -727,7 +729,7 @@ export async function uploadDocument(chat: string | null, form: FormData): Promi
     },
     async (thread, task) => {
       task.step("import_document", file.name)
-      const given = { name: file.name, text: content, origin: "upload" }
+      const given = { name: file.name, ...content, origin: "upload" }
       const result = await runSkill("import_document", given, {
         unattended: false,
         taskId: task.id,
@@ -959,15 +961,60 @@ export async function removeProfileFact(id: string) {
   revalidatePath("/", "layout")
 }
 
+/**
+ * Retires the older facts a resume card listed as saying what the resume says. They are kept as history, as a
+ * corrected fact is, and what cited them goes stale. How many were still in use.
+ */
+export async function retireFacts(ids: string[]) {
+  let retired = 0
+  for (const id of z.array(z.uuid()).max(200).parse(ids))
+    if (await removeFact(id)) {
+      await afterFactRetired(id)
+      retired++
+    }
+  if (retired) await rankJobs()
+  revalidatePath("/", "layout")
+  return retired
+}
+
+/** Changes the header of one entry of the user's resume, as written documents then show it. */
+export async function changeEntry(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const checked = check(entryForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  if (!(await editEntry(z.uuid().parse(id), checked.values)))
+    return { error: "That entry is no longer there." }
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+/** Hides an entry from the writer and the map, or shows it again. The map follows when jobs are ranked. */
+export async function showEntry(id: string, shown: boolean) {
+  if (!(await setEntryHidden(z.uuid().parse(id), !shown))) return
+  await rankJobs()
+  revalidatePath("/", "layout")
+}
+
+/**
+ * Files a fact under another entry, or none. What cited it rested on where it was filed, so it goes stale.
+ */
+export async function moveEntryFact(factId: string, entryId: string | null) {
+  const id = z.uuid().parse(factId)
+  if (!(await moveFact(id, z.uuid().nullable().parse(entryId)))) return
+  await afterFactRetired(id)
+  await rankJobs()
+  revalidatePath("/", "layout")
+}
+
 /** Saves the contact details that go on written documents. A field left empty is cleared. */
 export async function saveContact(_: FormState, form: FormData): Promise<FormState> {
   const checked = check(contactForm, form)
   if (!checked.ok) return { errors: checked.errors }
-  const { name, email, phone, address } = checked.values
+  const { name, title, email, phone, address } = checked.values
   // Links are saved one row at a time, each the moment it changes, so this form keeps them as they are.
-  const links = (await getSetting("contact"))?.links
+  const { links } = (await getSetting("contact")) ?? {}
   await setSetting("contact", {
     name: name || undefined,
+    title: title || undefined,
     email: email || undefined,
     phone: phone || undefined,
     address: address || undefined,
@@ -1010,7 +1057,7 @@ export async function changeLink(url: string, change: { kind?: LinkKind; onResum
  * The skill that reads a link of each kind, and what it is given. A LinkedIn profile is never fetched, so its
  * row is read from the PDF LinkedIn makes, whose text is passed in.
  */
-function reader(link: Link, pdfText: string) {
+function reader(link: Link, pdf?: ReadDocument) {
   switch (link.kind) {
     case "github":
       return { skill: "import_github", input: { username: githubUser(link.url) ?? link.url } }
@@ -1019,7 +1066,7 @@ function reader(link: Link, pdfText: string) {
     case "linkedin":
       return {
         skill: "import_document",
-        input: { name: link.url, text: pdfText, origin: "upload" },
+        input: { name: link.url, ...pdf, origin: "upload" },
       }
   }
 }
@@ -1038,24 +1085,24 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
   const link = linkKind(row.url) === "linkedin" ? { ...row, kind: "linkedin" as const } : row
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const file = form.get("file")
-  let pdfText = ""
+  let pdf: ReadDocument | undefined
   if (link.kind === "linkedin") {
     if (!(file instanceof File) || !file.size)
       return { error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.' }
     try {
-      pdfText = await documentText(file)
+      pdf = await documentText(file)
     } catch (error) {
       return { error: reasonFor(error) }
     }
   }
   const shown = shownLink(link.url)
-  const { skill, input } = reader(link, pdfText)
+  const { skill, input } = reader(link, pdf)
   const sent = await startInChat(
     null,
     "import",
     async (thread) => {
       const attached =
-        file instanceof File && pdfText
+        file instanceof File && pdf
           ? { file: { name: file.name, type: file.type || "application/pdf" } }
           : undefined
       await addMessage(thread, "user", `Read ${shown}.`, undefined, attached)

@@ -6,6 +6,13 @@ import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
+import { checkClaims } from "@/lib/skills/check-claims"
+import { writtenDocument } from "@/lib/applications/document"
+import { fitOnePage } from "@/lib/applications/fit"
+import { renderPdf } from "@/lib/applications/pdf"
+import { extractText } from "unpdf"
+
+import * as fixture from "./fixtures/resume-entries"
 
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
@@ -46,7 +53,7 @@ const labelOf = (model: MockLanguageModelV4, fact: string) =>
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate searches, jobs, documents, model_calls cascade")
+  await query("truncate searches, jobs, documents, entries, model_calls cascade")
   await ingest({
     collection: "resume",
     origin: "upload",
@@ -79,17 +86,14 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
   // where a line should pass and by a made-up label where it should not.
   const model = answerWith(
     {
-      sections: [
-        {
-          heading: "Experience",
-          lines: [
-            { text: "Led Ledgerly's design system.", facts: ["F1", "F2"] },
-            { text: "Managed a team of 40 engineers.", facts: ["F1", "F2"] },
-            { text: "Fluent in Kubernetes.", facts: ["F9"] },
-            { text: "Won an industry award.", facts: [] },
-          ],
-        },
+      summary: [
+        { text: "Led Ledgerly's design system.", facts: ["F1", "F2"] },
+        { text: "Managed a team of 40 engineers.", facts: ["F1", "F2"] },
+        { text: "Fluent in Kubernetes.", facts: ["F9"] },
+        { text: "Won an industry award.", facts: [] },
       ],
+      skills: [],
+      entries: [],
     },
     [
       { line: 1, verdict: "supported", reason: "Stated." },
@@ -136,7 +140,7 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
 })
 
 test("a cover letter keeps lines that claim nothing, and joins the resume on one application", async () => {
-  answerWith({ sections: [] }, [])
+  answerWith({ summary: [], skills: [], entries: [] }, [])
   await runSkill("build_resume", { jobId }, context)
 
   answerWith(
@@ -179,16 +183,13 @@ test("a cover letter keeps lines that claim nothing, and joins the resume on one
 test("a line the checker passed is still removed when it states a number or name its facts do not", async () => {
   answerWith(
     {
-      sections: [
-        {
-          heading: "Experience",
-          lines: [
-            { text: "Mentored 12 engineers at Ledgerly.", facts: ["F1", "F2"] },
-            { text: "Led the design system at Ledgerly and Stripe.", facts: ["F1", "F2"] },
-            { text: "Mentored three engineers, as Quillstack asks.", facts: ["F1", "F2"] },
-          ],
-        },
+      summary: [
+        { text: "Mentored 12 engineers at Ledgerly.", facts: ["F1", "F2"] },
+        { text: "Led the design system at Ledgerly and Stripe.", facts: ["F1", "F2"] },
+        { text: "Mentored three engineers, as Quillstack asks.", facts: ["F1", "F2"] },
       ],
+      skills: [],
+      entries: [],
     },
     [
       { line: 1, verdict: "supported", reason: "Fine." },
@@ -218,12 +219,9 @@ test("a line the checker passed is still removed when it states a number or name
 
 test("a document already written is shown again without a model, unless the user asks for a new one", async () => {
   const draft = {
-    sections: [
-      {
-        heading: "Experience",
-        lines: [{ text: "Led Ledgerly's design system.", facts: ["F1", "F2"] }],
-      },
-    ],
+    summary: [{ text: "Led Ledgerly's design system.", facts: ["F1", "F2"] }],
+    skills: [],
+    entries: [],
   }
   const verdicts = [{ line: 1, verdict: "supported", reason: "Stated." }]
   const model = answerWith(draft, verdicts)
@@ -242,9 +240,9 @@ test("a job that no search found is written for like any other", async () => {
   await query("truncate searches cascade")
   answerWith(
     {
-      sections: [
-        { heading: "Experience", lines: [{ text: "Led a design system.", facts: ["F1", "F2"] }] },
-      ],
+      summary: [{ text: "Led a design system.", facts: ["F1", "F2"] }],
+      skills: [],
+      entries: [],
     },
     [{ line: 1, verdict: "supported", reason: "Stated." }],
   )
@@ -253,4 +251,306 @@ test("a job that no search found is written for like any other", async () => {
 
   expect(result).toMatchObject({ kind: "build_resume", jobId, company: "Quillstack" })
   expect(await query("select stage from applications")).toEqual([{ stage: "written" }])
+})
+
+test("a line under a role that rests on a project's fact is removed, naming both, and no checker reads it", async () => {
+  const fact = (id: string, text: string, entryId: string | null) => ({
+    id,
+    text,
+    collection: "resume" as const,
+    source: { name: "resume.pdf", origin: "upload" },
+    entryId,
+    score: 1,
+  })
+  const facts = new Map([
+    ["F1", fact("f1", "Built modular REST APIs with Express at Brightline Labs", "role-1")],
+    ["F2", fact("f2", "Built real-time messaging in Parish Inbox with Socket.IO", "project-1")],
+    ["F3", fact("f3", "Has used AWS in a project", null)],
+  ])
+  const header = { place: "", starts: "", ends: "", link: "" }
+  const role = {
+    ...header,
+    id: "role-1",
+    title: "Full-Stack Developer",
+    organisation: "Brightline Labs",
+  }
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      says({
+        verdicts: [
+          { line: 1, verdict: "supported", reason: "" },
+          { line: 2, verdict: "supported", reason: "" },
+        ],
+      }),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+
+  const { document, removed } = await checkClaims(
+    {
+      sections: [
+        {
+          heading: "Summary",
+          kind: "summary",
+          lines: [{ text: "Has used AWS in a project", facts: ["F3"] }],
+          entries: [],
+        },
+        {
+          heading: "Experience",
+          kind: "roles",
+          lines: [],
+          entries: [
+            {
+              ...role,
+              starts: "October 2023",
+              ends: "December 2025",
+              lines: [
+                { text: "Built modular REST APIs with Express", facts: ["F1"] },
+                { text: "Built real-time messaging with Socket.IO", facts: ["F2"] },
+                { text: "Used AWS in projects", facts: ["F3"] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    facts,
+    context,
+    {
+      entries: new Map([
+        ["project-1", "Parish Inbox"],
+        ["role-1", "Full-Stack Developer at Brightline Labs"],
+      ]),
+    },
+  )
+
+  expect(removed).toEqual([
+    {
+      text: "Built real-time messaging with Socket.IO",
+      reason: "It rests on a fact about Parish Inbox, not Full-Stack Developer at Brightline Labs.",
+    },
+    {
+      text: "Used AWS in projects",
+      reason:
+        "It rests on a fact that belongs to no role or project, not Full-Stack Developer at Brightline Labs.",
+    },
+  ])
+  // Only the lines the rule let through were asked about, each with where it is listed.
+  const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(asked).not.toContain("Socket.IO")
+  expect(asked).toContain(
+    "under: Full-Stack Developer at Brightline Labs, October 2023 to December 2025",
+  )
+  expect(document.sections[1].entries[0]).toMatchObject({
+    title: "Full-Stack Developer",
+    lines: [{ text: "Built modular REST APIs with Express" }],
+  })
+})
+
+/** The writer's labels for the fixture's entries and facts, read from the prompt it was sent. */
+const labelsIn = (prompt: string) => ({
+  entry: (name: string) => prompt.match(new RegExp(`(E\\d+): \\w+, ${name}`))?.[1] ?? "E0",
+  fact: (start: string) => prompt.match(new RegExp(`(F\\d+): ${start}`))?.[1] ?? "F0",
+})
+
+test("a resume is cut from the base: every role with the entry's own header, at most three projects and bullets", async () => {
+  await query("truncate documents, entries cascade")
+  const more = (title: string) => ({
+    kind: "project" as const,
+    title,
+    organisation: "TypeScript",
+    place: "",
+    starts: "",
+    ends: "",
+    link: "",
+    facts: [`Built ${title} in TypeScript`],
+  })
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: fixture.text,
+    facts: [],
+    entries: [...fixture.entries, more("Ledger Lens"), more("Tide Tables")],
+  })
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      const text = JSON.stringify(prompt)
+      if (text.includes("Line 1:")) {
+        const count = text.match(/Line \d+:/g)!.length
+        return says({
+          verdicts: Array.from({ length: count }, (_, at) => ({
+            line: at + 1,
+            verdict: "supported",
+            reason: "",
+          })),
+        })
+      }
+      const { entry, fact } = labelsIn(text)
+      const starts: Record<string, string> = {
+        "Parish Inbox": "Serves as primary",
+        "Next.js 16 Internationalization": "Implemented typed i18n",
+        "Ledger Lens": "Built Ledger Lens",
+        "Tide Tables": "Built Tide Tables",
+      }
+      const bullet = (start: string, words: string) => ({ text: words, facts: [fact(start)] })
+      return says({
+        summary: [
+          bullet(
+            "Team Lead / Software Engineer with 3",
+            "Team lead with 3+ years of full-stack delivery.",
+          ),
+        ],
+        skills: [
+          {
+            group: "Languages & Frontend",
+            items: ["Next.js", "React", "TypeScript", "Rust"],
+            facts: [fact("Languages")],
+          },
+        ],
+        // The Team Lead role is left out, and the Full-Stack role is given four lines and a header of its own.
+        entries: [
+          {
+            entry: entry("Full-Stack Developer at Brightline Labs"),
+            lines: [
+              bullet(
+                "Worked as Full-Stack Developer",
+                "Full-Stack Developer, Brightline Labs, October 2023 – December 2025",
+              ),
+              bullet(
+                "Delivered 3",
+                "Delivered 3+ applications across housing, e-commerce and parking.",
+              ),
+              bullet(
+                "Built responsive",
+                "Built modular REST APIs with Next.js, React and Express.",
+              ),
+              bullet(
+                "Collaborated",
+                "Turned Figma designs into production features with designers.",
+              ),
+            ],
+          },
+          ...["Parish Inbox", "Next.js 16 Internationalization", "Ledger Lens", "Tide Tables"].map(
+            (name) => ({
+              entry: entry(name),
+              lines: [bullet(starts[name], `Built ${name}.`)],
+            }),
+          ),
+        ],
+      })
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+
+  const result = await runSkill("build_resume", { jobId }, context)
+  if (result.kind !== "build_resume") throw new Error("wrong kind")
+  const { sections } = result.document
+
+  expect(sections.map((section) => section.heading)).toEqual([
+    "Summary",
+    "Technical Skills",
+    "Experience",
+    "Projects",
+    "Education",
+  ])
+  // A skill no fact of its group states is dropped from the group.
+  expect(sections[1].lines.map((one) => one.text)).toEqual([
+    "Languages & Frontend: Next.js, React, TypeScript",
+  ])
+  const [lead, fullStack] = sections[2].entries
+  expect(lead).toMatchObject({
+    title: "Team Lead / Software Engineer",
+    starts: "January 2026",
+    lines: [],
+  })
+  expect(fullStack).toMatchObject({
+    title: "Full-Stack Developer",
+    organisation: "Brightline Labs",
+    place: "Porto, Portugal",
+    starts: "October 2023",
+    ends: "December 2025",
+  })
+  expect(fullStack.lines.length).toBeLessThanOrEqual(3)
+  expect(sections[3].entries.length).toBeLessThanOrEqual(3)
+  // The writer chose four projects; three are shown, each with the bullet it was given.
+  expect(sections[3].entries.map((one) => one.lines.length)).toEqual([1, 1, 1])
+  expect(sections[4].entries[0]).toMatchObject({ title: "Northgate University", lines: [] })
+  // The writer was given each entry's facts under it, and no header to write.
+  const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(asked).toContain(
+    "role, Full-Stack Developer at Brightline Labs, October 2023 to December 2025",
+  )
+})
+
+test("a resume too long for a page is fitted: projects go first, then the longest entries' last lines, a role keeps one", async () => {
+  const line = (text: string) => ({ text, evidence: [] })
+  const header = { organisation: "Brightline Labs", place: "Porto, Portugal", link: "" }
+  const bullets = (what: string, count: number) =>
+    Array.from({ length: count }, (_, at) =>
+      line(
+        `${what} ${at + 1}: delivered client web applications with Next.js, React and TypeScript for housing teams, and owned planning, code reviews and releases with the clients who asked for them.`,
+      ),
+    )
+  const long = writtenDocument.parse({
+    sections: [
+      {
+        heading: "Summary",
+        kind: "summary",
+        lines: [line("Team lead."), line("Mentors developers.")],
+      },
+      {
+        heading: "Experience",
+        kind: "roles",
+        entries: [
+          {
+            ...header,
+            title: "Team Lead",
+            starts: "January 2026",
+            ends: "Present",
+            lines: bullets("Lead", 10),
+          },
+          {
+            ...header,
+            title: "Full-Stack Developer",
+            starts: "October 2023",
+            ends: "December 2025",
+            lines: bullets("Built", 10),
+          },
+        ],
+      },
+      {
+        heading: "Projects",
+        kind: "projects",
+        entries: ["Parish Inbox", "Ledger Lens", "Tide Tables"].map((title) => ({
+          ...header,
+          title,
+          organisation: "TypeScript",
+          starts: "",
+          ends: "",
+          lines: bullets(title, 3),
+        })),
+      },
+    ],
+  })
+
+  const { document, trimmed, pages } = await fitOnePage(long, { name: "Rowan Ashby" })
+
+  expect(pages).toBe(1)
+  const [, roles, projects] = document.sections
+  // The last project went before any role lost a line.
+  expect(projects.entries.map((entry) => entry.title)).toEqual(["Parish Inbox", "Ledger Lens"])
+  expect(trimmed.slice(0, 3)).toEqual(bullets("Tide Tables", 3).map((one) => one.text))
+  for (const role of roles.entries) expect(role.lines.length).toBeGreaterThanOrEqual(1)
+  // Every line is either still in the document or listed as left out.
+  const kept = document.sections.reduce(
+    (sum, section) =>
+      sum +
+      section.lines.length +
+      section.entries.reduce((all, entry) => all + entry.lines.length, 0),
+    0,
+  )
+  expect(kept + trimmed.length).toBe(2 + 20 + 9)
+  const read = await extractText(new Uint8Array(await renderPdf("resume", document, {})))
+  expect(read.totalPages).toBe(1)
 })

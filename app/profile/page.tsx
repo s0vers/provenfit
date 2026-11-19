@@ -1,10 +1,12 @@
 import { connection } from "next/server"
 
+import { Entries } from "@/components/profile/entries"
 import { AddFactForm, ContactForm, FactRow } from "@/components/profile/forms"
 import { Links } from "@/components/profile/links"
 import { Group, Page } from "@/components/shell/page"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { readBase } from "@/lib/knowledge/entries"
 import { listFacts, type StoredFact } from "@/lib/knowledge/facts"
 import { getSetting } from "@/lib/settings"
 
@@ -27,10 +29,17 @@ function groups(facts: StoredFact[]) {
   return [...byGroup.values()]
 }
 
-/** Everything Provenfit knows about the user: the contact details for their documents, and every fact in use. */
+/**
+ * Everything Provenfit knows about the user: the contact details for their documents, the resume entries they are
+ * cut from, and every fact in use.
+ */
 export default async function Profile() {
   await connection()
-  const [facts, contact] = await Promise.all([listFacts(), getSetting("contact")])
+  const [facts, contact, base] = await Promise.all([
+    listFacts(),
+    getSetting("contact"),
+    readBase({ hidden: true }),
+  ])
 
   return (
     <Page
@@ -59,6 +68,25 @@ export default async function Profile() {
           <Links key={JSON.stringify(contact?.links)} links={contact?.links ?? []} />
         </CardContent>
       </Card>
+
+      {base.length > 0 && (
+        <Group title="Resume">
+          <Entries
+            entries={base.map((entry) => ({
+              id: entry.id,
+              kind: entry.kind,
+              title: entry.title,
+              organisation: entry.organisation,
+              place: entry.place,
+              starts: entry.starts,
+              ends: entry.ends,
+              link: entry.link,
+              hidden: entry.hidden,
+              facts: entry.facts.map(({ id, text }) => ({ id, text })),
+            }))}
+          />
+        </Group>
+      )}
 
       <Card>
         <CardContent>

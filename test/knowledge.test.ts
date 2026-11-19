@@ -3,8 +3,11 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { query } from "@/lib/db/client"
 import { dimensions } from "@/lib/knowledge/embed"
 import { addFact, changeFact, listFacts, removeFact } from "@/lib/knowledge/facts"
+import { overlap, replaceBase, restatedBy, restating } from "@/lib/knowledge/entries"
 import { ingest } from "@/lib/knowledge/ingest"
 import { retrieve } from "@/lib/knowledge/retrieve"
+
+import * as fixture from "./fixtures/resume-entries"
 
 // A stand-in for the embedding model: each word lights one position, so texts that share words point the same way.
 vi.mock("@/lib/knowledge/embed", () => {
@@ -33,7 +36,7 @@ const resume = {
   ],
 }
 
-beforeEach(() => query("truncate documents cascade"))
+beforeEach(() => query("truncate documents, entries cascade"))
 
 test("a document's facts are stored in its collection with vectors of the schema's size", async () => {
   expect(await ingest(resume)).toMatchObject({ added: 3, duplicate: false })
@@ -118,4 +121,176 @@ test("a removed fact leaves the list, and a fact the user types is stored once",
   expect(typed.map((fact) => [fact.text, fact.collection])).toEqual([
     ["Speaks Bengali and English", "other"],
   ])
+})
+
+const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
+
+test("a document's entries are stored in its order, each fact under the entry it was listed under", async () => {
+  await ingest({
+    ...resume,
+    facts: ["Speaks English and Bengali"],
+    entries: [
+      {
+        ...header,
+        kind: "role",
+        title: "Team Lead",
+        organisation: "Typetech-IT",
+        starts: "January 2026",
+        ends: "Present",
+        facts: ["Leads delivery at Typetech-IT"],
+      },
+      {
+        ...header,
+        kind: "role",
+        title: "Full-Stack Developer",
+        organisation: "Typetech-IT",
+        facts: ["Built ERP modules at Typetech-IT", "Wrote CI pipelines at Typetech-IT"],
+      },
+      { ...header, kind: "project", title: "Adventist Inbox", facts: ["Built Adventist Inbox"] },
+    ],
+  })
+  const entries = await query<{ id: string; kind: string; title: string; starts: string }>(
+    "select id, kind, title, starts from entries order by position",
+  )
+  expect(entries.map(({ kind, title, starts }) => [kind, title, starts])).toEqual([
+    ["role", "Team Lead", "January 2026"],
+    ["role", "Full-Stack Developer", ""],
+    ["project", "Adventist Inbox", ""],
+  ])
+  const facts = await query<{ text: string; entry_id: string | null }>(
+    "select text, entry_id from chunks order by text",
+  )
+  const under = (id: string | null) =>
+    facts.filter((fact) => fact.entry_id === id).map((f) => f.text)
+  expect(under(entries[0].id)).toEqual(["Leads delivery at Typetech-IT"])
+  expect(under(entries[1].id)).toEqual([
+    "Built ERP modules at Typetech-IT",
+    "Wrote CI pipelines at Typetech-IT",
+  ])
+  expect(under(entries[2].id)).toEqual(["Built Adventist Inbox"])
+  expect(under(null)).toEqual(["Speaks English and Bengali"])
+  // A fact found by meaning says which entry it belongs to, and a corrected fact stays in it.
+  const [found] = await retrieve("Adventist Inbox")
+  expect(found.entryId).toBe(entries[2].id)
+  await changeFact(found.id, "Built Adventist Inbox in Next.js")
+  const [changed] = await query<{ entry_id: string }>(
+    "select entry_id from chunks where text = 'Built Adventist Inbox in Next.js'",
+  )
+  expect(changed.entry_id).toBe(entries[2].id)
+})
+
+test("older facts a resume says again are listed, with a start date that disagrees, and none retired", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "chat",
+    name: fixture.site.name,
+    content: "site",
+    facts: fixture.site.facts,
+  })
+  await ingest({
+    collection: "other",
+    origin: "question",
+    name: "Your answers",
+    content: "answers",
+    facts: fixture.gapAnswers,
+  })
+  // The flat list the resume gave before its parts were read, which the four groups now say.
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "old.pdf",
+    content: "old",
+    facts: [fixture.flatSkills],
+  })
+  const stored = await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: fixture.text,
+    facts: [],
+    entries: fixture.entries,
+  })
+
+  const { known, disagrees } = await restatedBy(stored.documentId!, stored.factIds!)
+
+  expect(known.map((fact) => fact.text)).toEqual([...fixture.site.facts, fixture.flatSkills])
+  expect(known[0].source).toBe(fixture.site.name)
+  expect(disagrees).toEqual([
+    `${fixture.site.name} says Full-Stack Developer began Oct 2024; this resume says October 2023.`,
+  ])
+  // Each listed fact has a twin at 0.70 or more, and no two of the resume's own facts come near.
+  const own = fixture.entries.flatMap((entry) => entry.facts)
+  for (const fact of fixture.site.facts)
+    expect(Math.max(...own.map((one) => overlap(fact, one)))).toBeGreaterThanOrEqual(restating)
+  for (const fact of fixture.gapAnswers)
+    expect(Math.max(...own.map((one) => overlap(fact, one)))).toBeLessThan(restating)
+  for (const [index, fact] of own.entries())
+    for (const other of own.slice(index + 1)) expect(overlap(fact, other)).toBeLessThan(restating)
+  const [{ count }] = await query<{ count: string }>(
+    "select count(*) from chunks where retired_at is not null",
+  )
+  expect(count).toBe("0")
+})
+
+test("a second resume replaces the base, and lists what it no longer says; GitHub keeps its entries", async () => {
+  const role = { ...header, kind: "role" as const, title: "Full-Stack Developer" }
+  const first = await ingest({
+    ...resume,
+    content: "first resume",
+    facts: [],
+    entries: [
+      {
+        ...role,
+        facts: [
+          "Built ERP modules for retail clients at Brightline Labs",
+          "Ran the weekly release train at Brightline Labs",
+        ],
+      },
+    ],
+  })
+  await ingest({
+    collection: "github",
+    origin: "github",
+    name: "rowan-ashby/next-i18n-starter",
+    content: "repository",
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "project",
+        title: "next-i18n-starter",
+        facts: ["Wrote a Next.js starter"],
+      },
+    ],
+  })
+  const second = await ingest({
+    ...resume,
+    content: "second resume",
+    facts: [],
+    entries: [{ ...role, facts: ["Built ERP modules for retail clients at Brightline Labs."] }],
+  })
+
+  const replaced = await replaceBase(second.documentId!)
+  const { known, gone } = await restatedBy(second.documentId!, second.factIds!, replaced)
+
+  expect(known.map((fact) => fact.text)).toEqual([
+    "Built ERP modules for retail clients at Brightline Labs",
+  ])
+  expect(gone.map((fact) => fact.text)).toEqual(["Ran the weekly release train at Brightline Labs"])
+  const shown = await query<{ title: string; document_id: string; hidden: boolean }>(
+    "select title, document_id, hidden from entries order by position",
+  )
+  expect(
+    shown.map(({ document_id, hidden }) => [document_id === first.documentId, hidden]),
+  ).toEqual([
+    [true, true],
+    [false, false],
+    [false, false],
+  ])
+  // The hidden entry's facts still say which entry they belong to, so Profile can show it again.
+  const [{ count }] = await query<{ count: string }>(
+    "select count(*) from chunks where entry_id = any($1)",
+    [replaced],
+  )
+  expect(count).toBe("2")
 })

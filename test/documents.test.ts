@@ -1,18 +1,25 @@
 import { MockLanguageModelV4 } from "ai/test"
-import { extractText } from "unpdf"
+import { writeFileSync } from "node:fs"
+
+import { extractText, getMeta } from "unpdf"
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { GET } from "@/app/api/documents/route"
 import { reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
-import { pdfPath } from "@/lib/applications/document"
+import { pdfPath, writtenDocument } from "@/lib/applications/document"
+import { renderPdf } from "@/lib/applications/pdf"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
+import { documentText, withLinks } from "@/lib/knowledge/document"
 import { ingest } from "@/lib/knowledge/ingest"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
+import { ownLinks } from "@/lib/skills/import-document"
 import { mentions } from "@/lib/jobs/terms"
 import { callTool } from "@/lib/tools"
+
+import * as fixture from "./fixtures/resume-entries"
 
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
@@ -45,12 +52,9 @@ function answerWith(...values: unknown[]) {
 }
 
 const written = {
-  sections: [
-    {
-      heading: "Experience",
-      lines: [{ text: "Led the React design system at Ledgerly.", facts: ["F1", "F2"] }],
-    },
-  ],
+  summary: [{ text: "Led the React design system at Ledgerly.", facts: ["F1", "F2"] }],
+  skills: [],
+  entries: [],
 }
 const supported = { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] }
 
@@ -193,4 +197,91 @@ test("a written document is served as a PDF, and one that is not written is not 
   await expect(callTool("make_pdf", { jobId, kind: "cv" })).rejects.toThrow(
     "No cv has been written",
   )
+})
+
+test("the links behind a PDF's words are read with its text, and the user's own are offered", async () => {
+  const { Document, Link, Page, Text, renderToBuffer } = await import("@react-pdf/renderer")
+  const { createElement: h } = await import("react")
+  const pdf = await renderToBuffer(
+    h(
+      Document,
+      null,
+      h(
+        Page,
+        null,
+        h(Text, null, "Jordan Rivera"),
+        h(Link, { src: "https://github.com/you" }, "GitHub"),
+        h(Link, { src: "mailto:jordan@example.com" }, "Email"),
+        h(Link, { src: "tel:+14155550134" }, "Phone"),
+      ),
+    ),
+  )
+  const read = await documentText(new File([new Uint8Array(pdf)], "resume.pdf"))
+  expect(read.text).toContain("GitHub")
+  expect(read.links).toEqual(["https://github.com/you"])
+  expect(ownLinks(withLinks(read), {})).toEqual(["https://github.com/you"])
+})
+
+/** The fixture's resume as a writer would cut it: every entry, each fact a line citing itself. */
+const sampleResume = () => {
+  const cite = (text: string) => ({
+    text,
+    evidence: [{ factId: text, text, source: { name: "resume.pdf", origin: "upload" } }],
+  })
+  const of = (kind: string) => fixture.entries.filter((entry) => entry.kind === kind)
+  const entry = ({ facts, ...header }: (typeof fixture.entries)[number]) => ({
+    ...header,
+    lines: facts.filter((fact) => !fact.startsWith("Worked as")).map(cite),
+  })
+  return writtenDocument.parse({
+    sections: [
+      { heading: "Summary", kind: "summary", lines: of("summary")[0].facts.map(cite) },
+      {
+        heading: "Technical Skills",
+        kind: "skills",
+        lines: of("skills").map((one) => cite(one.facts[0])),
+      },
+      { heading: "Experience", kind: "roles", entries: of("role").map(entry) },
+      { heading: "Projects", kind: "projects", entries: of("project").map(entry) },
+      {
+        heading: "Education",
+        kind: "education",
+        entries: of("education").map((one) => ({ ...entry(one), lines: [] })),
+      },
+    ],
+  })
+}
+
+test("a resume is drawn in the template: sections in order, links written out, bullets, dates beside the title", async () => {
+  const pdf = await renderPdf("resume", sampleResume(), {
+    name: fixture.name,
+    title: fixture.title,
+    email: "rowan.ashby@example.com",
+    phone: "+351-912-345-678",
+    links: [
+      { url: fixture.links[0], kind: "linkedin", onResume: true },
+      { url: fixture.links[1], kind: "github", onResume: true },
+    ],
+  })
+  const read = await extractText(new Uint8Array(pdf), { mergePages: false })
+  const text = read.text.join("\n")
+  if (process.env.SAMPLE_PDF) writeFileSync(process.env.SAMPLE_PDF, pdf)
+
+  // Fitting a resume to one page is the writer's job; the template only never leaves a heading alone.
+  expect(read.text.at(-1)).not.toMatch(/EDUCATION$/)
+  const order = ["SUMMARY", "TECHNICAL SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION"].map(
+    (heading) => text.indexOf(heading),
+  )
+  expect(order.every((at, index) => at >= 0 && (index === 0 || at > order[index - 1]))).toBe(true)
+  expect(text).toContain("linkedin.com/in/rowan-ashby | github.com/rowan-ashby")
+  expect(text).toContain("Team Lead / Software Engineer January 2026 – Present")
+  expect(text).toContain("Full-Stack Developer October 2023 – December 2025")
+  expect(text).toContain("Brightline Labs Porto, Portugal")
+  expect(text).toContain(
+    "Parish Inbox | Next.js, TypeScript, Node.js, Redis, PostgreSQL, MongoDB April 2024 – Present",
+  )
+  expect(text.match(/•/g)?.length).toBe(12)
+  expect(text).toContain("Languages & Frontend: TypeScript")
+  const { info } = await getMeta(new Uint8Array(pdf))
+  expect(info.Creator).toContain("Jake's Resume")
 })

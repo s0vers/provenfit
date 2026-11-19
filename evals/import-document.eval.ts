@@ -52,3 +52,25 @@ test("import_document keeps what the resume states, invents no numbers, and leav
   expect(invented).toEqual([])
   expect(leaked).toEqual([])
 })
+
+test("import_document keeps the resume's roles in its order, each with its own bullets and dates", async () => {
+  const { entries } = await extractFacts(resume, { unattended: false })
+  const roles = entries.filter((entry) => entry.kind === "role")
+  console.log(
+    entries
+      .map(
+        (entry) =>
+          `${entry.kind}: ${entry.title} | ${entry.organisation} | ${entry.starts}–${entry.ends} (${entry.facts.length})`,
+      )
+      .join("\n"),
+  )
+  expect(roles.map((role) => [role.organisation, role.starts, role.ends])).toEqual([
+    ["Ledgerly", "2021", "2024"],
+    ["Northwind Atlas", "2018", "2021"],
+  ])
+  // Each bullet sits under the role it is listed under.
+  expect(roles[0].facts.some((fact) => fact.includes("38%"))).toBe(true)
+  expect(roles[1].facts.some((fact) => fact.includes("40,000"))).toBe(true)
+  expect(roles[0].facts.some((fact) => fact.includes("40,000"))).toBe(false)
+  expect(entries.some((entry) => entry.kind === "education")).toBe(true)
+})

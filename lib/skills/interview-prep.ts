@@ -9,7 +9,7 @@ import { findReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
 
-import { checkClaims } from "./check-claims"
+import { checkClaims, placed } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
 import type { interviewPrepResult } from "./results"
 import { NoSuchJob } from "./review-job"
@@ -82,7 +82,9 @@ export async function prepareInterview(
   // Each question's points are one section of a draft, so the claim check reads them like any document.
   const asked = written.questions.filter((one) => one.question.trim())
   const { document } = await checkClaims(
-    { sections: asked.map((one, index) => ({ heading: String(index), lines: one.points })) },
+    placed({
+      sections: asked.map((one, index) => ({ heading: String(index), lines: one.points })),
+    }),
     labelled,
     context,
   )

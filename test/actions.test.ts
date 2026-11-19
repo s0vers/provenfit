@@ -16,6 +16,9 @@ import {
   renameChat,
   renameNode,
   retryFromHere,
+  retireFacts,
+  moveEntryFact,
+  showEntry,
   retryReply,
   sendMessage,
   setHidden,
@@ -28,7 +31,9 @@ import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
 import * as skillsModule from "@/lib/skills"
 import { changeLinks, setSetting } from "@/lib/settings"
+import { readBase } from "@/lib/knowledge/entries"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
+import { ingest } from "@/lib/knowledge/ingest"
 import { refreshMap } from "@/lib/knowledge/map"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
 import { lastEnd, startTask, watchTask } from "@/lib/worker/tasks"
@@ -848,4 +853,72 @@ test("Ask in chat on a node opens a chat named for it, holding the question, the
   )
   expect(namer.doStreamCalls).toHaveLength(0)
   expect(await askAboutNode("tool:kafka")).toEqual({ error: "That is no longer on the map." })
+})
+
+test("Retire them retires only the facts ticked, and a resume citing one goes stale", async () => {
+  await query("truncate documents cascade")
+  const [kept] = (await addFact("Served as Team Lead at Brightline Labs from Jan 2026")).factIds!
+  const [retired] = (
+    await addFact("Served as Full-Stack Developer at Brightline Labs from Oct 2024")
+  ).factIds!
+  const jobId = await unwrittenJob()
+  const cites = { factId: retired, text: "x", source: { name: "Added by you", origin: "you" } }
+  await query(`insert into applications (job_id, stage, resume) values ($1, 'written', $2)`, [
+    jobId,
+    JSON.stringify({
+      sections: [{ heading: "Experience", lines: [{ text: "x", evidence: [cites] }] }],
+    }),
+  ])
+
+  expect(await retireFacts([retired])).toBe(1)
+  // A second press finds nothing left to retire.
+  expect(await retireFacts([retired])).toBe(0)
+  expect((await listFacts()).map((fact) => fact.id)).toEqual([kept])
+  const [{ stale }] = await query<{ stale: boolean }>("select stale from applications")
+  expect(stale).toBe(true)
+})
+
+test("moving a fact on Profile files it under the other entry, and a resume citing it goes stale", async () => {
+  await query("truncate documents cascade")
+  const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
+  const { factIds } = await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "a resume with a misfiled line",
+    facts: [],
+    entries: [
+      {
+        ...header,
+        kind: "role",
+        title: "Full-Stack Developer",
+        facts: ["Built ERP modules for retail clients", "Wrote Parish Inbox, a mail client"],
+      },
+      { ...header, kind: "project", title: "Parish Inbox", facts: [] },
+    ],
+  })
+  const misfiled = factIds![1]
+  const jobId = await unwrittenJob()
+  const cites = { factId: misfiled, text: "x", source: { name: "resume.pdf", origin: "upload" } }
+  await query(`insert into applications (job_id, stage, resume) values ($1, 'written', $2)`, [
+    jobId,
+    JSON.stringify({
+      sections: [{ heading: "Experience", lines: [{ text: "x", evidence: [cites] }] }],
+    }),
+  ])
+  const [role, project] = await readBase()
+
+  await moveEntryFact(misfiled, project.id)
+
+  const [roleNow, projectNow] = await readBase()
+  expect(roleNow.facts.map((fact) => fact.text)).toEqual(["Built ERP modules for retail clients"])
+  expect(projectNow.facts.map((fact) => fact.id)).toEqual([misfiled])
+  const [{ stale }] = await query<{ stale: boolean }>("select stale from applications")
+  expect(stale).toBe(true)
+
+  // Hidden, the role is not offered to the writer, and Show brings it back with its facts.
+  await showEntry(role.id, false)
+  expect((await readBase()).map((entry) => entry.title)).toEqual(["Parish Inbox"])
+  await showEntry(role.id, true)
+  expect((await readBase()).map((entry) => entry.facts.length)).toEqual([1, 1])
 })

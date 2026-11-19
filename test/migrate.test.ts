@@ -15,6 +15,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
     "boards",
     "chunks",
     "documents",
+    "entries",
     "feedback",
     "jobs",
     "learnings",
@@ -37,7 +38,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("21")
+  expect(count).toBe("23")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -371,4 +372,36 @@ test("facts saved from gap questions before are reworded or retired, keeping his
     oldFact("AWS"),
   ])
   expect(elsewhere).toEqual([{ retired_at: null }])
+})
+
+test("repositories read before entries existed each become a project holding their facts", async () => {
+  await migrate({ pool: old, until: "0022-entries" })
+  await old.query(`
+    with docs as (
+      insert into documents (collection, origin, name, content_hash, added_at) values
+        ('github', 'github', 'S0vers/next-i18n-starter', 'g1', now() - interval '2 days'),
+        ('github', 'github', 's0vers/next-i18n-starter', 'g2', now() - interval '1 day'),
+        ('github', 'github', 'someone/dotfiles', 'g3', now()),
+        ('resume', 'upload', 'resume.pdf', 'r9', now())
+      returning id, content_hash
+    )
+    insert into chunks (document_id, collection, text, embedding)
+    select id, case when content_hash = 'r9' then 'resume' else 'github' end,
+           'fact of ' || content_hash, ${vector}
+    from docs where content_hash <> 'g3';
+  `)
+
+  await migrate({ pool: old, until: "0023-repository-entries" })
+
+  const { rows } = await old.query(
+    `select e.title, e.link, array_agg(c.text order by c.text) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id`,
+  )
+  expect(rows).toEqual([
+    {
+      title: "next-i18n-starter",
+      link: "https://github.com/s0vers/next-i18n-starter",
+      facts: ["fact of g1", "fact of g2"],
+    },
+  ])
 })

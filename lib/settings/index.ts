@@ -62,6 +62,8 @@ const definitions = {
   contact: {
     schema: z.object({
       name: z.string().optional(),
+      // What the user calls themselves under their name on a resume, read from their own.
+      title: z.string().optional(),
       email: z.string().optional(),
       phone: z.string().optional(),
       address: z.string().optional(),

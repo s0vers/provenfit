@@ -29,6 +29,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Term        | Meaning                                                                                                         |
 | ----------- | --------------------------------------------------------------------------------------------------------------- |
 | Fact        | One statement about the user, with its source and collection                                                    |
+| Entry       | One part of the user's background as a resume shows it: the summary, a skill group, a role, a project           |
+|             | or a qualification, with its header and the facts listed under it                                               |
 | Node        | A thing facts are about: a skill, tool, project, role, certification or personal detail, with its spellings     |
 | Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several              |
 | Posting     | One job from one source                                                                                         |
@@ -155,14 +157,25 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as any job does when `read_posting` reads that from its page. A job seen again is open again.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
+- **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
+  roles, projects and education in its order, each fact filed under the entry it was listed under; GitHub adds a
+  project per repository, joined to the resume's project that links to it. That is the base, and the newest
+  uploaded resume replaces it. Each job's resume shows every role and qualification, the two or three projects
+  whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
+  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
+  the claim check asks a model, a line under a role or project may rest only on that entry's own facts. A resume
+  is fitted to one page by leaving lines out in a fixed order, the last project while more than two show, then
+  the last line of the longest entry, never a role's only line, then the summary's last line, and says what was
+  left out; a CV is not fitted. Older facts a new resume says again are offered for retiring, never retired
+  without the user's press.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
-  source; the rest are shown to the user as left out. A posting's title and company are copied from the posting
+  source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
   or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
-  a fact names, each GitHub repository, each "Title at Company" in a resume and each personal detail fixed
-  patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
+  a fact names, each role and project entry holding the facts that belong to it, so a repository and a project
+  on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
   sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
   it is built from has changed since the last build, checked where every job is ranked and when the app starts;
   everything else reads what was stored. A build that fails keeps the last map.
@@ -251,8 +264,10 @@ site/           the public homepage, a separate Next.js project
 | `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added                                               |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, and the version they replace                                          |
+| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
+| `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
+| `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
+|                  | the document it was read from, hidden                                                                                       |
 | `map_names`      | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
 | `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
 | `map_node_facts` | Which facts each node is about                                                                                              |
@@ -262,7 +277,7 @@ site/           the public homepage, a separate Next.js project
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
 | `matches`        | Which search found which posting                                                                                            |
-| `applications`   | One per job: its documents, claim check, ATS result, stage, stale marker                                                    |
+| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, stage, stale marker                      |
 | `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
@@ -302,6 +317,7 @@ A tool is built in the step that first uses it, so the registry grows with the b
 | `make_pdf`      | Render a document to PDF from one of the built-in templates                                                     |
 | `notify`        | Send a push notification through ntfy                                                                           |
 | `save_settings` | Save the budget, job age limit, notification address, skipped steps or a change to the user's links from a chat |
+| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat      |
 
 ## Skills
 
@@ -318,8 +334,8 @@ prompts and the steps for one user-facing job.
 | `read_posting`        | Turn a pasted link or pasted text into a structured posting                    |
 | `pick_jobs`           | Rank postings against the facts and approved learnings, cheaply                |
 | `review_job`          | Check one posting requirement by requirement, with the evidence for each       |
-| `build_resume`        | Write a resume for one job from the facts                                      |
-| `build_cv`            | Write a full CV from the facts                                                 |
+| `build_resume`        | Cut a one-page resume for one job from the user's resume and facts             |
+| `build_cv`            | Write a full CV from the user's resume and facts                               |
 | `write_cover_letter`  | Write a cover letter for one job                                               |
 | `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it  |
 | `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |

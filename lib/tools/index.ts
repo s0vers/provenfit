@@ -3,6 +3,7 @@ import type { z } from "zod"
 import { PlainError } from "@/lib/ai/plain"
 
 import { connectBoardTool } from "./connect-board"
+import { editEntryTool } from "./edit-entry"
 import { fetchPage } from "./fetch-page"
 import { ingest } from "./ingest"
 import { makePdf } from "./make-pdf"
@@ -17,6 +18,7 @@ import { searchJobs } from "./search-jobs"
 /** Every tool, by the name the model calls it. A tool that is not listed here cannot be called. */
 export const tools = {
   connect_board: connectBoardTool,
+  edit_entry: editEntryTool,
   fetch_page: fetchPage,
   ingest,
   make_pdf: makePdf,

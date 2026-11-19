@@ -21,3 +21,6 @@ next-env.d.ts
 /e2e/shots/
 /test-results/
 /playwright-report/
+
+# The user's own resume and facts, read by the private eval when present. Never committed.
+/evals/private/

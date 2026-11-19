@@ -1,0 +1,6 @@
+Provenfit
+
+The resume layout in lib/applications/pdf.tsx follows Jake's Resume by Jake Gutierrez
+(https://github.com/jakegut/resume), itself after sb2nov/resume, licensed under Creative Commons
+Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). It is drawn from scratch
+with @react-pdf/renderer; no file of the original is included.

@@ -9,6 +9,8 @@ export type Fact = {
   collection: Collection
   /** The document it came from, shown beside a requirement as its proof. */
   source: { name: string; origin: string }
+  /** The entry of the user's background it belongs to, such as a role, or null. */
+  entryId: string | null
   score: number
 }
 
@@ -31,6 +33,7 @@ export async function retrieve(
     collection: Collection
     name: string
     origin: string
+    entryId: string | null
     score: number
   }>(
     `with words as (
@@ -51,7 +54,7 @@ export async function retrieve(
        order by ts_rank_cd(search, words.q) desc
        limit $5
      )
-     select c.id, c.text, c.collection, d.name, d.origin,
+     select c.id, c.text, c.collection, d.name, d.origin, c.entry_id as "entryId",
             (coalesce(1.0 / (60 + m.rank), 0) + coalesce(1.0 / (60 + w.rank), 0))::float8 as score
      from chunks c
      join documents d on d.id = c.document_id
