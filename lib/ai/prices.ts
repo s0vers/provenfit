@@ -7,15 +7,10 @@ export type Usage = {
 
 type Rates = { input: number; output: number; cacheRead: number; cacheWrite: number }
 type Price = Rates & {
-  /** A call whose prompt is longer than this many tokens is charged these rates for all of it. */
   long?: Rates & { over: number }
-  /** A change the provider has announced: these rates apply from this day, in UTC. */
   next?: Rates & { from: string }
 }
 
-// List prices in dollars per million tokens, checked against each provider's pricing page on 13 November 2026.
-// Anthropic cache writes use the 5-minute rate. OpenAI charges more for a prompt over 272,000 tokens, and
-// Google charges for keeping a cache by the hour; Provenfit sends no prompt that long and keeps no cache there.
 const prices: Record<string, Price> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
@@ -46,10 +41,7 @@ const prices: Record<string, Price> = {
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0 },
 }
 
-/** Dollar cost at list price, or null for a model with no known price, such as one on the user's machine. */
 export function costUsd(model: string, usage: Usage, on = new Date()): number | null {
-  // A gateway serves a model under its own name, such as "nghl/claude-opus-5.5" for claude-opus-5-5. The
-  // list price of the model behind it is the best estimate there is; what the gateway charges is its own.
   const listed = prices[model] ?? prices[model.split("/").at(-1)!.replaceAll(".", "-")]
   if (!listed) return null
   const prompt = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
@@ -68,9 +60,5 @@ export function costUsd(model: string, usage: Usage, on = new Date()): number | 
   )
 }
 
-/**
- * Dollars as the user is shown them: to a tenth of a cent under ten cents, since one step can cost that little,
- * and to the cent above. Less than a tenth of a cent says so, rather than rounding to a cost of nothing.
- */
 export const dollars = (usd: number) =>
   usd === 0 ? "$0" : usd < 0.001 ? "under $0.001" : `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`

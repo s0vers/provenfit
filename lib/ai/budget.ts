@@ -4,10 +4,8 @@ import { costUsd, type Usage } from "@/lib/ai/prices"
 import { modelFor, type Tier } from "@/lib/ai/provider"
 import { getSetting } from "@/lib/settings"
 
-/** Unattended work stopped because today's spending reached the cap, or no cap is set. */
 export class BudgetReached extends PlainError {}
 
-/** Dollars spent on model calls since midnight in the user's time zone. A call with no known price counts as zero. */
 export async function spentToday(): Promise<number> {
   const timeZone = (await getSetting("timeZone")) ?? "UTC"
   const [row] = await query<{ spent: string }>(
@@ -18,10 +16,6 @@ export async function spentToday(): Promise<number> {
   return Number(row.spent)
 }
 
-/**
- * What each model read, wrote and cost since midnight in the user's time zone, costliest first, with what has
- * been spent since the start. Tokens are what the provider charges for, so the user is shown them beside dollars.
- */
 export async function spendByModel() {
   const timeZone = (await getSetting("timeZone")) ?? "UTC"
   const [today, [ever]] = await Promise.all([
@@ -47,21 +41,14 @@ export async function spendByModel() {
   }
 }
 
-/** Throws unless unattended work may spend more today. Work the user asked for is never stopped by the budget. */
 export async function assertWithinBudget() {
   const budget = await getSetting("dailyBudgetUsd")
   if (budget === null) throw new BudgetReached("No daily budget is set.")
   if ((await spentToday()) >= budget) throw new BudgetReached("Today's budget is spent.")
 }
 
-// Enough runs for one odd run not to decide the estimate, and few enough to follow a change in the prompts soon.
 const runsCounted = 5
 
-/**
- * What one run of a skill will cost, priced at the models each tier uses now: the median of its last few runs
- * here, or `typical` for a skill that has not run yet. A run is the skill's calls in one task. Priced now, not
- * as recorded, so a change of provider or gateway shows at once. Null when a model has no known price.
- */
 export async function estimateRun(
   skill: string,
   typical: Partial<Record<Tier, { input: number; output: number }>>,
