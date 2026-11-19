@@ -343,6 +343,12 @@ The database holds the rule that a thread runs one task at a time, since checkin
 starting one let two sends that arrived together both pass. A deleted chat keeps its tasks: a stopped reply
 records its cost against its task after the chat is gone, and that cost still counts.
 
+A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
+addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
+profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
+still go. A list saved before links had kinds holds plain addresses, and each reads as a row on the resume.
+The notification address is an ntfy topic, which anyone who knows it can read.
+
 ## Tools
 
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
