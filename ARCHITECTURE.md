@@ -249,28 +249,31 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
-- **Forms:** every form has one Zod schema in `app/forms.ts`. The browser checks it before sending and shows
-  what is wrong under each field; the server action checks the same schema again.
+- **Forms:** every form of fields has one Zod schema in `app/forms.ts`. The browser checks it before sending and
+  shows what is wrong under each field; the server action checks the same schema again. The Add a job card and a
+  chat's name are single boxes, checked only in their server actions.
   `app/forms.ts` holds only the rules and how a form is read, so the browser and the server can both import it.
   A form on a page is keyed by what is stored, so it starts again when that changes elsewhere, such as a budget
   agreed in the conversation. Profile's links are saved a row at a time, the moment each changes, so the contact
   form leaves them as they are. On the provider form a key left blank keeps the key already saved, since the
-  browser is never sent it. A search may have no boards: it then holds only the jobs the user adds by hand.
+  browser is never sent it.
   After a failed try the first wrong field is focused, once for each new set of problems and not as each is
   cleared, and a field's message goes as soon as it changes. The browser's own validation bubbles are off, so
   there is one way a mistake shows. A saved search keeps its name, since the name is what the conversation calls
   it by.
-- **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
-  A link or text the user adds, in a chat or with the Add a job card on the Jobs page, is first looked for among
+- **Job intake:** the daily search, a search on demand, a pasted link and pasted text all store their postings
+  through `savePostings` in `lib/jobs/save.ts`; a link or text the user adds is read first by `read_posting`.
+  Such a link or text, in a chat or with the Add a job card on the Jobs page, is first looked for among
   the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
   stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
   found, and nothing is read or spent. A new one is stored pinned, filed under no search, and ranked at once.
   The Add card's task reads the posting and then reviews it, one at a time.
-  Pasted text is kept whole as the description, and the model returns only a few short header fields, so it
-  cannot shorten or rewrite what the posting asks for. A page that states its posting as `JobPosting` data is
-  read without a model, which cannot misread it.
-  A posting is embedded from its first two thousand characters: the start says what the job is, and the rest is
-  mostly benefits and boilerplate every posting from one company shares. A date a posting states that has not
+  Pasted text is kept as the description, up to twenty thousand characters as a page is, and the model returns
+  only a few short header fields, so it cannot shorten or rewrite what the posting asks for. A page that states
+  its posting as `JobPosting` data is read without a model, which cannot misread it.
+  A posting is embedded from its title, company and tags followed by its description, cut at two thousand
+  characters: the start says what the job is, and the rest is mostly benefits and boilerplate every posting from
+  one company shares. A date a posting states that has not
   come yet is taken as the day it was first seen, so its age and the date sort never run ahead. A description
   shorter than three hundred characters is a teaser or a page shell, not the posting.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
@@ -279,8 +282,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Every posting shows a link to the board it came from, as the boards ask.
   A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
   closes the board's jobs it no longer lists and opens again those it lists once more; a failed or empty read
-  closes nothing. A careers page is read a few pages a day, so its job closes only when its own page says so,
-  as any job does when `read_posting` reads that from its page. A job seen again is open again.
+  closes nothing. A careers page's read stops at forty job pages, so a job missing from it has not closed: its
+  job closes only when its own page says so, as any job does when `read_posting` reads that from its page. A job
+  seen again is open again.
   The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
   they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
   A board the user connected before it was listed is stored with its slug as its name, and takes the list's name.
@@ -288,21 +292,19 @@ It is built for any job seeker, and first for tech workers. It works in English.
   since nothing vouches that they are still open. A company board's description is fetched only once a search
   keeps the job, one request each, so a broad title is held to the newest postings, and it is asked for twice,
   since a board under load usually answers the second time.
-  Each feed is asked no harder than it asks: Arbeitnow three pages of 300, Remotive once whatever the search,
+  Each feed is asked no harder than it asks: Arbeitnow three pages, Remotive once whatever the search,
   since it returns the same list, and keyword boards a few queries at once, since Jobicy refuses at ten. Remote
   OK matches one tag, so each word is tried in turn and only matching titles are kept. A title matches when every
   word of a searched title, seniority aside, is in it in any order, so "Software Engineer, Frontend" matches
   "Frontend Engineer". A time a board gives with no zone is read as UTC, so a posting has the same date on every
   machine. A board that fails is reported beside what the others found, so one board down never empties a search.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
-  fact is removed and becomes a question.
+  fact is removed, and the document's card lists it with the reason.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
   but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
   a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
   adding it would be a lie. Interview prep puts its points through the same claim check; a question left with no
-  points is kept, to show the user where they have nothing proven to say. Prep is kept on the job's application,
-  and a job with none is given one at the interview stage, since someone preparing has applied even if they
-  wrote their documents elsewhere.
+  points is kept, to show the user where they have nothing proven to say.
   A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
   and never by meaning.
 - **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
@@ -317,30 +319,30 @@ It is built for any job seeker, and first for tech workers. It works in English.
   left out; a CV is not fitted. Older facts a new resume says again are offered for retiring, never retired
   without the user's press.
   On a tie for the longest entry, a project goes before a role and a later entry before an earlier one, so the
-  user can predict what goes. Writing a document moves a reviewed application on to written, and never moves a
-  later stage back.
+  user can predict what goes.
+- **Stages:** writing any document moves a reviewed application on to written, and never moves a later stage
+  back. Interview prep is kept on the job's application, and a job with none is given one at the interview
+  stage, since someone preparing has applied even if they wrote their documents elsewhere.
 - **The PDF:** the layout follows Jake's Resume by Jake Gutierrez (github.com/jakegut/resume), itself after
   sb2nov/resume, used under CC BY 4.0. It is drawn here from scratch, and the PDF's creator field credits it. It
   is set in Times, which every PDF reader has built in, so nothing is shipped and an applicant tracking system
   reads the text as written. Words are never hyphenated, since "back-end" split at the line's end reads as a
   typo; each link is written out, since a tracking system reads text and not where a word links to; and a
-  heading is never left at the foot of a page without what it heads. The PDF is the one place the user's contact
-  details join the text.
+  heading is never left at the foot of a page without what it heads.
 - **Written PDFs:** a link made before a job had one application also names a search, which is ignored so the link
   still opens. Links to them are made from the address the browser used, so they work however the app is reached.
-- **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
+- **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding.ts`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
-  source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
-  or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
+  source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's
+  title and company are copied from the posting or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
   A requirement is proven only by a fact that was offered for it; a verdict citing anything else is turned back
-  to open. A review reads at most a posting's first eight requirements, the ones it screens on, since a longer
-  list mostly repeats them. Facts are shown to a model under short labels, which it copies more exactly than a
+  to open. A review reads at most eight of a posting's requirements, the most decisive first, from the first
+  twelve thousand characters of its description, since a longer list mostly repeats them. Facts are shown to a model under short labels, which it copies more exactly than a
   database id, and a fact offered for several requirements or lines is listed once.
 - **What grounding compares:** a number is compared as an amount, so "10k" is "10,000", and a name loosely, so
   "Node.js" is "NodeJS"; what is reported is absent, not merely written differently. A month's name is never a
-  claim, so "Sept" for "September" passes. A
-  date rewritten with a month name is checked by its year. A sentence's first word counts as a name only when
+  claim, so "Sept" for "September" passes. A date rewritten with a month name is checked by its year. A sentence's first word counts as a name only when
   it is an unusual word, and a placeholder such as `[EMAIL]` is not a claim.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
   a fact names, each role and project entry holding the facts that belong to it, so a repository and a project
