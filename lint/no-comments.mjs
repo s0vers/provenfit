@@ -4,7 +4,7 @@ export function isDirective(text) {
   return directive.test(text)
 }
 
-export default {
+const plugin = {
   meta: { name: "provenfit" },
   rules: {
     "no-comments": {
@@ -27,3 +27,5 @@ export default {
     },
   },
 }
+
+export default plugin
