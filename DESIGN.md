@@ -183,6 +183,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   button is pressed.
   Any other import card shows the first few facts it saved, and the rest are one click away.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
+  An attached image is previewed from an object URL made when its store is subscribed to and revoked when it is
+  left, since the URL must outlive a render, and a revoked URL is never shown again.
 
 ## Shape, depth and type
 
