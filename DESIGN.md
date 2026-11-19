@@ -206,8 +206,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
 
 ## Words
 
-"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines or
-secondary labels. An empty screen says in one line what will appear there and what makes it appear.
+"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines,
+helper text or secondary labels: if a screen needs them to make sense, fix the layout. An empty screen says in one line what will appear there and what makes it appear.
 
 ## Logo
 
