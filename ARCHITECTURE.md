@@ -136,7 +136,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   the site's `robots.txt` allows it; an address the user gives is read because they asked.
 - **A gateway's notice:** a gateway in trouble can answer with a notice of its own where the model's words
   should be, with a status that says all is well. It is known by its phrases, in each language it has been
-  seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call is tried again; if that fails too, the user is told the provider had a temporary problem.
+  seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call
+  is tried again; if that fails too, the user is told the provider had a temporary problem.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
