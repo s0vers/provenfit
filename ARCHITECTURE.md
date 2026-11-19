@@ -331,6 +331,18 @@ Collections are a fixed, typed list. Every fact belongs to exactly one, and retr
 
 API keys are write-only from the browser: settings pages show whether a key is set, never its value.
 
+Migrations apply in order, and one that has shipped is never edited: a change is a new migration. The app and the
+worker start together, so migrations run under a database lock and neither applies one twice. The vector columns
+are 768 wide, the size of the local embedding model, nomic-embed-text-v1.5, so a model of another size needs a
+migration.
+
+Postgres refuses a whole statement that holds a null character in text, or its escape in JSON. Text from a pasted
+message or a PDF can hold one, and it means nothing, so `lib/db` drops it on the way in.
+
+The database holds the rule that a thread runs one task at a time, since checking for a running task and then
+starting one let two sends that arrived together both pass. A deleted chat keeps its tasks: a stopped reply
+records its cost against its task after the chat is gone, and that cost still counts.
+
 ## Tools
 
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and

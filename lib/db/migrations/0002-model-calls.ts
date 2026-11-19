@@ -1,9 +1,8 @@
 import type { Migration } from "../migrate"
 
-// Every model call is recorded here, so cost has one source: a task's cost is the sum of its calls.
 export const modelCalls: Migration = {
   id: "0002-model-calls",
-  sql: /* sql */ `
+  sql: `
 create table model_calls (
   id uuid primary key default gen_random_uuid(),
   name text not null,

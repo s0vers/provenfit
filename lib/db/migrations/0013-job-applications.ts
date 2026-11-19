@@ -1,11 +1,8 @@
 import type { Migration } from "../migrate"
 
-// An application is for a job, not for the search that found it, so a job has one. Where a job found by two
-// searches had two, they become one: the stage of the one changed last, each document with its claim check and
-// ATS result from the newest that has it, the newest interview prep, and stale if either was.
 export const jobApplications: Migration = {
   id: "0013-job-applications",
-  sql: /* sql */ `
+  sql: `
 alter table applications add column job_id uuid references jobs (id) on delete cascade;
 update applications set job_id = matches.job_id from matches where matches.id = applications.match_id;
 

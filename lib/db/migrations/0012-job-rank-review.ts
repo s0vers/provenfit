@@ -1,12 +1,8 @@
 import type { Migration } from "../migrate"
 
-// Rank and review describe a job, not the search that found it: nothing in ranking reads a search, and a review
-// reads only the posting and the facts. A job found by two searches had two ranks and could be paid for twice.
-// Each job keeps its best rank and its newest review. `posted_at` is the date the posting states, or the day it
-// was first seen when it states none or states a day not yet come; a new row with no date is first seen now.
 export const jobRankReview: Migration = {
   id: "0012-job-rank-review",
-  sql: /* sql */ `
+  sql: `
 alter table jobs
   add column rank real not null default 0,
   add column note text,

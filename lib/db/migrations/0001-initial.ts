@@ -1,9 +1,8 @@
 import type { Migration } from "../migrate"
 
-// vector(768) is the size of nomic-embed-text-v1.5, the local embedding model. A different size needs a new migration.
 export const initial: Migration = {
   id: "0001-initial",
-  sql: /* sql */ `
+  sql: `
 create extension if not exists vector;
 
 create table settings (
