@@ -50,9 +50,7 @@ export function decodePage(bytes: Uint8Array, contentType: string | null) {
     if (!encoding) continue
     try {
       return new TextDecoder(encoding).decode(bytes)
-    } catch {
-      // Not an encoding this machine knows; the next one is tried.
-    }
+    } catch {}
   }
   return new TextDecoder().decode(bytes)
 }
