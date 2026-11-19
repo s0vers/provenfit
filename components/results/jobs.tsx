@@ -47,10 +47,6 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
   )
 }
 
-/**
- * A job the user added, as the row every list shows it in, with its buttons. One Provenfit already had says
- * when and by what it was found, and nothing was spent on it.
- */
 export function ReadPostingCard({ result }: { result: z.infer<typeof readPostingResult> }) {
   const { jobId, title, company, location, remote, closed, found } = result
   return (

@@ -14,19 +14,11 @@ import type { connectGithubResult } from "@/lib/skills/results"
 
 import { nextAsk } from "./next-ask"
 
-/**
- * A sign-in to GitHub in progress: the code to type on GitHub's own site, and what has become of it. The card
- * asks the server on a timer whether the code has been entered, so nothing waits in the background and the
- * sign-in is finished by whichever page is open when the user comes back. Once connected it reads the
- * repositories at once when it is in the conversation, or says so when it is on a page.
- */
 export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGithubResult> }) {
   const chat = useContext(SendContext)
   const { isCopied, copyToClipboard } = useCopyToClipboard()
   const [now, setNow] = useState<SignInState>({ state: "waiting", interval: 5 })
   const { userCode } = result
-  // Whatever the server answers is shown, and the answer that finishes the sign-in also starts the reading:
-  // in the conversation the repositories are read at once, with no second click.
   const settle = useEffectEvent((next: SignInState) => {
     setNow(next)
     if (next.state === "connected" && next.chosen)
@@ -36,7 +28,6 @@ export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGi
     if (what === "code") return settle(await checkGithub(userCode))
     if (now.state === "connected") settle({ ...now, chosen: await githubRepositoriesChosen() })
   })
-  // Each answer is a new `now`, so each answer of "waiting" starts the next wait.
   useEffect(() => {
     const next = nextAsk(now)
     if (!next) return

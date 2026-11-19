@@ -4,7 +4,6 @@ import type { z } from "zod"
 import { ProofCount, ProofStrip } from "@/components/proof"
 import type { askGapsResult, learnFromFeedbackResult, reevaluateResult } from "@/lib/skills/results"
 
-/** A posting the user turned down, and the learning proposed from their reason, if one was. */
 export function LearnFromFeedbackCard({
   result,
 }: {
@@ -22,7 +21,6 @@ export function LearnFromFeedbackCard({
       </header>
       {reason && <p className="mt-2 text-sm">{reason}</p>}
       {proposed && (
-        // Amber, because it is waiting on the user: it does nothing until they accept it under Needs you.
         <div className="mt-3 rounded-xl bg-open-wash px-3 py-2.5 text-[13px] text-open-ink">
           <h4 className="font-medium">{proposed.statement}</h4>
           <p className="opacity-80">{proposed.terms.join(", ")}</p>

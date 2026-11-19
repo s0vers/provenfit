@@ -2,10 +2,6 @@ import { z } from "zod"
 
 import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
-/**
- * Follows one task as server-sent events: where it stands now, then each thing it reports, until it ends. The
- * conversation opens this for the task working on it, including after the page was left and opened again.
- */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const id = z.uuid().safeParse((await params).id)
   if (!id.success) return new Response(null, { status: 404 })
@@ -28,7 +24,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       }
       request.signal.addEventListener("abort", close)
       unwatch = await watchTask(id.data, send)
-      // The task may have ended, or the browser left, while the watch was being set up.
       if (!open) unwatch()
     },
     cancel: () => unwatch(),
@@ -36,7 +31,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      // Without this a proxy in front of the app may hold the events back until the task ends.
       "Cache-Control": "no-cache, no-transform",
     },
   })

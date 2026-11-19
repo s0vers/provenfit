@@ -6,10 +6,6 @@ import { useSyncExternalStore, type ReactNode } from "react"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-/**
- * Light, dark, or whatever the computer is set to. The choice is kept in the browser and applied before the
- * first paint, so a page never flashes the wrong theme.
- */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <NextThemes attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
@@ -28,7 +24,6 @@ const never = () => () => {}
 
 export function ThemeChoice() {
   const { theme, setTheme } = useTheme()
-  // The choice lives in the browser, so the server cannot know it. Nothing is marked until the page is live.
   const live = useSyncExternalStore(
     never,
     () => true,

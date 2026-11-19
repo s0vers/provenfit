@@ -6,7 +6,6 @@ import { renderPdf } from "@/lib/applications/pdf"
 import { findJob } from "@/lib/jobs/job"
 import { getSetting } from "@/lib/settings"
 
-// A link written before a job had one application also names a search. It is ignored, so the link still opens.
 const wanted = z.object({ jobId: z.uuid(), kind: z.enum(documentKinds) })
 
 const fileName = (parts: string[]) =>
@@ -15,7 +14,6 @@ const fileName = (parts: string[]) =>
     .replace(/[^\w.-]+/g, "-")
     .replace(/^-+|-+$/g, "")
 
-/** A stored document as a PDF, with the user's contact details added at the top. */
 export async function GET(request: Request) {
   const parsed = wanted.safeParse(Object.fromEntries(new URL(request.url).searchParams))
   if (!parsed.success) return new Response("Not a document address.", { status: 400 })

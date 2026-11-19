@@ -13,14 +13,9 @@ import { dollars } from "@/lib/ai/prices"
 import type { JobListRow } from "@/lib/jobs/list"
 import type { TaskEvent } from "@/lib/worker/tasks"
 
-/**
- * Adds one job from a link or a posting's text. It runs as a task, so leaving the page does not stop it; the card
- * follows it, shows the job's row as soon as it is stored, and when the review is done, what it all cost.
- */
 export function AddJob({ last }: { last: AddedJob | null }) {
   const router = useRouter()
   const [value, setValue] = useState("")
-  // What was last sent, so a failed add can be tried again without pasting it again.
   const [sent, setSent] = useState("")
   const [started, setStarted] = useState<string | null>(null)
   const [refused, setRefused] = useState<string>()
@@ -28,7 +23,6 @@ export function AddJob({ last }: { last: AddedJob | null }) {
   const [row, setRow] = useState<JobListRow | null>(null)
   const [sending, send] = useTransition()
 
-  // The task this card started, or one still running when the page was opened.
   const following = started ?? (last?.running ? last.taskId : null)
   useEffect(() => {
     if (!following) return
@@ -42,7 +36,6 @@ export function AddJob({ last }: { last: AddedJob | null }) {
         setStarted(null)
         setStep(null)
         setRow(null)
-        // The page reads the ended task again: the job reviewed, what it cost, or why it failed.
         router.refresh()
       }
     }

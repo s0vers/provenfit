@@ -6,11 +6,6 @@ import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
-/**
- * A form's button that shows a spinner and cannot be pressed again while its form is being saved. Some saves
- * take seconds, and without this the page gives no sign that anything happened. `pending` overrides the form's
- * own state for a form that tracks it another way.
- */
 export function Submit({
   children,
   pending,

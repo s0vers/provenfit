@@ -7,7 +7,6 @@ import { ResultCard } from "@/components/results"
 import { Button } from "@/components/ui/button"
 import type { SkillResult } from "@/lib/skills/results"
 
-/** Starts a sign-in to GitHub from the Settings page and shows it through the card the conversation uses. */
 export function GithubConnect() {
   const [started, setStarted] = useState<SkillResult | { error: string }>()
   const [starting, start] = useTransition()

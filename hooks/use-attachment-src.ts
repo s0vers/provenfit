@@ -4,10 +4,7 @@ import { useMemo, useSyncExternalStore } from "react"
 import { useAuiState } from "@assistant-ui/react"
 import { useShallow } from "zustand/react/shallow"
 
-// The object URL is a browser resource whose lifetime has to straddle
-// commit, so allocation and revocation belong to the subscription, and a
-// revoked URL is never named again.
-const objectUrlOf = (file: File | undefined) => {
+const objectUrlStore = (file: File | undefined) => {
   let url: string | undefined
   return {
     subscribe: (changed: () => void) => {
@@ -25,7 +22,7 @@ const objectUrlOf = (file: File | undefined) => {
 }
 
 const useFileSrc = (file: File | undefined) => {
-  const source = useMemo(() => objectUrlOf(file), [file])
+  const source = useMemo(() => objectUrlStore(file), [file])
   return useSyncExternalStore(source.subscribe, source.url, () => undefined)
 }
 

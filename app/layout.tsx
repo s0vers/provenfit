@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Provenfit" }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // The theme is set on this element before React starts, which React would otherwise report as a mismatch.
     <html lang="en" className={instrumentSans.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>

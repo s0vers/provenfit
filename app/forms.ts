@@ -2,18 +2,12 @@ import { z } from "zod"
 
 import { linkAddress } from "@/lib/settings/links"
 
-// Every form's rules, in one place. The browser checks a form against its schema before sending it, so a
-// mistake is shown beside its field at once; the server action checks the same schema again, because a request
-// can be made without the page. This file holds only rules and how to read a form, so both sides can import it.
-
-/** What a form's action answers with: what is wrong with each field, something wrong overall, or that it saved. */
 export type FormState = {
   errors?: Record<string, string[]>
   error?: string
   saved?: boolean
 }
 
-/** A form's rules, and how its fields are read out of what the browser sends. */
 export type FormRules<S extends z.ZodType = z.ZodType> = {
   schema: S
   read: (data: FormData) => unknown
@@ -21,7 +15,6 @@ export type FormRules<S extends z.ZodType = z.ZodType> = {
 
 const text = (data: FormData, name: string) => String(data.get(name) ?? "").trim()
 
-/** "a, b" or one per line, as a list without empty entries. */
 export const listed = (value: string) =>
   value
     .split(/[,\n]/)
@@ -41,11 +34,6 @@ const webAddress = z.url({ protocol: /^https?$/, error: "Enter a web address sta
 
 export const providers = ["anthropic", "openai", "google", "openai-compatible"] as const
 
-/**
- * The provider form. A key is needed unless one is already saved or the model runs on this computer, and a
- * model on this computer needs its address and name. `keySaved` is whether a key is stored, which the browser
- * is told but never shown.
- */
 export const providerForm = (keySaved: boolean) => ({
   schema: z
     .object({
@@ -96,12 +84,10 @@ export const jobsForm = {
 }
 
 export const notifyForm = {
-  // Left empty, notifications are switched off.
   schema: z.object({ pushUrl: z.union([z.literal(""), webAddress]) }),
   read: (data: FormData) => ({ pushUrl: text(data, "pushUrl") }),
 }
 
-/** One link added on the Profile page or from a card. Its kind is guessed and changed on its row. */
 export const linkForm = {
   schema: z.object({ url: linkAddress }),
   read: (data: FormData) => ({ url: text(data, "url") }),
@@ -129,7 +115,6 @@ export const contactForm = {
   }),
 }
 
-// The header of one resume entry, as the Profile page changes it. A field left empty is cleared.
 const entryField = (label: string) => z.string().max(120, `Keep the ${label} under 120 characters.`)
 export const entryForm = {
   schema: z.object({
@@ -171,7 +156,6 @@ export const searchForm = {
       .min(1, "Give at least one job title.")
       .max(12, "Give at most twelve job titles."),
     country: z.string().max(60, "Keep the country under 60 characters."),
-    // No boards is allowed: such a search only holds the jobs the user adds by hand.
     sources: z.array(z.string()),
   }),
   read: (data: FormData) => ({
@@ -199,7 +183,6 @@ export const learningForm = {
   }),
 }
 
-/** A node's name on the profile map, which is only how it is shown. */
 export const nodeNameForm = {
   schema: z.object({
     name: z.string().min(1, "Give the node a name.").max(60, "Keep the name under 60 characters."),
@@ -207,7 +190,6 @@ export const nodeNameForm = {
   read: (data: FormData) => ({ name: text(data, "name") }),
 }
 
-/** The ways a node is written, which are what a message must say to name it. */
 export const spellingsForm = {
   schema: z.object({
     spellings: z
@@ -217,7 +199,6 @@ export const spellingsForm = {
   read: (data: FormData) => ({ spellings: listed(text(data, "spellings")) }),
 }
 
-/** The node another is merged into, named as the map shows it. */
 export const mergeForm = {
   schema: z.object({
     into: z
@@ -228,7 +209,6 @@ export const mergeForm = {
   read: (data: FormData) => ({ into: text(data, "into") }),
 }
 
-/** A form checked against its rules: the values when it passes, or what is wrong with each field. */
 export function check<S extends z.ZodType>(
   rules: FormRules<S>,
   data: FormData,
@@ -236,7 +216,6 @@ export function check<S extends z.ZodType>(
   const parsed = rules.schema.safeParse(rules.read(data))
   if (parsed.success) return { ok: true, values: parsed.data }
   const errors: Record<string, string[]> = {}
-  // A problem inside a list, such as one bad link, is shown on the list's field.
   for (const issue of parsed.error.issues) {
     const field = String(issue.path[0] ?? "form")
     errors[field] = [...new Set([...(errors[field] ?? []), issue.message])]

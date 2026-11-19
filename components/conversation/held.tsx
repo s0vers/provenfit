@@ -6,13 +6,10 @@ import { Button } from "@/components/ui/button"
 import { dollars } from "@/lib/ai/prices"
 import type { Held } from "@/lib/threads"
 
-/** A paid step a reply stopped at, as the conversation draws it. */
 export type HeldStep = { name: string; held: Held }
 
-/** What the user can do with the steps waiting at the end of the chat. Null while the agent is working. */
 export const HeldActions = createContext<{ go: () => void; cancel: () => void } | null>(null)
 
-// Each paid step as the user would ask for it.
 const asked: Record<string, string> = {
   ats_check: "Run the ATS check",
   build_cv: "Write a CV",
@@ -22,17 +19,11 @@ const asked: Record<string, string> = {
 }
 
 const named = (name: string) => asked[name] ?? name
-// An estimate is "about" a figure; one too small to show is already said as a bound.
 const estimated = (usd: number) => (usd < 0.001 ? dollars(usd) : `about ${dollars(usd)}`)
 
-/**
- * The paid steps a reply stopped at, with what each will cost, and Go and Cancel while they wait at the end of
- * the chat. Once the user said no, or said something else, they fold into one quiet line.
- */
 export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) {
   const actions = use(HeldActions)
   const declined = steps.every((step) => step.held.state === "declined")
-  // Asked for again in words, the steps ran in the turn after, where their cards are.
   if (!live && steps.every((step) => step.held.state === "approved")) return null
   if (!live || declined)
     return (

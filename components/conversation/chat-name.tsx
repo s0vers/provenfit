@@ -7,10 +7,6 @@ import { renameChat } from "@/app/actions"
 import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-/**
- * A chat's name in its header, which is also where it is renamed: a click turns the name into a field. Enter or
- * leaving the field saves it, and Escape puts the name back.
- */
 export function ChatName({ chat, label }: { chat: string; label: string }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)

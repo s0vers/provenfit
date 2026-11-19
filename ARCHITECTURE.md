@@ -112,6 +112,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   only a record line is never shown, not even while it is written, and is left out of the history, where it
   would read as work done and the model would tell the user it was. The model is asked once more, told what
   went wrong; if it does the same again, the turn fails and says so.
+- **Following a task:** the conversation follows a task at `/api/tasks/<id>` as server-sent events, sent with
+  `Cache-Control: no-transform` so a proxy in front of the app does not hold them back until the task ends. A chat
+  made for a request whose task could not start is deleted, so a chat exists only once something is said in it.
 - **Naming a chat:** while a chat has no name, each turn also asks the fast tier to name it in a few words from
   the user's last three messages. It runs beside the turn's task, so the turn never waits on it, and it is
   recorded with no task. A name the user chose is never replaced, and a failure is tried again next turn.
@@ -127,6 +130,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   button started asked no model, and is taken again the same way: its skill runs again with what it was given.
   The morning report stays when an answer is taken again: the daily search put it there, not in answer to
   anything.
+  A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
@@ -151,6 +155,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   any other button is the user's next message. A job also has a
   page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
+  A message a button sent names its job by id, so the agent knows exactly which is meant, and the conversation
+  shows the user the words without it.
 - **One chat per job:** each job has a chat of its own, made the first time the user presses Discuss, which is
   the one job button that leaves the page. It is named "Title at Company" and never renamed, since its header
   shows the job; deleted, it is made again on the next Discuss. Every reply in it is told the job's id, rank,
@@ -239,6 +245,15 @@ It is built for any job seeker, and first for tech workers. It works in English.
   to conclude.
 - **Forms:** every form has one Zod schema in `app/forms.ts`. The browser checks it before sending and shows
   what is wrong under each field; the server action checks the same schema again.
+  `app/forms.ts` holds only the rules and how a form is read, so the browser and the server can both import it.
+  A form on a page is keyed by what is stored, so it starts again when that changes elsewhere, such as a budget
+  agreed in the conversation. Profile's links are saved a row at a time, the moment each changes, so the contact
+  form leaves them as they are. On the provider form a key left blank keeps the key already saved, since the
+  browser is never sent it. A search may have no boards: it then holds only the jobs the user adds by hand.
+  After a failed try the first wrong field is focused, once for each new set of problems and not as each is
+  cleared, and a field's message goes as soon as it changes. The browser's own validation bubbles are off, so
+  there is one way a mistake shows. A saved search keeps its name, since the name is what the conversation calls
+  it by.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
   A link or text the user adds, in a chat or with the Add a job card on the Jobs page, is first looked for among
   the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
@@ -304,6 +319,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   typo; each link is written out, since a tracking system reads text and not where a word links to; and a
   heading is never left at the foot of a page without what it heads. The PDF is the one place the user's contact
   details join the text.
+- **Written PDFs:** a written document opens as a PDF from `/api/documents`, with the user's contact details added
+  at the top. A link made before a job had one application also names a search, which is ignored so the link
+  still opens.
+  Links to them are made from the address the browser used, so they work however the app is reached.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -325,6 +344,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   everything else reads what was stored. A build that fails keeps the last map.
   Its terms are written by hand from common job-posting vocabulary, not from any user's facts, so the map finds
   the same nodes for everyone, and changing the list rebuilds every map.
+  Memory checks it too when it opens, so facts written outside the app, such as seeded ones, reach the map; a
+  map that is current costs one query.
 - **Building the map:** builds run one at a time under a database lock, each from one snapshot taken once the lock
   is held, and the hash stored is that snapshot's, so a fact that commits during a build is mapped by the next.
   A change to the term list counts as a change to what the build reads. A spelling ending in "js" is matched as
@@ -425,6 +446,9 @@ That needs no model at ranking time and lets the list say exactly why a posting 
 Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
 rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
 
+Accepting or declining a learning, answering a gap question and taking back "Not a fit" rank every job again:
+what the user taught changes the order of every list, and ranking is free.
+
 ## Stack
 
 - Next.js, built with standalone output. Read `node_modules/next/dist/docs/` before writing Next code.
@@ -461,6 +485,10 @@ evals/          one file per skill, run against the real provider with `pnpm eva
 design/         mockups
 site/           the public homepage, a separate Next.js project
 ```
+
+A page drawn on the server cannot call into a client component's file, so what such a page needs from one, such
+as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/job-path.ts`). A day a job row
+shows is written in UTC, so the page drawn on the server and in the browser agree.
 
 ## Data
 
@@ -588,6 +616,8 @@ their computer. No model can read that message, since none is connected, so Prov
 and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and
 nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
+The key is shown shortened from the moment the message is sent, as it will be stored.
+A model on the user's computer serves one model, which stands in for all three tiers.
 
 An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
 shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
@@ -619,6 +649,9 @@ told to the model on every turn beside the facts, so it knows what `import_githu
 the user asks to change. Through a gateway the user is told which models were found there, and a failure names
 the one Provenfit picked, since the user did not choose it.
 
+A document sent alone is answered by its card, except a new user's first resume, which is answered to take them on
+to the next step.
+
 GitHub is read without a sign-in for public repositories. For private ones the user signs in to GitHub from
 the conversation or the Settings page, with no token to make or paste. Provenfit shows a code; the user enters
 it on GitHub's own site and picks the repositories Provenfit may read (`lib/github/app.ts`). This is GitHub's
@@ -632,6 +665,13 @@ The page showing the code asks the server on a timer whether it has been entered
 the sign-in is kept in the settings, so nothing waits in the background and a restart loses nothing. Access
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
+
+GitHub not answering for a moment does not end the sign-in: the card asks again.
+The card asks again a little later than GitHub named, so a slow clock never makes it ask too soon. Signed in with
+nothing picked yet, the user is on GitHub choosing, so it keeps asking whether they have. In the conversation the
+answer that finishes the sign-in also reads the repositories at once, with no second click. A short message that
+only asks to connect GitHub, however it is put, starts the sign-in as the button does, with no model asked;
+anything longer, or asking to disconnect, goes to the agent.
 
 GitHub says how often it may be asked whether the code was entered, and names a longer wait when asked too
 often; that wait is kept for every later ask, and an ask that comes sooner is answered without asking GitHub.
@@ -659,6 +699,10 @@ own account reads their private repositories too.
   is no second build and no TypeScript to ship.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
+
+- `/api/health` answers whether the server is up and can reach its database. Docker's health check and CI call it.
+- A page that reads the database calls `connection()`, so nothing is rendered when the image is built, where there
+  is no database to read.
 
 ## Success
 

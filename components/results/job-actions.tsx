@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import type { TaskEvent } from "@/lib/worker/tasks"
 
-// The buttons that ask a model. Pressed in a chat they run there; on a page, in the job's own chat.
 const actions: { label: string; action: JobAction; words: string }[] = [
   { label: "Resume", action: "resume", words: "Write a resume for" },
   { label: "Cover letter", action: "cover_letter", words: "Write a cover letter for" },
@@ -20,7 +19,6 @@ const actions: { label: string; action: JobAction; words: string }[] = [
   { label: "Interview prep", action: "prep", words: "Prepare me for an interview for" },
 ]
 
-/** Follows a task a page started in a job's chat, for the row that started it, until it ends. */
 function useTaskOnRow(taskId: string | null, ended: (error?: string) => void) {
   const [step, setStep] = useState<string | null>(null)
   const whenEnded = useRef(ended)
@@ -44,13 +42,6 @@ function useTaskOnRow(taskId: string | null, ended: (error?: string) => void) {
   return step
 }
 
-/**
- * Everything that can be done with one job, as buttons. A button names the job and what to do with it, so the
- * work starts at once without a model first working out what was meant. In a chat it runs in that chat, and
- * "Not a fit" is said to the agent, which asks why. On a page the user stays: a button that asks a model runs in
- * the job's own chat and this row follows it, and "Not a fit" and "I applied" are written at once. Discuss
- * opens the job's chat, and is the one button that leaves the page.
- */
 export function JobActions({
   job,
   reviewed,
@@ -58,12 +49,10 @@ export function JobActions({
 }: {
   job: { id: string; title: string; company: string }
   reviewed: boolean
-  /** Reads the job again once something done here changed it. Without it, the page is read again. */
   changed?: () => void
 }) {
   const router = useRouter()
   const chat = useContext(SendContext)
-  // Inside a conversation, which job it is about; null outside one.
   const inChat = useContext(ChatJob)
   const name = `"${job.title}" at ${job.company}`
   const all = [
@@ -72,9 +61,9 @@ export function JobActions({
       : { label: "Review", action: "review" as const, words: "Review" },
     ...actions,
   ]
+  const mainActionIndex = reviewed ? 1 : 0
   const unfit = `${name} (job ${job.id}) is not a fit for me.`
   const [refused, setRefused] = useState<string>()
-  // The chat where steps this row asked for wait for the user's Go, when they cost more than the button named.
   const [waitingIn, setWaitingIn] = useState<string>()
   const [following, setFollowing] = useState<string | null>(null)
   const [working, work] = useTransition()
@@ -95,7 +84,6 @@ export function JobActions({
       else if (sent?.taskId) setFollowing(sent.taskId)
       else reread()
     })
-  // In a chat that is busy there is no way to say anything yet, so the buttons wait.
   const busy = working || following !== null || (inChat !== null && chat === null)
 
   return (
@@ -104,8 +92,7 @@ export function JobActions({
         <Button
           key={label}
           size="xs"
-          // The first thing to do with a job is review it; once reviewed, it is to write for it.
-          variant={index === (reviewed ? 1 : 0) ? "default" : "secondary"}
+          variant={index === mainActionIndex ? "default" : "secondary"}
           disabled={busy}
           onClick={() =>
             chat

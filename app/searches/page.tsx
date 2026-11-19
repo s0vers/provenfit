@@ -72,7 +72,6 @@ function SearchCard({
   )
 }
 
-/** Every named search: what it looks for, where, how much it has found, and whether the daily run includes it. */
 export default async function Searches() {
   await connection()
   const [searches, totals] = await Promise.all([listSearches(), searchTotals()])

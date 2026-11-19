@@ -4,11 +4,6 @@ import { cn } from "@/lib/utils"
 
 import { Rail, type Destination } from "./rail"
 
-/**
- * The frame every screen shares: the rail, then one pane with a title bar. `aside` is a second pane beside it,
- * which only the conversation uses. `fill` hands the pane's whole body to the page, for the conversation's own
- * scrolling; otherwise the body scrolls and holds a centred column.
- */
 export function Page({
   current,
   title,
@@ -22,24 +17,19 @@ export function Page({
   children,
 }: {
   current: Destination
-  /** The page's name, or a field holding it, as a chat's name is. */
   title: ReactNode
-  /** A line under the title, such as where a job is. */
   subtitle?: ReactNode
-  /** A count or a state beside the title. */
   detail?: ReactNode
   actions?: ReactNode
   aside?: ReactNode
   fill?: boolean
   wide?: boolean
-  /** Drawn the pane's full width above the centred column, for what a column is too narrow for. */
   bleed?: ReactNode
   children: ReactNode
 }) {
   return (
     <div className="flex h-dvh gap-2.5 p-2.5 text-sm">
       <Rail current={current} />
-      {/* Clipped to its corners: a scroll bar or a pinned composer at an edge would otherwise square them off. */}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-pane bg-card shadow-raised">
         <header className="flex h-17 flex-none items-center gap-3 border-b px-7">
           {subtitle ? (
@@ -71,7 +61,6 @@ export function Page({
   )
 }
 
-/** A titled group of cards or rows inside a page. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5">

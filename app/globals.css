@@ -5,15 +5,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* site is a separate project; its class names must not reach this stylesheet. */
 @source not "../site";
 
-/*
- * The tokens in DESIGN.md. Every colour is a variable set once for light and once for dark, so a component
- * names what a colour means and never carries a dark: override of its own.
- */
 :root {
-  /* Surfaces and text */
   --background: #f1f0ec;
   --foreground: #14211d;
   --card: #ffffff;
@@ -28,11 +22,9 @@
   --accent-foreground: #14211d;
   --border: rgb(20 33 29 / 0.08);
   --input: rgb(20 33 29 / 0.16);
-  /* Focus is the text colour, so it never competes with the two colours that carry meaning. */
   --ring: #14211d;
   --destructive: #b3261e;
 
-  /* Evergreen means proven, and is the main action. Amber means open. Nothing else is coloured. */
   --primary: #0f4a3c;
   --primary-foreground: #ffffff;
   --proof: #0f4a3c;
@@ -40,15 +32,12 @@
   --open: #f0b84a;
   --open-wash: #fbebcb;
   --open-ink: #7a4a00;
-  /* The user's own messages. */
   --bubble: #0f4a3c;
   --bubble-foreground: #ffffff;
-  /* The logo keeps its own green. It is the brand, not a status. */
   --logo: #307c1b;
 
   --radius: 0.75rem;
 
-  /* Depth comes from shadows, not borders: a ring that stands in for the edge, and a soft drop under it. */
   --elevation-raised:
     inset 0 1px 0 #fff, 0 0 0 1px rgb(20 33 29 / 0.05), 0 8px 16px -6px rgb(20 33 29 / 0.12);
   --elevation-card: 0 0 0 1px rgb(20 33 29 / 0.07), 0 2px 6px -2px rgb(20 33 29 / 0.08);
@@ -57,7 +46,6 @@
   color-scheme: light;
 }
 
-/* A charcoal canvas, not black. The two meanings keep their hues and are lightened to read on it. */
 .dark {
   --background: #121614;
   --foreground: #e8ece9;
@@ -87,7 +75,6 @@
   --bubble-foreground: #e8f5ef;
   --logo: #a6e146;
 
-  /* A drop shadow cannot be seen on a dark surface, so each one becomes a single faint ring. */
   --elevation-raised: 0 0 0 1px rgb(255 255 255 / 0.07);
   --elevation-card: 0 0 0 1px rgb(255 255 255 / 0.09);
   --elevation-card-hover: 0 0 0 1px rgb(255 255 255 / 0.15);
@@ -134,7 +121,6 @@
   --radius-2xl: calc(var(--radius) * 1.84);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  /* Corners nest: a pane holds cards, and a card holds rows. */
   --radius-pane: 22px;
   --radius-card: 16px;
 
@@ -142,7 +128,6 @@
   --shadow-card: var(--elevation-card);
   --shadow-card-hover: var(--elevation-card-hover);
 
-  /* Presses and hovers are quick and slow down as they land. */
   --ease-out-soft: cubic-bezier(0.23, 1, 0.32, 1);
   @keyframes collapsible-down {
     from {
@@ -179,7 +164,6 @@
   h3 {
     text-wrap: balance;
   }
-  /* Tailwind resets the pointer on buttons; a control that acts should look like it. */
   button:not(:disabled),
   summary,
   select {
@@ -189,10 +173,6 @@
     background: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 
-  /*
-   * Scroll bars: a slim rounded thumb in the text colour, so it follows the theme, on no track and with no
-   * arrow buttons at the ends. The thumb is inset by a transparent border so it does not touch the pane's edge.
-   */
   ::-webkit-scrollbar {
     width: 12px;
     height: 12px;
@@ -212,7 +192,6 @@
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in oklch, var(--foreground) 38%, transparent) content-box;
   }
-  /* Firefox has no such parts. Setting these in a browser that does would switch the rules above off. */
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;

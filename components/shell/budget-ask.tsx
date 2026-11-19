@@ -5,11 +5,6 @@ import { budgetForm } from "@/app/forms"
 import { FormField, FormSubmit, ValidatedForm } from "@/components/form"
 import { Input } from "@/components/ui/input"
 
-/**
- * The daily search waits on a budget, and a day with nothing new makes no report to say so, so Needs you asks
- * for one here. It saves through the Settings page's own form and action; the time zone goes with it as stored,
- * or as the browser has it when none is.
- */
 export function BudgetAsk({ timeZone }: { timeZone: string | null }) {
   return (
     <li className="rounded-card bg-card px-4 py-3.5 shadow-card">

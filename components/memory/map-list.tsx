@@ -14,13 +14,11 @@ type Opened = {
   clusters: string[]
   toggleNode: (key: string) => void
   toggleCluster: (cluster: string) => void
-  /** Opens a node clicked in the drawing, with its group, and brings its row into view. */
   reveal: (key: string) => void
 }
 
 const OpenedContext = createContext<Opened | null>(null)
 
-/** What the drawing and the list share: which node is open, and which groups. */
 export function useOpened() {
   const opened = useContext(OpenedContext)
   if (!opened) throw new Error("The map must be inside MapOpened.")
@@ -29,7 +27,6 @@ export function useOpened() {
 
 const rowId = (key: string) => `node-${key}`
 
-/** Holds which node and groups are open, so a node clicked in the drawing opens in the list under it. */
 export function MapOpened({
   clusterOf,
   children,
@@ -51,7 +48,6 @@ export function MapOpened({
         reveal: (key) => {
           setNode(key)
           setClusters((open) => (open.includes(clusterOf[key]) ? open : [...open, clusterOf[key]]))
-          // Once the group has opened, its row is there to scroll to.
           requestAnimationFrame(() =>
             document.getElementById(rowId(key))?.scrollIntoView({ block: "center" }),
           )
@@ -128,10 +124,6 @@ function Cluster({
   )
 }
 
-/**
- * The map's nodes as a list, one collapsed group per cluster and the hidden ones last. It is how a keyboard or
- * a screen reader reaches every node the drawing shows, and each node opens in place.
- */
 export function MapList({ nodes, cards }: { nodes: ShownNode[]; cards: Card[] }) {
   const byKey = new Map(cards.map((card) => [card.key, card]))
   const shown = nodes.filter((node) => !node.hidden)

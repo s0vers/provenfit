@@ -2,10 +2,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 
 type LeftOut = { text: string; missing: string[] }
 
-/**
- * Statements an import did not save because they name something their source does not. They are shown so the
- * user knows what was dropped and why, and can add one on the Profile page if it is true.
- */
 export function LeftOutList({ leftOut }: { leftOut: LeftOut[] }) {
   if (!leftOut.length) return null
   return (

@@ -68,7 +68,6 @@ function RailLink({ entry, current }: { entry: Entry; current: Destination }) {
   )
 }
 
-/** The narrow column of destinations. Each is an icon whose name shows on hover and to a screen reader. */
 export function Rail({ current }: { current: Destination }) {
   return (
     <nav aria-label="Main" className="flex w-13 flex-none flex-col items-center gap-1.5 py-2">

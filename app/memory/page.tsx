@@ -84,13 +84,8 @@ function Learnings({ title, learnings }: { title: string; learnings: Learning[] 
   )
 }
 
-/**
- * What Provenfit knows about the user, laid out by what each fact is about, and everything it has learned or
- * proposed to learn. The map drawn is the map routing reads.
- */
 export default async function Memory() {
   await connection()
-  // Facts written outside the app, such as seeded ones, reach the map here; a current map costs one query.
   await refreshMap()
   const [map, cards, questions, learnings] = await Promise.all([
     readMap(),

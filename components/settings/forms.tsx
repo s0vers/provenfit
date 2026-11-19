@@ -115,7 +115,6 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
 const never = () => () => {}
 const zoneName = (zone: string) => zone.replaceAll("_", " ")
 
-/** There are over four hundred zones, so this one is searched by typing. */
 function TimeZoneField({
   timeZones,
   saved,
@@ -125,7 +124,6 @@ function TimeZoneField({
   saved: string | null
   control: { id: string; name: string; "aria-invalid": boolean; "aria-describedby"?: string }
 }) {
-  // The zone this browser is in is only known in the browser, so the server renders UTC until the page loads.
   const here = useSyncExternalStore(
     never,
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -177,7 +175,6 @@ export function BudgetForm({
               <Input
                 {...control}
                 inputMode="decimal"
-                // Empty until a budget is saved: a number shown here would read as one already set.
                 defaultValue={settings.dailyBudgetUsd ?? ""}
                 placeholder="2"
                 className="tabular-nums"
@@ -196,7 +193,6 @@ export function BudgetForm({
   )
 }
 
-/** How long a job stays on the Jobs list after it was first seen. Older ones move to the Older shelf. */
 export function JobsForm({ days }: { days: number }) {
   return (
     <ValidatedForm rules={jobsForm} action={saveJobAgeLimit}>

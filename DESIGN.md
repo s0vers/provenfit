@@ -28,6 +28,12 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
   as a side sheet (`Sheet`). A phone layout is not built yet.
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
   something was said in it. A spinner shows while a reply runs in it, and the open chat's row is marked.
+- A part that scrolls is padded inside its scrolling, so the cards' shadows are not clipped at its edges. The main
+  pane clips to its corners, so a scroll bar or a pinned composer at an edge does not square them off.
+- The Today panel shows five jobs per search; the Searches page holds the rest. A job two searches found is
+  outlined once, under the first. The budget goes in Spent's label ("Spent of $2"), since beside the amount it was
+  cut off as soon as it had cents, and a whole budget is written without cents. A model reached through a gateway
+  is named by the last part of its name.
 
 ## Chat header
 
@@ -67,6 +73,7 @@ Rules, checked by `test/design.test.ts`:
 - The focus ring is the text colour, so it never competes with the two colours that carry meaning.
 
 The theme follows the computer until the user picks Light or Dark under Settings → Appearance.
+The choice is kept in the browser and set on the page before React starts, so a page never flashes the wrong theme.
 
 ## Components
 
@@ -92,6 +99,9 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 
+A control that goes somewhere is `ButtonLink` from `components/button-link.tsx`: a link that looks like a button,
+so a keyboard and a screen reader treat it as a link. One that leaves the app opens in a new tab.
+
 ## Signature components
 
 - **Proof strip.** One segment per requirement: evergreen when proven, amber when open, grey when missing. It appears on
@@ -100,6 +110,9 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   its own with its name over its nodes, labels flat, nothing animated. Wheel zooms and a drag pans. A proven node
   is evergreen and every other node is in the text colour; amber and grey are left off the map. Under it the
   same nodes as a list, one collapsed group per cluster, the hidden ones last.
+  The layout's tuning was chosen by looking at pictures of a profile shaped like a real one. Projects and roles sit
+  in the middle, since they join tools in every other cluster. A click that does not drag opens that node in the
+  list, which is how a keyboard reaches each node too.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
 - **Agent message.** Plain text with no bubble, drawn as markdown, with copy and retry under it. One reply holds
   everything the agent did in that turn, each part drawn by an assistant-ui element:
@@ -113,6 +126,8 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   step in progress shows a running time. Send becomes Stop.
 - **A turn that did not finish.** Under it, in the open wash: why it failed, with Try again from here and Try
   again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
+  The words and the buttons share one row that wraps, so the buttons never cover what went wrong. A new chat has
+  nothing stored to take again, so it shows neither button, and its greeting offers no edit or answer again.
 - **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
   its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
@@ -120,15 +135,25 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   beside it; a Not a fit row offers Move back instead of the job's buttons. Discuss is among the buttons
   everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
   it runs, and its failure there.
+  A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
+  the title has the first line to itself and the proof strip shares the second.
 - **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.
+  A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
+- **Applications page.** Jobs grouped by stage, the stages furthest along first: an interview needs attention
+  before a draft does.
+- **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
+  document they came from, so a page read twice with changed text is still one group.
+- **Settings page.** The budget field is empty until a budget is saved, since a number there would read as one
+  already set. The time zone shows UTC until the page loads, since only the browser knows its zone.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
   each one editable and unticked with a click, a field to add more, and one button to search. Enter in that
   field adds the position as a row and stays in the field; only the button starts the search. The button
   shows while the agent is still working, disabled, so the card always shows its way forward.
+  A title still in the field when the search starts counts too, so nothing typed is lost.
 - **What a reply used.** Under each reply, one quiet line in the mono face: tokens in, tokens out, the cost
   when the model has a price, and how long the turn took.
 - **User message.** A solid evergreen bubble, right-aligned. A document the user sent shows as an attachment.
@@ -156,7 +181,10 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then
   each date an older fact gives that the resume does not, as "Disagrees: …". Nothing is retired until the
   button is pressed.
+  Any other import card shows the first few facts it saved, and the rest are one click away.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
+  An attached image is previewed from an object URL made when its store is subscribed to and revoked when it is
+  left, since the URL must outlive a render, and a revoked URL is never shown again.
 
 ## Shape, depth and type
 
@@ -169,6 +197,11 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   Numbers that change use `tabular-nums`. Two weights in running text: 400 and 500. Weight never changes on hover.
 - Motion is short and decelerating: 150ms for presses and hovers, with `ease-out-soft`. A press scales to 0.96.
   A transition names what moves; `transition-all` is not used. Every animation respects reduced motion.
+- Scroll bars are a slim rounded thumb in the text colour, inset from the pane's edge by a transparent border, with
+  no track and no arrows. Firefox gets `scrollbar-width` and `scrollbar-color` only where `::-webkit-scrollbar` is
+  not supported, since setting them in a browser that has it switches the thumb's own rules off.
+- A control that acts shows the pointer cursor, which Tailwind resets on buttons.
+- Tailwind does not read `site/`, a separate project, so its class names never reach `app/globals.css`.
 
 ## Words
 

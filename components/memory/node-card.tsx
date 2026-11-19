@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input"
 import type { MapNodeResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
 
-/** A button that opens one field to change the node, with what is wrong shown under it. */
 function Edit({
   label,
   field,
@@ -54,7 +53,6 @@ function Edit({
   )
 }
 
-/** Hide or Show, which answers at once, and says why when the node is no longer on the map. */
 export function HideButton({ nodeKey, hidden }: { nodeKey: string; hidden: boolean }) {
   const [error, setError] = useState<string>()
   const [saving, save] = useTransition()
@@ -77,7 +75,6 @@ export function HideButton({ nodeKey, hidden }: { nodeKey: string; hidden: boole
   )
 }
 
-/** Opens a new chat about the node, with its card in it, and goes there. */
 function AskInChat({ nodeKey }: { nodeKey: string }) {
   const router = useRouter()
   const [error, setError] = useState<string>()
@@ -109,8 +106,7 @@ function AskInChat({ nodeKey }: { nodeKey: string }) {
 
 function Edits({ result }: { result: MapNodeResult }) {
   const { key, name, spellings, hidden } = result
-  // A key holds a colon and may hold spaces, which an id cannot.
-  const id = key.replace(/[^a-z0-9]+/gi, "-")
+  const idSafeKey = key.replace(/[^a-z0-9]+/gi, "-")
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Edit
@@ -120,7 +116,7 @@ function Edits({ result }: { result: MapNodeResult }) {
         value={name}
         rules={nodeNameForm}
         action={renameNode.bind(null, key)}
-        id={id}
+        id={idSafeKey}
       />
       <Edit
         label="Spellings"
@@ -129,7 +125,7 @@ function Edits({ result }: { result: MapNodeResult }) {
         value={spellings.join(", ")}
         rules={spellingsForm}
         action={setSpellings.bind(null, key)}
-        id={id}
+        id={idSafeKey}
       />
       <Edit
         label="Merge into"
@@ -138,7 +134,7 @@ function Edits({ result }: { result: MapNodeResult }) {
         value=""
         rules={mergeForm}
         action={mergeNode.bind(null, key)}
-        id={id}
+        id={idSafeKey}
       />
       <HideButton nodeKey={key} hidden={hidden} />
       {!hidden && <AskInChat nodeKey={key} />}
@@ -148,11 +144,6 @@ function Edits({ result }: { result: MapNodeResult }) {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-/**
- * One node of the profile map, opened: its other spellings, its facts, which can be reworded or removed as on
- * Profile, the nodes it shares facts with and what it proves. The same card opens in place on Memory and
- * shows in the conversation, and its buttons change the node the same way in both.
- */
 export function NodeCard({ result, framed = true }: { result: MapNodeResult; framed?: boolean }) {
   const { name, spellings, facts, connections, proof } = result
   const others = spellings.filter((spelling) => spelling.toLowerCase() !== name.toLowerCase())

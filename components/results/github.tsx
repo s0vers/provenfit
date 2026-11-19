@@ -6,7 +6,6 @@ import type { importGithubResult } from "@/lib/skills/results"
 import { AddLinks } from "./add-link"
 import { LeftOutList } from "./left-out"
 
-/** What an import from GitHub saved, one repository at a time. */
 export function ImportGithubCard({ result }: { result: z.infer<typeof importGithubResult> }) {
   const { username, repos } = result
   const added = repos.reduce((sum, repo) => sum + repo.added, 0)

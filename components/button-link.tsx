@@ -6,11 +6,6 @@ import { cn } from "@/lib/utils"
 
 type Look = Pick<NonNullable<Parameters<typeof buttonVariants>[0]>, "variant" | "size">
 
-/**
- * A link that looks like a button. It goes somewhere, so it is a link to a keyboard and a screen reader, and
- * opens in a new tab or is copied like one; a button dressed up to navigate is announced as a button and is
- * neither. A link out of the app opens in a new tab.
- */
 export function ButtonLink({
   href,
   external,
@@ -20,7 +15,6 @@ export function ButtonLink({
   children,
 }: Look & {
   href: string
-  /** The link leaves the app, or opens a file, and should not replace the page the user is on. */
   external?: boolean
   className?: string
   children: ComponentProps<"a">["children"]

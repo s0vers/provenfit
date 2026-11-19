@@ -1,6 +1,5 @@
 import { query } from "@/lib/db/client"
 
-// Docker's health check and CI call this to learn the server is up and can reach its database.
 export async function GET() {
   try {
     await query("select 1")
