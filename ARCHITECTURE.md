@@ -74,6 +74,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
   opened in the middle of a turn shows the same steps and times.
+- **Following a task:** the conversation follows a task at `/api/tasks/<id>` as server-sent events, sent with
+  `Cache-Control: no-transform` so a proxy in front of the app does not hold them back until the task ends. A
+  task a restart cut off is closed the next time its chat is used, or it would hold the chat busy for good. A chat
+  made for a request whose task could not start is deleted, so a chat exists only once something is said in it.
 - **Naming a chat:** while a chat has no name, each turn also asks the fast tier to name it in a few words from
   the user's last three messages. It runs beside the turn's task, so the turn never waits on it, and it is
   recorded with no task. A name the user chose is never replaced, and a failure is tried again next turn.
@@ -84,6 +88,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   from here: only what the agent said goes, and every tool and skill it ran stays and is shown to the model
   with what it was given and what it found, so nothing that finished is read or paid for twice. A turn a
   button started asked no model, and is taken again the same way: its skill runs again with what it was given.
+  A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
@@ -143,6 +148,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   to conclude.
 - **Forms:** every form has one Zod schema in `app/forms.ts`. The browser checks it before sending and shows
   what is wrong under each field; the server action checks the same schema again.
+  `app/forms.ts` holds only the rules and how a form is read, so the browser and the server can both import it.
+  A form on a page is keyed by what is stored, so it starts again when that changes elsewhere, such as a budget
+  agreed in the conversation. Profile's links are saved a row at a time, the moment each changes, so the contact
+  form leaves them as they are. On the provider form a key left blank keeps the key already saved, since the
+  browser is never sent it. A search may have no boards: it then holds only the jobs the user adds by hand.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
   A link or text the user adds, in a chat or with the Add a job card on the Jobs page, is first looked for among
   the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
@@ -170,6 +180,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   the last line of the longest entry, never a role's only line, then the summary's last line, and says what was
   left out; a CV is not fitted. Older facts a new resume says again are offered for retiring, never retired
   without the user's press.
+- **Written PDFs:** a written document opens as a PDF from `/api/documents`, with the user's contact details added
+  at the top. A link made before a job had one application also names a search, which is ignored so the link
+  still opens.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -181,6 +194,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
   it is built from has changed since the last build, checked where every job is ranked and when the app starts;
   everything else reads what was stored. A build that fails keeps the last map.
+  Memory checks it too when it opens, so facts written outside the app, such as seeded ones, reach the map; a
+  map that is current costs one query.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
@@ -223,6 +238,9 @@ That needs no model at ranking time and lets the list say exactly why a posting 
 
 Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
 rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
+
+Accepting or declining a learning, answering a gap question and taking back "Not a fit" rank every job again:
+what the user taught changes the order of every list, and ranking is free.
 
 ## Stack
 
@@ -360,6 +378,7 @@ their computer. No model can read that message, since none is connected, so Prov
 and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and
 nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
+A model on the user's computer serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
 sends its address with their key. Provenfit asks the gateway for its model list (`lib/ai/gateway.ts`); one
@@ -373,6 +392,8 @@ are open is worked out from what is stored (`lib/threads/setup.ts`) and told to 
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step is brought up in one reply, recorded once that reply is written, and then left alone unless the user returns to it. Every
 step can be changed later on the Profile, Searches and Settings pages.
 
+A document sent alone is answered by its card, except a new user's first resume, which is answered to take them on
+to the next step.
 GitHub is read without a sign-in for public repositories. For private ones the user signs in to GitHub from
 the conversation or the Settings page, with no token to make or paste. Provenfit shows a code; the user enters
 it on GitHub's own site and picks the repositories Provenfit may read (`lib/github/app.ts`). This is GitHub's
@@ -386,6 +407,7 @@ the sign-in is kept in the settings, so nothing waits in the background and a re
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
 
+GitHub not answering for a moment does not end the sign-in: the card asks again.
 A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
 Like the model key it is read by rule (`lib/github/token.ts`), checked with GitHub, saved in settings, and
 stored in the conversation shortened, so it never reaches a model. With either, `import_github` for the user's
@@ -401,6 +423,10 @@ own account reads their private repositories too.
   is no second build and no TypeScript to ship.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
+
+- `/api/health` answers whether the server is up and can reach its database. Docker's health check and CI call it.
+- A page that reads the database calls `connection()`, so nothing is rendered when the image is built, where there
+  is no database to read.
 
 ## Success
 

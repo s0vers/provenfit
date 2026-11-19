@@ -25,8 +25,6 @@ export default async function Settings() {
           <CardTitle>Model</CardTitle>
         </CardHeader>
         <CardContent>
-          {/* Each form starts from what is stored. Keyed by it, a form starts again when that changes
-              elsewhere, such as a budget agreed in the conversation. */}
           <ProviderForm
             key={JSON.stringify([settings.provider, settings.baseUrl, settings.models])}
             settings={settings}
@@ -72,7 +70,6 @@ export default async function Settings() {
                 Connected as <span className="font-medium">{settings.githubLogin}</span>. Private
                 repositories can be read.
               </p>
-              {/* Signed in through Provenfit's GitHub App, where the user picks what may be read. */}
               {settings.githubTokenExpiresAt && (
                 <ButtonLink size="sm" variant="secondary" href={chooseRepositoriesUrl()} external>
                   Choose repositories

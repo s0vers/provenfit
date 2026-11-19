@@ -18,10 +18,6 @@ export const metadata = { title: "Job · Provenfit" }
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
 
-/**
- * One job on a page of its own: what is proven and what is not, what has been written for it, and everything
- * that can be done with it. A list shows a job in a line; this is where the line leads.
- */
 export default async function Job({ params }: { params: Promise<{ jobId: string }> }) {
   await connection()
   const { jobId } = await params

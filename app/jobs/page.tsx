@@ -11,12 +11,10 @@ import { listSearches } from "@/lib/jobs/searches"
 
 export const metadata = { title: "Jobs · Provenfit" }
 
-// As many rows as a long scroll shows at once; More fetches the next as many.
 const firstPage = 50
 
 type Params = Record<string, string | string[] | undefined>
 
-/** The filters the address names. One that does not parse is left out, so an old or edited link still opens. */
 function filtersFrom(params: Params) {
   const one = (name: string) => {
     const value = params[name]
@@ -36,10 +34,9 @@ function filtersFrom(params: Params) {
   }
   const parsed = jobFilters.safeParse(read)
   if (parsed.success) return parsed.data
-  // Drop each field that is wrong and keep the rest.
-  const wrong = new Set(parsed.error.issues.map((issue) => String(issue.path[0])))
+  const failedFields = new Set(parsed.error.issues.map((issue) => String(issue.path[0])))
   return jobFilters.parse(
-    Object.fromEntries(Object.entries(read).filter(([name]) => !wrong.has(name))),
+    Object.fromEntries(Object.entries(read).filter(([name]) => !failedFields.has(name))),
   )
 }
 
@@ -50,7 +47,6 @@ const empty: Record<Shelf, string> = {
   unfit: "Jobs you said are not a fit move here.",
 }
 
-/** Every job found, a shelf at a time, filtered and sorted, each opening in place. */
 export default async function Jobs({ searchParams }: { searchParams: Promise<Params> }) {
   await connection()
   const filters = filtersFrom(await searchParams)
@@ -61,7 +57,6 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
     lastAddedJob(),
   ])
   const { shelf } = filters
-  // The shelf and the order show every job on a shelf; anything else narrows it.
   const filtered = Object.entries(filters).some(
     ([name, value]) => name !== "shelf" && name !== "sort" && value !== undefined,
   )
@@ -74,7 +69,6 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
         sources={sources}
       />
       {first.rows.length ? (
-        // A new set of filters starts the list again from the top.
         <JobList key={JSON.stringify(filters)} filters={filters} first={first} />
       ) : (
         <Empty>

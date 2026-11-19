@@ -50,11 +50,9 @@ function ApplicationCard({ application }: { application: Application }) {
   )
 }
 
-/** Every job the user has written for or is tracking, grouped by where it stands. */
 export default async function Applications() {
   await connection()
   const applications = await listApplications()
-  // The stages furthest along come first: an interview needs attention before a draft does.
   const order = [...stages].reverse().filter((stage) => stage !== "rejected")
 
   return (

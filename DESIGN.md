@@ -67,6 +67,7 @@ Rules, checked by `test/design.test.ts`:
 - The focus ring is the text colour, so it never competes with the two colours that carry meaning.
 
 The theme follows the computer until the user picks Light or Dark under Settings → Appearance.
+The choice is kept in the browser and set on the page before React starts, so a page never flashes the wrong theme.
 
 ## Components
 
@@ -123,6 +124,11 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 - **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.
+  A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
+- **Applications page.** Jobs grouped by stage, the stages furthest along first: an interview needs attention
+  before a draft does.
+- **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
+  document they came from, so a page read twice with changed text is still one group.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
@@ -169,6 +175,11 @@ A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
   Numbers that change use `tabular-nums`. Two weights in running text: 400 and 500. Weight never changes on hover.
 - Motion is short and decelerating: 150ms for presses and hovers, with `ease-out-soft`. A press scales to 0.96.
   A transition names what moves; `transition-all` is not used. Every animation respects reduced motion.
+- Scroll bars are a slim rounded thumb in the text colour, inset from the pane's edge by a transparent border, with
+  no track and no arrows. Firefox gets `scrollbar-width` and `scrollbar-color` only where `::-webkit-scrollbar` is
+  not supported, since setting them in a browser that has it switches the thumb's own rules off.
+- A control that acts shows the pointer cursor, which Tailwind resets on buttons.
+- Tailwind does not read `site/`, a separate project, so its class names never reach `app/globals.css`.
 
 ## Words
 

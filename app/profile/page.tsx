@@ -12,11 +12,8 @@ import { getSetting } from "@/lib/settings"
 
 export const metadata = { title: "Profile · Provenfit" }
 
-// Facts the user typed or confirmed each have a document of their own, so they are shown as one group.
 const fromUser = new Set(["you", "question"])
 
-// The rest are grouped by name, not by document: a page read twice with changed text is two documents with one
-// name, its address, and is one group.
 function groups(facts: StoredFact[]) {
   const byGroup = new Map<string, { name: string; facts: StoredFact[] }>()
   for (const fact of facts) {
@@ -29,10 +26,6 @@ function groups(facts: StoredFact[]) {
   return [...byGroup.values()]
 }
 
-/**
- * Everything Provenfit knows about the user: the contact details for their documents, the resume entries they are
- * cut from, and every fact in use.
- */
 export default async function Profile() {
   await connection()
   const [facts, contact, base] = await Promise.all([
@@ -53,13 +46,10 @@ export default async function Profile() {
           <CardTitle>Contact</CardTitle>
         </CardHeader>
         <CardContent>
-          {/* A form starts from what is stored. Keyed by it, the form starts again when that changes
-              elsewhere, such as when a resume read in the conversation fills in an email. */}
           <ContactForm key={JSON.stringify({ ...contact, links: [] })} contact={contact} />
         </CardContent>
       </Card>
 
-      {/* Where a posting's request for a link in Needs you leads. */}
       <Card id="links">
         <CardHeader>
           <CardTitle>Links</CardTitle>
