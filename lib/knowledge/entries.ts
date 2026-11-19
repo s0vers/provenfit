@@ -6,13 +6,8 @@ import { linkCore } from "@/lib/settings/links"
 import type { EntryHeader } from "./entry"
 import type { Fact } from "./retrieve"
 
-/** An entry as a document gives it: its header and the facts listed under it, in order. */
 export type NewEntry = EntryHeader & { facts: string[] }
 
-/**
- * Writes a document's entries after the ones already stored, inside the caller's transaction, and returns their
- * ids in the order given.
- */
 export async function insertEntries(client: PoolClient, documentId: string, entries: NewEntry[]) {
   const ids: string[] = []
   const {
@@ -41,27 +36,20 @@ export async function insertEntries(client: PoolClient, documentId: string, entr
   return ids
 }
 
-// Words that carry no claim of their own, left out when two facts are compared.
-const small = new Set(
+const claimlessWords = new Set(
   "a an and as at by for from in into of on or the to with while its it is was were has had have this that their including across".split(
     " ",
   ),
 )
 
-/** A fact's words as compared: lower case, small words left out, and -s, -ed and -ing taken off. */
 function wordsOf(text: string) {
   return new Set(
     (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-      .filter((word) => !small.has(word))
+      .filter((word) => !claimlessWords.has(word))
       .map((word) => word.replace(/(?:ing|ed|es|s)$/, "") || word),
   )
 }
 
-/**
- * How much of the shorter fact the longer one says, from 0 to 1: the share of its words found in the other.
- * Measured on a user's resume and site, a fact and its restatement score 0.75 to 1, and two different facts at
- * most 0.67, which embeddings could not tell apart.
- */
 export function overlap(a: string, b: string) {
   const [shorter, longer] = [wordsOf(a), wordsOf(b)].sort((x, y) => x.size - y.size)
   if (!shorter.size) return 0
@@ -70,12 +58,10 @@ export function overlap(a: string, b: string) {
   return found / shorter.size
 }
 
-/** The score at or above which one fact restates another. */
 export const restating = 0.7
 
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ")
 
-/** The first date a text gives, as a year and a month when it names one: "Oct 2024" is "2024-10". */
 function firstDate(text: string) {
   const found = text.match(/\b(?:([a-z]{3})[a-z]*\.?\s+)?((?:19|20)\d\d)\b/i)
   if (!found) return null
@@ -83,15 +69,8 @@ function firstDate(text: string) {
   return { shown: found[0], key: month < 0 ? found[2] : `${found[2]}-${month + 1}` }
 }
 
-/** An older fact that says what a fact of the new resume says, and where it came from. */
 export type Restated = { id: string; text: string; source: string }
 
-/**
- * The older facts a new resume restates, and the dates they give that it does not. Older facts are those in
- * use in `resume` and `other` that belong to no entry, and those of the entries given in `replaced`; the facts
- * this upload wrote are never older. `gone` are the replaced entries' facts it does not restate. Nothing is
- * retired here: the user decides on the card.
- */
 export async function restatedBy(documentId: string, written: string[], replaced: string[] = []) {
   const fresh = await query<{ text: string; title: string; starts: string }>(
     `select c.text, e.title, case when e.kind = 'role' then e.starts else '' end as starts
@@ -127,10 +106,6 @@ export async function restatedBy(documentId: string, written: string[], replaced
   return { known, gone, disagrees: [...disagrees] }
 }
 
-/**
- * The visible project at this address, such as a project on the user's resume that links to its repository, or
- * null. Addresses are compared without their scheme and case, so `S0vers` and `s0vers` are one.
- */
 export async function projectAt(link: string) {
   const rows = await query<{ id: string; link: string }>(
     "select id, link from entries where kind = 'project' and not hidden and link <> '' order by position",
@@ -138,11 +113,6 @@ export async function projectAt(link: string) {
   return rows.find((row) => linkCore(row.link) === linkCore(link))?.id ?? null
 }
 
-/**
- * Moves the facts of each repository read earlier into the project of this document that links to it, and
- * drops the repository's own entry, so the project the user named on their resume holds what its repository
- * shows. A repository read later joins it on its own (`projectAt`).
- */
 export async function joinRepositories(documentId: string) {
   const [projects, repositories] = await Promise.all([
     query<{ id: string; link: string }>(
@@ -165,11 +135,6 @@ export async function joinRepositories(documentId: string) {
       }
 }
 
-/**
- * Hides the entries of every resume uploaded before this one: the newest resume is the user's roles, projects
- * and education from now on. Entries made from GitHub, the user's site or their answers stay. Hidden, not
- * deleted, so their facts keep their entry and can be shown again on Profile. Returns the ids hidden.
- */
 export async function replaceBase(documentId: string) {
   const rows = await query<{ id: string }>(
     `update entries set hidden = true
@@ -181,7 +146,6 @@ export async function replaceBase(documentId: string) {
   return rows.map((row) => row.id)
 }
 
-/** An entry of the user's base, with the facts in use that belong to it, in the document's order. */
 export type Entry = EntryHeader & {
   id: string
   position: number
@@ -189,7 +153,6 @@ export type Entry = EntryHeader & {
   facts: Fact[]
 }
 
-/** The user's base: every entry in their order, with its facts. Hidden ones only when asked for. */
 export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
   const entries = await query<Omit<Entry, "facts">>(
     `select id, kind, position, title, organisation, place, starts, ends, link, hidden
@@ -211,10 +174,6 @@ export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
   }))
 }
 
-/**
- * The entry the user means by a name, hidden ones too so one can be shown again: its title, or "Title at
- * Organisation", in any case. A visible entry wins over a hidden one of the same name.
- */
 export async function entryNamed(name: string): Promise<Entry | null> {
   const wanted = name.trim().toLowerCase()
   const base = await readBase({ hidden: true })
@@ -226,10 +185,8 @@ export async function entryNamed(name: string): Promise<Entry | null> {
   return named.find((entry) => !entry.hidden) ?? named[0] ?? null
 }
 
-/** The header fields the user can change; one left out is kept. */
 export type HeaderChange = Partial<Omit<EntryHeader, "kind">>
 
-/** Changes an entry's header. Whether it was there to change. */
 export async function editEntry(id: string, change: HeaderChange) {
   const rows = await query<{ id: string }>(
     `update entries set title = coalesce($2, title), organisation = coalesce($3, organisation),
@@ -249,7 +206,6 @@ export async function editEntry(id: string, change: HeaderChange) {
   return rows.length > 0
 }
 
-/** Hides an entry from the writer and the map, or shows it again. Whether it was there. */
 export async function setEntryHidden(id: string, hidden: boolean) {
   const rows = await query<{ id: string }>(
     "update entries set hidden = $2 where id = $1 returning id",
@@ -258,7 +214,6 @@ export async function setEntryHidden(id: string, hidden: boolean) {
   return rows.length > 0
 }
 
-/** Files a fact in use under another entry, or under none. Whether the fact was in use. */
 export async function moveFact(factId: string, entryId: string | null) {
   const rows = await query<{ id: string }>(
     "update chunks set entry_id = $2 where id = $1 and retired_at is null returning id",

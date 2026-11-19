@@ -7,21 +7,13 @@ export type Fact = {
   id: string
   text: string
   collection: Collection
-  /** The document it came from, shown beside a requirement as its proof. */
   source: { name: string; origin: string }
-  /** The entry of the user's background it belongs to, such as a role, or null. */
   entryId: string | null
   score: number
 }
 
-// How many candidates each of the two searches contributes before they are merged.
 const candidates = 40
 
-/**
- * The facts closest to a question, from any set of collections. It merges a search by meaning with a search by
- * words, so an exact term like "GraphQL" is found even when the wording around it differs. Each search ranks its
- * candidates, and a fact's score is the sum of 1 / (60 + rank) over the searches that found it.
- */
 export async function retrieve(
   question: string,
   options: { collections?: readonly Collection[]; limit?: number } = {},

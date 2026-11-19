@@ -8,11 +8,9 @@ export type StoredFact = {
   id: string
   text: string
   collection: Collection
-  /** The document it came from, which the Profile page groups by. */
   document: { id: string; name: string; origin: string }
 }
 
-/** Every fact in use, oldest document first, so the list keeps its order as facts are edited. */
 export async function listFacts(): Promise<StoredFact[]> {
   const rows = await query<{
     id: string
@@ -33,12 +31,7 @@ export async function listFacts(): Promise<StoredFact[]> {
   }))
 }
 
-/**
- * Replaces a fact's wording. The old version is retired and kept as history, and the new one points back at it.
- * Returns false when the fact is not in use.
- */
 export async function changeFact(id: string, text: string) {
-  // Embedding takes seconds, so it runs before the transaction opens.
   const [vector] = await embed([text], "document")
   const client = await pool.connect()
   try {
@@ -72,7 +65,6 @@ export async function changeFact(id: string, text: string) {
   }
 }
 
-/** Takes a fact out of use. It is kept as history, so what cited it can still show what it said. */
 export async function removeFact(id: string) {
   const rows = await query(
     "update chunks set retired_at = now() where id = $1 and retired_at is null returning id",
@@ -81,13 +73,11 @@ export async function removeFact(id: string) {
   return rows.length > 0
 }
 
-/** Stores one statement the user typed about themselves. */
 export const addFact = (text: string) =>
   ingest({
     collection: "other",
     origin: "you",
     name: "Added by you",
-    // Each statement is its own document, so typing the same one twice stores it once.
     content: `fact: ${text.toLowerCase()}`,
     facts: [text],
   })

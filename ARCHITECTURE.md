@@ -199,6 +199,32 @@ It is built for any job seeker, and first for tech workers. It works in English.
   sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
   it is built from has changed since the last build, checked where every job is ranked and when the app starts;
   everything else reads what was stored. A build that fails keeps the last map.
+- **Building the map:** builds run one at a time under a database lock, each from one snapshot taken once the lock
+  is held, and the hash stored is that snapshot's, so a fact that commits during a build is mapped by the next.
+  A change to the term list counts as a change to what the build reads. A spelling ending in "js" is matched as
+  written, since the looser match drops a trailing "js" and would let "three" name Three.js. A repository named
+  something that says nothing about it, such as "app" or "portfolio", is matched only as a common word is. A
+  repository's node keeps the key `project:owner/name`, so the user's renames and hides of it still apply. A
+  repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
+  more. A node's proof counts a job's latest review even when it is stale, since adding any fact marks reviews
+  stale and proof must not vanish with it.
+- **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
+  each, so an exact term like "GraphQL" is found even when the wording around it differs; a fact's score is the
+  sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's nodes the
+  text names, then the search's own. The search reads the first 2,000 characters and the map the whole text, and
+  a map that cannot be read leaves the search's facts standing alone, so a reply is never left without facts.
+- **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
+  with whatever else is in its batch, and with the "search_document: " or "search_query: " prefix the model was
+  trained with. Embedding takes seconds, so it runs before a transaction opens. The model is loaded once per
+  process, and a failed download is not remembered, or every later call would fail too.
+- **Reading a resume's structure:** a PDF's links are kept beside its text, since a resume that prints "GitHub"
+  holds the address only in the link. A file with pages but no text, such as a scan, is refused, and so is one
+  over 10 MB. One fact restates another when at least 0.7 of the shorter one's words, small words left out, are
+  in the longer: measured on a user's resume and site, restatements scored 0.75 to 1 and different facts at most
+  0.67, which embeddings could not tell apart. Each fact is stamped as it is written, not with the transaction's
+  time, so the lines under an entry keep the document's order, and a fact filed again with its words unchanged
+  keeps its id, so what cites it still does. The collections are checked by the database too, so adding one
+  needs a migration.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
