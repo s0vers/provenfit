@@ -99,8 +99,9 @@ Each skill has an eval in `evals/`. Two ways to run one:
 The private eval reads the user's own resume from `evals/private/`. That folder and `evals/replay/runs/` hold the
 user's data and are git-ignored; a worktree copies `evals/private/` from the main checkout when it needs it.
 
-The profile map's token check, `evals/profile-map/`, runs against a copy of the #85 prototype's database, never the
-user's, and without the test setup, which would empty it: `pnpm vitest run -c evals/profile-map/vitest.config.ts`.
+The profile map's token check, `evals/profile-map/`, runs against `provenfit_prototype_86`, a copy of the profile-map
+prototype's database, never the user's, and without the test setup, which would empty it:
+`pnpm vitest run -c evals/profile-map/vitest.config.ts`.
 
 ## Rolling out
 

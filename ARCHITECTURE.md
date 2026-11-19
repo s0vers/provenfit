@@ -58,8 +58,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   opens it if the user set one up. A run with nothing new makes no chat.
   The run starts once seven o'clock has passed where the user is, so its report is fresh when they look. A run
   that fails is recorded and not tried again until the next day, so a broken provider is not asked over and over.
-- **The worker's schedule:** it checks once a minute, and its first check waits for the server to finish
-  starting. The daily search runs once a day, and the company boards are read every six hours. A board is due
+- **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
+  check half a minute later, and then checks once a minute. The daily search runs once a day, and the company
+  boards are read every six hours. A board is due
   when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
@@ -88,7 +89,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
   Stop ends it and keeps what was written and stored so far, and Continue goes on from there as from here does. A task that fails says why under the message it
   was answering and offers to try again from there or whole, and a page opened after the failure says the same until something more
-  is said. One task runs per thread at a time, and tasks in several chats run at once. Each step
+  is said. One task runs per thread at a time, a rule the database holds, since checking for a running task and
+  then starting one let two sends that arrived together both pass; tasks in several chats run at once. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
   opened in the middle of a turn shows the same steps and times.
@@ -208,13 +210,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
   starts and read as text, and a Google Docs or Drive share link is read from the address that serves its
   content. These follow what Firecrawl's open-source scraper does, written here from scratch.
-- **Fetching safely:** every link Provenfit did not choose is fetched through `publicFetch`, since links come from
-  job boards and from what the user pastes, and none may reach this machine, its Docker network, the local
-  network or a cloud metadata address. The address is checked when the socket connects, on the address it
+- **Fetching safely:** every link from a job board or from what the user pastes is fetched through `publicFetch`,
+  and none may reach this machine, its Docker network, the local network or a cloud metadata address. The
+  notification address and a gateway's model list are fetched as they are, since the user named those services
+  and either may run on their own network. The address is checked when the socket connects, on the address it
   connects to, so a name that resolves to a public address for a check and a private one a moment later cannot
   slip through. The renderer fetches a page and its scripts itself, so its own `--block-private-networks` and
-  `--block-cidrs` flags keep it off the same addresses. A download is sent as a browser would send it, since many
-  career sites answer an unknown client with an empty shell, and one over 10 MB is not a page. A page still
+  `--block-cidrs` flags keep it off the same addresses: the private ranges, which hold Docker's address pools and
+  so the Compose networks, and 100.64.0.0/10. Its `--load-resources none` stops it fetching frames, images,
+  stylesheets and workers; scripts, inline or linked, still run, as tried on Lightpanda 1.0.2. A download asks
+  for HTML with a browser's style of user agent that still names Provenfit, since many career sites answer an
+  unknown client with an empty shell, and one over 10 MB is not a page. A page still
   fetching after eight seconds in the renderer is read as it stands.
 - **Reading HTML without stalling:** every pattern that reads HTML stops at the next "<" as well as at ">", so a
   page full of unclosed "<" is read once: a pattern that restarts at each one took 12 seconds on 160,000 of
@@ -320,10 +326,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   typo; each link is written out, since a tracking system reads text and not where a word links to; and a
   heading is never left at the foot of a page without what it heads. The PDF is the one place the user's contact
   details join the text.
-- **Written PDFs:** a written document opens as a PDF from `/api/documents`, with the user's contact details added
-  at the top. A link made before a job had one application also names a search, which is ignored so the link
-  still opens.
-  Links to them are made from the address the browser used, so they work however the app is reached.
+- **Written PDFs:** a link made before a job had one application also names a search, which is ignored so the link
+  still opens. Links to them are made from the address the browser used, so they work however the app is reached.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -334,7 +338,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   list mostly repeats them. Facts are shown to a model under short labels, which it copies more exactly than a
   database id, and a fact offered for several requirements or lines is listed once.
 - **What grounding compares:** a number is compared as an amount, so "10k" is "10,000", and a name loosely, so
-  "Node.js" is "NodeJS" and "Sept" is "September"; what is reported is absent, not merely written differently. A
+  "Node.js" is "NodeJS"; what is reported is absent, not merely written differently. A month's name is never a
+  claim, so "Sept" for "September" passes. A
   date rewritten with a month name is checked by its year. A sentence's first word counts as a name only when
   it is an unusual word, and a placeholder such as `[EMAIL]` is not a claim.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
@@ -354,11 +359,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   something that says nothing about it, such as "app" or "portfolio", is matched only as a common word is. A
   repository's node keeps the key `project:owner/name`, so the user's renames and hides of it still apply. A
   repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
-  more. A node's proof counts a job's latest review even when it is stale, since adding any fact marks reviews
-  stale and proof must not vanish with it.
+  more. A node's proof counts a job's latest review even when it is stale, so proof does not vanish when a new
+  fact marks the review stale.
 - **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
   each, so an exact term like "GraphQL" is found even when the wording around it differs. The search by words
-  matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's score is the
+  matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's
+  score is the
   sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's nodes the
   text names, then the search's own. The search reads the first 2,000 characters and the map the whole text, and
   a map that cannot be read leaves the search's facts standing alone, so a reply is never left without facts.
@@ -384,12 +390,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   read again on every round. The conversation runs on the middle tier.
   The tool list holds only what no skill already does: `ingest` and `save_jobs` are for skills, which check
   their input first; `scrape` and `search_jobs` are what `read_posting` and `find_jobs` do; and a written
-  document's card already links its PDF. A repeated tool call is known however its input's keys are ordered,
-  since input read back from storage has its keys sorted. The conversation's window is counted back from the
+  document's card already links its PDF. A held step is known again however its input's keys are ordered, since
+  input read back from storage has its keys sorted; a call repeated within a turn is known by its input as the
+  model wrote it. The conversation's window is counted back from the
   user's last message, so work a stopped turn left after it never pushes that message out.
 - **The tool list as the model sees it:** a tool's input is shown without its validating patterns and the
-  schema's own address, since an id's pattern is two hundred characters the model does not need to write one and
-  the list is sent on every round. What the model sends back is still checked against the full shape.
+  schema's own address, since an id's pattern is two hundred characters the model does not need to write one.
+  What the model sends back is still checked against the full shape.
 - **The prompt's ceiling:** what is sent before the conversation itself, the instructions and the tool list, is
   held under a size in `test/prompt-size.test.ts`. A new tool or a longer description fits under it or takes
   something else out.
@@ -421,8 +428,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 1. **A job doesn't fit.** The verdict and reason are stored as feedback. `learn_from_feedback` proposes a learning,
    such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
    A learning with no words to find it by could never act, so none is proposed. A proposed learning acts on
-   nothing until it is approved, and approving it ranks everything again.
-   Saying "Not a fit" twice keeps one record, with the later reason. Taking it back leaves a learning made from
+   nothing until it is approved.
+   Saying "Not a fit" twice keeps one record, with the later reason, or the earlier one when the later gives
+   none. Taking it back leaves a learning made from
    it, which the user approved or declined on its own.
 2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
    stores a correcting fact. Everything that relied on the wrong thing is marked stale. A wrong node on the
@@ -451,8 +459,8 @@ That needs no model at ranking time and lets the list say exactly why a posting 
 Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
 rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
 
-Accepting or declining a learning, answering a gap question and taking back "Not a fit" rank every job again:
-what the user taught changes the order of every list, and ranking is free.
+Accepting or declining a learning and answering a gap question rank every job again: what the user taught
+changes the order of every list, and ranking is free.
 
 ## Stack
 
@@ -551,8 +559,7 @@ migration.
 Postgres refuses a whole statement that holds a null character in text, or its escape in JSON. Text from a pasted
 message or a PDF can hold one, and it means nothing, so `lib/db` drops it on the way in.
 
-The database holds the rule that a thread runs one task at a time, since checking for a running task and then
-starting one let two sends that arrived together both pass. A deleted chat keeps its tasks: a stopped reply
+A deleted chat keeps its tasks: a stopped reply
 records its cost against its task after the chat is gone, and that cost still counts.
 
 A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
@@ -569,8 +576,8 @@ A tool is built in the step that first uses it, so the registry grows with the b
 
 The registry is the only way a tool runs. It checks what goes in and what comes out on every call, so a tool can
 trust what it is given and its caller can trust what comes back, and a tool it does not list cannot be called.
-Moving a fact to another entry with `edit_entry` retires it where it was filed, so what cited it is written again:
-a line under an entry may rest only on that entry's facts.
+Moving a fact to another entry with `edit_entry` marks stale every review and written document that cites it,
+since a line under an entry may rest only on that entry's facts.
 
 | Tool            | Does                                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -593,8 +600,8 @@ a line under an entry may rest only on that entry's facts.
 A skill is a named workflow with typed input and output that calls tools, domain modules and the model. It holds the
 prompts and the steps for one user-facing job.
 
-The skill registry is the only way a skill runs, and it checks what goes in and what comes out as the tool
-registry does. A skill's model step can also be called on its own, storing nothing, which is what its eval
+The skill registry is the only way a skill runs, and checks it as the tool registry checks a tool. A skill's
+model step can also be called on its own, storing nothing, which is what its eval
 measures.
 
 | Skill                 | Does                                                                           |
@@ -626,18 +633,17 @@ the agent asking for a model. That greeting is worked out from what is stored (`
 message makes the chat and gives it an address of its own. The user pastes an API key, or writes the address and model name of a model on
 their computer. No model can read that message, since none is connected, so Provenfit reads it by rule
 (`lib/ai/connect.ts`): the shape of a key says which provider it is for. The choice is tried with one real call
-and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and
-nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
+and saved when it is answered. The message is stored with the key shortened, and shown that way from the
+moment it is sent, so the key is in the settings and nowhere in the conversation, and is never part of what a
+model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
-The key is shown shortened from the moment the message is sent, as it will be stored.
-A model on the user's computer serves one model, which stands in for all three tiers.
 
 An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
 shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
 other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
-one. The call that tries a choice uses the fast tier and reads its answer as a stream, as every later call does.
-What it tried and what came back is written to the server's log, never the key. A local server serves one
-model, which stands in for all three tiers.
+one. The call that tries a choice uses the fast tier.
+What it tried and what came back is written to the server's log, never the key. A model on the user's
+computer serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
 sends its address with their key. Provenfit asks the gateway for its model list (`lib/ai/gateway.ts`); one
@@ -647,16 +653,20 @@ format with the model the user names. Everything Provenfit sends a model then pa
 
 Gateways differ on which header carries the key, so it is sent in both. A gateway may list a model twice, once
 plain and once as a variant such as `[1m]` for a longer context: the plain one is the tier's model, and a
-variant is used only when the user names it. A name the gateway does not list is taken as a slip, and the
-nearest model it does list is used; a tier whose family it lacks uses the nearest model it has.
+variant is used only when the user names it. A name the gateway does not list is set aside: a gateway
+that serves Claude then uses its newest model of each family, and any other asks the user which model to use,
+unless it lists only one. A tier whose family a Claude gateway lacks uses the middle tier's model, and a middle
+tier it lacks uses Opus.
 
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
-step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step is brought up in one reply, recorded once that reply is written, and then left alone unless the user returns to it. Every
+step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step
+is brought up in one reply and then left alone unless the user returns to it. Every
 step can be changed later on the Profile, Searches and Settings pages.
 
-Which steps were raised is kept, not left to the model, because a model told only "do not repeat yourself"
+Which steps were raised is recorded once the reply is written, not left to the model, because a model told only
+"do not repeat yourself"
 repeated itself in nearly every reply. Whether GitHub is connected, and the user's links as placeholders, are
 told to the model on every turn beside the facts, so it knows what `import_github` can read and can name the link
 the user asks to change. Through a gateway the user is told which models were found there, and a failure names
@@ -679,7 +689,6 @@ the sign-in is kept in the settings, so nothing waits in the background and a re
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
 
-GitHub not answering for a moment does not end the sign-in: the card asks again.
 The card asks again a little later than GitHub named, so a slow clock never makes it ask too soon. Signed in with
 nothing picked yet, the user is on GitHub choosing, so it keeps asking whether they have. In the conversation the
 answer that finishes the sign-in also reads the repositories at once, with no second click. A short message that
@@ -708,8 +717,10 @@ own account reads their private repositories too.
 - No `.next/cache` in the final stage.
 - The embedding runtime is copied in by hand with the native library for the platform of the image only. Next does
   not trace it, and the package ships libraries for five platforms.
-- The worker is the same image started with `ROLE=worker`. It runs the schedule and publishes no port, so there
-  is no second build and no TypeScript to ship.
+- The worker is the same image started with `ROLE=worker`, so there is no second build and no TypeScript to ship.
+  It is a container of its own that publishes no port, so restarting the app never interrupts a run, and only it
+  runs the schedule. `ROLE` is a deployment switch, not a setting, so `instrumentation.ts` reads it from
+  `process.env`.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
 - pnpm runs no install script for `onnxruntime-node` or `protobufjs`: the first only fetches GPU libraries and the
@@ -725,14 +736,9 @@ own account reads their private repositories too.
   leave the stored data behind.
 - `db` and `app` are published on this machine only: Provenfit has no accounts, and the database port is there for
   `pnpm dev` and the tests.
-- The worker is a container of its own, so restarting the app never interrupts a run, and only it runs the
-  schedule. `ROLE` is a deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
-- The renderer is Lightpanda, AGPL-3.0, from its official image, unmodified. The pages it loads are not
-  Provenfit's to choose, so it cannot reach this machine or a private network: it blocks Docker's address pools,
-  which hold the Compose networks, and 100.64.0.0/10. Its control port has no login, so it is not published, and it
+- The renderer is Lightpanda, AGPL-3.0, from its official image, unmodified. Its control port has no login, so it
+  is not published, and it
   sits on a network of its own without `db`, so a page cannot find the database by name.
-
-- `/api/health` answers whether the server is up and can reach its database. Docker's health check and CI call it.
 - A page that reads the database calls `connection()`, so nothing is rendered when the image is built, where there
   is no database to read.
 
