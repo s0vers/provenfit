@@ -1,6 +1,3 @@
-// The layout follows Jake's Resume by Jake Gutierrez (https://github.com/jakegut/resume), itself after
-// sb2nov/resume, used under CC BY 4.0. It is drawn here from scratch; the PDF's creator field credits it.
-
 import {
   Document,
   Font,
@@ -23,13 +20,10 @@ import {
   type WrittenDocument,
 } from "./document"
 
-// A document breaks lines between words; hyphenating "back-end" or "owner-ship" reads as a typo.
 Font.registerHyphenationCallback((word) => [word])
 
 const creator = "Provenfit, after Jake's Resume by Jake Gutierrez (CC BY 4.0)"
 
-// Times is built into every PDF reader, so nothing is shipped and an applicant tracking system reads the text
-// as written. Each style sets its own line height, so a large line never overlaps the one under it.
 const styles = StyleSheet.create({
   page: {
     paddingVertical: 34,
@@ -66,14 +60,9 @@ const styles = StyleSheet.create({
   paragraph: { marginTop: 10 },
 })
 
-/**
- * A heading in small capitals, drawn as LaTeX's \scshape draws them: each word's first letter large and the
- * rest small, all in capitals, so its text reads back as "EXPERIENCE".
- */
 function Heading({ text }: { text: string }) {
   const words = text.toUpperCase().split(/\s+/).filter(Boolean)
   return (
-    // A heading is never left at the foot of a page without what it heads.
     <Text style={styles.heading} minPresenceAhead={36}>
       {words.map((word, index) => (
         <Text key={index}>
@@ -95,9 +84,7 @@ function Bullets({ lines }: { lines: { text: string }[] }) {
   ))
 }
 
-/** A role or a qualification: title and dates, then the organisation and place in italics, then its lines. */
 function Role({ entry, education }: { entry: DocumentEntry; education: boolean }) {
-  // A qualification gives its place on the first row and its dates under it, as a resume does.
   const [first, second] = education ? [entry.place, datesOf(entry)] : [datesOf(entry), entry.place]
   return (
     <View style={styles.entry} wrap={false}>
@@ -116,7 +103,6 @@ function Role({ entry, education }: { entry: DocumentEntry; education: boolean }
   )
 }
 
-/** A project: its name and what it is built with, or its address written out, with its dates on the right. */
 function Project({ entry }: { entry: DocumentEntry }) {
   const beside = entry.organisation || (entry.link && shownLink(entry.link))
   return (
@@ -159,14 +145,12 @@ function Body({ section }: { section: Section }) {
   }
 }
 
-/** The header: the name, the title the user gives themselves, then phone, email, place and links on one line. */
 function Header({ contact }: { contact: Contact }) {
   const links = (contact.links ?? []).filter((link) => link.onResume).map((link) => link.url)
   const details: { text: string; href?: string }[] = [
     ...(contact.phone ? [{ text: contact.phone }] : []),
     ...(contact.email ? [{ text: contact.email, href: `mailto:${contact.email}` }] : []),
     ...(contact.address ? [{ text: contact.address }] : []),
-    // An applicant tracking system reads text, not where a word links to, so each address is written out.
     ...links.map((url) => ({ text: shownLink(url), href: url })),
   ]
   return (
@@ -193,10 +177,6 @@ function Header({ contact }: { contact: Contact }) {
   )
 }
 
-/**
- * Renders a written document as a PDF. This is the one place the user's contact details join the text: the
- * model that wrote it never saw them. `counted` is told how many pages it runs to, as it is laid out.
- */
 export function renderPdf(
   kind: DocumentKind,
   document: WrittenDocument,
@@ -212,7 +192,6 @@ export function renderPdf(
     >
       <Page size="LETTER" style={styles.page}>
         {counted && (
-          // Drawn on every page and empty, so the page count is known without reading the PDF back.
           <Text
             fixed
             render={({ totalPages }) => {
@@ -224,7 +203,6 @@ export function renderPdf(
         <Header contact={contact} />
         {document.sections.map((section, index) =>
           letter ? (
-            // A letter's sentences run on as one paragraph; its sections have no headings.
             <Text key={index} style={styles.paragraph}>
               {section.lines.map((one) => one.text).join(" ")}
             </Text>

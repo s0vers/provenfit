@@ -233,6 +233,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   the last line of the longest entry, never a role's only line, then the summary's last line, and says what was
   left out; a CV is not fitted. Older facts a new resume says again are offered for retiring, never retired
   without the user's press.
+  On a tie for the longest entry, a project goes before a role and a later entry before an earlier one, so the
+  user can predict what goes. Writing a document moves a reviewed application on to written, and never moves a
+  later stage back.
+- **The PDF:** the layout follows Jake's Resume by Jake Gutierrez (github.com/jakegut/resume), itself after
+  sb2nov/resume, used under CC BY 4.0. It is drawn here from scratch, and the PDF's creator field credits it. It
+  is set in Times, which every PDF reader has built in, so nothing is shipped and an applicant tracking system
+  reads the text as written. Words are never hyphenated, since "back-end" split at the line's end reads as a
+  typo; each link is written out, since a tracking system reads text and not where a word links to; and a
+  heading is never left at the foot of a page without what it heads. The PDF is the one place the user's contact
+  details join the text.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -495,6 +505,8 @@ Two numbers, shown in the Today panel:
 
 - **Kept rate:** of the jobs Provenfit reviewed, the share the user did not reject. A job in two searches counts once.
 - **Response rate:** of the applications the user sent, the share that reached an interview.
+  An application counts as sent from the moment the user applied, whatever happened next, and a rejection after
+  applying is an answer but not a response.
 
 Tracked without being shown: claim-check pass rate, share of requirements proven, cost per reviewed match, and
 corrected mistakes that came back, which must stay at zero.

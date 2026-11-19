@@ -10,10 +10,6 @@ import {
   type WrittenDocument,
 } from "./document"
 
-/**
- * Stores a written document on a job's application, making the application if this is its first document.
- * Writing moves a reviewed application on to written, and never moves a later stage back.
- */
 export async function saveDocument(
   jobId: string,
   kind: DocumentKind,
@@ -21,7 +17,6 @@ export async function saveDocument(
   removed: RemovedLine[],
   fit: { trimmed: string[]; pages: number } = { trimmed: [], pages: 1 },
 ) {
-  // The kind is one of three fixed names, so it is safe to place in the statement as a column.
   await query(
     `insert into applications (job_id, stage, ${kind}, claim_check)
      values ($1, 'written', $2, jsonb_build_object($3::text, $4::jsonb))
@@ -35,10 +30,8 @@ export async function saveDocument(
   )
 }
 
-/** What the claim check and the fit to one page left out of a document, and the pages it runs to. */
 type Fit = { removed: RemovedLine[]; trimmed: string[]; pages: number }
 
-/** The stored document of one kind for a job, or null when none has been written. */
 export async function findDocument(
   jobId: string,
   kind: DocumentKind,
@@ -50,10 +43,6 @@ export async function findDocument(
   return row?.document ? writtenDocument.parse(row.document) : null
 }
 
-/**
- * A stored document with the lines its claim check removed, when it is still good: written since the facts it
- * cites last changed. Writing is paid for, so a document that is current is shown again, not written again.
- */
 export async function currentDocument(
   jobId: string,
   kind: DocumentKind,
@@ -77,7 +66,6 @@ export async function currentDocument(
   }
 }
 
-/** Stores the ATS result for one of an application's documents beside the others. */
 export async function saveAtsResult(jobId: string, kind: DocumentKind, result: unknown) {
   await query(
     `update applications set
@@ -94,16 +82,12 @@ export type Application = {
   company: string
   url: string
   stage: Stage
-  /** Which documents have been written for it. */
   written: DocumentKind[]
-  /** One status per requirement when the posting was reviewed, else null. */
   proof: Status[] | null
   hasPrep: boolean
-  /** A fact one of its documents cites was changed or removed since it was written. */
   stale: boolean
 }
 
-/** Moves a job's application to a stage, making the application if the user is tracking a job they have not written for. */
 export async function setStage(jobId: string, stage: Stage) {
   await query(
     `insert into applications (job_id, stage) values ($1, $2)
@@ -112,7 +96,6 @@ export async function setStage(jobId: string, stage: Stage) {
   )
 }
 
-/** Every application, most recently changed first. */
 export async function listApplications(): Promise<Application[]> {
   const rows = await query<{
     job_id: string
@@ -145,10 +128,6 @@ export async function listApplications(): Promise<Application[]> {
   }))
 }
 
-/**
- * Of the applications the user sent, how many the employer took further. Null until one has been sent, since a
- * rate of nothing means nothing.
- */
 export async function responseRate(): Promise<{ responded: number; sent: number } | null> {
   const [row] = await query<{ sent: number; responded: number }>(
     `select count(*) filter (where stage = any($1))::int as sent,
@@ -159,7 +138,6 @@ export async function responseRate(): Promise<{ responded: number; sent: number 
   return row.sent ? row : null
 }
 
-/** Stores interview prep on a job's application. Returns false when the job has no application yet. */
 export async function savePrep(jobId: string, prep: unknown) {
   const rows = await query(
     "update applications set interview_prep = $2, updated_at = now() where job_id = $1 returning id",
