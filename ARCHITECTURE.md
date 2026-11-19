@@ -81,9 +81,25 @@ It is built for any job seeker, and first for tech workers. It works in English.
   says what it is working on, such as the page being read or the titles searched for, and the conversation
   shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
   opened in the middle of a turn shows the same steps and times.
+  A tool call is kept with the conversation, so the user can open it and see what was asked and what came back,
+  but cut to two thousand characters, since a fetched page can be twenty thousand. A card an older version
+  stored that no longer fits its shape is left off, and its message still shows. Every paid step one round asks
+  for is held together, listed in the order the model asked, and the reply ends with that round. A provider
+  that turns a reply down for one request too many is asked once more after twenty seconds, with what the turn
+  already did answered from the first time. The first lookup of facts after a start loads the embedding model,
+  which takes seconds, so the user is told; a lookup that fails does not stop the reply, since the model can ask
+  for facts itself.
+- **Record lines:** the conversation the model is given marks past work with a line in square brackets, such as
+  `[ran find_jobs: ...]`. A model sometimes writes that mark in place of calling the tool, so a reply that is
+  only a record line is never shown, not even while it is written, and is left out of the history, where it
+  would read as work done and the model would tell the user it was. The model is asked once more, told what
+  went wrong; if it does the same again, the turn fails and says so.
 - **Naming a chat:** while a chat has no name, each turn also asks the fast tier to name it in a few words from
   the user's last three messages. It runs beside the turn's task, so the turn never waits on it, and it is
   recorded with no task. A name the user chose is never replaced, and a failure is tried again next turn.
+  The last three messages are used, not the first, so a chat that opened with "hi" is named once it says
+  something, and the model may answer that there is nothing to name yet. Users paste postings and pages into a
+  chat, so what they said goes in fenced off, to be read and never obeyed.
 - **Taking a turn again:** the user can edit a message they sent, or ask for the last answer again. Editing
   removes that message and everything said after it, and the new words are answered in its place. Asking
   again removes only the answer. What a skill stored on the way, such as facts or a written resume, is kept,
@@ -91,6 +107,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   from here: only what the agent said goes, and every tool and skill it ran stays and is shown to the model
   with what it was given and what it found, so nothing that finished is read or paid for twice. A turn a
   button started asked no model, and is taken again the same way: its skill runs again with what it was given.
+  The morning report stays when an answer is taken again: the daily search put it there, not in answer to
+  anything.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
@@ -122,6 +140,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   beside the facts, so the instructions and tool list stay the same and cached. A button pressed on a page
   that asks a model runs in the job's chat and the page stays, its row following the task. "Not a fit", "I
   applied", Pin and Move back ask no model and are written straight to the job, with no chat made.
+  Deleting any chat keeps what its skills stored, such as facts and written documents.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
@@ -268,6 +287,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   list are marked for the provider's prompt cache, except through a gateway, which was measured to charge for
   writing the cache and never read it back. The tool list itself is kept short, since without a cache it is
   read again on every round. The conversation runs on the middle tier.
+  The tool list holds only what no skill already does: `ingest` and `save_jobs` are for skills, which check
+  their input first; `scrape` and `search_jobs` are what `read_posting` and `find_jobs` do; and a written
+  document's card already links its PDF. A repeated tool call is known however its input's keys are ordered,
+  since input read back from storage has its keys sorted. The conversation's window is counted back from the
+  user's last message, so work a stopped turn left after it never pushes that message out.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
@@ -475,6 +499,12 @@ resume, their own words or a GitHub username), a first search, the daily budget,
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step is brought up in one reply, recorded once that reply is written, and then left alone unless the user returns to it. Every
 step can be changed later on the Profile, Searches and Settings pages.
+
+Which steps were raised is kept, not left to the model, because a model told only "do not repeat yourself"
+repeated itself in nearly every reply. Whether GitHub is connected, and the user's links as placeholders, are
+told to the model on every turn beside the facts, so it knows what `import_github` can read and can name the link
+the user asks to change. Through a gateway the user is told which models were found there, and a failure names
+the one Provenfit picked, since the user did not choose it.
 
 GitHub is read without a sign-in for public repositories. For private ones the user signs in to GitHub from
 the conversation or the Settings page, with no token to make or paste. Provenfit shows a code; the user enters
