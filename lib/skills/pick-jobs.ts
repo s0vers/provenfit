@@ -7,7 +7,6 @@ import { defineSkill } from "./define"
 import { NoSuchSearch } from "./find-jobs"
 import type { pickJobsResult } from "./results"
 
-// Enough to choose from in a conversation. The Searches page will show them all.
 const shown = 10
 
 export const pickJobs = defineSkill({

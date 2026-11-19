@@ -5,12 +5,6 @@ import type { SkillResult } from "./results"
 const count = (statuses: string[], wanted: string) =>
   statuses.filter((status) => status === wanted).length
 
-/**
- * What the model in a conversation is told a skill returned. The user sees the whole result as a card, so the
- * model needs only enough to say one sentence and to make its next call: ids, names and counts. Sending it the
- * full result would put a whole resume or review back into every later round of the conversation, and pay for
- * it each time.
- */
 export function brief(result: SkillResult): unknown {
   switch (result.kind) {
     case "import_document":
@@ -27,7 +21,6 @@ export function brief(result: SkillResult): unknown {
         saved: result.repos.reduce((sum, repo) => sum + repo.added, 0),
       }
     case "connect_github":
-      // The code is on the card. The model is told only what happens next, so it does not read the code out.
       return {
         shown: "a code for the user to enter on GitHub",
         next: "their repositories are read as soon as they have entered it; say only that",
@@ -116,7 +109,6 @@ export function brief(result: SkillResult): unknown {
       }
     case "track_application":
       return { title: result.title, company: result.company, stage: result.stage }
-    // Everything the card shows, so a question about the node needs no round to look it up.
     case "map_node":
       return {
         node: result.name,

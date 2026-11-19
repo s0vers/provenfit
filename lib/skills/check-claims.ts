@@ -14,7 +14,6 @@ import type { Fact } from "@/lib/knowledge/retrieve"
 
 import type { SkillContext } from "./define"
 
-/** A document as a writer returns it: each line cites facts by the short labels it was given. */
 export const draft = z.object({
   sections: z.array(
     z.object({
@@ -25,11 +24,6 @@ export const draft = z.object({
 })
 type DraftLine = z.infer<typeof draft>["sections"][number]["lines"][number]
 
-/**
- * A draft placed in the user's background: each section's own lines, and the lines a writer put under each of
- * the user's entries, whose header is copied from the entry. `id` is the entry's, which says which facts a line
- * under it may rest on.
- */
 export type PlacedDraft = {
   sections: (Omit<Section, "lines" | "entries"> & {
     lines: DraftLine[]
@@ -37,7 +31,6 @@ export type PlacedDraft = {
   })[]
 }
 
-/** A plain draft, such as a cover letter's, as sections with no entries. */
 export const placed = (written: z.infer<typeof draft>): PlacedDraft => ({
   sections: written.sections.map((section) => ({ ...section, kind: "plain", entries: [] })),
 })
@@ -67,21 +60,9 @@ const verdicts = z.object({
   ),
 })
 
-/** What an entry is called in a reason: "Full-Stack Developer at Brightline Labs", or a project's name. */
 const nameOf = (entry: { title: string; organisation: string }, kind: Section["kind"]) =>
   kind === "roles" && entry.organisation ? `${entry.title} at ${entry.organisation}` : entry.title
 
-/**
- * The honesty line. Every line of a draft is checked against the facts it cites, by a second model call that did
- * not write it. A line stays only when it is supported by a fact it cited, or claims nothing. Anything else is
- * removed and returned with the reason, so the user can supply the missing fact.
- *
- * Before any model is asked, a line under one of the user's roles or projects may rest only on facts that belong
- * to it: a project's bullet filed under a job is removed, however true. `entries` names each entry for that
- * reason. A line the checker passed is then read once more without a model: every number and name in it must
- * appear in the facts it cites, or in `alsoKnown`, the little a writer may name without a fact. A checker can be
- * talked round by a fluent line; a missing number cannot.
- */
 export async function checkClaims(
   written: PlacedDraft,
   facts: Map<string, Fact>,
@@ -91,7 +72,6 @@ export async function checkClaims(
   const cited = (labels: string[]) => labels.flatMap((label) => facts.get(label) ?? [])
   const removed: RemovedLine[] = []
 
-  // Each line with where it sits, and the lines the role rule takes out before the checker sees them.
   const toCheck: { line: DraftLine; under?: string }[] = []
   const misplaced = new Set<DraftLine>()
   for (const section of written.sections) {
@@ -117,7 +97,6 @@ export async function checkClaims(
     }
   }
 
-  // A fact several lines cite is listed once, and each line names the labels it cites.
   const known = (labels: string[]) => [...new Set(labels.filter((label) => facts.has(label)))]
   const listed = [...new Set(toCheck.flatMap(({ line }) => known(line.facts)))].map(
     (label) => `${label}: ${facts.get(label)!.text}`,
@@ -153,7 +132,6 @@ export async function checkClaims(
       verdict?.verdict === "supported" && support.length
         ? ungrounded(one.text, [...support.map((fact) => fact.text), alsoKnown])
         : []
-    // Supported needs a real fact behind it, whatever the checker said.
     if (verdict?.verdict === "supported" && support.length && !added.length)
       return [
         {
@@ -182,7 +160,6 @@ export async function checkClaims(
     heading: section.heading,
     kind: section.kind,
     lines: section.lines.flatMap(keep),
-    // A role keeps its header with no lines: it is shown whether or not a bullet survives.
     entries: section.entries.map((entry) => ({
       title: entry.title,
       organisation: entry.organisation,

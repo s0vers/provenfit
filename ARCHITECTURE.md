@@ -23,6 +23,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 5. Types and the schema are written before the logic that uses them.
 6. Every result card has one typed shape and one component that renders it. Chat and pages both use that component.
 7. Nothing is learned without the user's approval, and everything learned can be switched off, edited or deleted.
+8. A file that holds only shapes, such as `lib/skills/results.ts`, `lib/jobs/requirement.ts` or
+   `lib/applications/document.ts`, has no database or server code, so the components that render those shapes
+   can import it without pulling server code into the browser.
 
 ## Domain
 
@@ -112,6 +115,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
   named on the card and read again next time.
+  For repositories that size was measured on a real gateway: twelve in one call took 26 seconds but lost all
+  twelve when it failed, and one to a call took four minutes for eighteen, since every call waits ten seconds or
+  so before it is answered. More than a few calls at once and a shared provider starts refusing. A repository is
+  stored even when it gives no facts, so one with nothing to say is not sent to the model again.
 - **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
   document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
 - **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the
@@ -129,6 +136,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **The user's links:** each is read on request, by its kind: a website as a page, a GitHub account through
   `import_github`, a LinkedIn profile from its PDF. A read opens a chat named for the link, so no model names it,
   and a page or PDF is stored under the link's address, so its facts are listed there however it was reached.
+  A page given by its address is read by Provenfit, never copied in by the model: copying costs a second pass
+  through the model, and the facts would then be checked against the model's copy and not against the page. A
+  document is cut at forty thousand characters, so one upload cannot fill the model's context. After it is read,
+  its card offers as the user's own links the page's own address and the links in it that look like their
+  profiles: a LinkedIn profile, a GitHub account, or a site with no path on the email's domain or named for the
+  user. That is a guess, so nothing is added until the user clicks.
 - **What is read from a page:** the text a person would read, with headings and list items marked and the
   site's furniture (menus, footers, cookie notices, pop-ups, side columns) left out; if that leaves almost
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
@@ -156,6 +169,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
   found, and nothing is read or spent. A new one is stored pinned, filed under no search, and ranked at once.
   The Add card's task reads the posting and then reviews it, one at a time.
+  Pasted text is kept whole as the description, and the model returns only a few short header fields, so it
+  cannot shorten or rewrite what the posting asks for. A page that states its posting as `JobPosting` data is
+  read without a model, which cannot misread it.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
@@ -166,6 +182,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as any job does when `read_posting` reads that from its page. A job seen again is open again.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
+  The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
+  but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
+  a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
+  adding it would be a lie. Interview prep puts its points through the same claim check; a question left with no
+  points is kept, to show the user where they have nothing proven to say. Prep is kept on the job's application,
+  and a job with none is given one at the interview stage, since someone preparing has applied even if they
+  wrote their documents elsewhere.
 - **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
   roles, projects and education in its order, each fact filed under the entry it was listed under; GitHub adds a
   project per repository, joined to the resume's project that links to it. That is the base, and the newest
@@ -182,6 +205,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
   or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
+  A requirement is proven only by a fact that was offered for it; a verdict citing anything else is turned back
+  to open. A review reads at most a posting's first eight requirements, the ones it screens on, since a longer
+  list mostly repeats them. Facts are shown to a model under short labels, which it copies more exactly than a
+  database id, and a fact offered for several requirements or lines is listed once.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
   a fact names, each role and project entry holding the facts that belong to it, so a repository and a project
   on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
@@ -200,15 +227,23 @@ It is built for any job seeker, and first for tech workers. It works in English.
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
   review that starts is always finished.
+  When the budget runs out the daily run stops reviewing, but finding and ranking cost nothing and carry on. A
+  search with no boards holds only jobs the user added and gives the run nothing to do; a run the user asks for
+  includes the searches they paused.
 - **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
   call and restored when a document is rendered. A link is found however it is written, with or without its scheme
   and `www.`, and never inside a longer word or address, so `you.dev` stays in `jobs@you.dev`.
+  Before a document is sent to a model, the email and phone in it are found by rule and saved as the user's
+  contact details, so that call already hides them. Its links are hidden for that call alone and not saved, since
+  a page names other people's links too.
 - **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
 
 ## The learning loop
 
 1. **A job doesn't fit.** The verdict and reason are stored as feedback. `learn_from_feedback` proposes a learning,
    such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
+   A learning with no words to find it by could never act, so none is proposed. A proposed learning acts on
+   nothing until it is approved, and approving it ranks everything again.
 2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
    stores a correcting fact. Everything that relied on the wrong thing is marked stale. A wrong node on the
    profile map is hidden, renamed, re-spelled or merged on Memory, and the change outlasts every rebuild.
@@ -340,6 +375,10 @@ a line under an entry may rest only on that entry's facts.
 A skill is a named workflow with typed input and output that calls tools, domain modules and the model. It holds the
 prompts and the steps for one user-facing job.
 
+The skill registry is the only way a skill runs, and it checks what goes in and what comes out as the tool
+registry does. A skill's model step can also be called on its own, storing nothing, which is what its eval
+measures.
+
 | Skill                 | Does                                                                           |
 | --------------------- | ------------------------------------------------------------------------------ |
 | `import_document`     | Turn an upload or a chat answer into facts in the right collection             |
@@ -392,6 +431,7 @@ device flow for a GitHub App. It needs no client secret, so the app's public cli
 every user signs in with their own account. The app asks to read contents and metadata and nothing else, and
 reaches only the repositories the user picked, wherever they live: their own account, an organisation, or
 someone else's repository they work on.
+The model is told only that the code is on the card, not the code, so it does not read it out.
 
 The page showing the code asks the server on a timer whether it has been entered. What GitHub needs to finish
 the sign-in is kept in the settings, so nothing waits in the background and a restart loses nothing. Access

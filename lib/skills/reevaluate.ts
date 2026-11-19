@@ -11,7 +11,6 @@ import { defineSkill } from "./define"
 import type { askGapsResult, reevaluateResult } from "./results"
 import { reviewPosting } from "./review-job"
 
-// The facts offered per requirement, as in review_job.
 const factsOffered = 4
 const questionsShown = 5
 
@@ -33,7 +32,6 @@ export const reevaluate = defineSkill({
   input: z.object({ reviews: z.number().int().min(0).max(5).default(0) }),
   run: async ({ reviews }, context): Promise<z.infer<typeof reevaluateResult>> => {
     await rankJobs()
-    // The out-of-date reviews most worth running again are those of the best-ranked postings.
     const stale = await query<{ id: string }>(
       `select id from jobs where review_stale and review is not null
        order by rank desc, id limit $1`,

@@ -23,7 +23,6 @@ Give at most ${maxKeywords}, the most important first.`
 
 const keywordsRead = z.object({ keywords: z.array(z.string().min(1)) })
 
-/** The model step on its own, which is what the skill's eval measures. */
 export async function readKeywords(
   posting: { title: string; company: string; description: string },
   context: SkillContext,
@@ -38,14 +37,12 @@ export async function readKeywords(
     timeoutMs: 45_000,
     ...context,
   })
-  // A term listed twice in different capitals is one term, kept in the spelling it had first.
   const distinct = new Map<string, string>()
   for (const term of read.keywords.map((one) => one.trim()).filter(Boolean))
     if (!distinct.has(term.toLowerCase())) distinct.set(term.toLowerCase(), term)
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
-// The check reads a written document, so until there is one, writing it comes first.
 const notWritten = (kind: "resume" | "cv", jobId: string) =>
   new NotReady(`No ${kind} has been written for that posting yet.`, {
     name: kind === "resume" ? "build_resume" : "build_cv",
@@ -57,9 +54,7 @@ export const atsCheck = defineSkill({
   description:
     "Check a written resume or CV against its posting as an applicant tracking system would. Use it after build_resume or build_cv.",
   input: z.object({ jobId: z.uuid(), document: z.enum(["resume", "cv"]).default("resume") }),
-  // The posting in and its terms out, on the fast tier.
   cost: { typical: { fast: { input: 2500, output: 150 } } },
-  // A posting that is not stored is not a step to hold; running says so.
   ready: async ({ jobId, document: kind }) => {
     if ((await findJob(jobId)) && !(await findDocument(jobId, kind))) throw notWritten(kind, jobId)
   },
@@ -77,7 +72,6 @@ export const atsCheck = defineSkill({
     const keywords = await Promise.all(
       terms.map(async (term) => {
         const found = mentions(text, term)
-        // A missing term is worth adding only when a fact states it; otherwise adding it would be a lie.
         const inFacts =
           !found && (await retrieve(term, { limit: 3 })).some((fact) => mentions(fact.text, term))
         return { term, found, inFacts }

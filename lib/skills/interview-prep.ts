@@ -43,11 +43,6 @@ const prepared = z.object({
 
 type Posting = { title: string; company: string; description: string }
 
-/**
- * Questions for one job with what to say to each, built only from facts. The points go through the same claim
- * check as a resume, so a point that is not backed by a fact it cites is removed. A question left with no
- * points is kept: it shows the candidate where they have nothing proven to say.
- */
 export async function prepareInterview(
   posting: Posting,
   reviewed: Review | null,
@@ -79,7 +74,6 @@ export async function prepareInterview(
     ...context,
   })
 
-  // Each question's points are one section of a draft, so the claim check reads them like any document.
   const asked = written.questions.filter((one) => one.question.trim())
   const { document } = await checkClaims(
     placed({
@@ -101,7 +95,6 @@ export const interviewPrep = defineSkill({
   description:
     "Prepare the user for an interview for one job: likely questions, each with what to say from their facts. It costs money, so use it when they have an interview or ask to prepare.",
   input: z.object({ jobId: z.uuid() }),
-  // The posting, its review and the facts in, the questions and what to say out, on the smart tier.
   cost: { typical: { smart: { input: 4000, output: 2500 } } },
   run: async ({ jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
     const job = await findJob(jobId)
@@ -111,7 +104,6 @@ export const interviewPrep = defineSkill({
       limit: factsOffered,
     })
     const questions = await prepareInterview(job, await findReview(job.id), facts, context)
-    // Prep is kept on the application. Someone preparing has one, even if they wrote the documents elsewhere.
     if (!(await savePrep(job.id, { questions }))) {
       await setStage(job.id, "interview")
       await savePrep(job.id, { questions })

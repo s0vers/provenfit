@@ -18,12 +18,8 @@ import type { documentResult } from "./results"
 import { NoSuchJob } from "./review-job"
 
 const descriptionChars = 8000
-// The facts closest to the posting that a cover letter is written from, and that a resume's projects are
-// ranked by. A whole career rarely needs more.
-const routed = 40
-// The facts that belong to no role or project offered to a resume's summary and skills.
+const closestFactsOffered = 40
 const looseOffered = 10
-// A resume offers its writer the projects closest to the posting, and shows two or three of them.
 const projectsOffered = 5
 const limits = {
   resume: { projects: 3, lines: 3 },
@@ -79,7 +75,6 @@ Write plainly, in the first person, as a person would. No flattery and no claims
 
 const line = z.object({ text: z.string().min(1), facts: z.array(z.string()) })
 
-/** What a writer returns for a resume or CV: lines only. Every header is printed from the user's entries. */
 const cut = z.object({
   summary: z.array(line),
   skills: z.array(
@@ -90,7 +85,6 @@ const cut = z.object({
 
 type Posting = { title: string; company: string; description: string }
 
-/** What an entry is called wherever a writer or a reason names it. */
 const nameOf = (entry: Entry) =>
   entry.kind === "role" && entry.organisation
     ? `${entry.title} at ${entry.organisation}`
@@ -111,10 +105,6 @@ const sectionOf = {
   education: "education",
 } as const
 
-/**
- * The projects in the order they suit a posting: by how many of each one's facts the posting brings back, and
- * how near the top. A posting that brings back none leaves them in the user's own order.
- */
 function rankProjects(projects: Entry[], close: Fact[]) {
   const score = (project: Entry) =>
     close.reduce((sum, fact, at) => sum + (fact.entryId === project.id ? 1 / (at + 1) : 0), 0)
@@ -124,11 +114,6 @@ function rankProjects(projects: Entry[], close: Fact[]) {
     .map(({ project }) => project)
 }
 
-/**
- * Cuts a resume or CV for a posting from the user's base: every role and qualification, the projects that suit
- * it, their skills and summary, and the loose facts closest to the posting. The writer chooses and words the
- * lines; the headers, the order of sections and roles, and which entry a line sits under come from the base.
- */
 async function cutFromBase(
   kind: "resume" | "cv",
   posting: Posting,
@@ -175,8 +160,6 @@ async function cutFromBase(
     ...context,
   })
 
-  // A skill group's label claims nothing, but each skill in it must be stated by a fact it cites. It is read
-  // inside a sentence, since a sentence's first word is never taken for a name.
   const skillLines = written.skills.flatMap((group) => {
     const support = group.facts.flatMap((name) => facts.get(name)?.text ?? [])
     const items = group.items.filter(
@@ -198,8 +181,6 @@ async function cutFromBase(
   const shown = (entry: Entry) =>
     entry.kind === "role" || entry.kind === "education" || chosen.includes(entry)
 
-  // Sections in the order the user's own resume gives them, each first met at its first entry. A summary and
-  // skills are written from loose facts when the base has none, at the top.
   const order = [
     ...new Set([
       ...(of("summary").length ? [] : (["summary"] as const)),
@@ -225,24 +206,17 @@ async function cutFromBase(
         starts: entry.starts,
         ends: entry.ends,
         link: entry.link,
-        // A qualification is copied whole: its header says all there is.
         lines: section === "education" ? [] : (linesFor.get(entry.id) ?? []),
       }))
     return entries.length ? [{ heading, kind: section, lines: [], entries }] : []
   })
   const names = new Map(base.map((entry) => [entry.id, nameOf(entry)]))
-  // The job's own title and company may be named in a line without a fact behind them.
   return checkClaims({ sections }, facts, context, {
     alsoKnown: `${posting.title} ${posting.company}`,
     entries: names,
   })
 }
 
-/**
- * Writes one document for a posting, then puts it through the claim check. What comes back holds only lines that
- * are proven or claim nothing. A resume or CV is cut from the user's base; a cover letter is written from the
- * facts closest to the posting, each named with the role or project it belongs to. The eval passes its own base.
- */
 export async function writeDocument(
   kind: DocumentKind,
   posting: Posting,
@@ -251,7 +225,7 @@ export async function writeDocument(
 ) {
   const { base, close } = given ?? {
     base: await readBase(),
-    close: await route(`${posting.title}\n${posting.description}`, { limit: routed }),
+    close: await route(`${posting.title}\n${posting.description}`, { limit: closestFactsOffered }),
   }
   if (kind !== "cover_letter") return cutFromBase(kind, posting, context, { base, close })
 
@@ -287,9 +261,6 @@ const names: Record<DocumentKind, "build_resume" | "build_cv" | "write_cover_let
   cover_letter: "write_cover_letter",
 }
 
-// What one document and its claim check usually take on the middle tier, from the size of their prompts: the
-// facts offered and the posting in, the document out, then the document and its facts in again for the check.
-// #87 measured a cover letter at $0.026 to $0.031 through the gateway, which these come to.
 const typical: Record<DocumentKind, { input: number; output: number }> = {
   resume: { input: 7000, output: 2500 },
   cv: { input: 9000, output: 4000 },
@@ -301,7 +272,6 @@ const writer = (kind: DocumentKind, description: string) =>
     name: names[kind],
     description,
     input: z.object({ jobId: z.uuid(), again: z.boolean().default(false) }),
-    // A document already written is shown again for free, unless a new one is asked for.
     cost: {
       typical: { mid: typical[kind] },
       free: async ({ jobId, again }) => !again && (await currentDocument(jobId, kind)) !== null,
@@ -316,7 +286,6 @@ const writer = (kind: DocumentKind, description: string) =>
 
       const written = await writeDocument(kind, job, context)
       const { removed } = written
-      // A resume is one page; what it took to fit is kept with the document, and a CV runs as long as it needs.
       const { document, trimmed, pages } =
         kind === "resume"
           ? await fitOnePage(written.document, (await getSetting("contact")) ?? {})
