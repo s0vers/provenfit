@@ -71,7 +71,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Push notifications:** a notification opens a page of Provenfit at its address on this machine, the only place
   it listens. ntfy takes the title as a header, which must be plain ASCII, so a title with an accent or a dash is
   sent encoded for ntfy to decode, and a company named Zoë keeps its name. Saving a notification address sends one
-  test notification at once, so the user sees on their phone that the address works.
+  test notification at once, so the user sees on their phone that the address works. The address is an ntfy
+  topic, which anyone who knows it can read.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. In a reply,
   each waits for Go with its estimated cost first; a button that names one is the go itself. A reply that
   reaches one that would spend stops after that round, with the step stored as waiting, so it holds no task
@@ -140,7 +141,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or with an application at any stage but rejected; Closed when its board closed it;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
-  otherwise. Today's cards and the daily run's reviews take only listed jobs that are open.
+  otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A day a job row
+  shows is written in UTC, so the page drawn on the server and in the browser agree.
   The list pages by keyset, with a date cursor kept as Postgres writes the time, since a JavaScript date drops
   its microseconds. Deleting a search keeps its jobs, with their reviews, applications and chats; only the record
   that it found them goes.
@@ -209,6 +211,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   its card offers as the user's own links the page's own address and the links in it that look like their
   profiles: a LinkedIn profile, a GitHub account, or a site with no path on the email's domain or named for the
   user. That is a guess, so nothing is added until the user clicks.
+  A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
+  addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
+  profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
+  still go. A list saved before links had kinds holds plain addresses, and each reads as a row on the resume.
 - **What is read from a page:** the text a person would read, with headings and list items marked and the
   site's furniture (menus, footers, cookie notices, pop-ups, side columns) left out; if that leaves almost
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
@@ -425,39 +431,33 @@ It is built for any job seeker, and first for tech workers. It works in English.
 
 ## The learning loop
 
-1. **A job doesn't fit.** The verdict and reason are stored as feedback. `learn_from_feedback` proposes a learning,
-   such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
-   A learning with no words to find it by could never act, so none is proposed. A proposed learning acts on
-   nothing until it is approved.
-   Saying "Not a fit" twice keeps one record, with the later reason, or the earlier one when the later gives
-   none. Taking it back leaves a learning made from
-   it, which the user approved or declined on its own.
-2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
-   stores a correcting fact. Everything that relied on the wrong thing is marked stale. A wrong node on the
-   profile map is hidden, renamed, re-spelled or merged on Memory, and the change outlasts every rebuild.
-3. **New input.** New facts are checked against existing ones, and conflicts go to the user. Affected matches are
-   marked stale.
-4. **Questions.** `ask_gaps` collects the open requirements most matches share and asks a few a day. Each is asked
-   as a question about the user, worked out from the requirement's wording by rule with no model
-   (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS in a project?". A yes
-   becomes a fact with the user as its source, in the same words: "Has used AWS in a project". The question's row shows what was
-   saved, with Undo, which deletes the fact and asks the question again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is
-   never asked. One that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link
-   on Profile, once for the kind and only while they have none; No stops asking for it.
+1. **A job doesn't fit.** The verdict and reason are stored as feedback. With a reason, `learn_from_feedback`
+   proposes a learning, such as "Avoid on-call roles"; with none, similar postings rank lower and the list says
+   why, since one rejection is not a rule. A learning with no words to find it by could never act, so none is
+   proposed. Saying "Not a fit" twice keeps one record, with the later reason, or the earlier one when the later
+   gives none. Taking it back leaves a learning made from it, which the user approved or declined on its own.
+2. **Something is wrong.** A corrected fact keeps its old version as history. A fact corrected or removed marks
+   stale every review and written document that cites it. A wrong node on the profile map is hidden, renamed,
+   re-spelled or merged on Memory, and the change outlasts every rebuild.
+3. **New input.** Saving a fact marks stale only the reviews that leave something open, since new facts can only
+   help a review by proving what was open.
+4. **Questions.** The open requirements the reviews of most jobs share become questions, shown five at a time
+   and through `ask_gaps`. Each is asked as a question about the user, worked out from the requirement's wording
+   by rule with no model (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS
+   in a project?". A yes becomes a fact with the user as its source, in the same words: "Has used AWS in a
+   project". The question's row shows what was saved, with Undo, which deletes the fact and asks the question
+   again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is never asked. One
+   that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
+   once for the kind and only while they have none; No stops asking for it.
    Migration 0021-question-facts copied these rules into SQL to reword the facts saved before them, so a change to
    the rules rewords nothing already stored. The questions are rebuilt from the reviews as they stand, with no
-   model, and one already answered, yes or no, stays answered, so it is never asked twice. Saving a fact marks
-   stale only the reviews that leave something open, since new facts can only help a review by proving what was
-   open.
-5. **Refresh.** `reevaluate` re-ranks stale matches automatically. A full review re-runs only for the top few or on
-   request, because it costs money.
-6. **Compounding.** Every correction also becomes a test case for the skill that got it wrong.
+   model, and one already answered, yes or no, stays answered, so it is never asked twice.
+5. **Refresh.** `reevaluate` ranks every job again and, only when the user asks, runs up to five stale reviews
+   again, because a review costs money.
 
 A learning acts through words: it carries a few terms, and a posting that mentions one ranks lower or higher.
-That needs no model at ranking time and lets the list say exactly why a posting moved.
-
-Learning lowers a posting's rank and says why. It never hides a posting unless the user confirmed a hard filter. One
-rejection is not a rule: a learning is proposed when the user gives a reason or the same pattern repeats.
+That needs no model at ranking time and lets the list say exactly why a posting moved. A learning never hides a
+posting.
 
 Accepting or declining a learning and answering a gap question rank every job again: what the user taught
 changes the order of every list, and ranking is free.
@@ -466,7 +466,7 @@ changes the order of every list, and ranking is free.
 
 - Next.js, built with standalone output. Read `node_modules/next/dist/docs/` before writing Next code.
 - Postgres with pgvector: relational data, vectors and full-text search in one database.
-- A worker process from the same image for scheduled and long-running work.
+- A worker process that runs the schedule. Replies and imports run as tasks in the app.
 - Local embedding model. Anthropic has no embeddings API and an OpenAI-compatible server may not serve one, so
   provider embeddings would break for some users, and switching provider would force a full re-embed. The Linux
   runtime is about 45 MB; the model weights download into a volume, not the image.
@@ -486,30 +486,33 @@ changes the order of every list, and ranking is free.
 ```
 app/            routes and route handlers, no logic
 components/     UI, including the one renderer per skill result
+hooks/          React hooks shared by components
 lib/
-  db/           client, schema, migrations
+  db/           client and migrations, which are the schema
   settings/     typed read and write of everything the user configures
   ai/           provider, model tiers, budget, contact-detail placeholders
   knowledge/    facts: collections, ingest, chunk, embed, retrieve; the profile map and routing through it
   web/          safe fetching of pages we did not choose, the browser renderer, robots.txt, HTML to text
-  github/       reading a user's repositories, and the token that opens private ones
+  github/       reading a user's repositories, and the sign-in or token that opens private ones
   jobs/         sources, postings, searches, matches
   applications/ documents, claim checks, ATS results, stages
   learning/     feedback, learnings, questions, stale marking
   threads/      threads and messages
-  tools/        one file per tool, plus the registry
-  skills/       one file per skill, plus the registry
+  tools/        the tools, plus the registry
+  skills/       the skills, the claim check they share, plus the registry
   worker/       scheduler and task runner
-test/           mirrors lib/
-evals/          one file per skill, run against the real provider with `pnpm eval`
+data/           the company boards known from the start
+test/           unit and database tests, one file per subject
+evals/          the skills that call a model, measured with `pnpm eval`
+e2e/            the browser tests and the pictures they save
 lint/           the oxlint plugin that keeps comments out of code
 design/         mockups
+docs/           how work is run
 site/           the public homepage, a separate Next.js project
 ```
 
 A page drawn on the server cannot call into a client component's file, so what such a page needs from one, such
-as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/job-path.ts`). A day a job row
-shows is written in UTC, so the page drawn on the server and in the browser agree.
+as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/job-path.ts`).
 
 ## Data
 
@@ -526,27 +529,28 @@ shows is written in UTC, so the page drawn on the server and in the browser agre
 | `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
 | `map_node_facts` | Which facts each node is about                                                                                              |
 | `map_build`      | The hash of what the map was last built from, and when                                                                      |
-| `searches`       | Named searches: criteria, schedule, resume template                                                                         |
+| `searches`       | Named searches: criteria, whether the daily run takes it, and a template name nothing reads                                 |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
 | `matches`        | Which search found which posting                                                                                            |
-| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, stage, stale marker                      |
-| `questions`      | Gap questions: the requirement, how many matches ask it, the answer                                                         |
+| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
+| `questions`      | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
-| `threads`        | What the conversation is about: a job, a question, a learning, a report, or general; a chat's title, empty until named      |
+| `threads`        | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
-| `tasks`          | Long-running work: kind, state, cost, the thread it reports into, or for one with none, what it made                        |
+| `tasks`          | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
 | `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
 
-Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
+Collections are a fixed, typed list, checked by the database too, so adding one needs a migration. Every fact
+belongs to exactly one, and retrieval can filter by any set of them.
 
 | Collection | Contents                                            |
 | ---------- | --------------------------------------------------- |
-| `profile`  | Who the user is: contact, preferences, eligibility  |
+| `profile`  | What the user wants and where they can work         |
 | `resume`   | Uploaded resumes and CVs                            |
-| `github`   | Repositories, READMEs, commit history               |
+| `github`   | Repositories and their READMEs                      |
 | `other`    | Anything else the user adds, including chat answers |
 
 API keys are write-only from the browser: settings pages show whether a key is set, never its value.
@@ -559,20 +563,14 @@ migration.
 Postgres refuses a whole statement that holds a null character in text, or its escape in JSON. Text from a pasted
 message or a PDF can hold one, and it means nothing, so `lib/db` drops it on the way in.
 
-A deleted chat keeps its tasks: a stopped reply
+A deleted chat keeps what its skills stored, such as facts and written documents, and its tasks: a stopped reply
 records its cost against its task after the chat is gone, and that cost still counts.
-
-A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
-addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
-profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
-still go. A list saved before links had kinds holds plain addresses, and each reads as a row on the resume.
-The notification address is an ntfy topic, which anyone who knows it can read.
 
 ## Tools
 
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
-knows nothing about the task it serves. Chat, skills, the worker and tests all call tools through the registry.
-A tool is built in the step that first uses it, so the registry grows with the build order.
+knows nothing about the task it serves. The model reaches tools only through the registry; skills and the
+worker call it too, or the domain modules beneath a tool.
 
 The registry is the only way a tool runs. It checks what goes in and what comes out on every call, so a tool can
 trust what it is given and its caller can trust what comes back, and a tool it does not list cannot be called.
@@ -583,14 +581,13 @@ since a line under an entry may rest only on that entry's facts.
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                              |
 | `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                             |
-| `web_search`    | Search the web through the provider                                                                             |
 | `search_jobs`   | Query the job sources                                                                                           |
 | `retrieve`      | Search the knowledge collections                                                                                |
 | `ingest`        | Store a document and its facts in one collection                                                                |
 | `read_github`   | Read a user's repositories, private too with a token, and READMEs                                               |
 | `save_jobs`     | Store postings, skipping ones already seen                                                                      |
 | `connect_board` | Find a company's jobs from any address of it and read them at once                                              |
-| `make_pdf`      | Render a document to PDF from one of the built-in templates                                                     |
+| `make_pdf`      | Give the link to a written document's PDF, which is drawn with the user's contact details when opened           |
 | `notify`        | Send a push notification through ntfy                                                                           |
 | `save_settings` | Save the budget, job age limit, notification address, skipped steps or a change to the user's links from a chat |
 | `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat      |
@@ -601,8 +598,8 @@ A skill is a named workflow with typed input and output that calls tools, domain
 prompts and the steps for one user-facing job.
 
 The skill registry is the only way a skill runs, and checks it as the tool registry checks a tool. A skill's
-model step can also be called on its own, storing nothing, which is what its eval
-measures.
+model step can also be called on its own, storing nothing, which is what its eval measures. The claim check is
+not a skill of its own: every writing skill and interview prep run it.
 
 | Skill                 | Does                                                                           |
 | --------------------- | ------------------------------------------------------------------------------ |
@@ -617,13 +614,13 @@ measures.
 | `build_resume`        | Cut a one-page resume for one job from the user's resume and facts             |
 | `build_cv`            | Write a full CV from the user's resume and facts                               |
 | `write_cover_letter`  | Write a cover letter for one job                                               |
-| `check_claims`        | Trace every line of a written document to a fact; every writing skill runs it  |
 | `ats_check`           | Score a document against a posting the way an ATS would, after the claim check |
 | `track_application`   | Record where an application stands: applied, interview, offer or rejected      |
 | `interview_prep`      | Likely questions for one job, each with the evidence to answer it              |
-| `ask_gaps`            | Collect the open requirements most matches share into questions                |
-| `learn_from_feedback` | Turn feedback into a proposed learning and a test case                         |
-| `reevaluate`          | Find what is stale and refresh it within the budget                            |
+| `ask_gaps`            | Collect the open requirements most reviews share into questions                |
+| `learn_from_feedback` | Store a verdict on a job, and propose a learning from its reason               |
+| `reevaluate`          | Rank every job again, and run stale reviews again when the user asks           |
+| `daily_search`        | Run every search now and review the best few postings of each                  |
 
 ## Onboarding
 
