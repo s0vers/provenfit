@@ -38,7 +38,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("23")
+  expect(count).toBe("24")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -46,6 +46,13 @@ test("a task keeps no trace: its messages are the record of a turn", async () =>
     "select column_name from information_schema.columns where table_name = 'tasks'",
   )
   expect(columns.map((column) => column.column_name)).not.toContain("trace")
+})
+
+test("a task keeps no progress: the daily run's report is in its chat and a turn's steps are told as they happen", async () => {
+  const columns = await query<{ column_name: string }>(
+    "select column_name from information_schema.columns where table_name = 'tasks'",
+  )
+  expect(columns.map((column) => column.column_name)).not.toContain("progress")
 })
 
 test("a document must belong to a known collection", async () => {

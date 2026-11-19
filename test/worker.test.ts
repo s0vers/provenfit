@@ -135,23 +135,14 @@ test("the daily run is due once a day, after seven in the morning where the user
   expect(isDue(at("2026-11-12T02:00:00Z"), "Asia/Dhaka", at("2026-11-11T20:00:00Z"))).toBe(false)
 })
 
-test("without a budget the daily run still finds and ranks, reviews nothing, and says why", async () => {
+test("without a budget the daily run still finds and ranks, and reviews nothing", async () => {
   const model = answerReviews()
 
   expect(await runDailyIfDue(morning)).toBe(true)
 
   expect(model.doGenerateCalls).toHaveLength(0)
-  const [task] = await query("select kind, state, error, progress from tasks")
-  expect(task).toEqual({
-    kind: "daily_search",
-    state: "done",
-    error: null,
-    progress: {
-      kind: "daily_search",
-      searches: [{ name: "Frontend", found: 5, fresh: 0, reviewed: [] }],
-      stopped: "No daily budget is set.",
-    },
-  })
+  const [task] = await query("select kind, state, error from tasks")
+  expect(task).toEqual({ kind: "daily_search", state: "done", error: null })
   // Nothing new and nothing reviewed is not worth a chat of its own.
   expect(await reportChats()).toEqual([])
   // It has run today, so the next check a minute later does nothing.

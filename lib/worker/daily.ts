@@ -55,14 +55,10 @@ export async function runDailyIfDue(now = new Date()) {
     const report = await runSkill("daily_search", {}, { unattended: true, taskId: task.id })
     if (report.kind !== "daily_search")
       throw new Error("The daily search returned the wrong result.")
-    await query(
-      "update tasks set state = 'done', finished_at = now(), progress = $2 where id = $1",
-      [task.id, JSON.stringify(report)],
-    )
+    await query("update tasks set state = 'done', finished_at = now() where id = $1", [task.id])
     const fresh = report.searches.reduce((sum, search) => sum + search.fresh, 0)
     const reviewed = report.searches.flatMap((search) => search.reviewed)
     // A chat a day that says nothing new would bury the chats the user started, so a quiet day makes none.
-    // Its report stays on the task.
     if (!fresh && !reviewed.length) return true
     const chat = await newThread("report", `Morning report, ${dayIn(timeZone, now)}`)
     await addMessage(chat, "agent", "", report)
