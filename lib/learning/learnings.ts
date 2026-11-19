@@ -3,26 +3,20 @@ import { query } from "@/lib/db/client"
 export type Learning = {
   id: string
   statement: string
-  /** Whether a posting that mentions one of the terms should rank lower or higher. */
   direction: "avoid" | "prefer"
-  /** The words whose presence in a posting brings the learning into play. */
   terms: string[]
   state: "proposed" | "approved" | "declined"
-  /** An approved learning can be switched off without losing it. */
   enabled: boolean
-  /** What the user said that led to it, when it came from feedback on a posting. */
   reason: string | null
 }
 
 const columns = `l.id, l.statement, l.direction, l.terms, l.state, l.enabled, f.reason`
 const joined = `learnings l left join feedback f on f.id = l.feedback_id`
 
-/** Every learning, newest first, for the Memory page. */
 export async function listLearnings(): Promise<Learning[]> {
   return query<Learning>(`select ${columns} from ${joined} order by l.created_at desc, l.id`)
 }
 
-/** The learnings ranking may use: approved by the user and switched on. Nothing else ever affects a result. */
 export async function activeLearnings(): Promise<Learning[]> {
   return query<Learning>(
     `select ${columns} from ${joined} where l.state = 'approved' and l.enabled order by l.created_at, l.id`,
@@ -41,7 +35,6 @@ export async function proposeLearning(
   return row.id
 }
 
-/** The user's answer to a proposal. Only a proposal can be decided; an answer is changed on the Memory page. */
 export async function decideLearning(id: string, approve: boolean) {
   await query(
     `update learnings set state = $2, decided_at = now() where id = $1 and state = 'proposed'`,

@@ -1,10 +1,5 @@
 import type { LinkKind } from "@/lib/settings/links"
 
-/**
- * What an open requirement becomes when the user is asked about it: a yes/no question about them with the fact
- * a yes saves, a prompt to add a kind of link, or nothing, for an instruction to applicants such as "Submit a
- * cover letter".
- */
 export type Gap =
   | { kind: "ask"; question: string; fact: string }
   | { kind: "link"; link: LinkKind }
@@ -21,11 +16,6 @@ const instructionVerb =
 const applicationThing =
   /\b(resume|cv|cover letter|references?|transcripts?|samples?|salary|application|form|availability|notice period)\b/i
 
-/**
- * Turns a requirement as a posting states it into what is asked of the user. Rules, not a model: requirements
- * come in a few shapes, and a rule never names anything the requirement does not. Migration 0021-question-facts
- * copied these rules into SQL to reword the facts saved before them; a change here rewords nothing stored.
- */
 export function gapOf(requirement: string): Gap {
   const text = requirement
     .trim()
@@ -84,8 +74,6 @@ export function gapOf(requirement: string): Gap {
   if (/^(bachelor|master|degree|phd|diploma)/i.test(text))
     return ask(`Do you have a ${text}?`, `Has a ${text}`)
 
-  // "Removing unnecessary code", "Proactively growing the role": a gerund, followed by a word in lower case,
-  // so "Spring Boot" stays a name.
   if (/^(?:[A-Za-z]+ly\s+)?[A-Za-z]{2,}ing(?:\s+[a-z]|,|$)/.test(text))
     return ask(`Do you have experience ${lower(text)}?`, `Has experience ${lower(text)}`)
 

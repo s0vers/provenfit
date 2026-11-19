@@ -289,6 +289,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
    such as "Avoid on-call roles". With no reason given, similar postings rank lower and the list says why.
    A learning with no words to find it by could never act, so none is proposed. A proposed learning acts on
    nothing until it is approved, and approving it ranks everything again.
+   Saying "Not a fit" twice keeps one record, with the later reason. Taking it back leaves a learning made from
+   it, which the user approved or declined on its own.
 2. **Something is wrong.** A corrected fact keeps its old version as history. A wrong review line or written line
    stores a correcting fact. Everything that relied on the wrong thing is marked stale. A wrong node on the
    profile map is hidden, renamed, re-spelled or merged on Memory, and the change outlasts every rebuild.
@@ -301,6 +303,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
    saved, with Undo, which deletes the fact and asks the question again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is
    never asked. One that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link
    on Profile, once for the kind and only while they have none; No stops asking for it.
+   Migration 0021-question-facts copied these rules into SQL to reword the facts saved before them, so a change to
+   the rules rewords nothing already stored. The questions are rebuilt from the reviews as they stand, with no
+   model, and one already answered, yes or no, stays answered, so it is never asked twice. Saving a fact marks
+   stale only the reviews that leave something open, since new facts can only help a review by proving what was
+   open.
 5. **Refresh.** `reevaluate` re-ranks stale matches automatically. A full review re-runs only for the top few or on
    request, because it costs money.
 6. **Compounding.** Every correction also becomes a test case for the skill that got it wrong.
