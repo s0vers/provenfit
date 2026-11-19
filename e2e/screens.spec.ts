@@ -321,6 +321,21 @@ test("a form says what is wrong beside each field, keeps what was typed, and sen
   await expect(page.getByText("Enter an email address, like you@example.com.")).toBeHidden()
 })
 
+test("correcting one wrong field leaves the cursor where the user is typing", async ({ page }) => {
+  await page.goto("/profile")
+  const email = page.getByRole("textbox", { name: "Email" })
+  const phone = page.getByRole("textbox", { name: "Phone" })
+  await email.fill("not-an-email")
+  await phone.fill("call me")
+  await page.getByRole("button", { name: "Save" }).first().click()
+  await expect(email).toBeFocused()
+
+  await phone.fill("+351 912 345 678")
+  await expect(page.getByText("Enter a phone number, digits and + ( ) - only.")).toBeHidden()
+  await expect(page.getByText("Enter an email address, like you@example.com.")).toBeVisible()
+  await expect(phone).toBeFocused()
+})
+
 test("a link is a row that saves each change at once", async ({ page }) => {
   // It changes the seeded links, so one theme does it, and it removes what it added.
   test.skip(test.info().project.name !== "light", "changed once")
