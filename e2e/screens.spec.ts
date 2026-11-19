@@ -336,6 +336,23 @@ test("correcting one wrong field leaves the cursor where the user is typing", as
   await expect(phone).toBeFocused()
 })
 
+test("a document added to the message is named, with no picture, until it is removed", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "Add Attachment" }).click()
+  await (
+    await chooser
+  ).setFiles({ name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Notes") })
+
+  const attached = page.getByText("Document attachment notes.md")
+  await expect(attached).toBeVisible()
+  await expect(page.locator(".aui-composer-attachments img")).toHaveCount(0)
+  await page.getByRole("button", { name: "Remove notes.md" }).click()
+  await expect(attached).toBeHidden()
+})
+
 test("a link is a row that saves each change at once", async ({ page }) => {
   // It changes the seeded links, so one theme does it, and it removes what it added.
   test.skip(test.info().project.name !== "light", "changed once")
