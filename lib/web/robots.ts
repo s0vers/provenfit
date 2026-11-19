@@ -1,14 +1,11 @@
 import { publicFetch } from "./public-fetch"
 
-/** What a site's robots.txt asks of Provenfit, and the sitemaps it names. */
 type SiteRules = { allow: string[]; disallow: string[]; sitemaps: string[] }
 
-// The name Provenfit's requests carry, as a robots.txt would write it.
 const agent = "provenfit"
 const timeoutMs = 10_000
 const keptMs = 60 * 60 * 1000
 
-/** The rules for Provenfit in a robots.txt: the group that names it, else the group for everyone. */
 export function parseRobots(text: string): SiteRules {
   const groups = new Map<string, { allow: string[]; disallow: string[] }>()
   const sitemaps: string[] = []
@@ -19,7 +16,6 @@ export function parseRobots(text: string): SiteRules {
     const key = field?.toLowerCase()
     if (key === "sitemap") sitemaps.push(value)
     else if (key === "user-agent") {
-      // Agent lines in a row share the rules that follow; one after a rule starts a new group.
       if (inRules) named = []
       inRules = false
       named.push(value.toLowerCase())
@@ -27,7 +23,6 @@ export function parseRobots(text: string): SiteRules {
         groups.set(value.toLowerCase(), { allow: [], disallow: [] })
     } else if (key === "allow" || key === "disallow") {
       inRules = true
-      // An empty rule forbids nothing.
       if (value) for (const name of named) groups.get(name)![key].push(value)
     }
   }
@@ -35,10 +30,6 @@ export function parseRobots(text: string): SiteRules {
   return { ...(own ?? groups.get("*") ?? { allow: [], disallow: [] }), sitemaps }
 }
 
-/**
- * Whether a rule covers a path. A rule is a path prefix in which * stands for anything and a final $ means the
- * path ends there. Matched piece by piece, not as a regular expression, so a site's rule cannot stall the read.
- */
 function covers(rule: string, path: string) {
   const ends = rule.endsWith("$")
   const pieces = (ends ? rule.slice(0, -1) : rule).split("*")
@@ -54,7 +45,6 @@ function covers(rule: string, path: string) {
   return ends ? path.endsWith(last) && path.length - last.length >= at : path.indexOf(last, at) >= 0
 }
 
-/** Whether the rules let a page be read. The longest rule that covers it decides, and a tie allows. */
 export function allows(rules: SiteRules, url: URL) {
   const path = url.pathname + url.search
   const longest = (list: string[]) =>
@@ -64,10 +54,6 @@ export function allows(rules: SiteRules, url: URL) {
 
 const read = new Map<string, { at: number; rules: Promise<SiteRules> }>()
 
-/**
- * A site's rules, read from its robots.txt and kept for an hour so a site is asked once however many of its
- * pages are read. A site with no robots.txt, or one that cannot be read, forbids nothing.
- */
 export function siteRules(origin: string): Promise<SiteRules> {
   const kept = read.get(origin)
   if (kept && Date.now() - kept.at < keptMs) return kept.rules

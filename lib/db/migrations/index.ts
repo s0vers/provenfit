@@ -24,7 +24,6 @@ import { entries } from "./0022-entries"
 import { repositoryEntries } from "./0023-repository-entries"
 import { noTaskProgress } from "./0024-no-task-progress"
 
-// In the order they apply. A migration that has shipped is never edited; add a new one.
 export const migrations: Migration[] = [
   initial,
   modelCalls,

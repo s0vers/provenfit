@@ -1,12 +1,8 @@
 import type { Migration } from "../migrate"
 
-// The profile map made a project of each repository from the document its facts came from. It now reads
-// projects from entries, and import_github makes one per repository, but a repository read before then is
-// stored unchanged and never read again. This gives each one its project entry, named and linked as
-// import_github names it, holding its facts in use. A repository read twice, as it changed, is one entry.
 export const repositoryEntries: Migration = {
   id: "0023-repository-entries",
-  sql: /* sql */ `
+  sql: `
 with repositories as (
   select distinct on (lower(d.name)) d.id, d.name, d.added_at
   from documents d

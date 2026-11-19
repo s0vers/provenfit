@@ -1,12 +1,5 @@
 import type { Migration } from "../migrate"
 
-// A yes to a gap question used to save the posting's words as they stood: "Has Project experience using AWS, as
-// the user confirmed when asked." It now saves a statement about the user, "Has used AWS in a project", and an
-// instruction to applicants, such as "Provide GitHub profile", is never asked. This rewords the facts saved the
-// old way with the rules of lib/learning/gaps.ts as they were when it was written, and retires the ones that were
-// instructions. Each old fact is kept as history, and its new wording points back at it, as an edit does. The
-// new wording keeps the old one's embedding: a migration cannot run the embedding model, and the meaning is the
-// same. What cited an old fact is marked stale, as after any edit. The answers themselves are kept.
 export const questionFacts: Migration = {
   id: "0021-question-facts",
   sql: String.raw`

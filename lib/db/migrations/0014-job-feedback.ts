@@ -1,12 +1,8 @@
 import type { Migration } from "../migrate"
 
-// "Not a fit" is said about a job, not about the search that found it, so once said it holds in every search.
-// Feedback on a match whose search was deleted points at nothing, since nothing held it to the match, and goes.
-// A job told off in two searches keeps one verdict, the newest, with the newest reason given in either; a
-// learning made from the other is pointed at the one kept. Nothing reads a match by its own id after this.
 export const jobFeedback: Migration = {
   id: "0014-job-feedback",
-  sql: /* sql */ `
+  sql: `
 alter table feedback drop constraint feedback_subject_kind_check;
 
 delete from feedback

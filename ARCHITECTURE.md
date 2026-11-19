@@ -23,6 +23,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 5. Types and the schema are written before the logic that uses them.
 6. Every result card has one typed shape and one component that renders it. Chat and pages both use that component.
 7. Nothing is learned without the user's approval, and everything learned can be switched off, edited or deleted.
+8. A module the browser loads too holds only rules about text and shapes, and imports nothing that reaches the
+   server or the database: `lib/ai/connect.ts` hides a key in the message just sent, `lib/settings/links.ts` checks
+   the Profile page's links, and `lib/knowledge/entry.ts` gives the cards that list a resume's entries their shape.
 
 ## Domain
 
@@ -110,6 +113,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   named on the card and read again next time.
 - **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
   document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
+- **Waiting on a model:** every answer is read as a stream, even where only the whole of it is used, because
+  gateways and proxies drop or never finish a connection that stays silent until the end. A call is given up on
+  when the model has sent nothing for the call's time, not when a long answer is still arriving. A gateway is
+  given four times as long, since it can queue a request behind others: the same small request was measured
+  answered in 3 seconds and in 88. A call for a value is tried once more after a timeout, a busy provider or an
+  answer that is not the value asked for, and every try is recorded. A reply is never tried again, since a tool
+  it ran may have changed something, and it ends after six rounds, since one that needs more is going in circles.
 - **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the
   download, or serves a shell with nothing to read, the page is loaded in the renderer and read from there. The
   renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
@@ -127,6 +137,19 @@ It is built for any job seeker, and first for tech workers. It works in English.
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
   starts and read as text, and a Google Docs or Drive share link is read from the address that serves its
   content. These follow what Firecrawl's open-source scraper does, written here from scratch.
+- **Fetching safely:** every link Provenfit did not choose is fetched through `publicFetch`, since links come from
+  job boards and from what the user pastes, and none may reach this machine, its Docker network, the local
+  network or a cloud metadata address. The address is checked when the socket connects, on the address it
+  connects to, so a name that resolves to a public address for a check and a private one a moment later cannot
+  slip through. The renderer fetches a page and its scripts itself, so its own `--block-private-networks` and
+  `--block-cidrs` flags keep it off the same addresses. A download is sent as a browser would send it, since many
+  career sites answer an unknown client with an empty shell, and one over 10 MB is not a page. A page still
+  fetching after eight seconds in the renderer is read as it stands.
+- **Reading HTML without stalling:** every pattern that reads HTML stops at the next "<" as well as at ">", so a
+  page full of unclosed "<" is read once: a pattern that restarts at each one took 12 seconds on 160,000 of
+  them. A `robots.txt` rule is matched piece by piece, not as a regular expression, for the same reason. The
+  longest rule that covers a page decides, and a tie allows. A site's rules are kept for an hour, and a site with
+  no `robots.txt`, or one that cannot be read, forbids nothing.
 - **Finding a company's jobs:** the address is read for the hosted board the company uses, wherever the page
   writes it: a link, an embedded frame, or the script that draws the board. Failing that, the links most likely
   to be its careers page are followed, two at most, taken from the page or else from the site's sitemap.
@@ -138,6 +161,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   should be, with a status that says all is well. It is known by its phrases, in each language it has been
   seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call
   is tried again; if that fails too, the user is told the provider had a temporary problem.
+- **Errors in plain words:** a reason Provenfit gives itself, such as a resume not written yet, is a `PlainError`
+  in `lib/ai/plain.ts`, shown as it is and never blamed on the provider. That module imports nothing, so the
+  lowest modules can raise one. A provider that turns a request down for too many requests says so in words, in
+  an answer whose status says all is well, as often as with the status that means it.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
@@ -175,12 +202,42 @@ It is built for any job seeker, and first for tech workers. It works in English.
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
   or left empty. A requirement that names what the posting does not is not reviewed. A written line that passed
   the claim check is still removed when it states a number or name its cited facts do not.
+- **What grounding compares:** a number is compared as an amount, so "10k" is "10,000", and a name loosely, so
+  "Node.js" is "NodeJS" and "Sept" is "September"; what is reported is absent, not merely written differently. A
+  date rewritten with a month name is checked by its year. A sentence's first word counts as a name only when
+  it is an unusual word, and a placeholder such as `[EMAIL]` is not a claim.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
   a fact names, each role and project entry holding the facts that belong to it, so a repository and a project
   on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
   sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
   it is built from has changed since the last build, checked where every job is ranked and when the app starts;
   everything else reads what was stored. A build that fails keeps the last map.
+- **Building the map:** builds run one at a time under a database lock, each from one snapshot taken once the lock
+  is held, and the hash stored is that snapshot's, so a fact that commits during a build is mapped by the next.
+  A change to the term list counts as a change to what the build reads. A spelling ending in "js" is matched as
+  written, since the looser match drops a trailing "js" and would let "three" name Three.js. A repository named
+  something that says nothing about it, such as "app" or "portfolio", is matched only as a common word is. A
+  repository's node keeps the key `project:owner/name`, so the user's renames and hides of it still apply. A
+  repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
+  more. A node's proof counts a job's latest review even when it is stale, since adding any fact marks reviews
+  stale and proof must not vanish with it.
+- **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
+  each, so an exact term like "GraphQL" is found even when the wording around it differs; a fact's score is the
+  sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's nodes the
+  text names, then the search's own. The search reads the first 2,000 characters and the map the whole text, and
+  a map that cannot be read leaves the search's facts standing alone, so a reply is never left without facts.
+- **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
+  with whatever else is in its batch, and with the "search_document: " or "search_query: " prefix the model was
+  trained with. Embedding takes seconds, so it runs before a transaction opens. The model is loaded once per
+  process, and a failed download is not remembered, or every later call would fail too.
+- **Reading a resume's structure:** a PDF's links are kept beside its text, since a resume that prints "GitHub"
+  holds the address only in the link. A file with pages but no text, such as a scan, is refused, and so is one
+  over 10 MB. One fact restates another when at least 0.7 of the shorter one's words, small words left out, are
+  in the longer: measured on a user's resume and site, restatements scored 0.75 to 1 and different facts at most
+  0.67, which embeddings could not tell apart. Each fact is stamped as it is written, not with the transaction's
+  time, so the lines under an entry keep the document's order, and a fact filed again with its words unchanged
+  keeps its id, so what cites it still does. The collections are checked by the database too, so adding one
+  needs a migration.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
@@ -189,13 +246,25 @@ It is built for any job seeker, and first for tech workers. It works in English.
   list are marked for the provider's prompt cache, except through a gateway, which was measured to charge for
   writing the cache and never read it back. The tool list itself is kept short, since without a cache it is
   read again on every round. The conversation runs on the middle tier.
+- **The tool list as the model sees it:** a tool's input is shown without its validating patterns and the
+  schema's own address, since an id's pattern is two hundred characters the model does not need to write one and
+  the list is sent on every round. What the model sends back is still checked against the full shape.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
   review that starts is always finished.
+- **Counting what a call cost:** a provider says what a round used only when the round ends, so a round cut short
+  is counted at four characters a token, and stopping a reply does not make it look free. A model with no known
+  price, such as one on the user's machine, counts as nothing. A skill's estimate is priced at the models each
+  tier uses now, not as recorded, so a change of provider or gateway shows at once.
 - **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
   call and restored when a document is rendered. A link is found however it is written, with or without its scheme
   and `www.`, and never inside a longer word or address, so `you.dev` stays in `jobs@you.dev`.
+- **Hiding contact details:** the email is replaced before any link, since a link on the same domain, such as
+  `you.dev` beside `me@you.dev`, would otherwise be replaced inside it and the email never found whole. A name is
+  replaced only in full, so a first name alone stays. A reply read as it is written holds back text after an
+  unclosed `[`, since a placeholder such as `[NAME]` can arrive in two pieces. Links a document names may be other
+  people's, so they are hidden for that call only and never saved as the user's.
 - **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
 
 ## The learning loop
@@ -301,6 +370,24 @@ Collections are a fixed, typed list. Every fact belongs to exactly one, and retr
 
 API keys are write-only from the browser: settings pages show whether a key is set, never its value.
 
+Migrations apply in order, and one that has shipped is never edited: a change is a new migration. The app and the
+worker start together, so migrations run under a database lock and neither applies one twice. The vector columns
+are 768 wide, the size of the local embedding model, nomic-embed-text-v1.5, so a model of another size needs a
+migration.
+
+Postgres refuses a whole statement that holds a null character in text, or its escape in JSON. Text from a pasted
+message or a PDF can hold one, and it means nothing, so `lib/db` drops it on the way in.
+
+The database holds the rule that a thread runs one task at a time, since checking for a running task and then
+starting one let two sends that arrived together both pass. A deleted chat keeps its tasks: a stopped reply
+records its cost against its task after the chat is gone, and that cost still counts.
+
+A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
+addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
+profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
+still go. A list saved before links had kinds holds plain addresses, and each reads as a row on the resume.
+The notification address is an ntfy topic, which anyone who knows it can read.
+
 ## Tools
 
 A tool is one typed function with a name, a description, an input schema and an output schema. It does one thing and
@@ -361,11 +448,23 @@ and saved when it is answered. The message is stored with the key shortened, so 
 nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
 
+An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
+shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
+other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
+one. The call that tries a choice uses the fast tier and reads its answer as a stream, as every later call does.
+What it tried and what came back is written to the server's log, never the key. A local server serves one
+model, which stands in for all three tiers.
+
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
 sends its address with their key. Provenfit asks the gateway for its model list (`lib/ai/gateway.ts`); one
 that serves Claude is spoken to in Anthropic's format, with its newest Opus, Sonnet and Haiku as the three
 tiers, and its models are priced as the models behind their names. Any other gateway is spoken to in OpenAI's
 format with the model the user names. Everything Provenfit sends a model then passes through the gateway.
+
+Gateways differ on which header carries the key, so it is sent in both. A gateway may list a model twice, once
+plain and once as a variant such as `[1m]` for a longer context: the plain one is the tier's model, and a
+variant is used only when the user names it. A name the gateway does not list is taken as a slip, and the
+nearest model it does list is used; a tier whose family it lacks uses the nearest model it has.
 
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
@@ -385,6 +484,17 @@ The page showing the code asks the server on a timer whether it has been entered
 the sign-in is kept in the settings, so nothing waits in the background and a restart loses nothing. Access
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
+
+GitHub says how often it may be asked whether the code was entered, and names a longer wait when asked too
+often; that wait is kept for every later ask, and an ask that comes sooner is answered without asking GitHub.
+Access is renewed five minutes before it runs out, so a read that starts then does not lose it half way. The
+renewal token works once, so the new pair replaces the old, and when it no longer works, after six months
+unused or a revoke on GitHub, the connection is forgotten. Facts already read from repositories are kept.
+
+An import reads the thirty repositories pushed to most recently, since they say most about what the user does
+now; each is read again only when it has changed, so this bounds the first import, not every later one. Forks
+and archived repositories are left out, since a fork is mostly someone else's work. Only the first 4,000
+characters of a README are read, since the rest is usually setup instructions.
 
 A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
 Like the model key it is read by rule (`lib/github/token.ts`), checked with GitHub, saved in settings, and

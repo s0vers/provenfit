@@ -5,7 +5,6 @@ import { chooseRepositoriesUrl, githubAccess } from "./app"
 import { GitHubError } from "./token"
 
 export type Repo = {
-  /** Owner and name, such as "jordanrivera/quill-ui". */
   fullName: string
   description: string
   language: string
@@ -13,17 +12,13 @@ export type Repo = {
   stars: number
   url: string
   readme: string
-  /** Only the user and those they chose can see it. Read only when the user connected GitHub with a token. */
   private: boolean
 }
 
 const api = "https://api.github.com"
 const headers = { "User-Agent": "Provenfit/2.0 (personal job search)" }
 const timeoutMs = 20_000
-// The repositories a person pushed to most recently say the most about what they do now. Each is read in a
-// model call of its own and only when it has changed, so this bounds a first import, not every later one.
 const reposRead = 30
-// The top of a README says what the project is; the rest is usually setup instructions.
 const readmeChars = 4000
 
 async function ask(path: string, accept: string, token: string | null) {
@@ -35,7 +30,6 @@ async function ask(path: string, accept: string, token: string | null) {
     throw new GitHubError(
       "GitHub no longer accepts the saved token. Send a new one, or disconnect GitHub in Settings.",
     )
-  // Without a sign-in GitHub allows 60 requests an hour from one address.
   if (response.status === 403 || response.status === 429)
     throw new GitHubError(
       "GitHub's hourly limit for this computer is used up. Try again in an hour.",
@@ -56,11 +50,6 @@ type ListedRepo = {
   pushed_at?: string | null
 }
 
-/**
- * The repositories the user picked for Provenfit on GitHub, most recently pushed first. Access from a sign-in
- * reaches only those, wherever they live: the user's own account, an organisation, or someone else's
- * repository they work on. They chose each one, so each one is theirs to show.
- */
 async function chosenRepos(token: string): Promise<ListedRepo[]> {
   const installed = await ask(
     "/user/installations?per_page=100",
@@ -87,15 +76,8 @@ async function chosenRepos(token: string): Promise<ListedRepo[]> {
   return lists.flat().sort((a, b) => (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""))
 }
 
-// Access from signing in to Provenfit's GitHub App, as opposed to a token the user made and pasted.
 const fromSignIn = (token: string) => token.startsWith("ghu_")
 
-/**
- * A person's own repositories, most recently pushed first, each with the top of its README. Forks and archived
- * repositories are left out: a fork is mostly someone else's work. Without a token these are the public ones.
- * When the user has connected GitHub with a token and asks for their own account, their private repositories
- * are read too.
- */
 export async function readRepos(username: string): Promise<Repo[]> {
   const name = username.trim().replace(/^@/, "")
   if (!usernameShape.test(name)) throw new GitHubError("That is not a GitHub username.")
@@ -134,7 +116,6 @@ export async function readRepos(username: string): Promise<Repo[]> {
         stars: repo.stargazers_count,
         url: repo.html_url,
         private: repo.private ?? false,
-        // A repository with no README is still worth its description and language.
         readme: readme.ok ? (await readme.text()).slice(0, readmeChars) : "",
       }
     }),

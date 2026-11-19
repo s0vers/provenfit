@@ -1,10 +1,8 @@
 import type { Migration } from "../migrate"
 
-// Company job boards and the jobs each lists. A listing is only a title and a place; its description is fetched
-// when a search keeps it, so reading thousands of boards stays cheap.
 export const boards: Migration = {
   id: "0003-boards",
-  sql: /* sql */ `
+  sql: `
 create table boards (
   system text not null check (system in ('greenhouse', 'lever', 'ashby')),
   slug text not null,

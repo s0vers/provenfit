@@ -13,11 +13,9 @@ const isTimeZone = (value: string) => {
   }
 }
 
-/** The steps of getting started that the agent brings up in the conversation, in the order it asks. */
 export const setupSteps = ["background", "search", "budget", "notifications"] as const
 export type SetupStep = (typeof setupSteps)[number]
 
-// Everything the user configures. A secret can be written and used on the server but is never sent to the browser.
 const definitions = {
   provider: {
     schema: z.enum(["anthropic", "openai", "google", "openai-compatible"]),
@@ -30,19 +28,13 @@ const definitions = {
     secret: false,
   },
   dailyBudgetUsd: { schema: z.number().positive(), secret: false },
-  // How many days a job stays listed after it was first seen, unless pinned or applied for. Unset, it is 21.
   jobAgeLimitDays: { schema: z.number().int().min(1).max(365), secret: false },
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
-  // The ntfy topic address notifications are posted to. Anyone who knows it can read them.
   pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },
-  // A GitHub personal access token, so the user's private repositories can be read, and whose it is.
   githubToken: { schema: z.string().min(1), secret: true },
   githubLogin: { schema: z.string().min(1), secret: false },
-  // Access from signing in runs out after eight hours. This renews it, once, and when the access runs out.
   githubRefreshToken: { schema: z.string().min(1), secret: true },
   githubTokenExpiresAt: { schema: z.iso.datetime(), secret: false },
-  // A sign-in the user has started and not finished: the code they were shown, and what GitHub needs to be
-  // asked whether they have entered it. Kept here so it outlives a restart.
   githubSignIn: {
     schema: z.object({
       userCode: z.string(),
@@ -54,15 +46,11 @@ const definitions = {
     }),
     secret: true,
   },
-  // The getting-started steps the user turned down, so the agent does not bring them up again.
   setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
-  // The getting-started steps the agent has already brought up, so each is raised once and never nagged about.
   setupRaised: { schema: z.array(z.enum(setupSteps)), secret: false },
-  // Hidden from the AI provider by lib/ai/placeholders and put back when a document is rendered.
   contact: {
     schema: z.object({
       name: z.string().optional(),
-      // What the user calls themselves under their name on a resume, read from their own.
       title: z.string().optional(),
       email: z.string().optional(),
       phone: z.string().optional(),
@@ -75,7 +63,6 @@ const definitions = {
 
 type SettingKey = keyof typeof definitions
 export type SettingValue<K extends SettingKey> = z.infer<(typeof definitions)[K]["schema"]>
-/** The details that go at the top of a written document, and that no model is ever shown. */
 export type Contact = SettingValue<"contact">
 export type BrowserSettings = {
   [K in SettingKey]: (typeof definitions)[K]["secret"] extends true
@@ -114,15 +101,8 @@ export async function settingsForBrowser(): Promise<BrowserSettings> {
   ) as BrowserSettings
 }
 
-/** One change to the user's links, named by its address: a new row, a new kind or resume choice, or removing it. */
 export type LinkEdit = { url: string; kind?: LinkKind; onResume?: boolean; remove?: boolean }
 
-/**
- * Changes the user's links, the one place they are written. A row is found by its address however it is
- * written, so a link is never kept twice; an address with no row becomes one, if it looks like a link. A kind
- * the address cannot be read as is refused. A stored row is changed or removed whatever its address looks like,
- * so an odd one from an old list can still go.
- */
 export async function changeLinks(edits: LinkEdit[]) {
   const contact = (await getSetting("contact")) ?? {}
   const links = [...(contact.links ?? [])]
