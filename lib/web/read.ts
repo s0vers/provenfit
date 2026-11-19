@@ -56,12 +56,15 @@ export async function readPage(
     if (refusal) throw refusal
     return { ...downloaded!, rendered: false }
   }
-  const url = downloaded?.url ?? new URL(link)
+  let rendered: { url: URL; html: string }
   try {
-    return { url, html: await render(url), rendered: true }
+    rendered = await render(downloaded?.url ?? new URL(link))
   } catch (error) {
     // The browser did no better. What the download gave, or why it was refused, is the answer.
     if (downloaded) return { ...downloaded, rendered: false }
     throw error instanceof RenderError ? new PageError(error.message, { cause: refusal }) : refusal!
   }
+  // The browser follows redirects, meta refreshes and scripts on its own, so where it ended is checked after.
+  if (linkKind(rendered.url.href) === "linkedin") throw new LinkedInProfile()
+  return { ...rendered, rendered: true }
 }

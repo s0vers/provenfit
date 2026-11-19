@@ -88,7 +88,7 @@ test("a page with text to read is not loaded in the browser", async () => {
   let renders = 0
   const read = await readPage(at, {
     download: async () => ({ url: new URL(at), html: posting }),
-    render: async () => (renders++, posting),
+    render: async (url) => (renders++, { url, html: posting }),
   })
   expect(read).toMatchObject({ rendered: false, html: posting })
   expect(renders).toBe(0)
@@ -100,14 +100,18 @@ test("a shell that builds itself with JavaScript, and a site that refuses the do
     render: async (url) => {
       // The browser is sent where the download ended up, after its redirects.
       expect(url.href).toBe(`${at}?ref=1`)
-      return posting
+      return { url, html: posting }
     },
   })
   expect(fromShell).toMatchObject({ rendered: true, html: posting })
 
-  const refused = await readPage(at, { download: refusedWith(403), render: async () => posting })
+  // The address is where the browser ended up.
+  const refused = await readPage(at, {
+    download: refusedWith(403),
+    render: async () => ({ url: new URL(`${at}/1`), html: posting }),
+  })
   expect(refused).toMatchObject({ rendered: true, html: posting })
-  expect(refused.url.href).toBe(at)
+  expect(refused.url.href).toBe(`${at}/1`)
 })
 
 test("when the browser does no better, the download or its refusal is the answer", async () => {
@@ -132,7 +136,7 @@ test("when the browser does no better, the download or its refusal is the answer
 
 test("a page that is gone, and a link to this machine, are never tried in the browser", async () => {
   let renders = 0
-  const render = async () => (renders++, posting)
+  const render = async (url: URL) => (renders++, { url, html: posting })
   await expect(readPage(at, { download: refusedWith(404), render })).rejects.toThrow("404")
   await expect(readPage("http://127.0.0.1:7587/", { render })).rejects.toThrow(PrivateAddressError)
   await expect(readPage("file:///etc/passwd", { render })).rejects.toThrow(PageError)
@@ -143,7 +147,7 @@ test("a LinkedIn profile is never downloaded nor loaded in the browser, and its 
   let downloads = 0
   let renders = 0
   const download = async (link: string) => (downloads++, { url: new URL(link), html: posting })
-  const render = async () => (renders++, posting)
+  const render = async (url: URL) => (renders++, { url, html: posting })
   for (const link of [
     "https://www.linkedin.com/in/someone",
     "linkedin.com/in/someone/",
@@ -167,10 +171,28 @@ test("a link that forwards to a LinkedIn profile stops before LinkedIn is asked"
   })
   let renders = 0
   await expect(
-    readPage("https://you.dev/linkedin", { render: async () => (renders++, posting) }),
+    readPage("https://you.dev/linkedin", {
+      render: async (url) => (renders++, { url, html: posting }),
+    }),
   ).rejects.toThrow("Save to PDF")
   expect(asked).toEqual(["https://you.dev/linkedin"])
   expect(renders).toBe(0)
+})
+
+test("a page the browser carries on to a LinkedIn profile is refused", async () => {
+  await expect(
+    readPage(at, {
+      download: refusedWith(403),
+      render: async () => ({ url: new URL("https://www.linkedin.com/in/someone"), html: posting }),
+    }),
+  ).rejects.toThrow("Save to PDF")
+  // A shell the download gave is not returned in its place either.
+  await expect(
+    readPage(at, {
+      download: async () => ({ url: new URL(at), html: shell }),
+      render: async () => ({ url: new URL("https://www.linkedin.com/in/someone"), html: posting }),
+    }),
+  ).rejects.toThrow("Save to PDF")
 })
 
 test("a download follows redirects to the page, and says where it ended up", async () => {

@@ -117,7 +117,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   challenge in front of every visitor still cannot be read, and the user is asked to paste the posting. A
   LinkedIn profile is never fetched or loaded there, whether given or reached through a redirect, which is
   followed one hop at a time so each address is checked before it is asked for: LinkedIn shows a profile only
-  to people signed in. The user attaches the PDF its "Save to PDF" makes instead.
+  to people signed in. The renderer follows redirects on its own, so a page that leads it to a profile is refused
+  and nothing it read is kept. The user attaches the PDF its "Save to PDF" makes instead.
 - **The user's links:** each is read on request, by its kind: a website as a page, a GitHub account through
   `import_github`, a LinkedIn profile from its PDF. A read opens a chat named for the link, so no model names it,
   and a page or PDF is stored under the link's address, so its facts are listed there however it was reached.
@@ -134,8 +135,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   once whatever tracking its link carries. No model is asked. A page Provenfit picks for itself is read only if
   the site's `robots.txt` allows it; an address the user gives is read because they asked.
 - **A gateway's notice:** a gateway in trouble can answer with a notice of its own where the model's words
-  should be, with a status that says all is well. It is known by its phrases, never stored as what the agent
-  said, and the call is tried again; if that fails too, the user is told the provider had a temporary problem.
+  should be, with a status that says all is well. It is known by its phrases, in each language it has been
+  seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call is tried again; if that fails too, the user is told the provider had a temporary problem.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
@@ -283,7 +284,7 @@ site/           the public homepage, a separate Next.js project
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
 | `threads`        | What the conversation is about: a job, a question, a learning, a report, or general; a chat's title, empty until named      |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
-| `tasks`          | Long-running work: kind, state, progress, the thread it reports into, or for one with none, what it made                    |
+| `tasks`          | Long-running work: kind, state, cost, the thread it reports into, or for one with none, what it made                        |
 | `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
 
 Collections are a fixed, typed list. Every fact belongs to exactly one, and retrieval can filter by any set of them.
