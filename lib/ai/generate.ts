@@ -112,12 +112,14 @@ const roughTokens = (characters: number) => Math.ceil(characters / 4)
  * status that says all is well: "Temporary server-side issue on this turn — just resend. No need to /compact,
  * /clear or switch model." Taken as an answer it would be shown to the user as what the agent said, or fail
  * to parse as the value that was asked for. It is known by the phrases only such a notice uses: "just resend"
- * alone is something the agent may well say about an email.
+ * alone is something the agent may well say about an email. The gateway writes it in its own language too,
+ * sometimes alone: "Hệ thống đang xử lý sự cố tạm thời ở lượt này." Nothing in its shape tells it from a short
+ * answer, so each language it has been seen in adds its phrase here.
  */
 export class ProviderNotice extends Error {
   override name = "ProviderNotice"
 }
-const notice = /temporary server-side issue|no need to \/compact/i
+const notice = /temporary server-side issue|no need to \/compact|sự cố tạm thời ở lượt này/i
 const isNotice = (text: string) => text.length < 600 && notice.test(text)
 
 const worthRetrying = (error: unknown) =>

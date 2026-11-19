@@ -868,6 +868,22 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
   expect((await messagesIn(thread)).at(-1)?.text).toBe(advice)
 })
 
+test("a gateway's notice in the gateway's own language is not taken for the agent's answer", async () => {
+  // The Vietnamese half of the notice the user's gateway sent, which it has also sent on its own.
+  const said = "Hệ thống đang xử lý sự cố tạm thời ở lượt này."
+  const model = new MockLanguageModelV4({ doStream: stream(said) })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "Review the best match")
+
+  await expect(reply(thread)).rejects.toThrow(said)
+  expect((await messagesIn(thread)).map((message) => message.text)).toEqual([
+    "Review the best match",
+  ])
+  const [call] = await query<{ error: string | null }>("select error from model_calls")
+  expect(call.error).toContain(said)
+})
+
 test("each getting-started step is brought up in one reply and then left alone", async () => {
   await query("truncate documents, chunks, searches cascade")
   // Every step is open. Each reply that is written raises the next one, once.
