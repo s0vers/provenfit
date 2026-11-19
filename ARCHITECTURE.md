@@ -17,45 +17,47 @@ It is built for any job seeker, and first for tech workers. It works in English.
    it is removed, remove it.
 2. One way to do each thing: one database client, one AI client, one tool registry, one skill registry, one settings
    store.
-3. Dependencies point one way: `app` → `skills` → `tools` → domain modules → `db`, `settings`, `ai`. Nothing imports
-   upward. Only domain modules touch the database.
+3. Dependencies point one way: `app` → `threads` and `worker` → `skills` → `tools` → domain modules → `db`,
+   `settings`, `ai`. Nothing imports upward. Only domain modules, `settings` and `ai`'s cost records touch the
+   database.
 4. The user never edits a file. Every input is collected in onboarding or settings and stored in the database.
 5. Types and the schema are written before the logic that uses them.
 6. Every result card has one typed shape and one component that renders it. Chat and pages both use that component.
 7. Nothing is learned without the user's approval, and everything learned can be switched off, edited or deleted.
-8. A file the browser loads too holds only rules about text and shapes, and imports nothing that reaches the
-   server or the database, so the components that use it never pull server code into the browser:
-   `lib/ai/connect.ts` hides a key in the message just sent, `lib/settings/links.ts` checks the Profile page's
-   links, and `lib/knowledge/entry.ts`, `lib/skills/results.ts`, `lib/jobs/requirement.ts` and
-   `lib/applications/document.ts` hold the shapes the cards render.
+8. A file under `lib/` the browser loads too, such as `lib/ai/connect.ts` or `lib/skills/results.ts`, holds only
+   rules about text and shapes, and imports nothing that reaches the server or the database, so the components
+   that use it never pull server code into the browser.
 
 ## Domain
 
-| Term        | Meaning                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| Fact        | One statement about the user, with its source and collection                                                    |
-| Entry       | One part of the user's background as a resume shows it: the summary, a skill group, a role, a project           |
-|             | or a qualification, with its header and the facts listed under it                                               |
-| Node        | A thing facts are about: a skill, tool, project, role, certification or personal detail, with its spellings     |
-| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several              |
-| Posting     | One job from one source                                                                                         |
-| Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it     |
-| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing              |
-| Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage     |
-| Stage       | Reviewed, written, applied, interview, offer or rejected                                                        |
-| Question    | A gap question: an open requirement many matches share, asked of the user                                       |
-| Feedback    | The user's verdict on a job, a fact or a written line, with a reason; one verdict on a job holds everywhere     |
-| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted                 |
-| Thread      | A conversation with the agent: a chat (general, a morning report or one job's), or about a question or learning |
-| Task        | One run of a skill, with its progress and cost                                                                  |
-| Budget      | The daily cap on unattended spending                                                                            |
+| Term        | Meaning                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Fact        | One statement about the user, with its source and collection                                                |
+| Entry       | One part of the user's background as a resume shows it: the summary, a skill group, a role, a project       |
+|             | or a qualification, with its header and the facts listed under it                                           |
+| Node        | A thing facts are about: a skill, tool, project, role, certification or personal detail, with its spellings |
+| Search      | A named target such as "Frontend engineer", with its own criteria and schedule; a user has several          |
+| Posting     | One job from one source                                                                                     |
+| Match       | That a search found a posting. The posting is ranked cheaply and reviewed once, whichever searches found it |
+| Requirement | One thing a posting asks for. It is proven (a fact supports it), open (no evidence yet) or missing          |
+| Application | What the user makes for a chosen job, one per job: resume, CV, cover letter, claim check, ATS result, stage |
+| Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
+| Question    | A gap question: an open requirement the reviews of many jobs share, asked of the user                       |
+| Feedback    | The user's verdict on a job, with a reason; one verdict on a job holds everywhere                           |
+| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted             |
+| Thread      | A conversation with the agent: a general chat, a morning report or one job's chat                           |
+| Task        | One run of a reply, an import or a skill, with its steps; its cost is the sum of its model calls            |
+| Budget      | The daily cap on unattended spending                                                                        |
 
 ## Behaviour
 
 - **Unattended, every day:** each search the user has not paused finds postings, ranks them all, and reviews the
-  top few until the budget is reached. A run that found or reviewed something then writes its report into a chat
-  of its own, titled "Morning report, 14 Nov" with the day where the user is, and sends a push notification that
-  opens it if the user set one up. A run with nothing new makes no chat.
+  top few until the budget is reached. Finding and ranking cost nothing, so they run with no budget set and after
+  it runs out; only the reviews stop. A search with no boards holds only jobs the user added and gives the run
+  nothing to do, and a run the user asks for includes the searches they paused. A run that found or reviewed
+  something then writes its report into a chat of its own, titled "Morning report, 14 Nov" with the day where
+  the user is, and a run that found new postings sends a push notification that opens it if the user set one up.
+  A run with nothing new makes no chat.
   The run starts once seven o'clock has passed where the user is, so its report is fresh when they look. A run
   that fails is recorded and not tried again until the next day, so a broken provider is not asked over and over.
 - **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
