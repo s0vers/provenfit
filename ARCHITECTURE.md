@@ -189,6 +189,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   list are marked for the provider's prompt cache, except through a gateway, which was measured to charge for
   writing the cache and never read it back. The tool list itself is kept short, since without a cache it is
   read again on every round. The conversation runs on the middle tier.
+- **The prompt's ceiling:** what is sent before the conversation itself, the instructions and the tool list, is
+  held under a size in `test/prompt-size.test.ts`. A new tool or a longer description fits under it or takes
+  something else out.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
@@ -406,6 +409,25 @@ own account reads their private repositories too.
   is no second build and no TypeScript to ship.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
+- pnpm runs no install script for `onnxruntime-node` or `protobufjs`: the first only fetches GPU libraries and the
+  second only prints a notice. The embedding model runs on the CPU without either.
+- Next pins its root to the repository, and `site/` pins its own, since each holds a lockfile the other would
+  otherwise take for its root.
+- The embedding model and the browser driver are left out of the server bundle: the model loads native bindings
+  from `node_modules`, and the driver loads parts of itself by path.
+- A server action takes up to 11 MB, since a resume is often over Next's 1 MB default; `lib/knowledge/document.ts`
+  refuses anything over 10 MB.
+- A job's old address, under a search, leads to the job's own page, so a link in a chat or a bookmark still works.
+- The Compose project is `provenfit-v2`, and the database volume is named after it, so renaming the project would
+  leave the stored data behind.
+- `db` and `app` are published on this machine only: Provenfit has no accounts, and the database port is there for
+  `pnpm dev` and the tests.
+- The worker is a container of its own, so restarting the app never interrupts a run, and only it runs the
+  schedule. `ROLE` is a deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
+- The renderer is Lightpanda, AGPL-3.0, from its official image, unmodified. The pages it loads are not
+  Provenfit's to choose, so it cannot reach this machine or a private network: it blocks Docker's address pools,
+  which hold the Compose networks, and 100.64.0.0/10. Its control port has no login, so it is not published, and it
+  sits on a network of its own without `db`, so a page cannot find the database by name.
 
 ## Success
 
