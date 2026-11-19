@@ -34,8 +34,8 @@ const requirementsRead = z.object({
 
 const judgeSystem = `You check a candidate against a job's requirements, one requirement at a time.
 
-Under each requirement are the only facts you may use for it, each with a label such as F3.
-Decide its status:
+The facts are listed once, at the top, each with a label such as F3. Under each requirement, "Offered" names
+the only facts you may use for it. Decide its status:
 - "proven": an offered fact directly supports it. List the labels of those facts in "evidence".
 - "open": no offered fact supports it. This is the answer whenever you are unsure.
 - "missing": an offered fact shows the candidate does not meet it.
@@ -87,22 +87,36 @@ export async function reviewPosting(
   if (!asked.length) return { summary: "The posting states no requirements.", requirements: [] }
 
   const offered = await Promise.all(asked.map((one) => lookup(one.text)))
-  // Short labels are easier for a model to copy exactly than database ids.
-  const labelled = offered.map((facts, index) =>
-    facts.map((fact, position) => ({ label: `F${index * factsOffered + position + 1}`, fact })),
+  // A fact is often offered for several requirements. It is listed once, under a short label, which is easier for
+  // a model to copy exactly than a database id, and each requirement names the labels it was offered.
+  const labels = new Map<string, string>()
+  const listed: string[] = []
+  const labelled = offered.map((facts) =>
+    facts.map((fact) => {
+      let label = labels.get(fact.id)
+      if (!label) {
+        label = `F${labels.size + 1}`
+        labels.set(fact.id, label)
+        listed.push(`${label}: ${fact.text}`)
+      }
+      return { label, fact }
+    }),
   )
   const sections = asked.map(
     (one, index) =>
       `Requirement ${index + 1} (${one.must ? "required" : "preferred"}): ${one.text}\n` +
-      (labelled[index].map(({ label, fact }) => `${label}: ${fact.text}`).join("\n") ||
-        "No facts found."),
+      (labelled[index].length
+        ? `Offered: ${labelled[index].map(({ label }) => label).join(", ")}`
+        : "No facts found."),
   )
   const judged = await generate({
     name: "review-job",
     tier: "smart",
     schema: verdicts,
     system: judgeSystem,
-    prompt: `${header}\n\n${sections.join("\n\n")}`,
+    prompt: [header, listed.length ? `Facts:\n${listed.join("\n")}` : "", ...sections]
+      .filter(Boolean)
+      .join("\n\n"),
     timeoutMs: 90_000,
     ...context,
   })

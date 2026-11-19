@@ -194,7 +194,7 @@ const verdicts = (kubernetes: "open" | "proven") => ({
     {
       requirement: 2,
       status: kubernetes,
-      evidence: kubernetes === "proven" ? ["F5", "F6"] : [],
+      evidence: kubernetes === "proven" ? ["F2"] : [],
       reason: "Kubernetes.",
     },
   ],

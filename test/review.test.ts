@@ -5,7 +5,9 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
+import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
+import { reviewPosting } from "@/lib/skills/review-job"
 
 // One position per word, so a requirement is offered the facts that share its words.
 vi.mock("@/lib/knowledge/embed", () => {
@@ -84,7 +86,7 @@ test("a review proves each requirement with the fact and document behind it", as
     summary: "Two of three requirements are proven.",
     verdicts: [
       { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL data layers." },
-      { requirement: 2, status: "proven", evidence: ["F5"], reason: "Mentored three engineers." },
+      { requirement: 2, status: "proven", evidence: ["F2"], reason: "Mentored three engineers." },
       { requirement: 3, status: "open", evidence: [], reason: "No fact mentions Kubernetes." },
     ],
   })
@@ -102,10 +104,10 @@ test("a review proves each requirement with the fact and document behind it", as
     { text: "Built GraphQL data layers at Ledgerly", source: { name: "resume.pdf" } },
   ])
   expect(result.requirements[2].evidence).toEqual([])
-  // The judge sees each requirement with only the facts offered for it, under short labels.
+  // The judge sees the facts once, under short labels, and each requirement with the labels offered for it.
   const judged = JSON.stringify(model.doGenerateCalls[1].prompt)
-  expect(judged).toContain("Requirement 1 (required): GraphQL")
   expect(judged).toContain("F1: Built GraphQL data layers at Ledgerly")
+  expect(judged).toContain("Requirement 1 (required): GraphQL\\nOffered: F1, F2")
 
   // The review is stored on the job, so the job now carries its proof.
   const picked = await runSkill("pick_jobs", { search: "Frontend" }, context)
@@ -121,12 +123,12 @@ test("a review proves each requirement with the fact and document behind it", as
   ])
 })
 
-test("a requirement is never proven by a fact that was not offered for it, or by none", async () => {
+test("a requirement is never proven by a fact that was not offered, or by none", async () => {
   answerWith({
     summary: "Everything is proven.",
     verdicts: [
-      // F5 was offered for requirement 2, not 1; F99 does not exist; requirement 3 cites nothing.
-      { requirement: 1, status: "proven", evidence: ["F5"], reason: "Sure." },
+      // Only F1 and F2 were offered; requirement 3 cites nothing.
+      { requirement: 1, status: "proven", evidence: ["F3"], reason: "Sure." },
       { requirement: 2, status: "proven", evidence: ["F99"], reason: "Sure." },
       { requirement: 3, status: "proven", evidence: [], reason: "Sure." },
     ],
@@ -219,4 +221,43 @@ test("a job found by two searches is reviewed once, and both searches show that 
       "open",
     ])
   }
+})
+
+test("a fact offered for two requirements is sent once, and proves only the requirements it was offered for", async () => {
+  const model = answerWith({
+    summary: "Two proven.",
+    verdicts: [
+      // F2 was offered for requirement 2 only.
+      { requirement: 1, status: "proven", evidence: ["F1", "F2"], reason: "Built it." },
+      { requirement: 2, status: "proven", evidence: ["F1", "F2"], reason: "Mentored." },
+    ],
+  })
+  const fact = (id: string, text: string): Fact => ({
+    id,
+    text,
+    collection: "resume",
+    source: { name: "resume.pdf", origin: "upload" },
+    entryId: null,
+    score: 1,
+  })
+  const shared = fact("a", "Built GraphQL data layers at Ledgerly")
+  const mentored = fact("b", "Mentored three engineers at Ledgerly")
+  const review = await reviewPosting(
+    {
+      title: "Frontend Engineer",
+      company: "Quillstack",
+      description: "GraphQL, mentoring engineers, and Kubernetes as a plus",
+    },
+    async (text) => (text === "GraphQL" ? [shared] : [mentored, shared]),
+    context,
+  )
+
+  const judged = JSON.stringify(model.doGenerateCalls[1].prompt)
+  expect(judged.split("Built GraphQL data layers at Ledgerly")).toHaveLength(2)
+  expect(judged).toContain("Mentoring engineers\\nOffered: F2, F1")
+  expect(review.requirements.map((one) => one.evidence.map(({ factId }) => factId))).toEqual([
+    ["a"],
+    ["b", "a"],
+    [],
+  ])
 })
