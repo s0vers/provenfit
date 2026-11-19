@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "printWidth": 100,
+  "sortPackageJson": false,
+  "sortTailwindcss": {
+    "stylesheet": "app/globals.css"
+  },
+  "ignorePatterns": [
+    ".next/",
+    "node_modules/",
+    "pnpm-lock.yaml",
+    "site/",
+    "design/",
+    "userInfo/",
+    "teach/"
+  ]
+}
