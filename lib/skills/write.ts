@@ -43,7 +43,8 @@ dates are printed from those labels and never by you.
 
 Write "summary" as two or three lines. Write "skills" as labelled groups, most relevant to this job first, using
 the candidate's own groups when they are given and up to four groups of your own naming when they are not; list
-only skills a fact states. Under "entries", give each role and each project you show by its label, with its
+only skills a fact states. List every skill this job asks for that a fact states, in the group it fits, and add
+that fact's label to the group's "facts". Under "entries", give each role and each project you show by its label, with its
 lines most relevant to this job first, in the posting's words where a fact supports them.
 A line under a role or project rests only on that role's or project's own facts, never on another's. Do not
 write a line that only restates a role's title, employer, place or dates. Each line is under 30 words.
