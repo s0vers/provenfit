@@ -1,6 +1,6 @@
 "use client"
 
-import { useContext, useEffect, useState } from "react"
+import { useContext, useEffect, useEffectEvent, useState } from "react"
 import type { z } from "zod"
 
 import { checkGithub, githubRepositoriesChosen, importMyGithub } from "@/app/actions"
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import type { SignInState } from "@/lib/github/app"
 import type { connectGithubResult } from "@/lib/skills/results"
+
+import { nextAsk } from "./next-ask"
 
 /**
  * A sign-in to GitHub in progress: the code to type on GitHub's own site, and what has become of it. The card
@@ -25,36 +27,22 @@ export function ConnectGithubCard({ result }: { result: z.infer<typeof connectGi
   const { userCode } = result
   // Whatever the server answers is shown, and the answer that finishes the sign-in also starts the reading:
   // in the conversation the repositories are read at once, with no second click.
-  const settle = (next: SignInState) => {
+  const settle = useEffectEvent((next: SignInState) => {
     setNow(next)
     if (next.state === "connected" && next.chosen)
       chat?.run("Read my GitHub repositories.", (id) => importMyGithub(id))
-  }
-  const waiting = now.state === "waiting"
-  const interval = waiting ? now.interval : 0
+  })
+  const ask = useEffectEvent(async (what: "code" | "chosen") => {
+    if (what === "code") return settle(await checkGithub(userCode))
+    if (now.state === "connected") settle({ ...now, chosen: await githubRepositoriesChosen() })
+  })
+  // Each answer is a new `now`, so each answer of "waiting" starts the next wait.
   useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(
-      async () => settle(await checkGithub(userCode)),
-      // A little longer than GitHub asks for, so a slow clock never makes this ask too soon.
-      (interval + 1) * 1000,
-    )
+    const next = nextAsk(now)
+    if (!next) return
+    const timer = setTimeout(() => ask(next.ask), next.after)
     return () => clearTimeout(timer)
-    // `now` is in the list so each answer of "waiting" starts the next wait.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, interval, userCode, now])
-
-  // Signed in but with nothing picked yet: the user is on GitHub choosing. The card keeps asking whether they
-  // have, so coming back needs no button to say so.
-  const choosing = now.state === "connected" && !now.chosen
-  useEffect(() => {
-    if (!choosing) return
-    const timer = setTimeout(async () => {
-      if (now.state === "connected") settle({ ...now, chosen: await githubRepositoriesChosen() })
-    }, 4000)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [choosing, now])
+  }, [now])
 
   return (
     <section className="rounded-card px-4 py-3.5 shadow-card">
