@@ -67,7 +67,6 @@ export async function rankJobs(jobIds?: string[]) {
             r.company as rejected_company
      from jobs j
      left join lateral (
-       -- One company's postings share its boilerplate whatever the role, so only other companies count.
        select distance, title, company from (
          select rj.embedding <=> j.embedding as distance, rj.title, rj.company
          from rejected rj

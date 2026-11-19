@@ -216,7 +216,6 @@ test("Not a fit moves onto the job: one verdict per job, the newest reason kept,
     select '44444444-4444-4444-8444-444444444402', 'match', m.id, 'unfit', null, '2026-11-05'
     from matches m join searches s on s.id = m.search_id
     where s.name = 'React' and m.job_id = '22222222-2222-4222-8222-222222222201';
-    -- Left behind by a search that was deleted: it points at no match.
     insert into feedback (subject_kind, subject_id, verdict) values
       ('match', '55555555-5555-4555-8555-555555555555', 'unfit');
     insert into learnings (feedback_id, statement, terms) values

@@ -277,6 +277,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as any job does when `read_posting` reads that from its page. A job seen again is open again.
   The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
   they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
+  A board the user connected before it was listed is stored with its slug as its name, and takes the list's name.
   A board the user connected is read before the listed ones, and a board that cannot be read keeps no listings,
   since nothing vouches that they are still open. A company board's description is fetched only once a search
   keeps the job, one request each, so a broad title is held to the newest postings, and it is asked for twice,
@@ -356,7 +357,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   more. A node's proof counts a job's latest review even when it is stale, since adding any fact marks reviews
   stale and proof must not vanish with it.
 - **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
-  each, so an exact term like "GraphQL" is found even when the wording around it differs; a fact's score is the
+  each, so an exact term like "GraphQL" is found even when the wording around it differs. The search by words
+  matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's score is the
   sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's nodes the
   text names, then the search's own. The search reads the first 2,000 characters and the map the whole text, and
   a map that cannot be read leaves the search's facts standing alone, so a reply is never left without facts.
@@ -465,8 +467,11 @@ what the user taught changes the order of every list, and ranking is free.
 - Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
 - No comments in code. The reason for anything that is not obvious is written here or in DESIGN.md. Three checks
   hold it, all skipping the vendored `components/ui/` and `components/assistant-ui/` and allowing directives: the
-  oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`; `test/no-comments.test.ts`, which reads every
-  tracked source file, CSS, SQL, Dockerfile and Compose and workflow YAML too; and a CI step of its own that runs both.
+  oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`, which sees only JavaScript comments;
+  `test/no-comments.test.ts`, which reads every tracked source file, CSS, `.sql` files, Dockerfile and Compose and
+  workflow YAML too, and the `--` and `/* */` comments inside a template that starts with a SQL keyword, outside
+  `lib/db/migrations/`, whose SQL already ran on the user's database and never changes; and a CI step of its own
+  that runs both.
 
 ## Layout
 

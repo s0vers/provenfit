@@ -16,7 +16,6 @@ function seedBoards() {
       await query(
         `insert into boards (system, slug, name)
          select $1, * from unnest($2::text[], $3::text[])
-         -- A board the user connected first is stored under its slug; the list knows its name.
          on conflict (system, slug) do update set name = excluded.name where boards.name = boards.slug`,
         [system, listed.map((board) => board.slug), listed.map((board) => board.name)],
       )

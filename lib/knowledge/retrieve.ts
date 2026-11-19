@@ -29,7 +29,6 @@ export async function retrieve(
     score: number
   }>(
     `with words as (
-       -- Any word may match: a question rarely shares every word with the fact that answers it.
        select nullif(replace(plainto_tsquery('english', $2)::text, '&', '|'), '')::tsquery as q
      ),
      by_meaning as (
