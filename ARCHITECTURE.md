@@ -137,6 +137,19 @@ It is built for any job seeker, and first for tech workers. It works in English.
   nothing, the page is read whole. A page is decoded with the encoding it states. A PDF is recognised by how it
   starts and read as text, and a Google Docs or Drive share link is read from the address that serves its
   content. These follow what Firecrawl's open-source scraper does, written here from scratch.
+- **Fetching safely:** every link Provenfit did not choose is fetched through `publicFetch`, since links come from
+  job boards and from what the user pastes, and none may reach this machine, its Docker network, the local
+  network or a cloud metadata address. The address is checked when the socket connects, on the address it
+  connects to, so a name that resolves to a public address for a check and a private one a moment later cannot
+  slip through. The renderer fetches a page and its scripts itself, so its own `--block-private-networks` and
+  `--block-cidrs` flags keep it off the same addresses. A download is sent as a browser would send it, since many
+  career sites answer an unknown client with an empty shell, and one over 10 MB is not a page. A page still
+  fetching after eight seconds in the renderer is read as it stands.
+- **Reading HTML without stalling:** every pattern that reads HTML stops at the next "<" as well as at ">", so a
+  page full of unclosed "<" is read once: a pattern that restarts at each one took 12 seconds on 160,000 of
+  them. A `robots.txt` rule is matched piece by piece, not as a regular expression, for the same reason. The
+  longest rule that covers a page decides, and a tie allows. A site's rules are kept for an hour, and a site with
+  no `robots.txt`, or one that cannot be read, forbids nothing.
 - **Finding a company's jobs:** the address is read for the hosted board the company uses, wherever the page
   writes it: a link, an embedded frame, or the script that draws the board. Failing that, the links most likely
   to be its careers page are followed, two at most, taken from the page or else from the site's sitemap.

@@ -7,7 +7,6 @@ const entities: Record<string, string> = {
   nbsp: " ",
 }
 
-/** Decodes the named and numeric HTML entities job boards use. An entity it cannot decode is left as written. */
 export function decodeEntities(text: string) {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
     if (entity[0] !== "#") return entities[entity.toLowerCase()] ?? match
@@ -19,11 +18,8 @@ export function decodeEntities(text: string) {
   })
 }
 
-// Every pattern here stops at the next "<" as well as at ">", so a page full of unclosed "<" is scanned once.
-// A pattern such as /<[^>]+>/ restarts at each "<" and reads to the end, which took 12 s on 160,000 of them.
 const stripTags = (html: string) => html.replace(/<[^<>]+>/g, " ")
 
-/** Plain text from a posting's HTML: block ends become line breaks, list items get a dash, other tags go. */
 export function htmlToText(html: string): string {
   return decodeEntities(
     stripTags(
@@ -38,10 +34,6 @@ export function htmlToText(html: string): string {
 
 type Element = { start: number; end: number; open: string; body: string }
 
-/**
- * The `<tag ...>...</tag>` elements of the given tags, left to right. Each search starts where the last element
- * ended, so the page is read once. An element with no closing tag runs to the end of the page.
- */
 export function* elements(html: string, tags: string[]): Generator<Element> {
   const opener = new RegExp(`<(${tags.join("|")})\\b[^<>]*>`, "gi")
   for (let open = opener.exec(html); open; open = opener.exec(html)) {
@@ -59,7 +51,6 @@ export function* elements(html: string, tags: string[]): Generator<Element> {
   }
 }
 
-/** Every web link on a page with the words it shows, resolved against the page's own address. */
 export function links(html: string, page: URL): { url: URL; text: string }[] {
   const found: { url: URL; text: string }[] = []
   for (const anchor of elements(html, ["a"])) {
@@ -84,7 +75,6 @@ function withoutElements(html: string, tags: string[]) {
   return out + html.slice(from)
 }
 
-/** Drops HTML comments in one pass. An unclosed comment is left as text, since what follows may be the page. */
 function withoutComments(html: string) {
   let out = ""
   let from = 0
@@ -98,15 +88,11 @@ function withoutComments(html: string) {
   return out + html.slice(from)
 }
 
-// What is never part of what a page says: code, styling, and the frame every page of a site repeats.
 const unread = ["script", "style", "noscript", "template", "svg", "nav", "footer", "aside"]
 
-// A block whose class or id carries one of these words is site furniture, not the page's content: a cookie
-// notice, a pop-up, a share bar, a side column. The list is the commonly used names for them.
 const furniture =
   /^(?:cookie|cookies|consent|modal|popup|overlay|sidebar|breadcrumbs?|share|social|social-media|social-links|navbar|navigation|menu|widget|advert|ads?|lang-selector|language-selector|newsletter|grecaptcha-badge)$/i
 const containers = "div|section|ul|ol|form|dialog|header|span|p"
-// A block that holds the page's main content is kept whatever it is called.
 const holdsMain = /<main\b|\bid\s*=\s*["']?main\b|\brole\s*=\s*["']?main\b/i
 
 const isFurniture = (open: string) => {
@@ -123,10 +109,6 @@ const isFurniture = (open: string) => {
   )
 }
 
-/**
- * The page without its furniture blocks. Each block is cut from its opening tag to the closing tag that matches
- * it, counting the same tag nested inside, in one pass over the page.
- */
 function withoutFurniture(html: string) {
   const opener = new RegExp(`<(${containers})\\b[^<>]*>`, "gi")
   let out = ""
@@ -155,7 +137,6 @@ function withoutFurniture(html: string) {
 function readable(html: string) {
   const body = stripTags(
     html
-      // A heading says what the lines under it are, such as "Requirements", so it is kept as a heading.
       .replace(/<h[1-6]\b[^<>]*>/gi, "\n## ")
       .replace(/<li\b[^<>]*>/gi, "\n- ")
       .replace(
@@ -163,30 +144,18 @@ function readable(html: string) {
         "\n",
       ),
   )
-  return (
-    decodeEntities(body)
-      .replace(/[^\S\n]+/g, " ")
-      .replace(/ ?\n ?/g, "\n")
-      // Before the rules below, which match whole lines: the first line may still start with a space.
-      .trim()
-      // A heading or a list item left with nothing in it.
-      .replace(/^(?:##|-)\s*$/gm, "")
-      // The link screen readers use to jump over a menu that is no longer there.
-      .replace(/^(?:- )?skip to (?:main )?content$/gim, "")
-      .replace(/\n+/g, "\n")
-      .trim()
-  )
+  return decodeEntities(body)
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .trim()
+    .replace(/^(?:##|-)\s*$/gm, "")
+    .replace(/^(?:- )?skip to (?:main )?content$/gim, "")
+    .replace(/\n+/g, "\n")
+    .trim()
 }
 
-// With less text than this left, the furniture rules took the page with them.
 const tooLittle = 200
 
-/**
- * What a person would read on a fetched page, as plain lines with headings and list items marked, cut to a limit
- * so one page cannot fill a prompt. Menus, footers, cookie notices and the like are left out. If leaving them
- * out leaves almost nothing, the names they were recognised by were this page's own content, so the page is
- * read whole instead.
- */
 export function pageText(html: string, limit: number) {
   const clean = withoutElements(withoutComments(html), unread)
   const main = readable(withoutFurniture(clean))

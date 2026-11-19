@@ -5,8 +5,6 @@ import { Agent, fetch, type RequestInit } from "undici"
 
 import { PlainError } from "@/lib/ai/plain"
 
-// Links come from job boards and from what the user pastes, and the server fetches them, so a link must not
-// reach this machine, its Docker network, the local network, or a cloud metadata endpoint.
 const privateRanges = new BlockList()
 for (const [address, prefix] of [
   ["0.0.0.0", 8],
@@ -40,8 +38,6 @@ export class PrivateAddressError extends PlainError {
 const isPrivate = (address: string) =>
   privateRanges.check(address, isIP(address) === 6 ? "ipv6" : "ipv4")
 
-// The address is checked when the socket connects, on the address it connects to, so a name that resolves to a
-// public address for a check and a private one a moment later cannot slip through.
 const agent = new Agent({
   connect: {
     lookup: (hostname, options, callback) =>
@@ -56,7 +52,6 @@ const agent = new Agent({
   },
 })
 
-/** fetch for links Provenfit did not choose. A literal IP never reaches the lookup, so it is checked here. */
 export function publicFetch(url: URL, init: RequestInit = {}) {
   const host = url.hostname.replace(/^\[|\]$/g, "")
   if (isIP(host) && isPrivate(host)) return Promise.reject(new PrivateAddressError())
