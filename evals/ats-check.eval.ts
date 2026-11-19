@@ -26,7 +26,6 @@ test("ats_check reads the terms an ATS would match, in the posting's words, and 
   expect(mentions(all, "design system")).toBe(true)
   expect(all).not.toMatch(/communication|friendly|collaborative|banking/i)
   expect(terms.length).toBeLessThanOrEqual(15)
-  // Every term must be findable in the posting itself, or a resume could never match it.
   for (const term of terms)
     expect(mentions(posting.description + posting.title, term), term).toBe(true)
 })

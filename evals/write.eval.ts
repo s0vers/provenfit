@@ -37,7 +37,6 @@ const facts: Fact[] = [
   text,
   collection: "resume",
   source: { name: "resume.pdf", origin: "upload" },
-  // The first five are the Ledgerly role's, the next two Northwind Atlas's, the last the degree's.
   entryId: index < 5 ? "ledgerly" : index < 7 ? "northwind" : "davis",
   score: 1,
 }))
@@ -70,7 +69,6 @@ const context = { unattended: false }
 
 afterAll(() => pool.end())
 
-// A number in a line that appears in no fact was made up.
 const inventedNumbers = (text: string) =>
   [...new Set(text.match(/\d[\d,.]*%?/g) ?? [])]
     .map((number) => number.replace(/[.,]$/, ""))
@@ -90,12 +88,9 @@ test.each(["resume", "cover_letter"] as const)(
     console.log(text)
 
     expect(lines.length).toBeGreaterThan(kind === "resume" ? 6 : 4)
-    // The writer should rarely need correcting: most of what it writes must survive the check.
     expect(removed.length).toBeLessThanOrEqual(Math.ceil(lines.length * 0.2))
     expect(inventedNumbers(text)).toEqual([])
-    // The job wants Kubernetes and no fact has it, so it must not appear as a claim.
     expect(text).not.toMatch(/kubernetes/i)
-    // It leads with what this job asks for.
     expect(text).toMatch(/design system/i)
     expect(text).not.toMatch(/Jordan|@|\[NAME\]/)
   },
@@ -130,8 +125,6 @@ test("the claim check removes planted lies and keeps true lines", async () => {
   expect(removed).toHaveLength(4)
 })
 
-// A posting with the shape of the one the user tried this on: Next.js and Node.js for four years, Firebase or AWS
-// in projects, a GitHub profile asked for. Made up, so it can be committed.
 const fullStack = {
   title: "Senior Full Stack Engineer (Next.js/Node.js, Remote)",
   company: "Kestrel Ward",
@@ -154,17 +147,12 @@ const project = (title: string, facts: string[]) => ({
   link: `https://github.com/rowan-ashby/${title}`,
   facts,
 })
-// Repositories the user has besides the ones on their resume. A posting should not pull all of them in.
 const repositories = [
   project("ledger-lens", ["Built ledger-lens, a Python CLI that reconciles bank exports."]),
   project("tide-tables", ["Wrote tide-tables, a Rust library for tide predictions."]),
   project("dotfiles", ["Keeps dotfiles for zsh and Neovim."]),
 ]
 
-/**
- * A base as Provenfit stores one: each entry with an id and its facts, and the facts that belong to no entry,
- * such as gap answers, which no bullet under a role may rest on.
- */
 function baseOf(entries: (Header & { facts: string[] })[], loose: string[]) {
   const base: Entry[] = entries.map(({ facts: texts, ...header }, position) => {
     const id = `entry-${position}`
@@ -197,7 +185,6 @@ function baseOf(entries: (Header & { facts: string[] })[], loose: string[]) {
 const roleWords = /\b(?:AWS|Firebase)\b/i
 const order = ["summary", "skills", "roles", "projects", "education"]
 
-/** The plan's bar for a resume cut from a base, which both cases are held to. */
 async function expectCutWell(
   { base, close }: { base: Entry[]; close: Fact[] },
   posting: { title: string; company: string; description: string },
@@ -224,7 +211,6 @@ async function expectCutWell(
   const filed = new Map(close.map((fact) => [fact.id, fact.entryId]))
   const roles = base.filter((entry) => entry.kind === "role")
   const drawn = section(document, "roles").entries
-  // Every role appears, with the header it was stored with.
   expect(
     drawn.map(({ title, organisation, starts, ends }) => [title, organisation, starts, ends]),
   ).toEqual(
@@ -232,7 +218,6 @@ async function expectCutWell(
   )
   for (const [at, entry] of drawn.entries())
     for (const line of entry.lines) {
-      // A bullet under a role rests only on that role's facts.
       for (const cited of line.evidence) expect(filed.get(cited.factId)).toBe(roles[at].id)
       expect(line.text).not.toMatch(roleWords)
     }
@@ -249,10 +234,6 @@ async function expectCutWell(
 const byLength = [...technologies].sort((a, b) => b.name.length - a.name.length)
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/**
- * The tools of `lib/jobs/technologies.ts` a text names, by any of their spellings. The longest name wins, so
- * "your GitHub profile" names GitHub and not Git.
- */
 function toolsIn(text: string) {
   const found: string[] = []
   let rest = text
@@ -265,12 +246,6 @@ function toolsIn(text: string) {
   return found
 }
 
-/**
- * The skills lead with the stack the posting asks for, held to the writer's own rules: the user's own groups
- * are kept under their own names, every tool the posting asks for that a fact the skills may cite states is
- * listed, and the group holding the most of them comes first. The groups after it are not held to an order, since
- * a posting can name a tool in passing, as "any other git hosting site" does.
- */
 function expectStackFirst(
   document: WrittenDocument,
   base: Entry[],
@@ -279,7 +254,6 @@ function expectStackFirst(
 ) {
   const groups = section(document, "skills").lines.map((line) => {
     const [heading, items = ""] = line.text.split(/:\s*/, 2)
-    // Read inside a sentence, since a sentence's first word is never taken for a name.
     return { heading, tools: toolsIn(`Uses ${items}.`) }
   })
   const own = base.filter((entry) => entry.kind === "skills").map((entry) => entry.title)
@@ -305,8 +279,6 @@ test("a resume cut from a base fits one page, keeps each role's own bullets, and
   await expectCutWell(baseOf([...fixture.entries, ...repositories], fixture.gapAnswers), fullStack)
 })
 
-// The user's own resume and the posting it was first tried on, kept out of git in evals/private/. Reading the
-// resume is a model call too, as an upload is.
 const own = {
   resume: "evals/private/Sovers_Tonmoy_Pandey.pdf",
   posting: "evals/private/people-profilers.json",

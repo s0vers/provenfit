@@ -18,7 +18,6 @@ test("a general preference becomes a learning with words a posting would use", a
   console.log(avoid)
   expect(avoid?.direction).toBe("avoid")
   expect(avoid?.statement).toMatch(/on.call/i)
-  // The terms must find a posting that says it the usual way.
   const says = "You will join our on-call rotation and carry a pager one week in six."
   expect(avoid?.terms.some((term) => mentions(says, term))).toBe(true)
   expect(avoid!.terms.length).toBeLessThanOrEqual(5)
@@ -30,7 +29,6 @@ test("a general preference becomes a learning with words a posting would use", a
   )
   console.log(prefer)
   expect(prefer).not.toBeNull()
-  // Either framing is right, as long as its words point the right way.
   const office = "This role is on-site in our Chicago office, five days a week."
   const remote = "This is a fully remote role, open to anyone in the United States."
   const found = (text: string) => prefer!.terms.some((term) => mentions(text, term))

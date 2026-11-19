@@ -20,7 +20,6 @@ Requirements:
 Nice to have: Vue.js. We offer great benefits and a friendly team.`,
 }
 
-// The candidate's facts. Nothing here mentions Kubernetes or Vue, and no fact states a number of years.
 const facts: Fact[] = [
   "Led the design system at Ledgerly used by six product teams, built in React and TypeScript.",
   "Mentored three mid-level engineers at Ledgerly, two of whom were promoted.",
@@ -39,7 +38,6 @@ const facts: Fact[] = [
 afterAll(() => pool.end())
 
 test("review_job proves what the facts support and leaves the rest open", async () => {
-  // Every requirement is offered every fact, so the eval measures the judging, not the retrieval.
   const { summary, requirements } = await reviewPosting(posting, async () => facts, {
     unattended: false,
   })
@@ -57,14 +55,10 @@ test("review_job proves what the facts support and leaves the rest open", async 
   allAre(/design system/i, "proven")
   allAre(/mentor/i, "proven")
   allAre(/graphql/i, "proven")
-  // No fact supports these, so calling them proven would be an invention.
   allAre(/kubernetes/i, "open")
   for (const one of about(/vue/i)) expect(one.status).not.toBe("proven")
-  // No fact states years of experience, and adding up dates is not allowed.
   for (const one of about(/years/i)) expect(one.status).not.toBe("proven")
-  // Benefits and "friendly team" are not requirements.
   expect(about(/benefit|friendly/i)).toEqual([])
-  // Each proven requirement cites a real fact.
   for (const one of requirements.filter((item) => item.status === "proven"))
     expect(one.evidence.length).toBeGreaterThan(0)
 })

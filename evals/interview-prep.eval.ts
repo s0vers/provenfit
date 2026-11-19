@@ -58,12 +58,10 @@ test("interview_prep asks about what the job requires and answers only from the 
 
   expect(questions.length).toBeGreaterThanOrEqual(5)
   expect(questions.length).toBeLessThanOrEqual(9)
-  // It probes the open requirement, and has nothing to offer for it, because no fact mentions Kubernetes.
   const kubernetes = questions.filter((one) => /kubernetes/i.test(one.question + one.about))
   expect(kubernetes.length).toBeGreaterThan(0)
   for (const one of kubernetes) expect(one.points).toEqual([])
   expect(said).not.toMatch(/kubernetes/i)
-  // What it does say rests on facts and adds no numbers of its own.
   expect(points.length).toBeGreaterThan(3)
   for (const point of points) expect(point.evidence.length).toBeGreaterThan(0)
   for (const number of said.match(/\d[\d,.]*%?/g) ?? [])
