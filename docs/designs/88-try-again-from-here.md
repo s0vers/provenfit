@@ -108,7 +108,7 @@ whole:
 - a tool: `Provenfit: [used fetch_page with {"url":"…"}: <stored output>]`, or `, which failed: <reason>`;
 - a skill: `Provenfit: [ran build_resume with {"jobId":"…"}: {brief}]`, or `, which failed: <reason>`;
 - a hold: `Provenfit: [build_resume with {…} is waiting for the user's Go]`, `was approved by the user`, or `was
-not run: the user said no`.
+  not run: the user said no`.
 
 Messages before the user's last one keep today's shortened lines. The window of 20 is counted back from the
 user's last message, so a long failed turn never pushes that message out; the work after it is never more than one
@@ -177,7 +177,7 @@ $0.031 through the gateway.
 **How a turn pauses.** The skill callable in `reply`, for a skill with a `cost` that is not `free`:
 
 1. estimates the step and stores the hold: an agent message with `tool: { name, input, held: { usd, about, state:
-"waiting" } }`;
+   "waiting" } }`;
 2. answers the model "Waiting for the user's Go." and does not run the skill.
 
 `converse` gains an optional `stop: () => boolean`, added to `stopWhen` beside the round cap. `reply` passes

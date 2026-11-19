@@ -36,13 +36,10 @@ export default function Guide() {
             <li
               key={step.id}
               id={step.id}
-              className="border-line grid grid-cols-1 gap-6 border-t py-10 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+              className="grid grid-cols-1 gap-6 border-t border-line py-10 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
             >
               <div>
-                <p
-                  aria-hidden="true"
-                  className="text-sm font-medium text-muted tabular-nums"
-                >
+                <p aria-hidden="true" className="text-sm font-medium text-muted tabular-nums">
                   {String(i + 1).padStart(2, "0")}
                 </p>
                 <h2 className="mt-1 text-[1.375rem] leading-snug font-semibold tracking-tight text-balance">
@@ -59,7 +56,7 @@ export default function Guide() {
             </li>
           ))}
         </ol>
-        <p className="border-line border-t pt-10 text-pretty">
+        <p className="border-t border-line pt-10 text-pretty">
           Not installed yet?{" "}
           <PageLink href="/#install" className={link}>
             Install it

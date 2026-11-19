@@ -1,31 +1,32 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import { useAuiState } from "@assistant-ui/react"
 import { useShallow } from "zustand/react/shallow"
 
+// The object URL is a browser resource whose lifetime has to straddle
+// commit, so allocation and revocation belong to the subscription, and a
+// revoked URL is never named again.
+const objectUrlOf = (file: File | undefined) => {
+  let url: string | undefined
+  return {
+    subscribe: (changed: () => void) => {
+      if (!file) return () => {}
+      const objectUrl = URL.createObjectURL(file)
+      url = objectUrl
+      changed()
+      return () => {
+        URL.revokeObjectURL(objectUrl)
+        url = undefined
+      }
+    },
+    url: () => url,
+  }
+}
+
 const useFileSrc = (file: File | undefined) => {
-  const [entry, setEntry] = useState<{ file: File; url: string } | undefined>(undefined)
-
-  useEffect(() => {
-    // The object URL is a browser resource whose lifetime has to straddle
-    // commit, so allocation, revocation, and clearing the entry that names a
-    // revoked URL all belong to the effect.
-    if (!file) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setEntry(undefined)
-      return
-    }
-
-    const objectUrl = URL.createObjectURL(file)
-    setEntry({ file, url: objectUrl })
-
-    return () => {
-      URL.revokeObjectURL(objectUrl)
-    }
-  }, [file])
-
-  return entry !== undefined && entry.file === file ? entry.url : undefined
+  const source = useMemo(() => objectUrlOf(file), [file])
+  return useSyncExternalStore(source.subscribe, source.url, () => undefined)
 }
 
 export const useAttachmentSrc = () => {

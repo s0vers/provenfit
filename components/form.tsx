@@ -29,6 +29,8 @@ type Validated = {
 
 const FormContext = createContext<Validated | null>(null)
 
+const noErrors: Record<string, string[]> = {}
+
 const useForm = () => {
   const form = useContext(FormContext)
   if (!form) throw new Error("A form field must be inside a ValidatedForm.")
@@ -61,7 +63,7 @@ export function ValidatedForm({
   const [cleared, setCleared] = useState<string[]>([])
   const form = useRef<HTMLFormElement>(null)
 
-  const all = found ?? state.errors ?? {}
+  const all = found ?? state.errors ?? noErrors
   const errors = Object.fromEntries(Object.entries(all).filter(([name]) => !cleared.includes(name)))
 
   useEffect(() => {
@@ -69,12 +71,11 @@ export function ValidatedForm({
   }, [state, resetOnSaved])
 
   // After a failed try, the first field with a problem is where the user needs to be.
+  // Only when a new set of problems arrives, not as each one is cleared.
   useEffect(() => {
     const first = Object.keys(all)[0]
     if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"], #${first}`)?.focus()
-    // Only when a new set of problems arrives, not as each one is cleared.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found, state.errors])
+  }, [all])
 
   return (
     <FormContext.Provider

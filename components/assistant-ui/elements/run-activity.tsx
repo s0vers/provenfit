@@ -11,7 +11,12 @@ import {
 import { collapsePanel } from "./surfaces"
 
 export type RunActivityStatus =
-  "running" | "requires-action" | "complete" | "cancelled" | "incomplete" | "error"
+  | "running"
+  | "requires-action"
+  | "complete"
+  | "cancelled"
+  | "incomplete"
+  | "error"
 
 export type RunActivityEntry = {
   id: string

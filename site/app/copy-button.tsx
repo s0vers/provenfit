@@ -22,16 +22,14 @@ export function CopyButton({
     const blob = fetch(href!)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText))))
       .then((body) => new Blob([body], { type: "text/plain" }))
-    return navigator.clipboard.write([
-      new ClipboardItem({ "text/plain": blob }),
-    ])
+    return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
   }
 
   async function copy() {
     // The browser can refuse clipboard access, for example in an embedded frame or over plain http.
     const next = await write().then(
       () => "copied" as const,
-      () => "failed" as const
+      () => "failed" as const,
     )
     setState(next)
     setTimeout(() => setState("idle"), 1500)

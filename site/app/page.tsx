@@ -104,7 +104,7 @@ const faq: { q: string; a: React.ReactNode }[] = [
     a: (
       <>
         <p>From the Provenfit folder, run these. Your data stays.</p>
-        <div className="text-ink mt-3">
+        <div className="mt-3 text-ink">
           <Snippet lines={update} />
         </div>
       </>
@@ -132,14 +132,15 @@ const faq: { q: string; a: React.ReactNode }[] = [
 ]
 
 const section = "later mt-20 sm:mt-28"
-const columns = "grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+const columns =
+  "grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
 const prose = "mt-5 max-w-[34rem] space-y-4 text-pretty"
 const caption = "mt-3 text-[0.9375rem] text-muted"
 
 /** A list of terms as rows in a floating pane, the way the app lists anything. */
 function Terms({ items }: { items: { name: string; text: React.ReactNode }[] }) {
   return (
-    <dl className={`${pane} divide-line divide-y px-5 sm:px-6`}>
+    <dl className={`${pane} divide-y divide-line px-5 sm:px-6`}>
       {items.map((item) => (
         <div
           key={item.name}
@@ -175,8 +176,7 @@ export default function Home() {
           <p className="mt-6 max-w-[36rem] text-lg leading-normal text-pretty text-muted sm:mt-7 sm:text-xl">
             Provenfit is a free, open-source job search assistant that runs on your computer. It
             finds postings you could take, checks the best ones against your own experience, and
-            writes a resume and cover letter where every claim traces back to something you told
-            it.
+            writes a resume and cover letter where every claim traces back to something you told it.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a href="#install" className={primaryButton}>
@@ -192,8 +192,8 @@ export default function Home() {
           <ShellPreview />
           <p className={caption}>
             A review for Jordan Rivera, a made-up frontend engineer from the project&apos;s test
-            data. Each segment of the strip is one requirement: green when a fact proves it,
-            amber when nothing does yet.
+            data. Each segment of the strip is one requirement: green when a fact proves it, amber
+            when nothing does yet.
           </p>
         </div>
 
@@ -204,8 +204,8 @@ export default function Home() {
             </h2>
             <div className={prose}>
               <p>
-                A search pulls from thousands of company boards and five public ones, and keeps
-                the postings whose titles match what you asked for.
+                A search pulls from thousands of company boards and five public ones, and keeps the
+                postings whose titles match what you asked for.
               </p>
               <p>
                 Every one is ranked against your facts on your own computer, which costs nothing.
@@ -231,9 +231,9 @@ export default function Home() {
                 searches your facts for each one on its own.
               </p>
               <p>
-                Each requirement comes back proven, open or missing, with the fact behind the
-                answer and the document it came from. A requirement is only ever proven by a fact
-                of yours. A gap stays a gap.
+                Each requirement comes back proven, open or missing, with the fact behind the answer
+                and the document it came from. A requirement is only ever proven by a fact of yours.
+                A gap stays a gap.
               </p>
             </div>
           </div>
@@ -305,8 +305,8 @@ export default function Home() {
             </h2>
             <div className={prose}>
               <p>
-                Open Docker Desktop, then run these in a terminal: Terminal on a Mac, PowerShell
-                on Windows.
+                Open Docker Desktop, then run these in a terminal: Terminal on a Mac, PowerShell on
+                Windows.
               </p>
               <p className="text-muted">
                 The first start takes a few minutes while Docker builds Provenfit. There is no
@@ -338,7 +338,7 @@ export default function Home() {
             Questions.
           </h2>
           <div className="min-w-0">
-            <div className={`${pane} divide-line divide-y px-5 sm:px-6`}>
+            <div className={`${pane} divide-y divide-line px-5 sm:px-6`}>
               {faq.map((item) => (
                 <details key={item.q} className="group">
                   <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-4 py-3 font-medium">

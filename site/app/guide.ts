@@ -98,9 +98,7 @@ export const guide: GuideStep[] = [
 
 /** The guide as Markdown, for /guide.md and the page's copy button. */
 export function guideMarkdown(siteUrl: string) {
-  const steps = guide.map(
-    (step, i) => `## ${i + 1}. ${step.title}\n\n${step.body.join("\n\n")}`
-  )
+  const steps = guide.map((step, i) => `## ${i + 1}. ${step.title}\n\n${step.body.join("\n\n")}`)
   return [
     "# How to use Provenfit",
     `After installing Provenfit (${siteUrl}/#install), this is what you do, in order. The same guide as a page is at ${siteUrl}/guide.`,
