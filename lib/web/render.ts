@@ -2,8 +2,11 @@ import puppeteer, { TimeoutError, type BrowserContext, type Page } from "puppete
 
 import { PlainError } from "@/lib/ai/plain"
 
-/** Loads a page in a real browser engine and returns the HTML it built. Throws RenderError with a short reason. */
-export type RenderPage = (url: URL) => Promise<string>
+/**
+ * Loads a page in a real browser engine and returns the HTML it built, with the address it ended on after any
+ * redirect, meta refresh or script sent it on. Throws RenderError with a short reason.
+ */
+export type RenderPage = (url: URL) => Promise<{ url: URL; html: string }>
 
 /** A render that failed, with a reason that can be shown as it is. */
 export class RenderError extends PlainError {}
@@ -28,7 +31,11 @@ async function read(page: Page, url: URL, signal: AbortSignal) {
     if (!(error instanceof TimeoutError))
       throw new RenderError("The browser could not load the page.", { cause: error })
   }
-  return page.evaluate((limit) => document.documentElement.outerHTML.slice(0, limit), maxChars)
+  const html = await page.evaluate(
+    (limit) => document.documentElement.outerHTML.slice(0, limit),
+    maxChars,
+  )
+  return { url: new URL(page.url()), html }
 }
 
 async function render(endpoint: string, url: URL) {
