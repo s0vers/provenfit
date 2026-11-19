@@ -6,7 +6,7 @@ import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
-import { checkClaims } from "@/lib/skills/check-claims"
+import { checkClaims, placed } from "@/lib/skills/check-claims"
 import { writtenDocument } from "@/lib/applications/document"
 import { fitOnePage } from "@/lib/applications/fit"
 import { renderPdf } from "@/lib/applications/pdf"
@@ -553,4 +553,58 @@ test("a resume too long for a page is fitted: projects go first, then the longes
   expect(kept + trimmed.length).toBe(2 + 20 + 9)
   const read = await extractText(new Uint8Array(await renderPdf("resume", document, {})))
   expect(read.totalPages).toBe(1)
+})
+
+test("a fact two lines cite is sent to the checker once, and each line names the labels it cites", async () => {
+  const fact = (id: string, text: string) => ({
+    id,
+    text,
+    collection: "resume" as const,
+    source: { name: "resume.pdf", origin: "upload" },
+    entryId: null,
+    score: 1,
+  })
+  const facts = new Map([
+    ["F1", fact("f1", "Built GraphQL data layers at Ledgerly")],
+    ["F2", fact("f2", "Mentored three engineers at Ledgerly")],
+  ])
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      says({
+        verdicts: [
+          { line: 1, verdict: "supported", reason: "" },
+          { line: 2, verdict: "supported", reason: "" },
+        ],
+      }),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+
+  const { document, removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "Summary",
+          lines: [
+            { text: "Built GraphQL data layers at Ledgerly.", facts: ["F1"] },
+            {
+              text: "Built GraphQL data layers and mentored three engineers.",
+              facts: ["F2", "F1"],
+            },
+          ],
+        },
+      ],
+    }),
+    facts,
+    context,
+  )
+
+  const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
+  expect(asked.split("Built GraphQL data layers at Ledgerly\\n")).toHaveLength(2)
+  expect(asked).toContain(
+    "Line 2: Built GraphQL data layers and mentored three engineers.\\n  cites: F2, F1",
+  )
+  // What a line keeps as its evidence is still the facts themselves.
+  expect(removed).toEqual([])
+  expect(document.sections[0].lines[1].evidence.map((one) => one.factId)).toEqual(["f2", "f1"])
 })

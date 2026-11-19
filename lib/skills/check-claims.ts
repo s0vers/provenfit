@@ -44,7 +44,8 @@ export const placed = (written: z.infer<typeof draft>): PlacedDraft => ({
 
 const system = `You check a document written about a job candidate, one line at a time.
 
-Each line is followed by the facts it cites, and a line listed under a role or project says so. Decide:
+The facts are listed once, at the top, each with a label. Each line names the labels it cites, and a line listed
+under a role or project says so. Decide:
 - "supported": everything the line says about the candidate is stated in its cited facts. Rewording, reordering
   and emphasis are fine.
 - "unsupported": the line says something its cited facts do not state: a number, a tool, an employer, a title, a
@@ -116,13 +117,16 @@ export async function checkClaims(
     }
   }
 
+  // A fact several lines cite is listed once, and each line names the labels it cites.
+  const known = (labels: string[]) => [...new Set(labels.filter((label) => facts.has(label)))]
+  const listed = [...new Set(toCheck.flatMap(({ line }) => known(line.facts)))].map(
+    (label) => `${label}: ${facts.get(label)!.text}`,
+  )
   const listing = toCheck.map(({ line, under }, index) =>
     [
       `Line ${index + 1}: ${line.text}`,
       ...(under ? [`  under: ${under}`] : []),
-      cited(line.facts)
-        .map((fact) => `  cites: ${fact.text}`)
-        .join("\n") || "  cites nothing",
+      known(line.facts).length ? `  cites: ${known(line.facts).join(", ")}` : "  cites nothing",
     ].join("\n"),
   )
   const checked = toCheck.length
@@ -131,7 +135,9 @@ export async function checkClaims(
         tier: "mid",
         schema: verdicts,
         system,
-        prompt: listing.join("\n\n"),
+        prompt: [listed.length ? `Facts:\n${listed.join("\n")}` : "", ...listing]
+          .filter(Boolean)
+          .join("\n\n"),
         timeoutMs: 90_000,
         ...context,
       })
