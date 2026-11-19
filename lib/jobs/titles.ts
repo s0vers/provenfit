@@ -8,7 +8,6 @@ const levels = new Set(
   "senior sr junior jr lead principal staff i ii iii iv mid entry level".split(" "),
 )
 
-// Words postings spell several ways: the one form matching compares, and a pattern for every spelling.
 const spellings: [word: string, pattern: string][] = [
   ["fullstack", "full[\\s-]*stack"],
   ["frontend", "front[\\s-]*end"],
@@ -16,7 +15,6 @@ const spellings: [word: string, pattern: string][] = [
   ["engineer", "engineer|developer|dev|eng"],
 ]
 
-/** A title's words with seniority left out and spellings unified, as matching compares them. */
 export function titleWords(title: string) {
   let text = title.toLowerCase()
   for (const [word, pattern] of spellings)
@@ -25,15 +23,10 @@ export function titleWords(title: string) {
   return words.filter((word) => !stopwords.has(word) && !levels.has(word))
 }
 
-/** A regular expression source that finds one of `titleWords` in a title, in any of its spellings. */
 export const wordPattern = (word: string) =>
   spellings.find(([unified]) => unified === word)?.[1] ??
   word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/**
- * Whether a posting's title is one of the titles searched for: every word of some title, seniority aside, appears
- * in it in any order, so "Software Engineer, Frontend" matches "Frontend Engineer".
- */
 export function matchesTitle(jobTitle: string, titles: string[]) {
   const have = new Set(titleWords(jobTitle))
   return titles.some((title) => {

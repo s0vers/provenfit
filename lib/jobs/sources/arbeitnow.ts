@@ -18,12 +18,10 @@ type ArbeitnowJob = {
 }
 
 const feed = "https://www.arbeitnow.com/api/job-board-api"
-// Three pages of 300 cover a few days of postings. Arbeitnow asks that its free API not be leaned on harder.
 const pages = 3
 
 export const arbeitnow: JobSource = {
   async search({ titles }) {
-    // The feed is every posting, newest first, not a search, so a page with no match says nothing of the next.
     const jobs = await readPages(
       async (next) => {
         const data = await getJson<{ data: ArbeitnowJob[]; links?: { next?: string | null } }>(

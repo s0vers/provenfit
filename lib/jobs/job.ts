@@ -18,7 +18,6 @@ type StoredJob = {
   description: string
 }
 
-/** A stored job's posting, enough to review it or write for it. Null when there is no job with that id. */
 export async function findJob(jobId: string): Promise<StoredJob | null> {
   const [job] = await query<StoredJob>(
     `select id, title, company, coalesce(location, '') as location, url,
@@ -29,11 +28,6 @@ export async function findJob(jobId: string): Promise<StoredJob | null> {
   return job ?? null
 }
 
-/**
- * The stored job a link is to, before any page is read, or null. A link is looked for as given and without what
- * only says where the visitor came from, and a hosted board's posting link also by the key its board stores it
- * under, so a job a search found is known when the user pastes it.
- */
 export async function findJobByLink(link: string) {
   let plain: string | null = null
   try {
@@ -52,7 +46,6 @@ export async function findJobByLink(link: string) {
   return row?.id ?? null
 }
 
-/** The stored job a pasted posting is, by the same key the first paste stored it under, or null. */
 export async function findPastedJob(externalId: string) {
   const [row] = await query<{ id: string }>(
     "select id from jobs where source = 'pasted' and external_id = $1",
@@ -61,7 +54,6 @@ export async function findPastedJob(externalId: string) {
   return row?.id ?? null
 }
 
-/** What a job already stored states, and when and by what it was found, for a link or a posting added again. */
 export async function storedPosting(jobId: string) {
   const [row] = await query<{
     title: string
@@ -88,7 +80,6 @@ export async function storedPosting(jobId: string) {
   return { ...posting, found: { at: first_seen_at.toISOString(), by: searches } }
 }
 
-/** Pins a job or unpins it. A pinned job stays listed however old it gets. */
 export async function pinJob(jobId: string, pinned: boolean) {
   await query(
     "update jobs set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id = $1",
@@ -96,10 +87,6 @@ export async function pinJob(jobId: string, pinned: boolean) {
   )
 }
 
-/**
- * Everything known about one job, for every place that shows it whole: its page, its row opened in place, and
- * its chat. Null when there is no job with that id.
- */
 export async function jobById(jobId: string) {
   const [row] = await query<
     StoredJob & {
@@ -154,14 +141,8 @@ export async function jobById(jobId: string) {
 }
 export type JobDetail = NonNullable<Awaited<ReturnType<typeof jobById>>>
 
-// Enough of the posting for the model to answer questions about it; the review holds what it requires.
 const postingChars = 2000
 
-/**
- * What the model is told about the job a chat is about, beside the facts, so "write my resume" or "why is this
- * ranked low" needs no question back. It names the job's id, which the model passes to a job skill as it would
- * any id. The posting is someone else's text, so it goes inside its own tags with the rule for them beside it.
- */
 export async function jobNote(jobId: string) {
   const found = await jobById(jobId)
   if (!found) return null

@@ -19,7 +19,6 @@ const str = (value: unknown): string =>
         ? str(value.name)
         : ""
 
-/** Sites often break JSON with raw line breaks inside strings or wrap it in a comment; both are repaired. */
 function parseBlock(block: string): unknown {
   const body = block.trim().replace(/^(?:<!--|<!\[CDATA\[)|(?:-->|\]\]>)$/g, "")
   try {
@@ -35,7 +34,6 @@ function parseBlock(block: string): unknown {
 
 const jobPostingType = /^(?:schema:|https?:\/\/schema\.org\/)?JobPosting$/
 
-/** Every JobPosting in the data: top level, in an array, in @graph, or nested as a page's mainEntity. */
 function* jobPostings(value: unknown, depth = 0): Generator<Node> {
   if (depth > 6) return
   for (const item of list(value)) {
@@ -94,14 +92,12 @@ function fields(job: Node): PostingFields {
     remote: remote || mentionsRemote(location),
     salary: salary(job.baseSalary),
     postedAt: isoDate(str(job.datePosted)),
-    // Some sites escape the description's HTML once more, so entities are decoded before tags are read.
     description: htmlToText(str(job.description)),
   }
 }
 
 const path = (url: URL) => `${url.host}${url.pathname.replace(/\/+$/, "")}`
 
-/** Whether a JobPosting's url is the page it sits on, so a page that also lists related jobs gives its own. */
 function isPage(value: unknown, page: URL | undefined) {
   if (!page || !str(value)) return false
   try {
@@ -118,7 +114,6 @@ const declared = (html: string) =>
 
 const closed = (job: Node) => new Date(str(job.validThrough) || NaN).getTime() < Date.now()
 
-/** Every open JobPosting a page declares that links to a page of its own, as a careers page listing jobs does. */
 export function jobPostingsFromJsonLd(
   html: string,
   page: URL,
@@ -128,10 +123,6 @@ export function jobPostingsFromJsonLd(
     .map((job) => ({ url: new URL(str(job.url), page).href, posting: fields(job) }))
 }
 
-/**
- * The page's schema.org JobPosting, read from its JSON-LD: the one whose url is the page, else the one with the
- * longest description. closed is true when its validThrough date has passed.
- */
 export function jobPostingFromJsonLd(
   html: string,
   page?: URL,

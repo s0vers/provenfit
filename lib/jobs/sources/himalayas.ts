@@ -26,7 +26,6 @@ export const himalayas: JobSource = {
   search({ titles, country }) {
     const where = country ? `&country=${encodeURIComponent(titleCase(country))}` : ""
     return perTitle(titles, async (title) => {
-      // Search results come 20 to a page, numbered from 1.
       const jobs = await readPages(
         async (page) => {
           const data = await getJson<{

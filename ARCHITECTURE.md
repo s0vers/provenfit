@@ -96,6 +96,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
   it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed otherwise. Today's
   cards and the daily run's reviews take only listed jobs that are open. A job the user adds is pinned.
+  The list pages by keyset, with a date cursor kept as Postgres writes the time, since a JavaScript date drops
+  its microseconds. Deleting a search keeps its jobs, with their reviews, applications and chats; only the record
+  that it found them goes.
+- **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role
+  outweighs a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a
+  rejection at another company counts, since one company's postings share its boilerplate whatever the role.
+  Measured on real postings, a likeness below 0.80 says nothing, since 99% of postings from different companies
+  sit below it, and from 0.95 a posting is a repost of the same job; at full strength a rejection halves the
+  rank. When a learning and a rejection both move a job, the learning is the reason shown, since it is the
+  user's own rule. A job whose rank and note are unchanged is not written, since rewriting its row rewrites the
+  vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -154,6 +165,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   engines, becomes a board of its own, read again each day: up to forty job pages, four at a time, each stored
   once whatever tracking its link carries. No model is asked. A page Provenfit picks for itself is read only if
   the site's `robots.txt` allows it; an address the user gives is read because they asked.
+  A careers site on another subdomain of the company's own name counts as its own. Two careers pages are
+  followed because the first is nearly always the one, and a second covers a site whose "Careers" link is a page
+  about working there with the list a link further on. A site whose first pages declare no job is not read
+  further, since it declares none on the rest either.
 - **A gateway's notice:** a gateway in trouble can answer with a notice of its own where the model's words
   should be, with a status that says all is well. It is known by its phrases, in each language it has been
   seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call
@@ -172,6 +187,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Pasted text is kept whole as the description, and the model returns only a few short header fields, so it
   cannot shorten or rewrite what the posting asks for. A page that states its posting as `JobPosting` data is
   read without a model, which cannot misread it.
+  A posting is embedded from its first two thousand characters: the start says what the job is, and the rest is
+  mostly benefits and boilerplate every posting from one company shares. A date a posting states that has not
+  come yet is taken as the day it was first seen, so its age and the date sort never run ahead. A description
+  shorter than three hundred characters is a teaser or a page shell, not the posting.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
@@ -180,6 +199,18 @@ It is built for any job seeker, and first for tech workers. It works in English.
   closes the board's jobs it no longer lists and opens again those it lists once more; a failed or empty read
   closes nothing. A careers page is read a few pages a day, so its job closes only when its own page says so,
   as any job does when `read_posting` reads that from its page. A job seen again is open again.
+  The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
+  they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
+  A board the user connected is read before the listed ones, and a board that cannot be read keeps no listings,
+  since nothing vouches that they are still open. A company board's description is fetched only once a search
+  keeps the job, one request each, so a broad title is held to the newest postings, and it is asked for twice,
+  since a board under load usually answers the second time.
+  Each feed is asked no harder than it asks: Arbeitnow three pages of 300, Remotive once whatever the search,
+  since it returns the same list, and keyword boards a few queries at once, since Jobicy refuses at ten. Remote
+  OK matches one tag, so each word is tried in turn and only matching titles are kept. A title matches when every
+  word of a searched title, seniority aside, is in it in any order, so "Software Engineer, Frontend" matches
+  "Frontend Engineer". A time a board gives with no zone is read as UTC, so a posting has the same date on every
+  machine. A board that fails is reported beside what the others found, so one board down never empties a search.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed and becomes a question.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
@@ -189,6 +220,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   points is kept, to show the user where they have nothing proven to say. Prep is kept on the job's application,
   and a job with none is given one at the interview stage, since someone preparing has applied even if they
   wrote their documents elsewhere.
+  A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
+  and never by meaning.
 - **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
   roles, projects and education in its order, each fact filed under the entry it was listed under; GitHub adds a
   project per repository, joined to the resume's project that links to it. That is the base, and the newest
@@ -215,6 +248,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
   it is built from has changed since the last build, checked where every job is ranked and when the app starts;
   everything else reads what was stored. A build that fails keeps the last map.
+  Its terms are written by hand from common job-posting vocabulary, not from any user's facts, so the map finds
+  the same nodes for everyone, and changing the list rebuilds every map.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
