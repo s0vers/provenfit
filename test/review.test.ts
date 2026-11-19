@@ -9,7 +9,6 @@ import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
 import { reviewPosting } from "@/lib/skills/review-job"
 
-// One position per word, so a requirement is offered the facts that share its words.
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
   const position = (word: string) =>
@@ -104,12 +103,10 @@ test("a review proves each requirement with the fact and document behind it", as
     { text: "Built GraphQL data layers at Ledgerly", source: { name: "resume.pdf" } },
   ])
   expect(result.requirements[2].evidence).toEqual([])
-  // The judge sees the facts once, under short labels, and each requirement with the labels offered for it.
   const judged = JSON.stringify(model.doGenerateCalls[1].prompt)
   expect(judged).toContain("F1: Built GraphQL data layers at Ledgerly")
   expect(judged).toContain("Requirement 1 (required): GraphQL\\nOffered: F1, F2")
 
-  // The review is stored on the job, so the job now carries its proof.
   const picked = await runSkill("pick_jobs", { search: "Frontend" }, context)
   expect(picked.kind === "pick_jobs" && picked.matches[0].proof).toEqual([
     "proven",
@@ -127,7 +124,6 @@ test("a requirement is never proven by a fact that was not offered, or by none",
   answerWith({
     summary: "Everything is proven.",
     verdicts: [
-      // Only F1 and F2 were offered; requirement 3 cites nothing.
       { requirement: 1, status: "proven", evidence: ["F3"], reason: "Sure." },
       { requirement: 2, status: "proven", evidence: ["F99"], reason: "Sure." },
       { requirement: 3, status: "proven", evidence: [], reason: "Sure." },
@@ -167,12 +163,10 @@ test("a posting already reviewed is shown again without a model, until the facts
   expect(shown).toEqual(first)
   expect(model.doGenerateCalls).toHaveLength(2)
 
-  // Asked for, it runs again.
   const asked = answerWith(verdicts)
   await runSkill("review_job", { jobId, again: true }, context)
   expect(asked.doGenerateCalls).toHaveLength(2)
 
-  // Out of date, it runs again without being asked.
   await query("update jobs set review_stale = true")
   const stale = answerWith(verdicts)
   await runSkill("review_job", { jobId }, context)
@@ -227,7 +221,6 @@ test("a fact offered for two requirements is sent once, and proves only the requ
   const model = answerWith({
     summary: "Two proven.",
     verdicts: [
-      // F2 was offered for requirement 2 only.
       { requirement: 1, status: "proven", evidence: ["F1", "F2"], reason: "Built it." },
       { requirement: 2, status: "proven", evidence: ["F1", "F2"], reason: "Mentored." },
     ],

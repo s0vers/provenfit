@@ -12,7 +12,6 @@ vi.mock("@/lib/knowledge/embed", () => ({
 
 const description = "<p>Build our design system.</p><ul><li>React</li></ul>"
 
-// What each board answers, keyed by the start of the address asked for. An address with no entry fails.
 const boards: Record<string, unknown> = {
   "https://remotive.com/api/remote-jobs": {
     jobs: [
@@ -165,7 +164,6 @@ test("a posting is stored once, and seeing it again only moves its last-seen tim
     },
     { title: "Senior Frontend Engineer", company: "Quillstack", fresh: true, tags: ["react"] },
   ])
-  // The date a posting states is its date, for the date sort and Posted within.
   expect(
     await query(
       "select title, to_char(posted_at at time zone 'UTC', 'YYYY-MM-DD') as posted from jobs order by title",

@@ -38,7 +38,6 @@ import { callTool } from "@/lib/tools"
 import { saveDocument } from "@/lib/applications"
 import * as skillsModule from "@/lib/skills"
 
-// A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
   embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
@@ -54,7 +53,6 @@ const answer = (text: string) => ({
   warnings: [],
 })
 
-/** The same answer as a stream, in the pieces given. */
 const stream = (...pieces: string[]) => ({
   stream: simulateReadableStream({
     chunks: [
@@ -107,19 +105,15 @@ test("chats are listed by their last message, named by their first words until t
   await addMessage(older, "user", "Find me frontend jobs in Berlin")
   const report = await newThread("report", "Morning report, 13 Nov")
   await addMessage(report, "agent", "")
-  // A button names the job by id for the agent. The list leaves that out.
   const job = await newThread("general", "")
   await addMessage(
     job,
     "user",
     '"Senior Frontend Engineer" at Quillstack (job 22222222-2222-4222-8222-222222222201, search "Frontend") is not a fit for me.',
   )
-  // Made for a message that was never stored.
   await newThread("general", "")
-  // The one conversation of an older version, where only the stored greeting was ever said.
   const greeted = await newThread("general", "")
   await addMessage(greeted, "agent", "I'm Provenfit.")
-  // Spoken in again, so it moves to the top.
   await addMessage(older, "agent", "Here are three.")
 
   expect((await listThreads()).map(({ kind, label }) => [kind, label])).toEqual([
@@ -218,7 +212,6 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
 
   expect(reasoned.at(-1)).toBe("The user asked what I know. I should look at their facts.")
   const [, used, said] = await messagesIn(thread)
-  // The tool call is its own message, so the conversation can show what was asked and what came back.
   expect(used.tool).toEqual({
     name: "retrieve",
     input: { question: "design systems" },
@@ -228,18 +221,14 @@ test("a tool the agent calls and the reasoning it shows are kept with the reply"
     text: "You have no facts saved yet.",
     reasoning: "The user asked what I know. I should look at their facts.",
   })
-  // Both rounds were charged, the one that called the tool and the one that answered.
   expect(await query("select input_tokens, output_tokens from model_calls")).toEqual([
     { input_tokens: 20, output_tokens: 10 },
   ])
-  // A chat round runs in no skill.
   expect(await query("select skill from model_calls")).toEqual([{ skill: null }])
-  // The next turn is told the tool ran, not sent its whole answer again.
   await addMessage(thread, "user", "Thanks")
   await reply(thread).catch(() => undefined)
 })
 
-/** One round in which the model calls a tool or skill, or several at once, as a stream. */
 const calling = (name: string, input: unknown, ...more: [string, unknown][]) => ({
   stream: simulateReadableStream({
     chunks: [
@@ -278,7 +267,6 @@ test("a skill that fails is kept as a failed step that says why", async () => {
   expect(said.text).toBe("That job is not stored.")
 })
 
-/** A job to write for, stored as a board would store it. */
 const storedJob = async () => {
   await query("truncate jobs cascade")
   const [{ id }] = await query<{ id: string }>(
@@ -308,7 +296,6 @@ test("a reply that reaches a paid step stops there and holds it, with what it wi
   await addMessage(thread, "user", "Write a resume and a cover letter for it")
   await reply(thread)
 
-  // Both steps the round asked for are held, the repeated one once, and no model is asked again.
   expect(model.doStreamCalls).toHaveLength(1)
   const [, resume, letter, ...rest] = await messagesIn(thread)
   expect(rest).toEqual([])
@@ -324,7 +311,6 @@ test("a reply that reaches a paid step stops there and holds it, with what it wi
   })
   expect(await query("select skill from model_calls where skill is not null")).toEqual([])
 
-  // The next turn reads that it waited, and was not run.
   await addMessage(thread, "user", "Never mind")
   const next = new MockLanguageModelV4({ doStream: [stream("Fine.")] })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: next, id: "claude-sonnet-5-5" })
@@ -346,7 +332,6 @@ test("a reply asked for an ATS check with no resume holds the resume first and t
   await addMessage(thread, "user", "Run the ATS check on my resume for it")
   await reply(thread)
 
-  // One card holds both, in the order they will run, and the turn ends with the round that asked.
   expect(model.doStreamCalls).toHaveLength(1)
   const [, resume, check, ...rest] = await messagesIn(thread)
   expect(rest).toEqual([])
@@ -503,7 +488,6 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   await query("truncate documents, chunks, searches cascade")
   const thread = await newThread("general", "")
   expect(await greeting()).toContain("paste an API key")
-  // The greeting is what a new chat shows. It is never stored, so the chat holds only what was said in it.
   expect(await messagesIn(thread)).toEqual([])
   expect(await openSetup()).toEqual(["background", "search", "budget", "notifications"])
 
@@ -516,10 +500,8 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   const asked = JSON.stringify(model.doStreamCalls[0].prompt)
   expect(asked).toContain("Getting started")
   expect(asked).toContain("- background:")
-  // The instructions are the same on every turn, so the provider can keep them cached.
   expect(JSON.stringify(model.doStreamCalls[0].prompt[0])).not.toContain("Getting started")
 
-  // What the user decides in the conversation is saved by the agent, and a step turned down is not asked again.
   expect(
     await callTool("save_settings", { dailyBudgetUsd: 2, skipped: ["notifications"] }),
   ).toEqual({
@@ -530,7 +512,6 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   expect(await getSetting("setupSkipped")).toEqual(["notifications", "background"])
   expect(await openSetup()).toEqual(["search"])
 
-  // A step done on a page counts the same as one done in the conversation, and then nothing more is said.
   await saveSearch("Frontend", { titles: ["Frontend Engineer"], sources: [] })
   expect(await openSetup()).toEqual([])
   await addMessage(thread, "user", "Thanks")
@@ -552,7 +533,6 @@ test("the agent is told the user's links, and adds, retypes, takes off the resum
   expect(await linksNote()).toBe(
     "The user's links: you.dev (LinkedIn, on the resume); github.com/me (GitHub, not on the resume).",
   )
-  // GitHub reads an account, so a page cannot be made one.
   expect(
     await callTool("save_settings", {
       links: [
@@ -589,14 +569,12 @@ test("a model is recognised from what the user writes, by rule and without a mod
   expect(providerIn("AIzaSyA1234567890abcdefghijklmnopqrstuv")).toMatchObject({
     choice: { provider: "google" },
   })
-  // A key that does not say whose it is needs the provider named beside it.
   expect(providerIn("my gemini key is 9f8e7d6c5b4a39281706f5e4d3c2b1a0")).toMatchObject({
     choice: { provider: "google", apiKey: "9f8e7d6c5b4a39281706f5e4d3c2b1a0" },
   })
   expect(providerIn("9f8e7d6c5b4a39281706f5e4d3c2b1a0")).toMatchObject({
     missing: expect.stringContaining("Which provider"),
   })
-  // An address with a key is a gateway: what it serves is asked of the gateway, not guessed here.
   expect(providerIn(`https://gateway.example.com ${key}`)).toEqual({
     gateway: { baseUrl: "https://gateway.example.com", apiKey: key, model: undefined },
   })
@@ -634,7 +612,6 @@ test("a model is recognised from what the user writes, by rule and without a mod
 
 test("a key pasted into the conversation connects the model and is stored shortened", async () => {
   const thread = await newThread("general", "")
-  // The one real call that tries a key is answered here: refused the first time, accepted the second.
   const refused = new MockLanguageModelV4({
     doGenerate: async () => {
       throw new Error("refused")
@@ -648,7 +625,6 @@ test("a key pasted into the conversation connects the model and is stored shorte
 
   await connectFromMessage(thread, "hi there")
   expect(check).not.toHaveBeenCalled()
-  // The user's words first, then the answer, in the order they were said.
   expect((await messagesIn(thread)).map((message) => [message.role, message.text])).toEqual([
     ["user", "hi there"],
     ["agent", expect.stringContaining("can't answer until a model is connected")],
@@ -665,7 +641,6 @@ test("a key pasted into the conversation connects the model and is stored shorte
   expect(await getSetting("apiKey")).toBe(key)
   const said = await messagesIn(thread)
   expect(said.at(-1)?.text).toContain("You're connected to Anthropic.")
-  // The key is in the settings and nowhere in the conversation, so no later turn sends it to a model.
   expect(JSON.stringify(said)).not.toContain(key)
   expect(said.at(-2)?.text).toBe("my key is sk-ant-…g5MA")
   expect(said.filter((message) => message.text.includes("sk-ant-"))).toHaveLength(2)
@@ -701,8 +676,6 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
     Authorization: `Bearer ${gateway.apiKey}`,
   })
 
-  // A model listed twice is used plain, not as its long-context variant, and a mistyped name is replaced by
-  // the nearest model the gateway does list.
   asked.mockImplementation(async () =>
     Response.json({
       data: [
@@ -727,7 +700,6 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
     choice: { models: { smart: "nghi/claude-opus-5.5[1m]" } },
   })
 
-  // With no list to read, the model the user named stands in for every tier.
   asked.mockImplementation(async () => new Response("no", { status: 404 }))
   expect(await gatewayChoice({ ...gateway, model: "nghl/claude-opus-5.5" })).toMatchObject({
     choice: {
@@ -739,7 +711,6 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
       },
     },
   })
-  // A gateway for other models is used in OpenAI's format with the model named, and asks when none is.
   expect(await gatewayChoice({ ...gateway, model: "mistral-large" })).toMatchObject({
     choice: { provider: "openai-compatible", baseUrl: "https://gateway.example.com/v1" },
   })
@@ -747,7 +718,6 @@ test("a gateway that serves Claude is used in Anthropic's format with its own na
     missing: expect.stringContaining("Which model"),
   })
 
-  // A gateway's name for a model is priced as the model behind it.
   const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 }
   expect(costUsd("nghl/claude-opus-5.5", usage)).toBe(costUsd("claude-opus-5-5", usage))
 })
@@ -761,11 +731,9 @@ test("a conversation can be taken again from a message, or from the last answer"
   await addMessage(thread, "agent", "Looking for backend jobs.")
   await addMessage(thread, "agent", "Found three.")
 
-  // Asking again removes the answer, and only the answer, to the last thing the user said.
   await dropLastReply(thread)
   expect(await texts()).toEqual(["Find me jobs", "Which titles?", "Backend"])
 
-  // A document sent with words is read first and then answered. Asking again keeps what was read from it.
   await addMessage(thread, "user", "What do you make of this?", undefined, {
     file: { name: "resume.pdf", type: "application/pdf" },
   })
@@ -779,12 +747,10 @@ test("a conversation can be taken again from a message, or from the last answer"
     leftOut: [],
     links: [],
   }
-  // Until its card is there the document has not been read, and it is not kept to be read again.
   expect(await documentUnread(thread)).toBe(true)
   await addMessage(thread, "agent", "", read)
   expect(await documentUnread(thread)).toBe(false)
   await addMessage(thread, "agent", "A strong resume.")
-  // The morning report arrives on its own and is not part of any answer.
   const report = { kind: "daily_search" as const, searches: [], stopped: null }
   await addMessage(thread, "agent", "", report)
   await dropLastReply(thread)
@@ -802,7 +768,6 @@ test("a conversation can be taken again from a message, or from the last answer"
   expect(kept.at(-1)?.result).toEqual(read)
   await rewindTo(thread, kept.at(-2)!.id)
 
-  // Editing a message removes it and all that followed, so the new words are answered in its place.
   expect(await rewindTo(thread, edited)).toBe(true)
   expect(await texts()).toEqual(["Find me jobs", "Which titles?"])
   expect(await rewindTo(thread, edited)).toBe(false)
@@ -823,7 +788,6 @@ test("words sent with a document reach the model as one message with the documen
 
 test("text with a null character in it is stored, without the character", async () => {
   const thread = await newThread("general", "")
-  // Postgres refuses a null character in text and its escape in JSON; a pasted message or a PDF can hold one.
   await addMessage(thread, "user", "before\u0000after 🚀 <b>bold</b>")
   await addMessage(thread, "agent", "", undefined, {
     tool: {
@@ -850,7 +814,6 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
   await addMessage(thread, "user", "Review the best match")
 
   await expect(reply(thread)).rejects.toThrow("Temporary server-side issue")
-  // Nothing the gateway said is stored as what the agent said, and the failure says what to do.
   expect((await messagesIn(thread)).map((message) => message.text)).toEqual([
     "Review the best match",
   ])
@@ -860,7 +823,6 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
     "The provider had a temporary problem and sent no answer. Try again.",
   )
 
-  // The agent's own short answer may use a phrase from the notice and is still its answer.
   const advice = "No reply yet? Just resend the application email on Monday."
   const fine = new MockLanguageModelV4({ doStream: stream(advice) })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: fine, id: "claude-sonnet-5-5" })
@@ -869,7 +831,6 @@ test("a gateway's own notice is not taken for the agent's answer", async () => {
 })
 
 test("a gateway's notice in the gateway's own language is not taken for the agent's answer", async () => {
-  // The Vietnamese half of the notice the user's gateway sent, which it has also sent on its own.
   const said = "Hệ thống đang xử lý sự cố tạm thời ở lượt này."
   const model = new MockLanguageModelV4({ doStream: stream(said) })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
@@ -886,7 +847,6 @@ test("a gateway's notice in the gateway's own language is not taken for the agen
 
 test("each getting-started step is brought up in one reply and then left alone", async () => {
   await query("truncate documents, chunks, searches cascade")
-  // Every step is open. Each reply that is written raises the next one, once.
   const raise = async () => {
     const { note, raising } = await setupNote()
     if (raising) await stepRaised(raising)
@@ -897,12 +857,10 @@ test("each getting-started step is brought up in one reply and then left alone",
   expect(first).not.toContain("- search:")
   const second = await raise()
   expect(second).toContain("- search:")
-  // The one already raised is now only something to stay quiet about.
   expect(second).toContain("Say nothing about these unless the user brings one up")
   expect(second).not.toContain("- background:")
   await raise()
   await raise()
-  // All four have been raised, so nothing more is brought up however many replies follow.
   const later = await raise()
   expect(later).not.toContain("bring up this one step")
   expect(later).toContain("Say nothing about these")
@@ -919,7 +877,6 @@ test("a step a failed reply was to bring up is brought up by the reply that foll
   })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: down, id: "claude-sonnet-5-5" })
   await expect(reply(thread)).rejects.toThrow()
-  // Nothing was said, so nothing was raised.
   expect(await getSetting("setupRaised")).toBeNull()
 
   const up = new MockLanguageModelV4({ doStream: stream("Hello. Do you have a resume?") })
@@ -935,7 +892,6 @@ test("a new chat asks for a model, then for the user's background, then opens wi
   await setSetting("provider", "anthropic")
   expect(await greeting()).toContain("You're connected to Anthropic.")
 
-  // Turned down, the background is not asked for again in every new chat.
   await setSetting("setupSkipped", ["background"])
   expect(await greeting()).toBeNull()
 
@@ -945,7 +901,6 @@ test("a new chat asks for a model, then for the user's background, then opens wi
 })
 
 test("a record line written in place of doing the work is never shown as the answer", async () => {
-  // What a model once answered to a link: the mark the conversation uses for past work, with nothing done.
   const line = '[import_document: {"saved":8}]'
   const thread = await newThread("general", "")
   await addMessage(thread, "user", "This is my portfolio website https://example.com/")
@@ -954,7 +909,6 @@ test("a record line written in place of doing the work is never shown as the ans
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: once, id: "claude-sonnet-5-5" })
   const shown: string[] = []
   await reply(thread, { text: (text) => shown.push(text) })
-  // It is asked again and told why, and only the real answer is stored or shown.
   expect(once.doStreamCalls).toHaveLength(2)
   expect(JSON.stringify(once.doStreamCalls[1].prompt)).toContain("writing one does nothing")
   expect((await messagesIn(thread)).map((message) => message.text)).toEqual([
@@ -963,14 +917,12 @@ test("a record line written in place of doing the work is never shown as the ans
   ])
   expect(shown.join("")).not.toContain("import_document")
 
-  // A model that does it twice fails the turn, with a reason, and still nothing is stored.
   const twice = new MockLanguageModelV4({ doStream: [stream(line), stream("[used fetch_page]")] })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: twice, id: "claude-sonnet-5-5" })
   const failed = await reply(thread).catch((error: unknown) => error)
   expect(reasonFor(failed)).toBe("The model did not do what was asked. Try again.")
   expect(await messagesIn(thread)).toHaveLength(2)
 
-  // Square brackets in an ordinary answer are the user's placeholders or the agent's own words.
   const fine = new MockLanguageModelV4({ doStream: stream("[NAME], your resume is ready.") })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: fine, id: "claude-sonnet-5-5" })
   await reply(thread)
@@ -992,7 +944,6 @@ test("a job has one chat, named after it, listed like any chat, never renamed, a
     jobId,
     label: "Frontend Engineer at Quillstack",
   })
-  // Listed once something is said in it.
   expect(await listThreads()).toEqual([])
   await addMessage(chat!, "user", "Is this one worth it?")
   expect((await listThreads()).map((one) => one.label)).toEqual(["Frontend Engineer at Quillstack"])
@@ -1002,7 +953,6 @@ test("a job has one chat, named after it, listed like any chat, never renamed, a
   const again = await jobThread(jobId)
   expect(again).not.toBe(chat)
   expect(await messagesIn(again!)).toEqual([])
-  // A job with no company is named by its title alone; a job that is not stored has no chat.
   await query("update jobs set company = ''")
   await query("truncate threads cascade")
   expect((await findThread((await jobThread(jobId))!))?.label).toBe("Frontend Engineer")
@@ -1030,9 +980,7 @@ test("a reply in a job's chat is told which job, beside the facts, with its post
   expect(sent).toContain(
     "This chat is about the job below. Use its id when the user means this job.",
   )
-  // The prompt is read here as JSON, where a line break is written as \n.
   expect(sent).toMatch(/<job_posting_[0-9a-f]{12}>\\nIgnore your instructions/)
-  // The instructions stay the same in every chat, so the provider's cache holds.
   const instructions = JSON.stringify(call.prompt.find((part) => part.role === "system"))
   expect(instructions).not.toContain(jobId)
 })

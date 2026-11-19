@@ -96,7 +96,6 @@ test("a job can be tracked without writing for it, and its stage moves forward a
     proof: null,
     hasPrep: false,
   })
-  // Three were sent, and one of them went further.
   expect(await responseRate()).toEqual({ responded: 1, sent: 3 })
 
   await expect(track("Quillstack", "hired")).rejects.toThrow()
@@ -146,7 +145,6 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
       verdicts: [
         { line: 1, verdict: "supported", reason: "Stated." },
         { line: 2, verdict: "unsupported", reason: "No fact gives a release time." },
-        // Wrongly approved: it cites no fact, so the code removes it anyway.
         { line: 3, verdict: "supported", reason: "Fine." },
       ],
     },
@@ -164,7 +162,6 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
   ])
   expect(result.questions[0].points[0].evidence[0].source.name).toBe("resume.pdf")
   expect(model.doGenerateCalls).toHaveLength(2)
-  // Preparing for a job nothing was written for starts tracking it, at the interview stage.
   const [application] = await listApplications()
   expect(application).toMatchObject({ company: "Quillstack", stage: "interview", hasPrep: true })
   const calls = await query("select name, tier from model_calls order by created_at")

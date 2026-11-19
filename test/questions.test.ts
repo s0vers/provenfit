@@ -5,7 +5,6 @@ import { gapOf } from "@/lib/learning/gaps"
 import { answerQuestion, openQuestions, undoAnswer } from "@/lib/learning/questions"
 import { setSetting } from "@/lib/settings"
 
-// Every fact gets the same vector: these tests compare what is stored, not what it means.
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
   embed: async (texts: string[]) => texts.map(() => new Array<number>(768).fill(0.03)),
@@ -174,7 +173,6 @@ test("a yes says what it saved, and Undo removes it and asks the question again"
   expect(await saved()).toEqual([])
   expect(await openQuestions(1)).toMatchObject([{ id: aws.id }])
 
-  // Undone, the answer can be given again, and is saved again.
   expect(await answerQuestion(aws.id, true)).toBe("Has used AWS in a project")
   expect(await saved()).toEqual([{ text: "Has used AWS in a project", retired: false }])
 })

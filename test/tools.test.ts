@@ -11,7 +11,6 @@ import { skills } from "@/lib/skills"
 import { callTool, tools, UnknownTool } from "@/lib/tools"
 import * as page from "@/lib/web/page"
 
-// The same stand-in for the embedding model as the knowledge tests: one position per word.
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
   const position = (word: string) =>

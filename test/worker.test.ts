@@ -32,7 +32,6 @@ const verdicts = {
   verdicts: [{ requirement: 1, status: "proven", evidence: ["F1"], reason: "Builds React." }],
 }
 
-/** A model that answers every review the same way, however many are asked for. */
 function answerReviews() {
   let call = 0
   const model = new MockLanguageModelV4({
@@ -41,7 +40,6 @@ function answerReviews() {
         { type: "text" as const, text: JSON.stringify(call++ % 2 ? verdicts : requirements) },
       ],
       finishReason: { unified: "stop" as const, raw: undefined },
-      // Priced so that one review costs about a cent on the smart tier.
       usage: {
         inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 },
         outputTokens: { total: 300, text: 300, reasoning: 0 },
@@ -63,7 +61,6 @@ const job = (id: number, company: string) => ({
   description: `Build React interfaces at ${company}.`,
 })
 
-/** ntfy as a recorder: what was posted, and to where. */
 function recordPushes() {
   const pushes: { url: string; title: string | null; click: string | null; body: string }[] = []
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -78,7 +75,6 @@ function recordPushes() {
   return pushes
 }
 
-/** The chats the daily runs made, oldest first, each with its title and what it holds. */
 async function reportChats() {
   const chats = await query<{ id: string; title: string }>(
     "select id, title from threads where kind = 'report' order by created_at",
@@ -86,7 +82,6 @@ async function reportChats() {
   return Promise.all(chats.map(async (chat) => ({ ...chat, messages: await messagesIn(chat.id) })))
 }
 
-/** The report of the only daily run, from the one chat it made. */
 async function onlyReport() {
   const [chat, ...more] = await reportChats()
   expect(more).toEqual([])
@@ -95,8 +90,6 @@ async function onlyReport() {
   return message.result
 }
 
-// Half past eight this morning, UTC. A run is recorded at the real time, and "already ran today" compares the
-// two dates, so a fixed date here passed only on the day it was written.
 const morning = new Date(`${new Date().toISOString().slice(0, 10)}T08:30:00Z`)
 
 beforeEach(async () => {
@@ -130,7 +123,6 @@ test("the daily run is due once a day, after seven in the morning where the user
   expect(isDue(at("2026-11-12T07:00:00Z"), "UTC", null)).toBe(true)
   expect(isDue(at("2026-11-12T23:00:00Z"), "UTC", at("2026-11-12T07:00:00Z"))).toBe(false)
   expect(isDue(at("2026-11-13T07:00:00Z"), "UTC", at("2026-11-12T07:00:00Z"))).toBe(true)
-  // 02:00 UTC is 08:00 in Dhaka, and a run late on the 11th in UTC was already the 12th there.
   expect(isDue(at("2026-11-12T02:00:00Z"), "Asia/Dhaka", null)).toBe(true)
   expect(isDue(at("2026-11-12T02:00:00Z"), "Asia/Dhaka", at("2026-11-11T20:00:00Z"))).toBe(false)
 })
@@ -143,9 +135,7 @@ test("without a budget the daily run still finds and ranks, and reviews nothing"
   expect(model.doGenerateCalls).toHaveLength(0)
   const [task] = await query("select kind, state, error from tasks")
   expect(task).toEqual({ kind: "daily_search", state: "done", error: null })
-  // Nothing new and nothing reviewed is not worth a chat of its own.
   expect(await reportChats()).toEqual([])
-  // It has run today, so the next check a minute later does nothing.
   expect(await runDailyIfDue(new Date(morning.getTime() + 60_000))).toBe(false)
 })
 
@@ -159,7 +149,6 @@ test("with a budget it reviews the best three, and each review is recorded as un
   expect(report.stopped).toBeNull()
   expect(report.searches[0].reviewed).toHaveLength(3)
   expect(report.searches[0].reviewed[0].proof).toEqual(["proven"])
-  // Each reviewed job is named, so its row in the report opens in place.
   const jobs = await query<{ id: string }>("select id from jobs where review is not null")
   expect(report.searches[0].reviewed.map((one) => one.jobId).sort()).toEqual(
     jobs.map((job) => job.id).sort(),
@@ -169,12 +158,10 @@ test("with a budget it reviews the best three, and each review is recorded as un
             count(distinct task_id)::int as tasks from model_calls`,
   )
   expect(calls).toEqual({ calls: 6, unattended: true, tasks: 1 })
-  // Unattended work is held to the budget and never waits for the user's Go.
   expect(await query("select 1 from messages where tool ? 'held'")).toEqual([])
 })
 
 test("the budget stops the reviews part way, and the run still finishes with its report", async () => {
-  // One review costs about a cent here, so this allows the first and stops before the second.
   await setSetting("dailyBudgetUsd", 0.005)
   answerReviews()
 
@@ -211,7 +198,6 @@ test("a push goes to the ntfy topic the user set, and nowhere when they set none
   expect(pushes).toEqual([
     {
       url: "https://ntfy.sh/a-name-nobody-would-guess",
-      // A header cannot carry the dash as it is, so the title is sent encoded for ntfy to decode.
       title: `=?UTF-8?B?${Buffer.from(push.title).toString("base64")}?=`,
       click: "http://localhost:7586",
       body: "Best: Frontend Engineer.",
@@ -232,7 +218,6 @@ test("new postings from a daily run are announced, with the best reviewed one na
   expect(pushes).toHaveLength(1)
   expect(pushes[0].title).toBe("5 new postings, 3 reviewed")
   expect(pushes[0].body).toMatch(/^Best: Frontend Engineer at Company \d, 1 of 1 proven\.$/)
-  // Tapping it opens the chat that holds the report.
   const [chat] = await reportChats()
   expect(pushes[0].click).toBe(`http://localhost:7586/chat/${chat.id}`)
 })
@@ -242,14 +227,12 @@ test("a morning report is a chat of its own, named with the day where the user i
   await query("truncate jobs cascade")
   answerReviews()
 
-  // 18:00 on the 13th in UTC is 08:00 on the 14th at UTC+14.
   await runDailyIfDue(new Date("2026-11-13T18:00:00Z"))
 
   const [chat, ...more] = await reportChats()
   expect(more).toEqual([])
   expect(chat.title).toBe("Morning report, 14 Nov")
   expect(chat.messages.map((message) => message.result?.kind)).toEqual(["daily_search"])
-  // The run is not linked to the chat, so the chat can be deleted without touching the run's record.
   expect(await query("select thread_id from tasks")).toEqual([{ thread_id: null }])
 })
 

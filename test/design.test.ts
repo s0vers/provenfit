@@ -3,9 +3,6 @@ import { join } from "node:path"
 
 import { expect, test } from "vitest"
 
-// The rules in DESIGN.md that can be checked by reading the code. A screen that breaks one still works, which
-// is why they are checked here: nothing else would notice.
-
 const files = (directory: string): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name).replaceAll("\\", "/")
@@ -14,12 +11,9 @@ const files = (directory: string): string[] =>
   })
 
 const all = [...files("app"), ...files("components")]
-// components/ui is shadcn's code and components/assistant-ui is assistant-ui's, both kept close to how they
-// ship so they can be updated; their own dark: classes and colours are left alone.
 const vendored = ["components/ui/", "components/assistant-ui/"]
 const ours = all.filter((path) => !vendored.some((folder) => path.startsWith(folder)))
 
-/** Every line in the given files that matches, as "path:line: text". */
 const offences = (paths: string[], pattern: RegExp) =>
   paths.flatMap((path) =>
     readFileSync(path, "utf8")

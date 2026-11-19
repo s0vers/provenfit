@@ -38,7 +38,6 @@ beforeEach(async () => {
 const resume = (facts: string[], content = facts.join("\n")) =>
   ingest({ collection: "resume", origin: "upload", name: "resume.pdf", content, facts })
 const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
-/** A repository as import_github stores it: a project entry holding its facts. */
 const repository = (name: string, facts: string[]) =>
   ingest({
     collection: "github",
@@ -56,7 +55,6 @@ const repository = (name: string, facts: string[]) =>
       },
     ],
   })
-/** A resume whose one role holds the facts given. */
 const role = (title: string, organisation: string, facts: string[], loose: string[] = []) =>
   ingest({
     collection: "resume",
@@ -74,7 +72,6 @@ const idOf = async (text: string) =>
     ])
   )[0].id
 
-/** The stored map: each node with the texts of its facts. */
 const stored = () =>
   query<{
     key: string
@@ -465,7 +462,6 @@ test("a role whose facts never say where, and a project with no repository, each
     "Primary contributor across nine repositories",
   ])
 
-  // A node the user hid stays hidden when an edit to its entry rebuilds the map.
   await setHidden("project:parish inbox", true)
   await query("update entries set organisation = 'Next.js' where title = 'Parish Inbox'")
   await refreshMap()

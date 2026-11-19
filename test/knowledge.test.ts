@@ -9,7 +9,6 @@ import { retrieve } from "@/lib/knowledge/retrieve"
 
 import * as fixture from "./fixtures/resume-entries"
 
-// A stand-in for the embedding model: each word lights one position, so texts that share words point the same way.
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
   const position = (word: string) =>
@@ -104,7 +103,6 @@ test("a reworded fact replaces the old one, which is kept as history", async () 
   )
   expect(replaces).toBe(old.id)
   expect((await retrieve("gRPC services"))[0].text).toBe("Built gRPC services in Go")
-  // The old version is no longer in use, so it cannot be changed again.
   expect(await changeFact(old.id, "Something else")).toBe(false)
 })
 
@@ -169,7 +167,6 @@ test("a document's entries are stored in its order, each fact under the entry it
   ])
   expect(under(entries[2].id)).toEqual(["Built Adventist Inbox"])
   expect(under(null)).toEqual(["Speaks English and Bengali"])
-  // A fact found by meaning says which entry it belongs to, and a corrected fact stays in it.
   const [found] = await retrieve("Adventist Inbox")
   expect(found.entryId).toBe(entries[2].id)
   await changeFact(found.id, "Built Adventist Inbox in Next.js")
@@ -194,7 +191,6 @@ test("older facts a resume says again are listed, with a start date that disagre
     content: "answers",
     facts: fixture.gapAnswers,
   })
-  // The flat list the resume gave before its parts were read, which the four groups now say.
   await ingest({
     collection: "resume",
     origin: "upload",
@@ -218,7 +214,6 @@ test("older facts a resume says again are listed, with a start date that disagre
   expect(disagrees).toEqual([
     `${fixture.site.name} says Full-Stack Developer began Oct 2024; this resume says October 2023.`,
   ])
-  // Each listed fact has a twin at 0.70 or more, and no two of the resume's own facts come near.
   const own = fixture.entries.flatMap((entry) => entry.facts)
   for (const fact of fixture.site.facts)
     expect(Math.max(...own.map((one) => overlap(fact, one)))).toBeGreaterThanOrEqual(restating)
@@ -287,7 +282,6 @@ test("a second resume replaces the base, and lists what it no longer says; GitHu
     [false, false],
     [false, false],
   ])
-  // The hidden entry's facts still say which entry they belong to, so Profile can show it again.
   const [{ count }] = await query<{ count: string }>(
     "select count(*) from chunks where entry_id = any($1)",
     [replaced],

@@ -23,7 +23,6 @@ import {
 } from "@/lib/learning/questions"
 import { runSkill } from "@/lib/skills"
 
-// One position per word, so postings that share words are alike.
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
   const position = (word: string) =>
@@ -108,7 +107,6 @@ test("a rejected posting leaves the list, and one much like it at another compan
   const result = await reject("Quillstack")
 
   expect(result).toMatchObject({ kind: "learn_from_feedback", reason: null, proposed: null })
-  // No reason was given, so no model was asked.
   expect(model.doGenerateCalls).toHaveLength(0)
   const after = await picked()
   expect(after.map((match) => match.company).sort()).toEqual(["Lumen", "Ottervale"])
@@ -137,7 +135,6 @@ test("a reason becomes a proposed learning that changes nothing until the user a
     terms: ["on-call", "pager duty"],
   })
   const quillstack = async () => (await picked()).find((match) => match.company === "Quillstack")!
-  // Proposed is not approved: the posting that mentions on-call is exactly where it was.
   expect(await activeLearnings()).toEqual([])
   expect(await quillstack()).toMatchObject({ rank: before.rank, note: null })
 
@@ -152,7 +149,6 @@ test("a reason becomes a proposed learning that changes nothing until the user a
     reason: "They said there is an on-call rotation",
   })
 
-  // Switched off, edited to words the posting does not use, or deleted: each takes the effect away.
   await setLearningEnabled(stored.id, false)
   await rankJobs()
   expect((await quillstack()).note).toBeNull()
@@ -171,7 +167,6 @@ test("a declined learning, and a reason about one company only, change nothing",
   await decideLearning(first.proposed.id, false)
   await rankJobs()
   expect((await picked()).every((match) => match.note === null)).toBe(true)
-  // A decision is final here; it cannot be flipped by deciding again.
   await decideLearning(first.proposed.id, true)
   expect(await activeLearnings()).toEqual([])
 
@@ -224,11 +219,9 @@ test("an open requirement becomes a question, a yes becomes a fact, and the revi
     "select review_stale as stale from jobs where review is not null",
   )
   expect(stale).toBe(true)
-  // An answered question is not asked again, even though the old review still lists it as open.
   await refreshQuestions()
   expect(await openQuestions(3)).toEqual([])
 
-  // Running the review again, with the new fact offered, proves it and clears the mark.
   answerWith(requirements, verdicts("proven"))
   const again = await runSkill("reevaluate", { reviews: 1 }, context)
   expect(again).toMatchObject({ kind: "reevaluate", searches: 1, stale: 0 })
@@ -255,7 +248,6 @@ test("a no is remembered without becoming a fact, and the kept rate counts rejec
 
   await reject("Lumen")
   expect(await keptRate()).toBe(0.5)
-  // With nothing asked to be reviewed again, re-evaluating only ranks, which costs nothing.
   const model = answerWith()
   expect(await runSkill("reevaluate", {}, context)).toMatchObject({ reviewed: [] })
   expect(model.doGenerateCalls).toHaveLength(0)
@@ -286,7 +278,6 @@ test("Not a fit said in one search holds in every search, and in the daily run",
   expect(
     inReact.kind === "pick_jobs" && inReact.matches.map((match) => match.company).sort(),
   ).toEqual(["Lumen", "Ottervale"])
-  // The daily run reviews the best of each search, leaving out what the user turned down.
   await query("insert into settings (key, value) values ('dailyBudgetUsd', '5')")
   const reviewed: string[] = []
   vi.spyOn(provider, "modelFor").mockImplementation(async () => {

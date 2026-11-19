@@ -63,7 +63,6 @@ test("a document must belong to a known collection", async () => {
   ).rejects.toThrow(/documents_collection_check/)
 })
 
-// A database of its own, migrated only as far as the shape a migration starts from, then seeded and moved on.
 const name = "provenfit_test_migrate"
 let old: Pool
 
@@ -115,7 +114,6 @@ test("moving rank and review onto the job keeps each job's best rank and newest 
      from jobs order by title`,
   )
   expect(rows).toEqual([
-    // A date that is not a date leaves the day the job was first seen.
     {
       title: "Design",
       rank: 0,
@@ -124,7 +122,6 @@ test("moving rank and review onto the job keeps each job's best rank and newest 
       review_stale: false,
       posted: "2026-11-03",
     },
-    // The best rank with its note, and the newest review with its stale mark.
     {
       title: "Frontend",
       rank: expect.closeTo(0.9, 5),
@@ -133,7 +130,6 @@ test("moving rank and review onto the job keeps each job's best rank and newest 
       review_stale: true,
       posted: "2026-10-01",
     },
-    // A date after the job was first seen counts as the day it was first seen.
     {
       title: "React",
       rank: 0.5,
@@ -159,7 +155,6 @@ test("a job's applications become one, keeping its latest stage and every docume
     insert into matches (search_id, job_id) values
       ('11111111-1111-4111-8111-111111111112', '22222222-2222-4222-8222-222222222202');
   `)
-  // The shape before: one application per match. Rebuilt here as 0012 left it.
   await old.query(`
     insert into applications (match_id, stage, resume, cover_letter, claim_check, ats_result,
                               interview_prep, stale, updated_at)
@@ -194,7 +189,6 @@ test("a job's applications become one, keeping its latest stage and every docume
       resume: "newer resume",
       cover_letter: "cover letter",
       claim_check: { resume: { removed: [] }, cover_letter: { removed: [] } },
-      // The ATS result was for the older resume, which this one replaced, so it goes with it.
       ats_result: null,
       prep: true,
       stale: true,
@@ -269,7 +263,6 @@ test("the search that held added jobs goes, and the jobs stay pinned with their 
   ])
 })
 
-// The five facts a user saved before questions were worded about them, then one for each wording rule.
 const answered = [
   "Project experience using AWS",
   "Project experience using Firebase",
@@ -313,7 +306,6 @@ test("facts saved from gap questions before are reworded or retired, keeping his
      select id, 'other', $2 || substring(name from 14) || $3, ${vector} from doc`,
     [requirements, "Has ", ", as the user confirmed when asked."],
   )
-  // A review that cites one of them, and a fact from elsewhere in the same words, which is left alone.
   const { rows: cited } = await old.query<{ id: string }>("select id from chunks where text = $1", [
     oldFact("Provide GitHub profile"),
   ])
@@ -356,7 +348,6 @@ test("facts saved from gap questions before are reworded or retired, keeping his
     "Has used Firebase in a project",
   ])
 
-  // Every old fact is kept as history, and each new one says which it replaces.
   const { rows: history } = await old.query<{ retired: boolean; replaced: boolean }>(
     `select c.retired_at is not null as retired,
             exists (select 1 from chunks n where n.replaces = c.id) as replaced

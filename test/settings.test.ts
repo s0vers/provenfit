@@ -13,7 +13,6 @@ import {
 } from "@/lib/settings"
 import { linkKind } from "@/lib/settings/links"
 
-// Server actions run outside a request here, where Next has no cache to revalidate.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
 test("a setting reads back as it was saved, and a second save replaces it", async () => {
@@ -146,7 +145,6 @@ test("the daily search waits on a budget only while a search that looks somewher
   await query("truncate searches, settings cascade")
   expect(await dailySearchNeedsBudget()).toBe(false)
 
-  // A search of only the jobs the user added gives the daily run nothing to do.
   await saveSearch("Mine", { titles: ["Engineer"], sources: [] })
   expect(await dailySearchNeedsBudget()).toBe(false)
 

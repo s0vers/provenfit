@@ -73,10 +73,8 @@ test("a link whose page states the posting as structured data is read without a 
     source: "pasted",
     external_id: "https://example.com/jobs/1",
     title: "Platform Engineer",
-    // Added by the user, it stays listed however old it gets.
     pinned: true,
   })
-  // It is filed under no search.
   expect(await query("select count(*)::int as searches from searches")).toEqual([{ searches: 0 }])
 })
 
@@ -113,7 +111,6 @@ test("pasted text is stored once however often it is pasted, and read once", asy
     "select (select count(*) from jobs) as jobs, (select count(*) from matches) as matches",
   )
   expect([jobs, matches]).toEqual(["1", "0"])
-  // Known by its text before any model is asked to read it.
   expect(again.doGenerateCalls).toHaveLength(0)
   expect(second).toMatchObject({ found: { by: [] } })
 })

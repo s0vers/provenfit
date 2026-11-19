@@ -27,7 +27,6 @@ const says = (value: unknown) => ({
   warnings: [],
 })
 
-/** A review's two calls: the requirements read, then the verdicts. */
 function reviewing() {
   const model = new MockLanguageModelV4({
     doGenerate: [
@@ -42,14 +41,12 @@ function reviewing() {
   return model
 }
 
-// A careers page that states its posting as structured data, so reading it asks no model.
 const serve = () =>
   vi.spyOn(page, "fetchHtml").mockResolvedValue({
     url: new URL("https://example.com/jobs/1?utm_source=board"),
     html: readFileSync("test/fixtures/graph-page.html", "utf8"),
   })
 
-/** Every event a task reports until it ends. */
 const eventsOf = (taskId: string) =>
   new Promise<TaskEvent[]>((done) => {
     const seen: TaskEvent[] = []
@@ -94,7 +91,6 @@ test("a link already stored, however it is written, adds nothing and spends noth
   await eventsOf(first.taskId!)
   const model = reviewing()
 
-  // The page's own address without its tracking, as the user would copy it from the board.
   const again = await addJob("https://example.com/jobs/1?utm_source=newsletter")
   await eventsOf(again.taskId!)
 
