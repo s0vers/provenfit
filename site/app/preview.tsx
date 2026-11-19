@@ -1,7 +1,3 @@
-// Drawings of the app's own interface, built from the same tokens and shapes the app uses, with a made-up
-// candidate. They are pictures, not controls: each sits in a figure with a text description, and its contents are
-// hidden from assistive technology.
-
 type Status = "proven" | "open" | "missing"
 
 const segment: Record<Status, string> = {
@@ -15,7 +11,6 @@ const tag: Record<Status, string> = {
   missing: "bg-sunk text-muted",
 }
 
-/** One segment per requirement: evergreen when proven, amber when open, grey when missing. */
 export function ProofStrip({ proof, large }: { proof: Status[]; large?: boolean }) {
   return (
     <span className="flex flex-none gap-0.5">
@@ -93,7 +88,6 @@ const requirements: { status: Status; text: string; proof: string }[] = [
   { status: "open", text: "GraphQL", proof: "No fact mentions GraphQL." },
 ]
 
-/** The evidence table: every requirement with its status and the fact and document behind it. */
 function Evidence({ rows = requirements }: { rows?: typeof requirements }) {
   return (
     <ul>
@@ -131,10 +125,6 @@ const matches: { company: string; title: string; proof: Status[] }[] = [
   },
 ]
 
-/**
- * The app as it opens: the conversation in the middle and the Today panel beside it. On a narrow screen only the
- * conversation shows, as in the app.
- */
 export function ShellPreview() {
   const proven: Status[] = ["proven", "proven", "proven", "proven"]
   return (
@@ -232,7 +222,6 @@ export function ShellPreview() {
   )
 }
 
-/** A review card on its own, with one requirement of each kind. */
 export function ReviewPreview() {
   const rows: typeof requirements = [
     ...requirements.slice(0, 2),
@@ -266,7 +255,6 @@ export function ReviewPreview() {
   )
 }
 
-/** A written resume after the claim check: the lines that were proven, and the one that was taken out. */
 export function DocumentPreview() {
   return (
     <figure

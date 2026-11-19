@@ -4,7 +4,6 @@ import { useState } from "react"
 
 const labels = { copied: "Copied", failed: "Copy blocked" }
 
-/** Copies `text`, or the file at `href` fetched on click so the page doesn't carry it. The default look sits in a dark code block's title bar; pass `className` to place it elsewhere. */
 export function CopyButton({
   text,
   href,
@@ -18,7 +17,6 @@ export function CopyButton({
 
   function write() {
     if (text !== undefined) return navigator.clipboard.writeText(text)
-    // Handing the clipboard a pending blob keeps the click's permission while the file downloads, which Safari requires.
     const blob = fetch(href!)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText))))
       .then((body) => new Blob([body], { type: "text/plain" }))
@@ -26,7 +24,6 @@ export function CopyButton({
   }
 
   async function copy() {
-    // The browser can refuse clipboard access, for example in an embedded frame or over plain http.
     const next = await write().then(
       () => "copied" as const,
       () => "failed" as const,

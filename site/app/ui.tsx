@@ -6,17 +6,13 @@ import { repoUrl } from "./site"
 export const link =
   "underline decoration-line underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-current"
 
-// Headlines are plain sentences in the app's own face: semibold, tight, and balanced across lines.
 export const h2 =
   "text-3xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-[2.5rem]"
 
-/** A floating pane, as every surface in the app is: white on the canvas, with one soft raised shadow. */
 export const pane = "bg-pane rounded-pane shadow-raised"
 
-/** A card inside a pane or on the canvas. */
 export const card = "bg-pane rounded-card shadow-card"
 
-/** The label of a row in a list of terms. */
 export const term = "text-sm font-medium text-muted"
 
 const button =
@@ -26,7 +22,6 @@ export const secondaryButton = `${button} bg-sunk`
 
 export const code = "rounded-md bg-sunk px-1.5 py-px font-mono text-[0.875em]"
 
-/** Guide text: **bold** for the app's own labels, `code` for commands and file names. */
 export function Rich({ text }: { text: string }) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) =>
     part.startsWith("**") ? (
@@ -43,7 +38,6 @@ export function Rich({ text }: { text: string }) {
   )
 }
 
-/** Terminal commands with a copy button. Lines starting with # are notes, not commands, and are not prompted. */
 export function Snippet({ lines, title = "Terminal" }: { lines: string[]; title?: string }) {
   return (
     <div className="overflow-hidden rounded-card bg-code text-code-ink shadow-card">
@@ -65,7 +59,6 @@ export function Snippet({ lines, title = "Terminal" }: { lines: string[]; title?
   )
 }
 
-// The Provenfit mark: a check built from two pieces, the short arm's tenon seated in the long arm.
 export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
@@ -81,7 +74,6 @@ export function Mark({ className }: { className?: string }) {
   )
 }
 
-/** A link with a #section is a plain anchor: the browser lands it below the sticky header, which the client router does not. Other links use the router. */
 export function PageLink({ href, ...props }: React.ComponentProps<"a"> & { href: string }) {
   return href.includes("#") ? <a href={href} {...props} /> : <Link href={href} {...props} />
 }
@@ -89,7 +81,6 @@ export function PageLink({ href, ...props }: React.ComponentProps<"a"> & { href:
 const navLink =
   "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 transition-colors duration-150 hover:bg-sunk sm:px-3.5"
 
-/** The site header, floating on the canvas like a pane. On the homepage its links jump to sections; elsewhere they lead back to them. */
 export function SiteHeader({ page }: { page: "home" | "guide" }) {
   const home = page === "home" ? "" : "/"
   const nav = [

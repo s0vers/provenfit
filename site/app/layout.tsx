@@ -3,7 +3,6 @@ import { Instrument_Sans, JetBrains_Mono } from "next/font/google"
 import { description, siteUrl, title } from "./site"
 import "./globals.css"
 
-// The app's own face, Instrument Sans, and JetBrains Mono for commands and file names only.
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-instrument-sans",
