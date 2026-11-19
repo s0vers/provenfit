@@ -5,6 +5,8 @@ import { afterAll, expect, test } from "vitest"
 import { pool } from "@/lib/db/client"
 import { documentLines, type WrittenDocument } from "@/lib/applications/document"
 import { fitOnePage } from "@/lib/applications/fit"
+import { technologies } from "@/lib/jobs/technologies"
+import { names } from "@/lib/knowledge/map"
 import { documentText } from "@/lib/knowledge/document"
 import type { Entry } from "@/lib/knowledge/entries"
 import type { Fact } from "@/lib/knowledge/retrieve"
@@ -235,14 +237,65 @@ async function expectCutWell(
       expect(line.text).not.toMatch(roleWords)
     }
 
-  const firstGroup = section(document, "skills").lines[0]?.text ?? ""
-  for (const tool of ["Next.js", "React", "Node.js"]) expect(firstGroup).toContain(tool)
+  expectStackFirst(document, base, close, posting)
 
   const bullets = document.sections.flatMap((one) => one.entries.flatMap((entry) => entry.lines))
   const openings = bullets.map((line) => line.text.toLowerCase().split(/\s+/).slice(0, 3).join(" "))
   expect(openings.filter((one, at) => openings.indexOf(one) !== at)).toEqual([])
 
   expect(written.removed.length).toBeLessThanOrEqual(Math.ceil(lines.length * 0.2))
+}
+
+const byLength = [...technologies].sort((a, b) => b.name.length - a.name.length)
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * The tools of `lib/jobs/technologies.ts` a text names, by any of their spellings. The longest name wins, so
+ * "your GitHub profile" names GitHub and not Git.
+ */
+function toolsIn(text: string) {
+  const found: string[] = []
+  let rest = text
+  for (const tool of byLength) {
+    const spellings = [tool.name, ...tool.spellings].filter((spelling) => names(rest, spelling))
+    if (!spellings.length) continue
+    found.push(tool.name)
+    for (const spelling of spellings) rest = rest.replace(new RegExp(escaped(spelling), "gi"), " ")
+  }
+  return found
+}
+
+/**
+ * The skills lead with the stack the posting asks for, held to the writer's own rules: the user's own groups
+ * are kept under their own names, every tool the posting asks for that a fact the skills may cite states is
+ * listed, and the group holding the most of them comes first. The groups after it are not held to an order, since
+ * a posting can name a tool in passing, as "any other git hosting site" does.
+ */
+function expectStackFirst(
+  document: WrittenDocument,
+  base: Entry[],
+  close: Fact[],
+  posting: { description: string },
+) {
+  const groups = section(document, "skills").lines.map((line) => {
+    const [heading, items = ""] = line.text.split(/:\s*/, 2)
+    // Read inside a sentence, since a sentence's first word is never taken for a name.
+    return { heading, tools: toolsIn(`Uses ${items}.`) }
+  })
+  const own = base.filter((entry) => entry.kind === "skills").map((entry) => entry.title)
+  if (own.length) for (const { heading } of groups) expect(own).toContain(heading)
+
+  const citable = [
+    ...base.filter((entry) => entry.kind === "skills").flatMap((entry) => entry.facts),
+    ...close.filter((fact) => fact.entryId === null),
+  ]
+  const stated = new Set(citable.flatMap((fact) => toolsIn(fact.text)))
+  const asked = toolsIn(posting.description).filter((tool) => stated.has(tool))
+  console.log(`asked and stated: ${asked.join(", ")}`)
+  expect(asked.filter((tool) => !groups.some((group) => group.tools.includes(tool)))).toEqual([])
+
+  const counts = groups.map((group) => group.tools.filter((tool) => asked.includes(tool)).length)
+  expect(counts[0]).toBe(Math.max(...counts))
 }
 
 const section = (document: WrittenDocument, kind: string) =>
