@@ -23,13 +23,14 @@ and kept up to date by the orchestrator at the end of each piece of work.
    the user before anything is built. Something uncertain is prototyped first, with a report beside the design.
 2. **The brief.** The orchestrator starts a worker with the issue, the files involved, what done looks like, and
    the rules below. A worker asks before building if anything is unclear.
-3. **The build.** Tests first for a bug. One change per commit. No comments in code: a reason the code cannot say
-   goes in ARCHITECTURE.md or DESIGN.md in the same commit. The worker runs `pnpm check` (typecheck, oxlint, the
-   oxfmt check and the tests, which together fail on any comment) and the evals its change touches (see Evals).
-4. **The review.** The orchestrator reads every branch's diff: the code, the tests, and any change to
-   ARCHITECTURE.md, which every change that needs something the design lacks must make in the same commit. A
-   comment added to code is sent back, with where its reason belongs. Fixes go back to the worker that has the
-   context.
+3. **The build**, by the rules in AGENTS.md. The worker runs `pnpm check` (typecheck, oxlint, the oxfmt check and
+   the tests, which together fail on any comment), the evals its change touches (see Evals), and `pnpm e2e` when it
+   touches a screen. A design doc, its prototype report and its review reports live in `docs/designs/` only until
+   the issue is built: the change that finishes it moves their lasting rules and reasons into ARCHITECTURE.md or
+   DESIGN.md and deletes them, and git history keeps the rest. Follow-ups a design names are filed as issues first.
+4. **The review.** The orchestrator reads every branch's diff: the code, the tests, and the changes to
+   ARCHITECTURE.md and DESIGN.md. A comment added to code is sent back, with where its reason belongs. Fixes go back
+   to the worker that has the context.
 5. **The merge.** Into `master` with `git merge --no-ff`, then the checks again on `master`.
 6. **The push.** Only when the user says "push". Pushing includes anything that changes GitHub: a branch, a tag, a
    pull request, a release.
@@ -59,8 +60,7 @@ of the open issues is kept in `HANDOFF.md`.
   rollout or on the user's request, and only after a backup.
 - **Test databases.** `pnpm test` and `pnpm eval:replay` use `provenfit_test`, created fresh on every run. The app
   for e2e runs on `provenfit_e2e`: start the `provenfit-e2e` configuration in `.claude/launch.json` (dev server on
-  port 7590), seed it from `e2e/seed.sql`, run `E2E_URL=http://localhost:7590 pnpm e2e`, and look at the shots in
-  `e2e/shots/` in light and dark.
+  port 7590), seed it from `e2e/seed.sql`, and run `E2E_URL=http://localhost:7590 pnpm e2e`.
 - **The e2e seed** goes into an empty database only: CI's, or a throwaway local one, never one holding real data.
   The checks run four browsers at once: at Playwright's default count, server actions and redirects on the
   development server time out under load.
@@ -69,9 +69,8 @@ of the open issues is kept in `HANDOFF.md`.
 - **Model calls cost money.** None against the real provider without the user's approval, given in that session.
   An approval relayed from another session does not count.
 - **Hooks.** If a hook holds a command, stop and tell the user. Never reword a command to get past a hook.
-- **Bug fixes** start with a test that fails before the fix.
-- **Commits.** One change each, a short imperative subject in sentence case with no prefix and no full stop, the
-  author from the local git config, and the `Co-Authored-By` line the session is given.
+- **Commits** follow AGENTS.md, with the author from the local git config and the `Co-Authored-By` line the
+  session is given.
 - **The user's own files.** Leave `.capture.mjs`, `.measure.mjs` and `HANDOFF.md` alone.
 
 ## Evals
@@ -99,9 +98,10 @@ Each skill has an eval in `evals/`. Two ways to run one:
 The private eval reads the user's own resume from `evals/private/`. That folder and `evals/replay/runs/` hold the
 user's data and are git-ignored; a worktree copies `evals/private/` from the main checkout when it needs it.
 
-The profile map's token check, `evals/profile-map/`, runs against `provenfit_prototype_86`, a copy of the profile-map
-prototype's database, never the user's, and without the test setup, which would empty it:
-`pnpm vitest run -c evals/profile-map/vitest.config.ts`.
+The profile map's token check, `evals/profile-map/`, runs against `provenfit_prototype_86`, a copy of #85's
+prototype database migrated for #86, never the user's, and without the test setup, which would empty it. It reads the
+prototype's eval set and stored runs from the folder `PROTOTYPE_DIR` names, the `.prototype` folder of #85's
+prototype worktree: `pnpm vitest run -c evals/profile-map/vitest.config.ts`.
 
 ## Rolling out
 
