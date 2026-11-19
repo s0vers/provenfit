@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3001. The app uses port 7586, so both can run at once. `npm run build` and `npm run lint` are the checks to pass before deploying.
+Open http://localhost:3001. The app uses port 7586, so both can run at once. `npm run check` (types, oxlint and the oxfmt check) and `npm run build` are the checks to pass before deploying.
 
 ## Deploy on Vercel
 

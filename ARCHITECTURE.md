@@ -233,7 +233,7 @@ rejection is not a rule: a learning is proposed when the user gives a reason or 
   provider embeddings would break for some users, and switching provider would force a full re-embed. The Linux
   runtime is about 45 MB; the model weights download into a volume, not the image.
 - Oxc for lint and format: oxlint with its built-in Next, React, TypeScript, jsx-a11y and import rules, and oxfmt
-  with its Tailwind class sorting.
+  with its Tailwind class sorting. `site/` has its own of each.
 - Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
 
 ## Layout
