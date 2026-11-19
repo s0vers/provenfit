@@ -1,6 +1,6 @@
 const directive = /^\s*(@ts-|oxlint-(disable|enable)|@vitest-environment\b)/
 
-function isDirective(text) {
+export function isDirective(text) {
   return directive.test(text)
 }
 
