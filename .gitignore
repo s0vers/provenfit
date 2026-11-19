@@ -24,3 +24,5 @@ next-env.d.ts
 
 # The user's own resume and facts, read by the private eval when present. Never committed.
 /evals/private/
+# Answers to the replayed evals' prompts. They answer the private eval too, so they hold the user's data.
+/evals/replay/runs/
