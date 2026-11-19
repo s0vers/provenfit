@@ -485,6 +485,17 @@ the sign-in is kept in the settings, so nothing waits in the background and a re
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
 
+GitHub says how often it may be asked whether the code was entered, and names a longer wait when asked too
+often; that wait is kept for every later ask, and an ask that comes sooner is answered without asking GitHub.
+Access is renewed five minutes before it runs out, so a read that starts then does not lose it half way. The
+renewal token works once, so the new pair replaces the old, and when it no longer works, after six months
+unused or a revoke on GitHub, the connection is forgotten. Facts already read from repositories are kept.
+
+An import reads the thirty repositories pushed to most recently, since they say most about what the user does
+now; each is read again only when it has changed, so this bounds the first import, not every later one. Forks
+and archived repositories are left out, since a fork is mostly someone else's work. Only the first 4,000
+characters of a README are read, since the rest is usually setup instructions.
+
 A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
 Like the model key it is read by rule (`lib/github/token.ts`), checked with GitHub, saved in settings, and
 stored in the conversation shortened, so it never reaches a model. With either, `import_github` for the user's
