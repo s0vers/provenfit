@@ -1,10 +1,6 @@
-// The how-to-use guide, shared by the page and /guide.md. Text marks UI labels with **bold** and commands with `code`.
-
 export type GuideStep = {
-  /** The step's anchor on /guide. */
   id: string
   title: string
-  /** One line for the homepage's list of steps. */
   summary: string
   body: string[]
 }
@@ -96,7 +92,6 @@ export const guide: GuideStep[] = [
   },
 ]
 
-/** The guide as Markdown, for /guide.md and the page's copy button. */
 export function guideMarkdown(siteUrl: string) {
   const steps = guide.map((step, i) => `## ${i + 1}. ${step.title}\n\n${step.body.join("\n\n")}`)
   return [

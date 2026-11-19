@@ -1,8 +1,3 @@
-// A made-up person whose resume has the shape of a real user's: a one-page resume with two roles at one company,
-// a project with a link, a project dated inside a role, four skill groups, and a personal site that restates the
-// roles, one with a start date the resume does not give. Tests and the write eval share it. The real resume is
-// read only by the private eval, from the git-ignored evals/private/.
-
 const header = { organisation: "", place: "", starts: "", ends: "", link: "" }
 
 export const name = "Rowan Ashby"
@@ -82,7 +77,6 @@ const fullStack = {
   ends: "December 2025",
 }
 
-/** The resume's entries as a good extraction gives them, each with its facts. */
 export const entries = [
   {
     ...header,
@@ -162,11 +156,9 @@ export const entries = [
   },
 ]
 
-/** The resume as it was read before entries existed: one flat list of every skill, and no entries. */
 export const flatSkills =
   "Skills in TypeScript, JavaScript, Next.js, React, Tailwind CSS, shadcn/ui, Figma, Node.js, Express, REST APIs, WebSockets, PostgreSQL, MongoDB, Drizzle ORM, Microservices, Server Components, Internationalization, SEO, JWT, Bun, Vercel, Git, and lint/build automation."
 
-/** The user's site, read earlier, which says the same as the resume in other words. Three give a later start. */
 export const site = {
   name: "Portfolio website rowanashby.dev",
   facts: [
@@ -180,7 +172,6 @@ export const site = {
   ],
 }
 
-/** Facts from yes answers to gap questions. They belong to no entry, so no bullet under a role may rest on them. */
 export const gapAnswers = [
   "Has experience removing unnecessary coding, creating innovation",
   "Has used Firebase in a project",

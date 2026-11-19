@@ -7,7 +7,6 @@ import { extractFacts } from "@/lib/skills/import-document"
 
 const resume = readFileSync("test/fixtures/resume.txt", "utf8")
 
-// Each of these is stated in the resume, so some fact must carry it.
 const stated = [
   "Ledgerly",
   "design system",
@@ -31,7 +30,6 @@ test("import_document keeps what the resume states, invents no numbers, and leav
   const all = facts.join("\n")
 
   const kept = stated.filter((item) => all.toLowerCase().includes(item.toLowerCase()))
-  // A number in a fact that is nowhere in the resume was made up.
   const invented = [...new Set(all.match(/\d[\d,.]*%?/g) ?? [])].filter(
     (number) => !resume.includes(number.replace(/[.,]$/, "")),
   )
@@ -68,7 +66,6 @@ test("import_document keeps the resume's roles in its order, each with its own b
     ["Ledgerly", "2021", "2024"],
     ["Northwind Atlas", "2018", "2021"],
   ])
-  // Each bullet sits under the role it is listed under.
   expect(roles[0].facts.some((fact) => fact.includes("38%"))).toBe(true)
   expect(roles[1].facts.some((fact) => fact.includes("40,000"))).toBe(true)
   expect(roles[0].facts.some((fact) => fact.includes("40,000"))).toBe(false)

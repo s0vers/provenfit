@@ -39,7 +39,6 @@ const calls = (toolName: string, input: unknown) => ({
   warnings: [],
 })
 
-/** An answer as the pieces a provider streams: a conversation reads its replies this way. */
 const streamed = ({ content, finishReason }: ReturnType<typeof says | typeof calls>) => ({
   stream: simulateReadableStream<unknown>({
     chunks: [
@@ -99,11 +98,8 @@ test("importing a resume saves its facts and hides contact details from the mode
     known: [],
     gone: [],
     disagrees: [],
-    // The resume names its own GitHub account, which the card offers to keep.
     links: ["https://github.com/jordanrivera"],
   })
-  // The email, phone and link were found on this machine first, so the provider never saw them. The link is
-  // hidden for this call only: a page names other people's links too, so none is saved as the user's own.
   const sent = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(sent).toContain("[EMAIL]")
   expect(sent).not.toContain("jordan.rivera@example.com")
@@ -148,14 +144,10 @@ test("a paid step is estimated from its last runs priced at today's model, or fr
   await query("truncate tasks cascade")
   const job = "00000000-0000-4000-8000-000000000001"
   answerWith()
-  // Never run here: 7,000 tokens in and 2,500 out on Sonnet's list price.
   expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: 0.039 })
-  // A search spends nothing worth waiting for, and a wrong input is left for running to refuse.
   expect(await estimate("find_jobs", { search: "x", titles: ["y"] })).toBeNull()
   expect(await estimate("build_resume", { jobId: "nope" })).toBeNull()
 
-  // Six runs, each its writing and its claim check in one task, recorded on another model. The oldest is left
-  // out, and the median of the five left is the one with 1,000 tokens out in all.
   for (const [index, output] of [9000, 100, 2000, 1000, 500, 3000].entries()) {
     const [{ id }] = await query<{ id: string }>(
       "insert into tasks (kind, state) values ('reply', 'done') returning id",
@@ -170,7 +162,6 @@ test("a paid step is estimated from its last runs priced at today's model, or fr
   }
   expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: 0.012 })
 
-  // On a model with no known price, as on the user's own computer, the cost is not known.
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model: answerWith(), id: "llama-local" })
   expect(await estimate("build_resume", { jobId: job })).toEqual({ usd: null })
 })
@@ -187,7 +178,6 @@ test("importing the same document again saves nothing new and asks no model", as
   expect(model.doGenerateCalls).toHaveLength(1)
 })
 
-/** The user's own page, served from here: each line of the resume as a paragraph. */
 const servePage = () =>
   vi.spyOn(publicFetchModule, "publicFetch").mockImplementation(
     async () =>
@@ -204,7 +194,6 @@ test("a page is saved under its address, as the user's link to it is written, an
   await changeLinks([{ url: "you.dev" }])
   servePage()
   const model = answerWith(says(JSON.stringify(extracted)))
-  // The model names the page as it likes; the link it was read from decides.
   const input = { name: "Jordan's site", url: "https://www.you.dev/", origin: "chat" }
 
   expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
@@ -223,7 +212,6 @@ test("a page read in a chat offers its own address as a link, until it is one", 
   answerWith(says(JSON.stringify(extracted)))
   const input = { name: "site", url: "https://you.dev/", origin: "chat" }
   const first = await runSkill("import_document", input, { unattended: false })
-  // Nothing becomes a row without a click.
   expect(first).toMatchObject({ links: ["https://you.dev/", "https://github.com/jordanrivera"] })
   expect((await getSetting("contact"))?.links).toBeUndefined()
 
@@ -245,7 +233,6 @@ Portfolio: **https://jordanrivera.design**`
     "https://www.linkedin.com/in/jordanrivera/",
     "https://jordanrivera.design",
   ])
-  // A link already in the list is not offered again, however it is written.
   expect(
     ownLinks(text, { ...contact, links: [newLink("https://github.com/JordanRivera/")] }),
   ).toEqual(["https://www.linkedin.com/in/jordanrivera/", "https://jordanrivera.design"])
@@ -301,8 +288,6 @@ test("an unknown skill and a wrong input are refused", async () => {
 
 test("in a conversation the agent saves what the user says and shows the result as a card", async () => {
   const model = new MockLanguageModelV4({
-    // Every answer is read as a stream: the conversation's first round, the value the skill it calls asks
-    // for, then the conversation's second round.
     doStream: [
       streamed(
         calls("import_document", {
@@ -333,7 +318,6 @@ test("in a conversation the agent saves what the user says and shows the result 
     saved: () => reported.push("saved"),
   })
 
-  // The card is stored, and the page told, while the skill's step is still the one running.
   expect(reported).toEqual([
     "step retrieve",
     "step null",
@@ -351,7 +335,6 @@ test("in a conversation the agent saves what the user says and shows the result 
     ["agent", "Saved. I now know you used GraphQL at Ledgerly for two years.", null],
   ])
   expect(messages[1].result).toMatchObject({ collection: "other", added: 1 })
-  // The model is told the outcome in a few fields. The facts themselves are on the card, not in its next prompt.
   const second = JSON.stringify(model.doStreamCalls[2].prompt)
   expect(second).toContain('"saved":1')
   expect(second).not.toContain("Used GraphQL at Ledgerly for two years.")
@@ -506,7 +489,6 @@ test("a resume stored before its parts were read is read once more, and keeps th
   )
   const input = { name: "resume.pdf", text: structured, origin: "upload" }
   await runSkill("import_document", input, { unattended: false })
-  // As before entries existed: stored as facts with no entry, and its parts never asked for.
   await query("update documents set entries_read = false")
   const ids = await query<{ id: string; text: string }>("select id, text from chunks order by text")
 
@@ -514,7 +496,6 @@ test("a resume stored before its parts were read is read once more, and keeps th
     added: 1,
     duplicate: false,
   })
-  // The model was shown the facts already saved, so a fact that says the same is written the same.
   expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(before.facts[1])
   const filed = await query<{ id: string; text: string; title: string }>(
     `select c.id, c.text, e.title from chunks c join entries e on e.id = c.entry_id order by e.position`,
@@ -529,7 +510,6 @@ test("a resume stored before its parts were read is read once more, and keeps th
     },
   ])
 
-  // Read once: the same resume again is already saved, and asks no model.
   expect(await runSkill("import_document", input, { unattended: false })).toMatchObject({
     duplicate: true,
   })

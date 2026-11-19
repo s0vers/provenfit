@@ -6,7 +6,6 @@ import { listSearches } from "@/lib/jobs/searches"
 import { ingest } from "@/lib/knowledge/ingest"
 import { runSkill } from "@/lib/skills"
 
-// One position per word, so a posting that shares words with the facts is closer to them.
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
   const position = (word: string) =>
@@ -62,7 +61,6 @@ test("a first search is saved by name, stores what it finds and names the boards
     found: 2,
     fresh: 2,
   })
-  // Only Remotive answers here, so every other board is reported and the search still succeeds.
   expect(result.kind === "find_jobs" && result.failed.map((board) => board.source).sort()).toEqual([
     "arbeitnow",
     "himalayas",

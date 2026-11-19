@@ -6,7 +6,6 @@ import { extractRepoFacts } from "@/lib/skills/import-github"
 
 afterAll(() => pool.end())
 
-// No model here: GitHub as it answers today, for an account that is certain to exist.
 test("GitHub's public API still answers in the shape the reader expects", async () => {
   const repos = await readRepos("torvalds")
   console.log(
@@ -53,11 +52,9 @@ test("import_github states what a repository shows, repeats numbers exactly, and
   expect(all).toMatch(/quill-ui/)
   expect(all).toMatch(/React/)
   expect(all).toMatch(/TypeScript|Playwright|WCAG/)
-  // Every number must be one the repository gave.
   const given = "120 42 2.2"
   for (const number of all.match(/\d[\d.]*/g) ?? [])
     expect(given).toContain(number.replace(/\.$/, ""))
   expect(all).not.toMatch(/impressive|robust|high-quality|well-tested|Jordan/i)
-  // A repository of shell dotfiles with no description says nothing worth a fact.
   expect(facts.get("jordanrivera/dotfiles") ?? []).toEqual([])
 })

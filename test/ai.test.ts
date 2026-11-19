@@ -66,7 +66,6 @@ test("a known model is priced and an unknown one is not", () => {
 })
 
 test("a cost is shown to a tenth of a cent, and one smaller says so, never as $0.000", () => {
-  // What an ATS check usually uses on the fast tier, which rounded to "$0.000" on its Go card.
   const atsCheck = costUsd("claude-haiku-5-5", {
     inputTokens: 2500,
     outputTokens: 150,
@@ -88,7 +87,6 @@ test("a long prompt and an announced price change are charged at their own rates
     cacheWriteTokens: 0,
   })
   expect(costUsd("claude-haiku-5-5", prompt(100_000))).toBeCloseTo(0.0105)
-  // One token over, and the whole call costs five times as much.
   expect(costUsd("claude-haiku-5-5", prompt(100_001))).toBeCloseTo(0.0525, 4)
   const before = new Date("2026-11-30T23:59:59Z")
   const after = new Date("2026-12-01T00:00:00Z")

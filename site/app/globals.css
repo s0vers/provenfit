@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-/* The app's own tokens from DESIGN.md, so the page and the product read as one thing. Colour carries meaning,
-   and only two colours carry it: evergreen is proven, amber is open. */
 :root {
   color-scheme: light dark;
   --canvas: #f1f0ec;
@@ -18,7 +16,6 @@
   --open-wash: #fbebcb;
   --open-ink: #7a4a00;
   --missing: #d5dbd7;
-  /* The logo keeps its own green, as in its icon file. It is the brand, not a status. */
   --logo: #307c1b;
   --code: #14211d;
   --code-ink: #e9edea;
@@ -27,7 +24,6 @@
   --card: 0 0 0 1px rgb(20 33 29 / 0.07), 0 2px 6px -2px rgb(20 33 29 / 0.08);
 }
 
-/* Dark is charcoal, not black, and keeps the same two meanings. */
 @media (prefers-color-scheme: dark) {
   :root {
     --canvas: #171a19;
@@ -100,7 +96,6 @@ html {
 }
 
 [id] {
-  /* Clears the floating header when a nav link jumps here. */
   scroll-margin-top: 6rem;
 }
 
@@ -122,7 +117,6 @@ details[open] .faq-mark {
   }
 }
 
-/* Sections below the first screen skip layout and paint until they near the viewport. The size is a first guess the browser replaces once it has drawn them. */
 .later {
   content-visibility: auto;
   contain-intrinsic-size: auto 900px;

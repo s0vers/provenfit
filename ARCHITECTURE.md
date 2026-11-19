@@ -388,6 +388,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **The tool list as the model sees it:** a tool's input is shown without its validating patterns and the
   schema's own address, since an id's pattern is two hundred characters the model does not need to write one and
   the list is sent on every round. What the model sends back is still checked against the full shape.
+- **The prompt's ceiling:** what is sent before the conversation itself, the instructions and the tool list, is
+  held under a size in `test/prompt-size.test.ts`. A new tool or a longer description fits under it or takes
+  something else out.
 - **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
   the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
   does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
@@ -460,6 +463,10 @@ what the user taught changes the order of every list, and ranking is free.
 - Oxc for lint and format: oxlint with its built-in Next, React, TypeScript, jsx-a11y and import rules, and oxfmt
   with its Tailwind class sorting. `site/` has its own of each.
 - Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
+- No comments in code. The reason for anything that is not obvious is written here or in DESIGN.md. Three checks
+  hold it, all skipping the vendored `components/ui/` and `components/assistant-ui/` and allowing directives: the
+  oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`; `test/no-comments.test.ts`, which reads every
+  tracked source file, CSS, SQL, Dockerfile and Compose and workflow YAML too; and a CI step of its own that runs both.
 
 ## Layout
 
@@ -482,6 +489,7 @@ lib/
   worker/       scheduler and task runner
 test/           mirrors lib/
 evals/          one file per skill, run against the real provider with `pnpm eval`
+lint/           the oxlint plugin that keeps comments out of code
 design/         mockups
 site/           the public homepage, a separate Next.js project
 ```
@@ -699,6 +707,25 @@ own account reads their private repositories too.
   is no second build and no TypeScript to ship.
 - Compose needs no `.env`: every value has a default, and user settings come from the database.
 - Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
+- pnpm runs no install script for `onnxruntime-node` or `protobufjs`: the first only fetches GPU libraries and the
+  second only prints a notice. The embedding model runs on the CPU without either.
+- Next pins its root to the repository, and `site/` pins its own, since each holds a lockfile the other would
+  otherwise take for its root.
+- The embedding model and the browser driver are left out of the server bundle: the model loads native bindings
+  from `node_modules`, and the driver loads parts of itself by path.
+- A server action takes up to 11 MB, since a resume is often over Next's 1 MB default; `lib/knowledge/document.ts`
+  refuses anything over 10 MB.
+- A job's old address, under a search, leads to the job's own page, so a link in a chat or a bookmark still works.
+- The Compose project is `provenfit-v2`, and the database volume is named after it, so renaming the project would
+  leave the stored data behind.
+- `db` and `app` are published on this machine only: Provenfit has no accounts, and the database port is there for
+  `pnpm dev` and the tests.
+- The worker is a container of its own, so restarting the app never interrupts a run, and only it runs the
+  schedule. `ROLE` is a deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
+- The renderer is Lightpanda, AGPL-3.0, from its official image, unmodified. The pages it loads are not
+  Provenfit's to choose, so it cannot reach this machine or a private network: it blocks Docker's address pools,
+  which hold the Compose networks, and 100.64.0.0/10. Its control port has no login, so it is not published, and it
+  sits on a network of its own without `db`, so a page cannot find the database by name.
 
 - `/api/health` answers whether the server is up and can reach its database. Docker's health check and CI call it.
 - A page that reads the database calls `connection()`, so nothing is rendered when the image is built, where there

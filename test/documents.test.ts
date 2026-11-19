@@ -45,7 +45,6 @@ const says = (value: unknown) => ({
   warnings: [],
 })
 
-/** What the model answers, one value per call, in the order the skills ask. */
 function answerWith(...values: unknown[]) {
   const model = new MockLanguageModelV4({ doGenerate: values.map(says) })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
@@ -128,9 +127,7 @@ test("the ATS check finds a posting's terms in the resume and says which missing
   expect(result).toMatchObject({ kind: "ats_check", document: "resume", found: 1, total: 3 })
   expect(result.kind === "ats_check" && result.keywords).toEqual([
     { term: "React", found: true, inFacts: false },
-    // The resume leaves GraphQL out, but a fact states it, so adding it would be honest.
     { term: "GraphQL", found: false, inFacts: true },
-    // No fact mentions Kubernetes, so it stays missing.
     { term: "Kubernetes", found: false, inFacts: false },
   ])
   const [{ stored }] = await query<{ stored: number }>(
@@ -159,7 +156,6 @@ test("a document's header lists only the links on the resume, as a resume writes
 
 test("the ATS check refuses a document that has not been written, in its own words", async () => {
   const refused = await runSkill("ats_check", { jobId }, context).catch((error) => error)
-  // Provenfit's own reason is said as it is, never blamed on the provider.
   expect(reasonFor(refused)).toBe("No resume has been written for that posting yet.")
   const gone = await runSkill("ats_check", { jobId: crypto.randomUUID() }, context).catch(
     (error) => error,
@@ -183,14 +179,12 @@ test("a written document is served as a PDF, and one that is not written is not 
   expect(bytes.length).toBeGreaterThan(1000)
 
   expect((await pdf("cover_letter")).status).toBe(404)
-  // A link from before a job had one application names a search too. It still opens the document.
   const old = await GET(
     new Request(`http://localhost/api/documents?search=Backend&jobId=${jobId}&kind=resume`),
   )
   expect(old.status).toBe(200)
   expect((await GET(new Request("http://localhost/api/documents?kind=passwords"))).status).toBe(400)
 
-  // The tool gives the same address the card links to, and refuses a document that does not exist.
   expect(await callTool("make_pdf", { jobId, kind: "resume" })).toEqual({
     path: pdfPath(jobId, "resume"),
   })
@@ -222,7 +216,6 @@ test("the links behind a PDF's words are read with its text, and the user's own 
   expect(ownLinks(withLinks(read), {})).toEqual(["https://github.com/you"])
 })
 
-/** The fixture's resume as a writer would cut it: every entry, each fact a line citing itself. */
 const sampleResume = () => {
   const cite = (text: string) => ({
     text,
@@ -267,7 +260,6 @@ test("a resume is drawn in the template: sections in order, links written out, b
   const text = read.text.join("\n")
   if (process.env.SAMPLE_PDF) writeFileSync(process.env.SAMPLE_PDF, pdf)
 
-  // Fitting a resume to one page is the writer's job; the template only never leaves a heading alone.
   expect(read.text.at(-1)).not.toMatch(/EDUCATION$/)
   const order = ["SUMMARY", "TECHNICAL SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION"].map(
     (heading) => text.indexOf(heading),

@@ -9,12 +9,6 @@ import { migrate } from "@/lib/db/migrate"
 import { refreshMap } from "@/lib/knowledge/map"
 import { route } from "@/lib/knowledge/route"
 
-/**
- * Shows that `route` sends the facts #85's fill configuration sent, id for id, so the chat tokens #85 measured
- * for it are the figure for what ships, with no new spend. Reads the prototype's git-ignored files, which hold
- * the user's data, from PROTOTYPE_DIR, and prints only counts and ids.
- */
-
 const copy = "provenfit_prototype_86"
 const prototypeDir = process.env.PROTOTYPE_DIR ?? ""
 const read = <T>(file: string): T =>
@@ -42,7 +36,6 @@ beforeAll(async () => {
 
 afterAll(() => pool.end())
 
-/** The ids where two lists differ, and the characters of fact text the shipped list adds less those it drops. */
 async function difference(shipped: string[], measured: string[]) {
   const added = shipped.filter((id) => !measured.includes(id))
   const dropped = measured.filter((id) => !shipped.includes(id))
@@ -118,7 +111,5 @@ test("route sends the facts the stored fill runs sent", async () => {
     )
   }
   expect(found.length).toBeGreaterThan(0)
-  // #85's figure is chat tokens a turn, so chat must send the same facts; a review or a resume may differ, and
-  // what each difference adds is printed above.
   expect(found.filter((one) => one.part === "chat" && !one.same)).toEqual([])
 })

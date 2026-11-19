@@ -11,7 +11,6 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # The tests create and use their own provenfit_test database on this server.
     services:
       db:
         image: pgvector/pgvector:pg17
@@ -34,9 +33,13 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: No comments in code
+        run: |
+          pnpm exec oxlint -A all -D provenfit/no-comments
+          pnpm exec oxlint -c site/.oxlintrc.json -A all -D provenfit/no-comments site
+          pnpm vitest run test/no-comments.test.ts
       - run: pnpm check
       - run: pnpm build
-      # The interface checks open every screen in a browser, in light and in dark, on the rows in e2e/seed.sql.
       - run: pnpm exec playwright install --with-deps chromium
       - name: Start the app and give it something to show
         run: |
@@ -63,7 +66,6 @@ jobs:
           tags: provenfit:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # ARCHITECTURE.md sets the limit.
       - name: Image is under 400 MB
         run: |
           size=$(docker image inspect provenfit:local --format '{{.Size}}')

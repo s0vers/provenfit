@@ -1,11 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["nextjs", "react", "typescript", "jsx-a11y", "import"],
+  "jsPlugins": ["../lint/no-comments.mjs"],
   "categories": {
     "correctness": "off"
   },
   "ignorePatterns": [".next/**", "out/**", "next-env.d.ts"],
   "rules": {
+    "provenfit/no-comments": "error",
     "no-var": "error",
     "prefer-const": "error",
     "prefer-rest-params": "error",

@@ -38,7 +38,6 @@ const says = (value: unknown) => ({
   warnings: [],
 })
 
-/** The writer's draft, then the checker's verdicts, in the order the skill asks for them. */
 function answerWith(written: unknown, verdicts: unknown) {
   const model = new MockLanguageModelV4({ doGenerate: [says(written), says({ verdicts })] })
   vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
@@ -47,7 +46,6 @@ function answerWith(written: unknown, verdicts: unknown) {
 
 const context = { unattended: false }
 let jobId: string
-// The label the writer is given for each fact, found from the prompt it was sent.
 const labelOf = (model: MockLanguageModelV4, fact: string) =>
   JSON.stringify(model.doGenerateCalls[0].prompt).match(new RegExp(`(F\\d+): ${fact}`))?.[1]
 
@@ -82,8 +80,6 @@ beforeEach(async () => {
 })
 
 test("a resume keeps only lines proven by a fact they cite, and says what it removed", async () => {
-  // The labels follow retrieval order, which the test does not fix, so both facts are cited by both labels
-  // where a line should pass and by a made-up label where it should not.
   const model = answerWith(
     {
       summary: [
@@ -98,7 +94,6 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
     [
       { line: 1, verdict: "supported", reason: "Stated." },
       { line: 2, verdict: "unsupported", reason: "No fact gives a team of 40." },
-      // The checker is wrong about the next two; the code still removes them, because they cite no real fact.
       { line: 3, verdict: "supported", reason: "Fine." },
       { line: 4, verdict: "supported", reason: "Fine." },
     ],
@@ -120,7 +115,6 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
     { text: "Fluent in Kubernetes.", reason: "It cites no fact." },
     { text: "Won an industry award.", reason: "It cites no fact." },
   ])
-  // The writer was given the facts under labels, and the checker each line with what it cites.
   expect(labelOf(model, "Led the design system at Ledgerly")).toMatch(/^F[12]$/)
   expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
     "Line 4: Won an industry award.\\n  cites nothing",
@@ -201,7 +195,6 @@ test("a line the checker passed is still removed when it states a number or name
   const result = await runSkill("build_resume", { jobId }, context)
 
   if (result.kind !== "build_resume") throw new Error("wrong kind")
-  // The job's own company may be named; a number and an employer the facts do not state may not.
   expect(result.document.sections[0].lines.map((one) => one.text)).toEqual([
     "Mentored three engineers, as Quillstack asks.",
   ])
@@ -236,7 +229,6 @@ test("a document already written is shown again without a model, unless the user
 })
 
 test("a job that no search found is written for like any other", async () => {
-  // As for a job the user added, or one whose search they deleted.
   await query("truncate searches cascade")
   answerWith(
     {
@@ -335,7 +327,6 @@ test("a line under a role that rests on a project's fact is removed, naming both
         "It rests on a fact that belongs to no role or project, not Full-Stack Developer at Brightline Labs.",
     },
   ])
-  // Only the lines the rule let through were asked about, each with where it is listed.
   const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(asked).not.toContain("Socket.IO")
   expect(asked).toContain(
@@ -347,7 +338,6 @@ test("a line under a role that rests on a project's fact is removed, naming both
   })
 })
 
-/** The writer's labels for the fixture's entries and facts, read from the prompt it was sent. */
 const labelsIn = (prompt: string) => ({
   entry: (name: string) => prompt.match(new RegExp(`(E\\d+): \\w+, ${name}`))?.[1] ?? "E0",
   fact: (start: string) => prompt.match(new RegExp(`(F\\d+): ${start}`))?.[1] ?? "F0",
@@ -408,7 +398,6 @@ test("a resume is cut from the base: every role with the entry's own header, at 
             facts: [fact("Languages")],
           },
         ],
-        // The Team Lead role is left out, and the Full-Stack role is given four lines and a header of its own.
         entries: [
           {
             entry: entry("Full-Stack Developer at Brightline Labs"),
@@ -454,7 +443,6 @@ test("a resume is cut from the base: every role with the entry's own header, at 
     "Projects",
     "Education",
   ])
-  // A skill no fact of its group states is dropped from the group.
   expect(sections[1].lines.map((one) => one.text)).toEqual([
     "Languages & Frontend: Next.js, React, TypeScript",
   ])
@@ -473,10 +461,8 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   })
   expect(fullStack.lines.length).toBeLessThanOrEqual(3)
   expect(sections[3].entries.length).toBeLessThanOrEqual(3)
-  // The writer chose four projects; three are shown, each with the bullet it was given.
   expect(sections[3].entries.map((one) => one.lines.length)).toEqual([1, 1, 1])
   expect(sections[4].entries[0]).toMatchObject({ title: "Northgate University", lines: [] })
-  // The writer was given each entry's facts under it, and no header to write.
   const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(asked).toContain(
     "role, Full-Stack Developer at Brightline Labs, October 2023 to December 2025",
@@ -538,11 +524,9 @@ test("a resume too long for a page is fitted: projects go first, then the longes
 
   expect(pages).toBe(1)
   const [, roles, projects] = document.sections
-  // The last project went before any role lost a line.
   expect(projects.entries.map((entry) => entry.title)).toEqual(["Parish Inbox", "Ledger Lens"])
   expect(trimmed.slice(0, 3)).toEqual(bullets("Tide Tables", 3).map((one) => one.text))
   for (const role of roles.entries) expect(role.lines.length).toBeGreaterThanOrEqual(1)
-  // Every line is either still in the document or listed as left out.
   const kept = document.sections.reduce(
     (sum, section) =>
       sum +
@@ -604,7 +588,6 @@ test("a fact two lines cite is sent to the checker once, and each line names the
   expect(asked).toContain(
     "Line 2: Built GraphQL data layers and mentored three engineers.\\n  cites: F2, F1",
   )
-  // What a line keeps as its evidence is still the facts themselves.
   expect(removed).toEqual([])
   expect(document.sections[0].lines[1].evidence.map((one) => one.factId)).toEqual(["f2", "f1"])
 })

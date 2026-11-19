@@ -2,17 +2,12 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
 import { extractText } from "unpdf"
 
-// The chat e2e/seed.sql fills with a little of everything.
 const seededChat = "/chat/33333333-3333-4333-8333-333333333301"
 const chatAddress = /\/chat\/[0-9a-f-]{36}$/
-// A reply that stopped at two paid steps, and a turn the user stopped.
 const waitingChat = "/chat/33333333-3333-4333-8333-333333333303"
 const stoppedChat = "/chat/33333333-3333-4333-8333-333333333304"
-// A turn that failed with a long reason.
 const failedChat = "/chat/33333333-3333-4333-8333-333333333305"
-// An ATS check waiting behind the resume it needs, on one card.
 const behindChat = "/chat/33333333-3333-4333-8333-333333333306"
-// A resume read into its parts with older facts it says again, and a resume written from it.
 const resumeChat = "/chat/33333333-3333-4333-8333-333333333307"
 
 const screens = [
@@ -35,7 +30,6 @@ for (const { path, title, shot } of screens) {
   test(`${title} has no accessibility violations`, async ({ page }, info) => {
     await page.goto(path)
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
-    // A picture of each screen in each theme, to look at when a change touches the design.
     await page.screenshot({ path: `e2e/shots/${info.project.name}-${shot}.png` })
 
     const { violations } = await new AxeBuilder({ page })
@@ -93,7 +87,6 @@ test("a turn the user stopped offers Continue, on a page opened afterwards", asy
   await expect(stopped.getByRole("button", { name: "Try again", exact: true })).toBeVisible()
 })
 
-// Each of these makes a chat of its own, so the light and dark runs never wait on each other.
 test("a message sent in a new chat moves to the chat's address, and a reply that fails says why there", async ({
   page,
 }) => {
@@ -106,15 +99,10 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   const pane = page.getByRole("main")
   await expect(pane.getByText("Is anyone there?").last()).toBeVisible()
   await expect(page).toHaveURL(chatAddress)
-  // The seeded provider is a server that does not exist, so the reply fails without leaving this machine.
-  // The first reply after a start also loads the embedding model, which can take a while.
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
   await expect(failure).toBeVisible({ timeout: 120_000 })
-  // Inside the pane, where it can be read: it was once drawn below the pane's edge and clipped away.
   await expect(failure).toBeInViewport({ ratio: 1 })
-  // Once in the conversation and once as the header's name for the chat: the message is not doubled.
   await expect(pane.getByText("Is anyone there?")).toHaveCount(2)
-  // The dead provider cannot name it, so the list shows the start of what was said.
   const chats = page
     .getByRole("complementary", { name: "Today" })
     .getByRole("region", { name: "Chats" })
@@ -123,7 +111,6 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(page.getByRole("button", { name: "Try again from here" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible()
 
-  // A new chat stored nothing until it was spoken in, so it opens empty again.
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1, name: "New chat" })).toBeVisible()
   await expect(pane.getByText("Is anyone there?")).toHaveCount(0)
@@ -134,7 +121,6 @@ test("a button on a job's page runs in the job's chat and stays, and only Discus
   page,
 }, info) => {
   test.setTimeout(150_000)
-  // Each theme works on a job of its own, since a job's chat runs one thing at a time.
   const [jobId, title, where] =
     info.project.name === "light"
       ? ["22222222-2222-4222-8222-222222222203", "React Developer", "Ottervale · Remote, EU"]
@@ -145,7 +131,6 @@ test("a button on a job's page runs in the job's chat and stays, and only Discus
         ]
   await page.goto(`/jobs/${jobId}`)
   await page.getByRole("button", { name: "Resume", exact: true }).click()
-  // The seeded provider is not there, so the work fails, and says so where it was asked for.
   const failure = page.getByRole("alert").filter({ hasText: "provider" })
   await expect(failure).toBeVisible({ timeout: 120_000 })
   await expect(page).toHaveURL(new RegExp(`/jobs/${jobId}$`))
@@ -155,17 +140,14 @@ test("a button on a job's page runs in the job's chat and stays, and only Discus
   const chatAt = page.url()
   await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
   await expect(page.getByRole("main").locator("header").getByText(where)).toBeVisible()
-  // The resume asked for on the page was asked in this chat.
   await expect(
     page.getByRole("main").getByText(new RegExp(`Write a resume for "${title}"`)),
   ).toBeVisible()
-  // The open job is outlined in Today.
   await expect(
     page.getByRole("complementary", { name: "Today" }).locator("[data-current]"),
   ).toContainText(title)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-job-chat.png` })
 
-  // Discuss again opens the same chat.
   await page.goto(`/jobs/${jobId}`)
   await page.getByRole("button", { name: "Discuss", exact: true }).click()
   await expect(page).toHaveURL(chatAt)
@@ -176,7 +158,6 @@ test("Jobs takes three parts of the Today panel to Chats' two", async ({ page })
   const panel = page.getByRole("complementary", { name: "Today" })
   const jobs = await panel.getByRole("region", { name: "Jobs" }).boundingBox()
   const chats = await panel.getByRole("region", { name: "Chats" }).boundingBox()
-  // The areas' own headings are the same height, so the shares hold to within a few pixels.
   expect(jobs!.height / chats!.height).toBeGreaterThan(1.35)
   expect(jobs!.height / chats!.height).toBeLessThan(1.65)
 })
@@ -189,7 +170,6 @@ test("Needs you has its own place above Jobs, short enough to leave both lists r
   const needs = panel.getByRole("region", { name: "Needs you" })
   const jobs = panel.getByRole("region", { name: "Jobs" })
   await expect(needs).toBeVisible()
-  // Not inside the jobs, so it never scrolls away with them.
   await expect(jobs.getByRole("region", { name: "Needs you" })).toHaveCount(0)
   const [needsBox, jobsBox, panelBox] = await Promise.all([
     needs.boundingBox(),
@@ -219,7 +199,6 @@ test("a chat is renamed in its header, and deleted once the user says so", async
   page,
 }, info) => {
   test.setTimeout(150_000)
-  // Unique to this run, so a chat a failed run left behind cannot stand in for this one.
   const theme = `${info.project.name} ${Date.now()}`
   await page.goto("/")
   const field = page.getByRole("textbox", { name: "Message" })
@@ -243,7 +222,6 @@ test("a chat is renamed in its header, and deleted once the user says so", async
     .getByRole("region", { name: "Chats" })
   await expect(chats.locator('[aria-current="page"]')).toHaveText(new RegExp(`^Week plan ${theme}`))
 
-  // Escape puts the name back, and nothing is saved.
   await heading.getByRole("button", { name: `Week plan ${theme}` }).click()
   await name.fill("Not this")
   await name.press("Escape")
@@ -251,7 +229,6 @@ test("a chat is renamed in its header, and deleted once the user says so", async
   await page.reload()
   await expect(heading).toHaveText(`Week plan ${theme}`)
 
-  // Asked first: keeping it changes nothing.
   await page.getByRole("button", { name: "Delete chat" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Keep it" }).click()
   await expect(page.getByRole("alertdialog")).toBeHidden()
@@ -277,7 +254,6 @@ test("below 1280px the chats open as a side sheet", async ({ page }, info) => {
   await page.getByRole("button", { name: "Chats" }).click()
   const sheet = page.getByRole("dialog", { name: "Chats" })
   await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
-  // Taken once the sheet has slid in, not halfway.
   await sheet.evaluate((element) =>
     Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   )
@@ -316,7 +292,6 @@ test("a form says what is wrong beside each field, keeps what was typed, and sen
   await expect(email).toHaveValue("not-an-email")
   await expect(email).toBeFocused()
 
-  // The message goes as soon as the field is corrected.
   await email.fill("me@example.com")
   await expect(page.getByText("Enter an email address, like you@example.com.")).toBeHidden()
 })
@@ -354,7 +329,6 @@ test("a document added to the message is named, with no picture, until it is rem
 })
 
 test("a link is a row that saves each change at once", async ({ page }) => {
-  // It changes the seeded links, so one theme does it, and it removes what it added.
   test.skip(test.info().project.name !== "light", "changed once")
   await page.goto("/profile")
   const field = page.getByRole("textbox", { name: "Add a link" })
@@ -367,12 +341,10 @@ test("a link is a row that saves each change at once", async ({ page }) => {
   const kind = page.getByRole("combobox", { name: "Kind of you.dev" })
   await expect(kind).toContainText("Website")
   await kind.click()
-  // GitHub reads an account, and you.dev names none.
   await expect(page.getByRole("option", { name: "GitHub" })).toHaveAttribute(
     "aria-disabled",
     "true",
   )
-  // Each change shows at once and is saved behind it, so each save is waited for before the page reloads.
   const saved = () => page.waitForResponse((response) => response.request().method() === "POST")
   let saving = saved()
   await page.getByRole("option", { name: "LinkedIn" }).click()
@@ -387,7 +359,6 @@ test("a link is a row that saves each change at once", async ({ page }) => {
   await page.reload()
   await expect(page.getByRole("combobox", { name: "Kind of you.dev" })).toContainText("LinkedIn")
   await expect(onResume).not.toBeChecked()
-  // The links stored before they had kinds read as rows of the kind they look like.
   await expect(
     page.getByRole("combobox", { name: "Kind of github.com/jordanrivera" }),
   ).toContainText("GitHub")
@@ -426,7 +397,6 @@ test("Read on a link opens a chat named for it, which says why the read failed",
 }) => {
   test.skip(test.info().project.name !== "light", "read once")
   await page.goto("/profile")
-  // An address on this machine, which is refused before any request, so nothing leaves it.
   const field = page.getByRole("textbox", { name: "Add a link" })
   await field.fill("127.0.0.1")
   await field.press("Enter")
@@ -452,13 +422,10 @@ test("a new search needs a name and a job title", async ({ page }) => {
 })
 
 test("choosing a stage moves the application there, with no second button", async ({ page }) => {
-  // It changes the one seeded application, so one theme does it, and it is put back at the end.
   test.skip(test.info().project.name !== "light", "moved once")
   await page.goto("/applications")
   await page.getByRole("combobox", { name: "Stage" }).click()
   await page.getByRole("option", { name: "Interview" }).click()
-  // Moving it draws every page again, which the development server can take seconds over while the other
-  // checks are loading it, so the move is waited for longer than a click usually needs.
   const moved = { timeout: 30_000 }
   await expect(page.getByRole("heading", { level: 2, name: "Interview" })).toBeVisible(moved)
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeHidden()
@@ -476,7 +443,6 @@ test("a job opens in place with what matches and what can be done, and has a pag
   const row = panel.getByRole("button", { name: /Senior Frontend Engineer/ }).first()
   await row.click()
   await expect(row).toHaveAttribute("aria-expanded", "true")
-  // The review, the buttons for every next step, and the ways out, all without leaving the page.
   await expect(panel.getByText("Design system ownership")).toBeVisible()
   for (const name of [
     "Review again",
@@ -509,7 +475,6 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   const list = page.getByRole("region", { name: "Job list" })
   for (const title of ["Senior Frontend Engineer", "Design Systems Engineer", "React Developer"])
     await expect(list.getByRole("button", { name: new RegExp(title) })).toBeVisible()
-  // First seen long ago, or closed by its board, a job leaves the list for a shelf of its own.
   await expect(list.getByRole("button", { name: /Platform Engineer/ })).toBeHidden()
   await expect(list.getByRole("button", { name: /Staff Frontend Engineer/ })).toBeHidden()
 
@@ -532,7 +497,6 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
 test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
   page,
 }, info) => {
-  // One add runs at a time, so the two themes do not both add.
   test.skip(info.project.name === "dark", "one add runs at a time")
   await page.goto("/jobs")
   const card = page.getByRole("region", { name: "Add a job" })
@@ -556,7 +520,6 @@ test("a morning report's job opens in place, and one from an older report is a p
   await row.click()
   await expect(row).toHaveAttribute("aria-expanded", "true")
   await expect(report.getByText("Design system ownership")).toBeVisible()
-  // Stored with no job to open, it shows as it always did.
   await expect(report.getByText("Design Systems Engineer")).toBeVisible()
   await expect(report.getByRole("button", { name: /Design Systems Engineer/ })).toHaveCount(0)
 })
@@ -577,7 +540,6 @@ test("Enter adds a suggested position and never starts the search", async ({ pag
   const field = card.getByRole("textbox", { name: "Add a position" })
   await field.fill("Team Lead")
   await field.press("Enter")
-  // It is a row of its own now, the field is empty and still has the cursor, and nothing was sent.
   await expect(card.getByRole("textbox", { name: "Position 3" })).toHaveValue("Team Lead")
   await expect(field).toHaveValue("")
   await expect(field).toBeFocused()
@@ -588,7 +550,6 @@ test("Enter adds a suggested position and never starts the search", async ({ pag
   await expect(page.getByText(/^Search "Frontend roles" for these positions/)).toHaveCount(0)
 })
 
-// The nodes each theme changes on Memory, so the light and dark runs never change the same node.
 const mapNodes = {
   light: {
     rename: ["Design", "Figma", "Figma design"],
@@ -627,7 +588,6 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const clusterNamed = (cluster: string) => new RegExp(`^${escaped(cluster)}\\s*\\d+$`)
 const nodeNamed = (name: string) => new RegExp(`^${escaped(name)}`)
 
-/** Opens Memory afresh, a cluster's group in its list, then the node in it, and answers with the node's card. */
 async function openNode(page: Page, cluster: string, name: string) {
   await page.goto("/memory")
   const pane = page.getByRole("main")
@@ -636,7 +596,6 @@ async function openNode(page: Page, cluster: string, name: string) {
   return pane.getByRole("region", { name, exact: true })
 }
 
-/** Memory opened afresh, with a cluster's group open, and the row of a node in it. */
 async function listed(page: Page, cluster: string, name: string) {
   await page.goto("/memory")
   const pane = page.getByRole("main")
@@ -663,7 +622,6 @@ test("Memory draws the map and lists its nodes, and a node opens with its facts,
   await expect(card.getByRole("list", { name: "Connected to" })).toContainText("TypeScript")
   await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-node.png`, fullPage: true })
 
-  // A node clicked in the drawing opens in the list.
   await page.goto("/memory")
   await map.getByText("Mentoring", { exact: true }).click()
   await expect(page.getByRole("region", { name: "Mentoring", exact: true })).toBeVisible()
@@ -707,7 +665,6 @@ test("a node renamed, re-spelled, merged and hidden on Memory stays so after a r
   const [hideIn, hidden] = nodes.hide
   card = await openNode(page, hideIn, hidden)
   await card.getByRole("button", { name: "Hide" }).click()
-  // Hidden, it moves to the Hidden group, which is closed.
   await expect(card).toBeHidden()
   await expect(await listed(page, hideIn, hidden)).toHaveCount(0)
   await expect(await listed(page, "Hidden", hidden)).toBeVisible()
@@ -715,7 +672,6 @@ test("a node renamed, re-spelled, merged and hidden on Memory stays so after a r
     page.getByRole("img", { name: "Profile map" }).getByText(hidden, { exact: true }),
   ).toHaveCount(0)
 
-  // Show brings a node the user hid back to its cluster.
   const [showIn, shown] = nodes.show
   await listed(page, "Hidden", shown)
   await pane
@@ -736,8 +692,6 @@ test("a fact edited in a node's card changes on Profile", async ({ page }, info)
   await card.getByRole("button", { name: nodeNamed(before) }).click()
   await card.getByRole("textbox", { name: "Fact" }).fill(after)
   await card.getByRole("button", { name: "Save" }).click()
-  // The new wording is a new fact, so its row takes the old one's place in the card.
-  // Facts are embedded as they are stored, and the first one after a start loads the model.
   await expect(card.getByText(after, { exact: true })).toBeVisible({ timeout: 60_000 })
   await page.goto("/profile")
   await expect(page.getByText(after, { exact: true })).toBeVisible()
@@ -754,7 +708,6 @@ test("a gap question answered Yes says what it saved, Undo takes it back, and th
   await page.goto("/memory")
   const pane = page.getByRole("main")
   const asked = () => pane.getByRole("listitem").filter({ hasText: question })
-  // Facts are embedded as they are stored, and the first one after a start loads the model.
   await asked().getByRole("button", { name: "Yes" }).click()
   const saved = pane.getByRole("status").filter({ hasText: `Saved to your profile: ${fact}` })
   await expect(saved).toBeVisible({ timeout: 60_000 })
@@ -768,7 +721,6 @@ test("a gap question answered Yes says what it saved, Undo takes it back, and th
   await page.goto("/memory")
   await asked().getByRole("button", { name: "Yes" }).click()
   await expect(saved).toBeVisible({ timeout: 60_000 })
-  // The line leaves by itself after a few seconds, and the question does not come back.
   await expect(saved).toHaveCount(0, { timeout: 15_000 })
   await expect(asked()).toHaveCount(0)
   const card = await openNode(page, cluster, requirement)
@@ -782,7 +734,6 @@ test("a posting that asks for a link the user lacks asks them to add it; instruc
   const today = page.getByRole("complementary", { name: "Today" })
   const prompt = today.getByRole("listitem").filter({ hasText: "Add your LinkedIn profile" })
   await expect(prompt).toBeVisible()
-  // The seeded links hold a GitHub profile, so the request for one is not made.
   await expect(today.getByText(/Add your GitHub|GitHub profile/)).toHaveCount(0)
   await expect(today.getByText(/cover letter/i)).toHaveCount(0)
   await prompt.getByRole("link", { name: "Add" }).click()
@@ -823,7 +774,6 @@ for (const [width, name] of [
         words.y >= box.y + box.height
       expect(apart, `${await button.textContent()} overlaps the words`).toBe(true)
     }
-    // Nothing is wider than the page, so no word is cut off at its edge.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     )
@@ -837,7 +787,6 @@ test("an ATS check with no resume waits behind the resume on one card, with both
   const card = page.getByRole("region", { name: "Needs you" })
   const rows = card.getByRole("listitem")
   await expect(rows).toHaveCount(2)
-  // In the order they run: the resume, then the check on it.
   await expect(rows.nth(0)).toContainText("Write a resume")
   await expect(rows.nth(0)).toContainText("about $0.039")
   await expect(rows.nth(1)).toContainText("Run the ATS check")
@@ -851,7 +800,6 @@ test("an ATS check with no resume waits behind the resume on one card, with both
 test("ATS check pressed on a job with no resume holds the resume first and says where the Go waits", async ({
   page,
 }, info) => {
-  // Each theme presses a job of its own, with nothing written for it.
   const job = info.project.name === "light" ? "203" : "204"
   await page.goto(`/jobs/22222222-2222-4222-8222-222222222${job}`)
   await page.getByRole("button", { name: "ATS check" }).click()
@@ -880,8 +828,6 @@ test("a written resume's PDF is one page in the template, and its text reads bac
   expect(text).toContain("• Led the design system used by six product teams")
   expect(text).toContain("github.com/jordanrivera")
 
-  // The first page drawn in the browser by pdf.js, for a picture of what the user downloads. pdf.js and the
-  // page that draws it are served to this browser only; the app is not changed for it.
   await page.route("**/__pdfjs.mjs", (route) =>
     route.fulfill({ path: "node_modules/unpdf/dist/pdfjs.mjs", contentType: "text/javascript" }),
   )

@@ -1,4 +1,3 @@
-// Prints a recorded prompt as the model sees it: each message, then the schema the answer must match.
 import { readFileSync } from "node:fs"
 
 const recorded = JSON.parse(readFileSync(process.argv[2], "utf8"))

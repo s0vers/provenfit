@@ -21,7 +21,6 @@ Requirements: 5+ years of frontend experience, GraphQL, and mentoring.`,
   expect(stated.location).toMatch(/United States/)
   expect(stated.salary).toMatch(/150,000/)
 
-  // Nothing here names a company, a place or pay, and "euros" must not become a location.
   const bare = await readHeader(
     `We are hiring a Data Analyst. You will build dashboards in SQL and present findings to the team each week.
 The budget for tools is 500 euros a year. Apply at careers.northwind.example with your CV.`,

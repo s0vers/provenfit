@@ -13,7 +13,6 @@ import * as robots from "@/lib/web/robots"
 
 const published = "2026-11-01T09:00:00.000Z"
 
-// What each board system answers, keyed by the start of the address asked for. Any other address fails.
 const answers: Record<string, unknown> = {
   "https://boards-api.greenhouse.io/v1/boards/quillstack/jobs/501": {
     content:
@@ -71,7 +70,6 @@ function answerBoards() {
   })
 }
 
-/** A company's website: what each of its addresses serves, and its robots.txt. Any other address is missing. */
 function website(pages: Record<string, string>, rules = "") {
   vi.spyOn(robots, "siteRules").mockResolvedValue(robots.parseRobots(rules))
   return vi.spyOn(read, "readPage").mockImplementation(async (link) => {
@@ -191,7 +189,6 @@ test("a search finds matching jobs on connected boards from all three systems, w
     ],
   ])
 
-  // Descriptions are stored with the listing, so a second search asks the boards for nothing.
   const asked = getJson.mock.calls.length
   expect((await search()).postings).toHaveLength(3)
   expect(getJson.mock.calls.length).toBe(asked)
@@ -200,7 +197,6 @@ test("a search finds matching jobs on connected boards from all three systems, w
 test("a refresh reads due boards, connected ones first, and a board that fails keeps no listings", async () => {
   answerBoards()
   await callTool("connect_board", { link: "https://jobs.lever.co/lumen" })
-  // Make the connected board due again and its API fail.
   await query("update boards set checked_at = now() - interval '2 days'")
   delete answers["https://api.lever.co/v0/postings/lumen?mode=json"]
 
@@ -212,7 +208,6 @@ test("a refresh reads due boards, connected ones first, and a board that fails k
   expect(lumen).toEqual({ job_count: null, error: "HTTP 404", fresh: true })
   const [{ count }] = await query<{ count: string }>("select count(*) from board_postings")
   expect(count).toBe("0")
-  // The committed lists were loaded on the way.
   const [{ listed }] = await query<{ listed: number }>("select count(*)::int as listed from boards")
   expect(listed).toBeGreaterThan(10_000)
 })
@@ -234,12 +229,10 @@ test("a site's robots.txt is read for the rules that apply to Provenfit", () => 
   const allowed = (path: string) => robots.allows(rules, new URL(path, "https://acme.test"))
   expect(allowed("/careers/frontend")).toBe(true)
   expect(allowed("/careers/internal/payroll")).toBe(false)
-  // The longer rule decides.
   expect(allowed("/careers/internal/open-day")).toBe(true)
   expect(allowed("/files/handbook.pdf")).toBe(false)
   expect(allowed("/files/handbook.pdf?download=1")).toBe(true)
   expect(rules.sitemaps).toEqual(["https://acme.test/pages.xml"])
-  // A group that names Provenfit is used instead of the one for everyone.
   const own = robots.parseRobots(
     "User-agent: *\nDisallow: /\n\nUser-agent: Provenfit\nDisallow: /private",
   )
@@ -277,7 +270,6 @@ test("a company's own address leads to the hosted board its careers page uses", 
     name: "quillstack",
     postings: 2,
   })
-  // Only the address given and its careers page were read; another company's jobs page was not.
   expect(read.mock.calls.map(([link]) => link)).toEqual([
     "https://quillstack.test",
     "https://quillstack.test/company/careers",
@@ -310,7 +302,6 @@ test("a company with its own careers page becomes a board of the jobs its pages 
     postings: 1,
   })
   const asked = read.mock.calls.map(([link]) => link)
-  // The same job linked twice is read once, and a page the site asks not to be read is left alone.
   expect(asked.filter((link) => link.includes("frontend-engineer"))).toHaveLength(1)
   expect(asked).not.toContain("https://acme.test/careers/internal/payroll")
 
@@ -329,10 +320,8 @@ test("a company with its own careers page becomes a board of the jobs its pages 
       description: "Frontend Engineer at Acme.",
     },
   ])
-  // The description came with the listing, so the search read no page.
   expect(read.mock.calls).toHaveLength(asked.length)
 
-  // The next day's refresh reads the careers page again and drops a job that is no longer linked.
   await query("update boards set checked_at = now() - interval '2 days'")
   website({ "https://acme.test/careers": "<h1>Open roles</h1><p>None right now.</p>" })
   await refreshBoards({ limit: 1 })
@@ -353,7 +342,6 @@ test("a careers page the home page does not link to is found in the sitemap", as
       <url><loc>https://acme.test/team/open-positions</loc></url></urlset>`,
   })
 
-  // A page that declares several jobs is the list itself, so no further page is read.
   expect(await callTool("connect_board", { link: "https://acme.test" })).toMatchObject({
     system: "site",
     slug: "https://acme.test/team/open-positions",
@@ -370,7 +358,6 @@ test("a hosted board closes the jobs it stops listing and reopens them when it l
     board.slug,
     board.name,
   ])
-  // An underscore in the slug is a character, not a wildcard, so another board's job is left alone.
   for (const externalId of ["greenhouse:clos_ng:1", "greenhouse:clos_ng:2", "greenhouse:closXng:1"])
     await query(
       `insert into jobs (source, external_id, url, title, company, posting, embedding)
@@ -395,13 +382,11 @@ test("a hosted board closes the jobs it stops listing and reopens them when it l
   await saveBoard(board, [listing("1")])
   expect(await closed()).toEqual(["greenhouse:clos_ng:2"])
 
-  // A read that lists nothing cannot be told from a broken board, and a read that fails says nothing.
   await saveBoard(board, [])
   await query("update boards set checked_at = null where slug = 'clos_ng'")
   expect(await refreshBoards({ limit: 1 })).toMatchObject({ failed: 1 })
   expect(await closed()).toEqual(["greenhouse:clos_ng:2"])
 
-  // Dropped while the board was failing, a job still closes on the next good read.
   await saveBoard(board, [listing("2")])
   expect(await closed()).toEqual(["greenhouse:clos_ng:1"])
 })

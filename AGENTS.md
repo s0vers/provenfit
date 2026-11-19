@@ -28,7 +28,10 @@ Before building or changing any screen or component, read [DESIGN.md](DESIGN.md)
 - **Parse at the edge.** Route handlers and tools validate input with zod, and everything inside trusts the types.
 - **Long work runs as a task**, so it survives leaving the page and can be cancelled.
 - **Every model call is named**, with a tier and a timeout, and is recorded with its cost.
-- **Comments say why.** When a line needs a comment to say what it does, rename things.
+- **No comments in code.** Names say what a line does, and the reason for anything that is not obvious goes in
+  ARCHITECTURE.md, or DESIGN.md for the interface. The vendored `components/ui/` and `components/assistant-ui/`
+  keep theirs, and directives stay: a shebang, `"use client"`, `"use server"`, `@ts-…`, `oxlint-disable…`,
+  `@vitest-environment` and the Dockerfile's `# syntax=`.
 - **Fix a bug with a test** that fails before the fix.
 
 ## Product rules

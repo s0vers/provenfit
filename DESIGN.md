@@ -225,3 +225,17 @@ agent message is a separate mark and is not the logo.
 
 The pane structure, raised shadow, nested corners and compact density follow `adventist-inbox-webapp`. The colours,
 proof strip, agent message and wording are Provenfit's own. Do not borrow palettes from other projects.
+
+## The public site
+
+`site/` uses the app's own tokens, face and shapes, so the page and the product read as one thing.
+
+- The pictures of the app are drawings, not controls: each sits in a figure with a text description, and its
+  contents are hidden from assistive technology.
+- The social card is light only, since it is always shown on someone else's background. Satori needs a TTF, which
+  `next/font` does not give, so the card fetches one subset to the text it draws.
+- A link to a `#section` is a plain anchor, so the browser lands it below the sticky header, which the client router
+  does not. Sections below the first screen use `content-visibility: auto`.
+- Copying a file hands the clipboard a pending blob, which Safari needs to keep the click's permission while the
+  file downloads.
+- Screenshots are served only at the widths they are shown at, 1x to 3x, so each `srcset` stays short.

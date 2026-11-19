@@ -1,6 +1,5 @@
 import { Client } from "pg"
 
-// Runs once before all tests: a fresh, empty test database every run. vitest.config.ts names it provenfit_test.
 export default async function createDatabase() {
   const target = new URL(process.env.DATABASE_URL!)
   const name = target.pathname.slice(1)

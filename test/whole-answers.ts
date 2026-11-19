@@ -5,10 +5,6 @@ import { vi } from "vitest"
 type Streamed = Awaited<ReturnType<Model["doStream"]>>["stream"]
 type Part = Streamed extends ReadableStream<infer One> ? One : never
 
-// Provenfit reads every model answer as a stream, since that is the one way every provider and gateway
-// answers reliably. Most tests care what a model answers, not how it arrives, and give a stand-in model a
-// whole answer. Here a stand-in given only whole answers serves each one as a stream, so those tests say
-// what they mean and still count their calls in doGenerateCalls.
 vi.mock("ai/test", async (original) => {
   const real = await original<typeof import("ai/test")>()
   type Config = NonNullable<ConstructorParameters<typeof real.MockLanguageModelV4>[0]>

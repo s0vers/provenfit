@@ -12,7 +12,6 @@ const vector = "array_fill(0.03::float8, array[768])::vector"
 const frontend = "11111111-1111-4111-8111-111111111111"
 const react = "11111111-1111-4111-8111-111111111112"
 
-/** Every page of a list, one after another, as More would fetch them. */
 async function everyPage(filters: Partial<JobFilters>, limit = 50) {
   const wanted: JobFilters = { shelf: "listed", sort: "rank", ...filters }
   const rows: JobListRow[] = []
@@ -43,7 +42,6 @@ beforeEach(async () => {
   )
 })
 
-/** A job with the given title and anything else it needs to differ in. */
 async function job(
   title: string,
   extra: {
@@ -87,7 +85,6 @@ const review = (...statuses: string[]) => ({
 })
 
 test("paging over five thousand jobs shows each once and skips none, in both orders", async () => {
-  // Ranks and dates repeat, so the order has to fall back to the id at every page boundary.
   await query(
     `insert into jobs (source, external_id, url, title, company, posting, embedding, rank, posted_at)
      select 'remotive', n::text, 'https://x', 'Job ' || n, 'Co', '{}', ${vector},
@@ -155,7 +152,6 @@ test("each filter returns only the jobs it names", async () => {
 test("each job sits on one shelf: not a fit, then pinned or applied, then closed, then older", async () => {
   await job("New")
   await job("Old", { firstSeen: daysAgo(30) })
-  // A board's long-open role is dated long ago but was first seen now, so it is listed.
   await job("Long open", { posted: daysAgo(90) })
   await job("Old and pinned", { firstSeen: daysAgo(30), pinned: true })
   const appliedOld = await job("Old and applied", { firstSeen: daysAgo(30) })
@@ -187,7 +183,6 @@ test("each job sits on one shelf: not a fit, then pinned or applied, then closed
   )
   expect(closedPinned).toMatchObject({ closed: true, pinned: true, shelf: "listed" })
 
-  // A longer limit, read on the next load, lists the old job again.
   await setSetting("jobAgeLimitDays", 45)
   expect(await titles({})).toContain("Old")
   expect(await titles({ shelf: "older" })).toEqual([])

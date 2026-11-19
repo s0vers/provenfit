@@ -52,7 +52,6 @@ const listed = [
   },
 ]
 
-/** GitHub as it answers for one user, with the addresses that were asked recorded. */
 function answerGitHub(status = 200) {
   const asked: string[] = []
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -111,7 +110,6 @@ test("a user's own active repositories are read with their READMEs, leaving out 
     stars: 120,
     readme: "# quill-ui\nAccessible React components, tested with Playwright.",
   })
-  // A repository with no README still comes back, with what GitHub lists for it.
   expect(repos[1]).toMatchObject({ description: "", language: "", readme: "" })
   expect(asked.filter((path) => path.includes("/readme"))).toHaveLength(2)
 })
@@ -153,10 +151,8 @@ test("importing GitHub saves each repository's facts in the github collection, o
     failed: [],
     links: ["github.com/jordanrivera"],
   })
-  // A few repositories go to a call, never all of them, so one failed answer does not cost every repository.
   const prompts = model.doGenerateCalls.map((call) => JSON.stringify(call.prompt))
   for (const prompt of prompts) expect(prompt.match(/Repository: /g)!.length).toBeLessThanOrEqual(4)
-  // The model is given what GitHub states, including the stars it may repeat.
   const sent = prompts.find((prompt) => prompt.includes("Repository: jordanrivera/quill-ui"))
   expect(sent).toContain("Repository: jordanrivera/quill-ui")
   expect(sent).toContain("Stars: 120")
@@ -166,8 +162,6 @@ test("importing GitHub saves each repository's facts in the github collection, o
   )
   expect(rows).toEqual([{ collection: "github", name: "jordanrivera/quill-ui", origin: "github" }])
 
-  // A second import of a repository that has not changed stores nothing new.
-  // A second import of repositories that have not changed asks no model and stores nothing new.
   const unasked = answerModel(facts)
   const again = await runSkill("import_github", { username: "jordanrivera" }, context)
   expect(again).toMatchObject({
@@ -204,7 +198,6 @@ test("a GitHub token is found in what the user writes and shortened where it is 
   )
   expect(githubTokenIn("my username is s0vers")).toBeUndefined()
   expect(hideKeys(`here is my token ${token}`)).toBe("here is my token ghp_abc…6789")
-  // Pasted inside an address, as a clone command has it, and beside a second token or a provider's key.
   expect(hideKeys(`git clone https://${token}@github.com/me/app.git`)).toBe(
     "git clone https://ghp_abc…6789@github.com/me/app.git",
   )
@@ -239,7 +232,6 @@ test("with a token, the user's own private repositories are read; anyone else's 
   await setSetting("githubToken", token)
   await setSetting("githubLogin", "JordanRivera")
 
-  // Their own account, whatever the case of the name: every repository, private ones marked.
   const { repos } = await callTool("read_github", { username: "jordanrivera" })
   expect(repos.map((repo) => [repo.fullName, repo.private])).toEqual([
     ["jordanrivera/secret-api", true],
@@ -250,7 +242,6 @@ test("with a token, the user's own private repositories are read; anyone else's 
     authorised: true,
   })
 
-  // Someone else's account is read the public way.
   await callTool("read_github", { username: "someoneelse" })
   expect(asked.some((one) => one.path.startsWith("/users/someoneelse/repos"))).toBe(true)
 })
@@ -264,7 +255,6 @@ test("a token on its way into the conversation is saved when GitHub accepts it a
       accepts ? Response.json({ login: "JordanRivera" }) : new Response("Bad", { status: 401 }),
     )
 
-  // An edited message and words sent with a document come through here too, not only a new message.
   const refused = await keepGithubToken(`use ${token} please`)
   expect(refused).toEqual({ words: "use ghp_abc…6789 please", token: "refused" })
   expect(await getSetting("githubToken")).toBeNull()
@@ -285,7 +275,6 @@ test("a token on its way into the conversation is saved when GitHub accepts it a
 
 test("signing in by code saves access when the user has entered it, and renews it before it runs out", async () => {
   await query("truncate settings")
-  // A copy of Provenfit without the app's public id has nothing to sign in to, and says what works instead.
   const shipped = githubApp.clientId
   githubApp.clientId = ""
   await expect(startGithubSignIn()).rejects.toThrow("personal access token")
@@ -334,21 +323,18 @@ test("signing in by code saves access when the user has entered it, and renews i
     verificationUri: "https://github.com/login/device",
     expiresAt: new Date(began + 900_000).toISOString(),
   })
-  // No secret is sent: the app's public id and the code are all GitHub is given.
   expect(asked[0].body).toBe("client_id=Iv23testclient")
 
   expect(await checkGithubSignIn("WDJB-MJHT", began + 6000)).toEqual({
     state: "waiting",
     interval: 5,
   })
-  // Asked again sooner than GitHub allows, it is answered here and GitHub is not asked.
   const before = asked.length
   expect(await checkGithubSignIn("WDJB-MJHT", began + 8000)).toEqual({
     state: "waiting",
     interval: 5,
   })
   expect(asked).toHaveLength(before)
-  // Told to slow down, the longer wait is kept.
   expect(await checkGithubSignIn("WDJB-MJHT", began + 12_000)).toEqual({
     state: "waiting",
     interval: 10,
@@ -360,13 +346,11 @@ test("signing in by code saves access when the user has entered it, and renews i
   })
   expect(await getSetting("githubToken")).toBe("ghu_first")
   expect(await getSetting("githubLogin")).toBe("JordanRivera")
-  // The sign-in is over, so its code means nothing any more, and a card still showing it says who is connected.
   expect(await checkGithubSignIn("WDJB-MJHT", began + 40_000)).toEqual({
     state: "over",
     login: "JordanRivera",
   })
 
-  // Hours later the access is still good and is used as it is; near its end it is renewed, once.
   expect(await githubAccess(began + 3_600_000)).toBe("ghu_first")
   expect(await githubAccess(began + 28_700_000)).toBe("ghu_second")
   expect(await getSetting("githubRefreshToken")).toBe("ghr_second")
@@ -393,7 +377,6 @@ test("a repository is a project entry, and joins the resume's project that links
     },
   ])
 
-  // On a resume, the project links to its repository written another way.
   await query("truncate documents, entries cascade")
   const { factIds } = await ingest({
     collection: "resume",

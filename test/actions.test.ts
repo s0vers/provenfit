@@ -38,20 +38,17 @@ import { refreshMap } from "@/lib/knowledge/map"
 import { addMessage, listThreads, messagesIn, newThread } from "@/lib/threads"
 import { lastEnd, startTask, watchTask } from "@/lib/worker/tasks"
 
-// Server actions run outside a request here, where Next has no cache to revalidate.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`)
   },
 }))
-// A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
   embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
 }))
 
-/** These words as a model's streamed answer. */
 const streamOf = (text: string) => ({
   stream: simulateReadableStream({
     chunks: [
@@ -70,10 +67,6 @@ const streamOf = (text: string) => ({
   }),
 })
 
-/**
- * Models for the two calls a turn makes: the reply, which answers every turn with `text`, and the naming of the
- * chat on the fast tier, which answers what `name` gives it, each time it is asked.
- */
 function answering(text: string, name: () => Promise<string | null> = async () => null) {
   const replies = new MockLanguageModelV4({ doStream: async () => streamOf(text) })
   const namer = new MockLanguageModelV4({
@@ -88,8 +81,6 @@ function answering(text: string, name: () => Promise<string | null> = async () =
   return { replies, namer }
 }
 
-// Naming runs beside a turn and outlives it, so each test waits for what it asked to be recorded before the next
-// one truncates the tables and mocks the models again.
 const namers: MockLanguageModelV4[] = []
 afterEach(async () => {
   const asked = namers.reduce((sum, namer) => sum + namer.doStreamCalls.length, 0)
@@ -103,7 +94,6 @@ const words = (text: string) => {
   return form
 }
 
-/** Waits for the task an action started to end, so nothing it writes lands after the next test's truncate. */
 const ended = (sent: Sent) =>
   new Promise<void>((resolve) => {
     if (!sent.taskId) return resolve()
@@ -118,7 +108,6 @@ const chats = async () => (await query("select id from threads")).length
 const titleOf = async (chat: string) =>
   (await query<{ title: string }>("select title from threads where id = $1", [chat]))[0].title
 
-/** How many times naming has been asked and has finished, whether it named the chat or not. */
 const namings = async () =>
   (await query("select 1 from model_calls where name = 'name-thread'")).length
 
@@ -237,7 +226,6 @@ test("Try again from here keeps what the failed turn did and shows it to the mod
   expect(asked).not.toContain("Let me read")
 })
 
-/** A chat whose last turn stopped at a paid step: writing a resume for a stored job. */
 async function waitingForGo(state: "waiting" | "approved" = "waiting") {
   const chat = await newThread("general", "")
   const jobId = "00000000-0000-4000-8000-0000000000aa"
@@ -273,7 +261,6 @@ test("Go runs the held step with its input, puts its card where it waited, and f
   expect(written.tool).toEqual({ name: "build_resume", input: { jobId, again: false } })
   expect(said.text).toBe("Your resume is ready.")
   expect(replies.doStreamCalls).toHaveLength(1)
-  // Pressed again, there is nothing left waiting.
   expect(await goAhead(chat)).toEqual({ chat, error: "That step is no longer waiting." })
 })
 
@@ -297,7 +284,6 @@ test("a Go cut off before its step ran is finished by Try again from here", asyn
   expect(written.result).toEqual(card)
 })
 
-/** A stored job with nothing written for it. */
 const unwrittenJob = async () => {
   await query("truncate jobs cascade")
   const [{ id }] = await query<{ id: string }>(
@@ -309,7 +295,6 @@ const unwrittenJob = async () => {
   return id
 }
 
-/** A skill's card for the stored job, as a skill that finished would return it. */
 const cardFor = (kind: "build_resume" | "ats_check", jobId: string) =>
   kind === "build_resume"
     ? {
@@ -338,7 +323,6 @@ test("an ATS check asked for with no resume holds the resume and the check, and 
   const chat = await newThread("general", "Frontend Engineer at Quillstack")
 
   const pressed = await doWithJob(chat, "ats", jobId)
-  // Nothing runs until the user says go, so nothing is working in the chat.
   expect(pressed).toEqual({ chat, waiting: true })
   const [, resume, check, ...rest] = await messagesIn(chat)
   expect(rest).toEqual([])
@@ -430,7 +414,6 @@ test("taking again a job's button that failed runs its skill again, with no mode
 
   await ended(await doWithJob(chat, "resume", jobId))
   expect(await lastEnd(chat)).toMatchObject({ state: "failed" })
-  // Both ways back run the button's skill again, as the button did.
   await ended(await retryFromHere(chat))
   await ended(await retryReply(chat))
 
@@ -454,7 +437,6 @@ test("a chat is named from its first message, beside the reply", async () => {
   expect(JSON.stringify(namer.doStreamCalls[0].prompt)).toContain(
     "Find me frontend roles in Berlin",
   )
-  // Counted in the day's spend, but not under the turn, which ended without waiting for it.
   const [call] = await query("select tier, task_id from model_calls where name = 'name-thread'")
   expect(call).toEqual({ tier: "fast", task_id: null })
 })
@@ -530,14 +512,12 @@ test("naming is sent the last three things the user said", async () => {
 test("a turn started by a button, with no model asked to reply, is named too", async () => {
   await setSetting("provider", "anthropic")
   answering("", async () => "Connecting GitHub")
-  // GitHub is not reached here, so the sign-in fails; the chat is named all the same.
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"))
 
   const sent = await connectGithubInChat(null)
   await ended(sent)
 
   await vi.waitFor(async () => expect(await titleOf(sent.chat!)).toBe("Connecting GitHub"))
-  // The failed step stays, with why, so Try again runs the sign-in again and asks no model.
   expect(await said(sent.chat!)).toEqual([
     ["user", "Connect GitHub"],
     ["agent", ""],
@@ -559,7 +539,6 @@ test("a chat renamed by the user keeps its name and its place in the list", asyn
 
   expect(await renameChat(older, "  Jobs in Berlin  ")).toEqual({ chat: older })
 
-  // Read back from the database, as after a restart.
   expect(await titleOf(older)).toBe("Jobs in Berlin")
   expect((await listThreads()).map((chat) => chat.label)).toEqual([
     "Write a resume",
@@ -590,7 +569,6 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
      insert into applications (job_id, stage) select job_id, 'written' from match`,
     [search.id, job.id],
   )
-  // A reply that has started writing and waits there, as a slow model does, until it is stopped.
   const model = new MockLanguageModelV4({
     doStream: async ({ abortSignal }) => ({
       stream: new ReadableStream({
@@ -614,7 +592,6 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
   expect(await query("select state, thread_id from tasks where id = $1", [sent.taskId])).toEqual([
     { state: "cancelled", thread_id: null },
   ])
-  // The stopped turn's cost is recorded against its task, which is still there, so today's spend counts it.
   await vi.waitFor(async () =>
     expect(await query("select task_id from model_calls where name = 'chat'")).toEqual([
       { task_id: sent.taskId },
@@ -660,7 +637,6 @@ test("a turn a job's button starts is named too", async () => {
      insert into matches (search_id, job_id) select search.id, job.id from search, job`,
   )
   const [{ id }] = await query<{ id: string }>("select id from jobs")
-  // A button on a card in a chat that has no name yet, as after a search.
   const chat = await newThread("general", "")
 
   const sent = await doWithJob(chat, "applied", id)
@@ -737,7 +713,6 @@ test("Read on a link opens a chat named for it, which shows the request and what
     ["user", "Read github.com/jordanr."],
     ["agent", ""],
   ])
-  // The chat already has its name, so no model was asked for one.
   expect(namer.doStreamCalls).toHaveLength(0)
 
   expect(await readLink("you.dev", new FormData())).toEqual({
@@ -751,7 +726,6 @@ test("a LinkedIn row is read only from the PDF, and a missing file makes no chat
   expect(await readLink("linkedin.com/in/jordanr", new FormData())).toEqual({
     error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
   })
-  // Called a website, it is still a profile, which is never fetched.
   await changeLinks([{ url: "linkedin.com/in/jordanr", kind: "site" }])
   expect(await readLink("linkedin.com/in/jordanr", new FormData())).toEqual({
     error: 'Attach the PDF from "Save to PDF" on your LinkedIn profile.',
@@ -801,7 +775,6 @@ test("a node is renamed, re-spelled, merged and hidden from its card, and a chan
   expect(await node("tool:redis")).toBeUndefined()
   expect((await node("tool:postgresql")).spellings).toContain("Redis")
 
-  // A card stored before the merge still names the node that is gone.
   expect(await renameNode("tool:redis", {}, form("name", "Cache"))).toEqual({
     errors: { name: ["That is no longer on the map."] },
   })
@@ -847,7 +820,6 @@ test("Ask in chat on a node opens a chat named for it, holding the question, the
     connections: [{ key: "tool:postgresql", name: "PostgreSQL", facts: 1 }],
     proof: { requirements: 0, jobs: 0 },
   })
-  // The reply was told the card's facts in its brief, so it had no round to look them up.
   expect(JSON.stringify(replies.doStreamCalls[0].prompt)).toContain(
     String.raw`[ran map_node: {\"node\":\"Redis\",\"spellings\":[\"Redis\"],\"facts\":[\"Stored the ledger in PostgreSQL and cached sessions in Redis.\"],\"connections\":[\"PostgreSQL\"],\"proves\":{\"requirements\":0,\"jobs\":0}}]`,
   )
@@ -871,7 +843,6 @@ test("Retire them retires only the facts ticked, and a resume citing one goes st
   ])
 
   expect(await retireFacts([retired])).toBe(1)
-  // A second press finds nothing left to retire.
   expect(await retireFacts([retired])).toBe(0)
   expect((await listFacts()).map((fact) => fact.id)).toEqual([kept])
   const [{ stale }] = await query<{ stale: boolean }>("select stale from applications")
@@ -916,7 +887,6 @@ test("moving a fact on Profile files it under the other entry, and a resume citi
   const [{ stale }] = await query<{ stale: boolean }>("select stale from applications")
   expect(stale).toBe(true)
 
-  // Hidden, the role is not offered to the writer, and Show brings it back with its facts.
   await showEntry(role.id, false)
   expect((await readBase()).map((entry) => entry.title)).toEqual(["Parish Inbox"])
   await showEntry(role.id, true)

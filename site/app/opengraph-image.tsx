@@ -5,17 +5,14 @@ export const alt =
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
-// The app's light tokens. A social card is always shown on someone else's background, so it has no dark version.
 const canvas = "#f1f0ec"
 const pane = "#ffffff"
 const ink = "#14211d"
 const muted = "#5f6b66"
 const proof = "#0f4a3c"
 const open = "#f0b84a"
-// The logo keeps its own green.
 const logo = "#307c1b"
 
-// Satori needs a TTF, which next/font does not expose. Subsetting to the drawn text keeps the download small.
 async function googleFont(family: string, weight: number, text: string) {
   const css = await fetch(
     `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`,
@@ -42,7 +39,6 @@ export default async function Image() {
         fontFamily: "Instrument Sans",
       }}
     >
-      {/* One floating pane on the canvas, as every surface in the app is. */}
       <div
         style={{
           flex: 1,
@@ -78,7 +74,6 @@ export default async function Image() {
             </svg>
             Provenfit
           </div>
-          {/* The proof strip: four requirements proven and one open. */}
           <div style={{ display: "flex", gap: 6 }}>
             {[proof, proof, proof, proof, open].map((color, index) => (
               <div

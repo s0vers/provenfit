@@ -1,18 +1,12 @@
--- Rows that give every screen something to show, for the interface checks in e2e/. Apply it to an empty
--- database only: it is meant for CI and for a throwaway local database, never for one holding real data.
 insert into settings (key, value) values
-  -- A model server that is not there: a reply fails at once on this machine, and nothing leaves it.
   ('provider', '"openai-compatible"'), ('baseUrl', '"http://127.0.0.1:9/v1"'),
   ('models', '{"smart":"none","mid":"none","fast":"none"}'),
   ('dailyBudgetUsd', '2'), ('timeZone', '"Asia/Dhaka"'),
-  -- Links as they were stored before they had kinds, so the screens read the old shape too.
   ('contact', '{"links":["github.com/jordanrivera","https://www.jordanrivera.dev/"]}');
 
 with doc as (
   insert into documents (collection, origin, name, content_hash) values ('resume', 'upload', 'resume.pdf', 'demo-seed') returning id
 )
--- The first three have fixed ids, so the seeded review cites them and the profile map counts what they prove.
--- The rest name terms the map is built from; each e2e check that changes the map works on nodes of its own.
 insert into chunks (id, document_id, collection, text, embedding)
 select coalesce(fact.id, gen_random_uuid()), doc.id, 'resume', fact.text,
        ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector
@@ -34,7 +28,6 @@ from doc, (values
   (null, 'Is fluent in Spanish.')
 ) as fact(id, text);
 
--- A repository, which the map shows as a project.
 with doc as (
   insert into documents (collection, origin, name, content_hash) values ('github', 'github', 'jordanrivera/ledger-ui', 'demo-seed-repo') returning id
 )
@@ -45,7 +38,6 @@ from doc, unnest(array[
   'ledger-ui has accessible form controls tested with Playwright.'
 ]) as fact;
 
--- The resume's role and the repository as entries, which the map shows as a role and a project.
 insert into entries (id, kind, position, title, organisation, starts, ends, link, document_id)
 select '77777777-7777-4777-8777-777777777701'::uuid, 'role', 0, 'Senior Frontend Engineer', 'Ledgerly', '2021',
        '2024', '', id
@@ -58,7 +50,6 @@ update chunks set entry_id = '77777777-7777-4777-8777-777777777701'
 where collection = 'resume' and text like '%at Ledgerly%';
 update chunks set entry_id = '77777777-7777-4777-8777-777777777702' where collection = 'github';
 
--- Two nodes the user hid, one for each theme's check to show again.
 insert into map_names (key, hidden) values ('tool:sass', true), ('tool:webpack', true);
 
 insert into searches (id, name, criteria, template) values
@@ -75,7 +66,6 @@ from (values
   ('22222222-2222-4222-8222-222222222204', 4, 'Frontend Engineer, Payments', 'Northwind Atlas')
 ) as job(id, n, title, company);
 
--- One job first seen long ago, on the Older shelf, and one its board closed.
 insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, first_seen_at, posted_at, closed_at)
 select id::uuid, 'remotive', id, 'https://example.com/jobs/' || n, title, company, 'Remote, EU',
        jsonb_build_object('description', 'Keep the platform running.'),
@@ -109,12 +99,9 @@ insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222
 insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
--- One gap question for each theme's check to answer, a link the seeded links lack, and two that are never
--- asked: a GitHub profile, which the seeded links hold, and an instruction to applicants.
 insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2),
   ('Link to your LinkedIn profile', 1), ('Provide GitHub profile', 9), ('Submit a cover letter', 9);
 
--- One chat with a little of everything in it, at a fixed address the checks open.
 insert into threads (id, kind, title)
 values ('33333333-3333-4333-8333-333333333301', 'general', 'Finding frontend jobs');
 
@@ -143,8 +130,6 @@ from thread, (values
 Want a resume for it?', null)
 ) as message(n, role, body, result);
 
--- The parts of a reply beyond words and cards: the document the user attached, a tool the agent called, and
--- the reasoning a model showed.
 update messages set file = '{"name":"resume.pdf","type":"application/pdf"}' where text = 'Uploaded resume.pdf';
 update messages set reasoning = 'The best match is Quillstack. Three requirements are proven; Kubernetes is open.'
 where text like 'I found three postings%';
@@ -154,14 +139,12 @@ select id, 'agent', '',
        now() + interval '3500 milliseconds'
 from threads where id = '33333333-3333-4333-8333-333333333301';
 
--- Positions the agent suggested, so the card that edits them has something to show.
 insert into messages (thread_id, role, text, result, created_at)
 select id, 'agent', '',
        '{"kind":"propose_search","search":"Frontend roles","titles":["Frontend Engineer","React Developer"],"country":""}'::jsonb,
        now() + interval '2500 milliseconds'
 from threads where id = '33333333-3333-4333-8333-333333333301';
 
--- A morning report from yesterday, a chat of its own named with its day.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333302', 'report', 'Morning report, 13 Nov', now() - interval '1 day');
 insert into messages (thread_id, role, text, result, created_at)
@@ -172,7 +155,6 @@ values ('33333333-3333-4333-8333-333333333302', 'agent', '',
           "stopped":null}'::jsonb,
         now() - interval '1 day');
 
--- A reply that stopped at two paid steps, waiting for the user's Go with what each will cost.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333303', 'general', 'Writing for Quillstack', now() - interval '2 hours');
 insert into messages (thread_id, role, text, tool, created_at)
@@ -184,7 +166,6 @@ from (values
   (4, 'agent', 'I will write both once you say go.', null)
 ) as message(n, role, body, tool);
 
--- A turn the user stopped after it read a page, with Continue under it.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333304', 'general', 'Reading Quillstack''s page', now() - interval '3 hours');
 insert into messages (thread_id, role, text, tool, created_at)
@@ -197,7 +178,6 @@ insert into tasks (kind, thread_id, state, started_at, finished_at)
 values ('reply', '33333333-3333-4333-8333-333333333304', 'cancelled', now() - interval '3 hours',
         now() - interval '3 hours' + interval '1 minute');
 
--- A turn that failed with a long reason, with Try again from here and Try again under it.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333305', 'general', 'Searching while busy', now() - interval '4 hours');
 insert into messages (thread_id, role, text, created_at)
@@ -207,7 +187,6 @@ values ('reply', '33333333-3333-4333-8333-333333333305', 'failed',
         'The provider is turning requests down for now because too many are being made. Wait a minute and try again.',
         now() - interval '4 hours', now() - interval '4 hours' + interval '10 seconds');
 
--- An ATS check asked for before any resume was written, waiting behind the resume on one card.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333306', 'general', 'Checking for Lumen Ledger', now() - interval '5 hours');
 insert into messages (thread_id, role, text, tool, created_at)
@@ -218,8 +197,6 @@ from (values
   (3, 'agent', '', '{"name":"ats_check","input":{"jobId":"22222222-2222-4222-8222-222222222202","document":"resume"},"held":{"usd":0.0003,"about":"Design Systems Engineer at Lumen Ledger","state":"waiting"}}')
 ) as message(n, role, body, tool);
 
--- A resume read into its parts, with older facts it says again, then a resume written for Quillstack from it. The
--- resume is stored on the job, so its PDF is served.
 insert into threads (id, kind, title, updated_at)
 values ('33333333-3333-4333-8333-333333333307', 'general', 'Resume for Quillstack', now() - interval '6 hours');
 insert into messages (thread_id, role, text, result, created_at)

@@ -16,7 +16,6 @@ import {
   type TaskEvent,
 } from "@/lib/worker/tasks"
 
-// A reply looks up the facts closest to the user's message, which needs no real embedding model here.
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
   embed: async (texts: string[]) => texts.map(() => [1, ...new Array<number>(767).fill(0)]),
@@ -24,7 +23,6 @@ vi.mock("@/lib/knowledge/embed", () => ({
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : "Unknown")
 
-/** Follows a task to its end and returns everything it reported. */
 function follow(id: string) {
   const events: TaskEvent[] = []
   const ended = new Promise<TaskEvent[]>((resolve) => {
@@ -46,7 +44,6 @@ beforeEach(async () => {
 
 test("a task reports what it writes and does, and a watcher that joins late starts from where it stands", async () => {
   const thread = await newThread("general", "")
-  // The clock is set by hand, so the times a task reports can be checked to the second.
   const began = 1_800_000_000_000
   const clock = vi.spyOn(Date, "now").mockReturnValue(began)
   let carryOn = () => {}
@@ -76,7 +73,6 @@ test("a task reports what it writes and does, and a watcher that joins late star
     { type: "reasoning", text: "" },
     { type: "step", name: "find_jobs", since: began + 2000, started: began, done: [] },
     { type: "saved" },
-    // A watcher that joined in the middle is still told every step that finished, and how long it took.
     {
       type: "step",
       name: null,
@@ -89,7 +85,6 @@ test("a task reports what it writes and does, and a watcher that joins late star
   ])
   expect(await taskRow(id)).toEqual({ kind: "reply", state: "done", error: null })
   expect(await runningTask(thread)).toBeNull()
-  // After the end there is nothing to follow, so a watcher is told how it ended.
   expect(await follow(id).ended).toEqual([{ type: "end", state: "done" }])
 })
 
@@ -108,7 +103,6 @@ test("a stopped task ends as cancelled, and a failed one says why in the user's 
   stopTask(stopped)
   expect((await first.ended).at(-1)).toEqual({ type: "end", state: "cancelled" })
   expect(await taskRow(stopped)).toMatchObject({ state: "cancelled", error: null })
-  // A page opened afterwards offers to continue, until something more is said.
   expect(await lastEnd(thread)).toEqual({ state: "cancelled", pressed: false })
 
   const failed = await startTask(
@@ -136,7 +130,6 @@ test("a task cut off by a restart is closed, so its conversation is not left bus
   const restarted = "Provenfit restarted before this finished."
   expect(await taskRow(id)).toMatchObject({ state: "failed", error: restarted })
   expect(await follow(id).ended).toEqual([{ type: "end", state: "failed", error: restarted }])
-  // The chat says so, and offers to go on from where the turn got to.
   expect(await lastEnd(thread)).toEqual({ state: "failed", error: restarted, pressed: false })
 })
 
@@ -161,7 +154,6 @@ test("a reply the user stops keeps what was written so far, under its task", asy
 
   const id = await startTask("reply", thread, (task) => reply(thread, task), reason)
   const { events, ended } = follow(id)
-  // Stop as soon as the first words arrive.
   await vi.waitFor(() => expect(events).toContainEqual({ type: "text", text: "I found " }))
   stopTask(id)
 
@@ -178,7 +170,6 @@ test("a reply the user stops keeps what was written so far, under its task", asy
     error: string | null
   }>("select task_id, input_tokens, output_tokens, cost_usd, error from model_calls")
   expect(call.task_id).toBe(id)
-  // The provider charges for what it read and wrote before the stop, so the record is not left at nothing.
   expect(call.input_tokens).toBeGreaterThan(0)
   expect(call.output_tokens).toBeGreaterThan(0)
   expect(Number(call.cost_usd)).toBeGreaterThan(0)
@@ -204,7 +195,6 @@ test("a page opened after a task failed is told why, until something more is sai
     pressed: true,
   })
 
-  // Once the conversation has moved on, the old failure is no longer what the user is looking at.
   await addMessage(thread, "user", "Never mind.")
   expect(await lastEnd(thread)).toBeNull()
 
@@ -217,7 +207,6 @@ test("two replies asked for at once in one conversation start one task and store
   const thread = await newThread("general", "")
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  // What each send stores goes in after its task is claimed, so the send that loses stores nothing.
   const send = () =>
     startTask("reply", thread, () => held, reason, {
       first: async () => {
@@ -237,7 +226,6 @@ test("replies run in two chats at once, and stopping one leaves the other runnin
   const [one, two] = [await newThread("general", ""), await newThread("general", "")]
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  // Each waits for the release, or for its own stop.
   const work = (task: { signal: AbortSignal }) =>
     Promise.race([
       held,
@@ -264,7 +252,6 @@ test("the chats listed as replying are those with a task this process holds, and
   let release = () => {}
   const work = () => new Promise<void>((resolve) => (release = resolve))
   const id = await startTask("reply", held, work, reason)
-  // Left running by a process that stopped, and the worker's daily run, which belongs to no chat.
   await query("insert into tasks (kind, thread_id, state) values ('reply', $1, 'running')", [
     cutOff,
   ])
@@ -273,8 +260,6 @@ test("the chats listed as replying are those with a task this process holds, and
   )
 
   expect([...(await runningThreads())]).toEqual([held])
-  // Reading the list closes nothing: the cut-off row waits for its chat to be opened, and the daily run is
-  // the worker's.
   expect(await query("select kind, state from tasks where id <> $1 order by kind", [id])).toEqual([
     { kind: "daily_search", state: "running" },
     { kind: "reply", state: "running" },

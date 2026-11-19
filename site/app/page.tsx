@@ -137,7 +137,6 @@ const columns =
 const prose = "mt-5 max-w-[34rem] space-y-4 text-pretty"
 const caption = "mt-3 text-[0.9375rem] text-muted"
 
-/** A list of terms as rows in a floating pane, the way the app lists anything. */
 function Terms({ items }: { items: { name: string; text: React.ReactNode }[] }) {
   return (
     <dl className={`${pane} divide-y divide-line px-5 sm:px-6`}>
