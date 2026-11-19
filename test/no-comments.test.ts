@@ -43,11 +43,36 @@ function triviaComments(
   return found
 }
 
-function scriptComments(source: string, kind: ts.ScriptKind): Found[] {
+const sqlStart =
+  /^`\s*(select|insert|update|delete|with|create|alter|drop|truncate|lock|set|do|begin|commit)\b/
+
+function templateText(source: string, node: ts.TemplateLiteral, file: ts.SourceFile) {
+  const start = node.getStart(file)
+  const text = source.slice(start, node.getEnd()).split("")
+  if (ts.isTemplateExpression(node))
+    for (const span of node.templateSpans)
+      for (let at = span.expression.getFullStart(); at < span.expression.getEnd(); at++)
+        if (text[at - start] !== "\n") text[at - start] = " "
+  return { start, text: text.join("") }
+}
+
+function scriptComments(source: string, kind: ts.ScriptKind, sqlInTemplates = true): Found[] {
   const file = ts.createSourceFile("file", source, ts.ScriptTarget.Latest, false, kind)
   const shebang = source.startsWith("#!") ? source.indexOf("\n") : 0
   const found = new Map<number, Found>()
   const visit = (node: ts.Node) => {
+    if (
+      sqlInTemplates &&
+      (ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node))
+    ) {
+      const { start, text } = templateText(source, node, file)
+      if (sqlStart.test(text))
+        for (const comment of sqlComments(text.slice(1, -1)))
+          found.set(start + 1 + comment.offset, {
+            line: lineAt(source, start) + comment.line - 1,
+            text: comment.text,
+          })
+    }
     const children = node.getChildren(file)
     if (children.length > 0) return children.forEach(visit)
     if (node.kind === ts.SyntaxKind.JsxText) return
@@ -80,26 +105,34 @@ function cssComments(source: string): Found[] {
   return found
 }
 
-function sqlComments(source: string): Found[] {
-  const found: Found[] = []
+function sqlComments(source: string): (Found & { offset: number })[] {
+  const found: (Found & { offset: number })[] = []
+  const endOf = (text: string, from: number) => {
+    const at = source.indexOf(text, from)
+    return at === -1 ? source.length : at + text.length
+  }
   let at = 0
   while (at < source.length) {
     const char = source[at]
     const dollarTag = char === "$" ? /^\$[A-Za-z_]*\$/.exec(source.slice(at))?.[0] : undefined
     if (dollarTag) {
-      at = source.indexOf(dollarTag, at + dollarTag.length) + dollarTag.length
+      at = endOf(dollarTag, at + dollarTag.length)
     } else if (char === "'" || char === '"') {
-      at = source.indexOf(char, at + 1) + 1
-      while (source[at] === char) at = source.indexOf(char, at + 1) + 1
+      at = endOf(char, at + 1)
+      while (at < source.length && source[at] === char) at = endOf(char, at + 1)
     } else if (source.startsWith("--", at)) {
       const end = source.indexOf("\n", at)
       const stop = end === -1 ? source.length : end
-      found.push({ line: lineAt(source, at), text: source.slice(at + 2, stop).trim() })
+      found.push({ offset: at, line: lineAt(source, at), text: source.slice(at + 2, stop).trim() })
       at = stop
     } else if (source.startsWith("/*", at)) {
-      const stop = source.indexOf("*/", at + 2)
-      found.push({ line: lineAt(source, at), text: source.slice(at + 2, stop).trim() })
-      at = stop + 2
+      const stop = endOf("*/", at + 2)
+      found.push({
+        offset: at,
+        line: lineAt(source, at),
+        text: source.slice(at + 2, stop - 2).trim(),
+      })
+      at = stop
     } else at++
   }
   return found
@@ -131,7 +164,8 @@ function hashComments(source: string, dockerfile = false): Found[] {
 
 function commentsIn(path: string, source: string): Found[] | undefined {
   const kind = scriptKinds[extname(path)]
-  if (kind !== undefined) return scriptComments(source, kind)
+  if (kind !== undefined)
+    return scriptComments(source, kind, !path.startsWith("lib/db/migrations/"))
   if (path.endsWith(".css")) return cssComments(source)
   if (path.endsWith(".sql")) return sqlComments(source)
   if (basename(path) === "Dockerfile") return hashComments(source, true)
@@ -163,6 +197,19 @@ describe("no comments in code", () => {
     expect(scriptComments(script, ts.ScriptKind.TSX).map((c) => c.line)).toEqual([3, 5, 7, 8])
     expect(cssComments('a { content: "/* no */"; } /* yes */').map((c) => c.text)).toEqual(["yes"])
     expect(sqlComments("select '--no', $$ -- no $$; -- yes").map((c) => c.text)).toEqual(["yes"])
+    const queries = [
+      "query(`select 1",
+      "  -- in sql",
+      "  from t where a = '--no' and b = ${x /* js */}`)",
+      "const words = `Select one -- not sql /* either */`",
+      "query(`with a as (select 1) /* in sql */ select * from a`)",
+    ].join("\n")
+    expect(scriptComments(queries, ts.ScriptKind.TS).map((c) => [c.line, c.text])).toEqual([
+      [2, "in sql"],
+      [3, "js"],
+      [5, "in sql"],
+    ])
+    expect(scriptComments(queries, ts.ScriptKind.TS, false).map((c) => c.line)).toEqual([3])
     expect(hashComments('run: echo "# no" a#b # yes').map((c) => c.text)).toEqual(["yes"])
     expect(hashComments("# syntax=docker/dockerfile:1\n# no", true).map((c) => c.line)).toEqual([2])
   })

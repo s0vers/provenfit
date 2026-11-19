@@ -15,11 +15,11 @@ same components the conversation does.
 Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
 `components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
-| Zone        | Width | Holds                                                                                                                                                                                                                                                  |
-| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                 |
-| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                          |
-| Today panel | 392px | Kept rate, responses and spend, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the best listed jobs of each search, the open job's card outlined) and Chats, three parts to two, each scrolling on its own |
+| Zone        | Width | Holds                                                                                                                                                                                                                                                                                                                             |
+| ----------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                                                                                            |
+| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                                                                                                     |
+| Today panel | 392px | Kept rate, responses and spend, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the five best listed jobs of each search, the rest on the Jobs page; the open job's card outlined once, under the first search that lists it) and Chats, three parts to two, each scrolling on its own |
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its
@@ -30,8 +30,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
   something was said in it. A spinner shows while a reply runs in it, and the open chat's row is marked.
 - A part that scrolls is padded inside its scrolling, so the cards' shadows are not clipped at its edges. The main
   pane clips to its corners, so a scroll bar or a pinned composer at an edge does not square them off.
-- The Today panel shows five jobs per search; the Searches page holds the rest. A job two searches found is
-  outlined once, under the first. The budget goes in Spent's label ("Spent of $2"), since beside the amount it was
+- The budget goes in Spent's label ("Spent of $2"), since beside the amount it was
   cut off as soon as it had cents, and a whole budget is written without cents. A model reached through a gateway
   is named by the last part of its name.
 
@@ -136,17 +135,19 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
   it runs, and its failure there.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
-  the title has the first line to itself and the proof strip shares the second.
+  the title shares the first line with the proof count, or with the source before a review, and where the job
+  is goes on the second.
 - **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.
   A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
-- **Applications page.** Jobs grouped by stage, the stages furthest along first: an interview needs attention
-  before a draft does.
+- **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
+  interview needs attention before a draft does.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
 - **Settings page.** The budget field is empty until a budget is saved, since a number there would read as one
-  already set. The time zone shows UTC until the page loads, since only the browser knows its zone.
+  already set. With no zone saved, the time zone shows UTC until the page loads, since only the
+  browser knows its zone.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
@@ -181,10 +182,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then
   each date an older fact gives that the resume does not, as "Disagrees: …". Nothing is retired until the
   button is pressed.
-  Any other import card shows the first few facts it saved, and the rest are one click away.
+  Any other import card shows the first few facts it saved, to show what was understood, and the rest are one
+  click away.
 - **Composer.** assistant-ui's composer: a field, a button to attach a document, and send.
-  An attached image is previewed from an object URL made when its store is subscribed to and revoked when it is
-  left, since the URL must outlive a render, and a revoked URL is never shown again.
 
 ## Shape, depth and type
 
@@ -235,7 +235,8 @@ proof strip, agent message and wording are Provenfit's own. Do not borrow palett
 - The social card is light only, since it is always shown on someone else's background. Satori needs a TTF, which
   `next/font` does not give, so the card fetches one subset to the text it draws.
 - A link to a `#section` is a plain anchor, so the browser lands it below the sticky header, which the client router
-  does not. Sections below the first screen use `content-visibility: auto`.
+  does not. Sections below the first screen use `content-visibility: auto`, so the browser skips
+  their layout and paint until they near the viewport.
 - Copying a file hands the clipboard a pending blob, which Safari needs to keep the click's permission while the
   file downloads.
 - Screenshots are served only at the widths they are shown at, 1x to 3x, so each `srcset` stays short.
