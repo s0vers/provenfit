@@ -75,10 +75,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **On the user's say:** writing a resume, CV or cover letter, the ATS check, and interview prep. In a reply,
   each waits for Go with its estimated cost first; a button that names one is the go itself. A reply that
   reaches one that would spend stops after that round, with the step stored as waiting, so it holds no task
-  and a restart loses nothing. Its estimate is the median of the skill's last five runs priced at today's
-  models, or the skill's usual size before it has run. Go runs the step with the input it was held with and
+  and a restart loses nothing. Every paid step one round asks for is held together, listed in the order the
+  model asked, and the reply ends with that round. Its estimate is the median of the skill's last five runs, or
+  the skill's usual size before it has run, priced at the models each tier uses now, so a change of provider or
+  gateway shows at once. Go runs the step with the input it was held with and
   lets the agent finish the turn; Cancel runs nothing. A step the user's next words ask for again with the
-  same input runs without waiting again, since they have seen its cost. One that would come back from
+  same input runs without waiting again, since they have seen its cost. A held step is known again however its
+  input's keys are ordered, since input read back from storage has its keys sorted. One that would come back from
   storage, such as a resume already written, never waits. One that cannot run yet, such as an ATS check
   before a resume is written, is known by the skill's `ready` before any estimate, and waits behind the
   step that makes it ready, on the same card: Go writes the resume, with its claim check, then runs the
@@ -86,30 +89,28 @@ It is built for any job seeker, and first for tech workers. It works in English.
   them the same way, since together they cost more than the button named.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
   A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
-  `tasks.result` and says so as a `result` event, and its card reads the last such task, with its cost, on load.
+  `tasks.result` at once, so a page opened in the middle shows it, and says so as a `result` event, and its card
+  reads the last such task, with its cost, on load.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
   card as it is stored. Leaving the page does not stop the task, and opening it again picks the task back up.
-  Stop ends it and keeps what was written and stored so far, and Continue goes on from there as from here does. A task that fails says why under the message it
-  was answering and offers to try again from there or whole, and a page opened after the failure says the same until something more
-  is said. One task runs per thread at a time, a rule the database holds, since checking for a running task and
+  Stop ends it and keeps what was written and stored so far, and Continue goes on from there as from here does.
+  A task that fails says why under the message it was answering and offers to try again from there or whole,
+  and a page opened after the failure says the same until something more is said. One task runs per thread at a time, a rule the database holds, since checking for a running task and
   then starting one let two sends that arrived together both pass; tasks in several chats run at once. Each step
   says what it is working on, such as the page being read or the titles searched for, and the conversation
-  shows every step of the turn as it happens, with how long each took. The task keeps that list, so a page
-  opened in the middle of a turn shows the same steps and times.
+  shows every step of the turn as it happens, with how long each took. The running task keeps that list in
+  memory, so a page opened in the middle of a turn shows the same steps and times.
   A tool call is kept with the conversation, so the user can open it and see what was asked and what came back,
   but cut to two thousand characters, since a fetched page can be twenty thousand. A card an older version
-  stored that no longer fits its shape is left off, and its message still shows. Every paid step one round asks
-  for is held together, listed in the order the model asked, and the reply ends with that round. A provider
-  that turns a reply down for one request too many is asked once more after twenty seconds, with what the turn
-  already did answered from the first time. The first lookup of facts after a start loads the embedding model,
-  which takes seconds, so the user is told; a lookup that fails does not stop the reply, since the model can ask
-  for facts itself.
+  stored that no longer fits its shape is left off, and its message still shows. The conversation's window is
+  counted back from the user's last message, so work a stopped turn left after it never pushes that message out.
   A task the database calls running that this process does not hold was cut off by a restart, so it is closed
   as failed when its chat is opened, and the chat is free again; the list of chats only reads and closes
   nothing. A task is claimed before anything is stored, and the work then stores what it answers, such as the
   user's message, or gives the claim back, so of two requests that arrive together the one that finds the chat
-  busy stores nothing. A task whose end cannot be saved still leaves memory, or its chat stays busy. The job a
-  task with no chat makes is kept at once, so a page opened in the middle shows it. In development Next can load
+  busy stores nothing. A chat made for a request whose task could not start is deleted, so a chat exists only
+  once something is said in it. A task whose end cannot be saved still leaves memory, or its chat stays busy. In
+  development Next can load
   a module once per route, so the running tasks, like the seeding of the board lists, are kept once per process.
 - **Record lines:** the conversation the model is given marks past work with a line in square brackets, such as
   `[ran find_jobs: ...]`. A model sometimes writes that mark in place of calling the tool, so a reply that is
@@ -117,8 +118,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   would read as work done and the model would tell the user it was. The model is asked once more, told what
   went wrong; if it does the same again, the turn fails and says so.
 - **Following a task:** the conversation follows a task at `/api/tasks/<id>` as server-sent events, sent with
-  `Cache-Control: no-transform` so a proxy in front of the app does not hold them back until the task ends. A chat
-  made for a request whose task could not start is deleted, so a chat exists only once something is said in it.
+  `Cache-Control: no-transform` so a proxy in front of the app does not hold them back until the task ends.
 - **Naming a chat:** while a chat has no name, each turn also asks the fast tier to name it in a few words from
   the user's last three messages. It runs beside the turn's task, so the turn never waits on it, and it is
   recorded with no task. A name the user chose is never replaced, and a failure is tried again next turn.
@@ -131,15 +131,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   and so is the card of what was read from a document the message carried. A turn that failed can also be taken again
   from here: only what the agent said goes, and every tool and skill it ran stays and is shown to the model
   with what it was given and what it found, so nothing that finished is read or paid for twice. A turn a
-  button started asked no model, and is taken again the same way: its skill runs again with what it was given.
+  button started that failed or was stopped asked no model, and is taken again the same way: its skill runs
+  again with what it was given.
   The morning report stays when an answer is taken again: the daily search put it there, not in answer to
   anything.
   A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
-  so; listed when pinned or applied for in any stage but rejected; Closed when its board closed it; Older when
-  it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed otherwise. Today's
-  cards and the daily run's reviews take only listed jobs that are open. A job the user adds is pinned.
+  so; listed when pinned or with an application at any stage but rejected; Closed when its board closed it;
+  Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
+  otherwise. Today's cards and the daily run's reviews take only listed jobs that are open.
   The list pages by keyset, with a date cursor kept as Postgres writes the time, since a JavaScript date drops
   its microseconds. Deleting a search keeps its jobs, with their reviews, applications and chats; only the record
   that it found them goes.
@@ -156,19 +157,15 @@ It is built for any job seeker, and first for tech workers. It works in English.
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
   as the user's message and the agent's card. A button that only saves what the user clicked, such as Add to
   links on a card that read a page or a resume, saves it at once and sends no message, since no model is needed;
-  any other button is the user's next message. A job also has a
-  page of its own, as another way in, never the only one. Under a reply the
-  usual next steps are offered as one click.
-  A message a button sent names its job by id, so the agent knows exactly which is meant, and the conversation
-  shows the user the words without it.
-- **One chat per job:** each job has a chat of its own, made the first time the user presses Discuss, which is
-  the one job button that leaves the page. It is named "Title at Company" and never renamed, since its header
-  shows the job; deleted, it is made again on the next Discuss. Every reply in it is told the job's id, rank,
+  any other button is the user's next message. A job also has a page of its own, as another way in, never the
+  only one. Under a reply the usual next steps are offered as one click.
+- **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, the one
+  job button that leaves the page, or by a button on a page that asks a model. It is named "Title at Company"
+  and never renamed, since its header shows the job; deleted, it is made again when next needed. Every reply in it is told the job's id, rank,
   review, documents and stage, and the start of its posting fenced off as someone else's text (`jobNote`),
   beside the facts, so the instructions and tool list stay the same and cached. A button pressed on a page
   that asks a model runs in the job's chat and the page stays, its row following the task. "Not a fit", "I
   applied", Pin and Move back ask no model and are written straight to the job, with no chat made.
-  Deleting any chat keeps what its skills stored, such as facts and written documents.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
@@ -177,15 +174,20 @@ It is built for any job seeker, and first for tech workers. It works in English.
   twelve when it failed, and one to a call took four minutes for eighteen, since every call waits ten seconds or
   so before it is answered. More than a few calls at once and a shared provider starts refusing. A repository is
   stored even when it gives no facts, so one with nothing to say is not sent to the model again.
-- **Thinking time:** a call says how hard the model should think. Chat replies and copying facts out of a
+- **Thinking time:** a call to an Anthropic model says how hard it should think; other providers are sent no
+  such setting. Chat replies and copying facts out of a
   document think little; a review thinks more. Thinking is time the user waits and tokens they pay for.
 - **Waiting on a model:** every answer is read as a stream, even where only the whole of it is used, because
   gateways and proxies drop or never finish a connection that stays silent until the end. A call is given up on
-  when the model has sent nothing for the call's time, not when a long answer is still arriving. A gateway is
-  given four times as long, since it can queue a request behind others: the same small request was measured
-  answered in 3 seconds and in 88. A call for a value is tried once more after a timeout, a busy provider or an
-  answer that is not the value asked for, and every try is recorded. A reply is never tried again, since a tool
-  it ran may have changed something, and it ends after six rounds, since one that needs more is going in circles.
+  when the model has sent nothing for the call's time, not when a long answer is still arriving. A gateway that
+  serves Claude is given four times as long, since it can queue a request behind others: the same small request
+  was measured answered in 3 seconds and in 88. A call for a value is tried once more after a timeout, a busy
+  provider or an answer that is not the value asked for, and every try is recorded. A reply is not simply tried
+  again, since a tool it ran may have changed something: one turned down for too many requests is asked once
+  more after twenty seconds, with what the turn already did answered from the first time. A request turned down
+  for too many requests is known by its words as well as its status, since providers say so under other
+  statuses as often as under the one that means it. A reply ends after six rounds, since one that needs more is
+  going in circles.
 - **Reading pages:** a page is downloaded first, which is quick and works for most. When the site refuses the
   download, or serves a shell with nothing to read, the page is loaded in the renderer and read from there. The
   renderer is Lightpanda, a headless browser engine, running as its own service and always on, so there is
@@ -242,12 +244,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   further, since it declares none on the rest either.
 - **A gateway's notice:** a gateway in trouble can answer with a notice of its own where the model's words
   should be, with a status that says all is well. It is known by its phrases, in each language it has been
-  seen in, since its shape is that of any short answer. It is never stored as what the agent said, and the call
-  is tried again; if that fails too, the user is told the provider had a temporary problem.
+  seen in, since its shape is that of any short answer. It is never stored as what the agent said: a reply that
+  gets one fails and tells the user the provider had a temporary problem, and a call for a value tries once more,
+  as for any answer that is not the value asked for.
 - **Errors in plain words:** a reason Provenfit gives itself, such as a resume not written yet, is a `PlainError`
   in `lib/ai/plain.ts`, shown as it is and never blamed on the provider. That module imports nothing, so the
-  lowest modules can raise one. A provider that turns a request down for too many requests says so in words, in
-  an answer whose status says all is well, as often as with the status that means it.
+  lowest modules can raise one.
 - **Other people's text:** a posting's text goes into a prompt inside a tag whose name is random each time,
   with a line telling the model that nothing inside is an instruction, so a posting cannot tell the model what
   to conclude.
@@ -348,30 +350,31 @@ It is built for any job seeker, and first for tech workers. It works in English.
   it is an unusual word, and a placeholder such as `[EMAIL]` is not a claim.
 - **The profile map:** the facts are grouped into nodes with no model: each term of `lib/jobs/technologies.ts`
   a fact names, each role and project entry holding the facts that belong to it, so a repository and a project
-  on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word, such as Go, names its node only with its capital and not as a
-  sentence's first word, or in a spelling that is not a word, such as "golang". The map is built again when what
-  it is built from has changed since the last build, checked where every job is ranked and when the app starts;
-  everything else reads what was stored. A build that fails keeps the last map.
+  on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word,
+  such as Go, names its node only as the list writes it, with its capital, and not as a sentence's first word;
+  so do its other spellings made only of letters, such as "golang". The map is built again when what it is built
+  from has changed since the last build, checked where every job is ranked and when the app starts; everything
+  else reads what was stored. A build that fails keeps the last map.
   Its terms are written by hand from common job-posting vocabulary, not from any user's facts, so the map finds
-  the same nodes for everyone, and changing the list rebuilds every map.
+  the same nodes for everyone, and a change to the list counts as a change to what every map is built from.
   Memory checks it too when it opens, so facts written outside the app, such as seeded ones, reach the map; a
   map that is current costs one query.
 - **Building the map:** builds run one at a time under a database lock, each from one snapshot taken once the lock
   is held, and the hash stored is that snapshot's, so a fact that commits during a build is mapped by the next.
-  A change to the term list counts as a change to what the build reads. A spelling ending in "js" is matched as
-  written, since the looser match drops a trailing "js" and would let "three" name Three.js. A repository named
-  something that says nothing about it, such as "app" or "portfolio", is matched only as a common word is. A
-  repository's node keeps the key `project:owner/name`, so the user's renames and hides of it still apply. A
+  A spelling ending in "js" is matched as written, since the looser match drops a trailing "js" and would let
+  "three" name Three.js. A repository's node keeps the key `project:owner/name`, so the user's renames and hides of it still apply. A
   repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
   more. A node's proof counts a job's latest review even when it is stale, so proof does not vanish when a new
   fact marks the review stale.
 - **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
   each, so an exact term like "GraphQL" is found even when the wording around it differs. The search by words
   matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's
-  score is the
-  sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's nodes the
-  text names, then the search's own. The search reads the first 2,000 characters and the map the whole text, and
-  a map that cannot be read leaves the search's facts standing alone, so a reply is never left without facts.
+  score is the sum of 1 / (60 + rank) over the searches that found it. `route` puts first the facts of the map's
+  nodes the text names, then the search's own. A repository named something that says nothing about it, such as
+  "app" or "portfolio", is named by a text only as a common word is. The search reads the first 2,000 characters
+  and the map the whole text, and a map that cannot be read leaves the search's facts standing alone, so a reply
+  is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
+  itself.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the "search_document: " or "search_query: " prefix the model was
   trained with. Embedding takes seconds, so it runs before a transaction opens. The model is loaded once per
@@ -382,41 +385,35 @@ It is built for any job seeker, and first for tech workers. It works in English.
   in the longer: measured on a user's resume and site, restatements scored 0.75 to 1 and different facts at most
   0.67, which embeddings could not tell apart. Each fact is stamped as it is written, not with the transaction's
   time, so the lines under an entry keep the document's order, and a fact filed again with its words unchanged
-  keeps its id, so what cites it still does. The collections are checked by the database too, so adding one
-  needs a migration.
+  keeps its id, so what cites it still does.
 - **Spending once:** a document already read, a repository that has not changed, a review whose facts have not
   changed and a document already written are returned from what is stored, not run again, unless the user asks
   for a new one. In a conversation the model is told a skill's outcome in a few fields, not its whole result;
   the facts closest to the user's message are put in front of it; a long message is carried into later turns
-  shortened; a tool call repeated with the same input is answered from the first; and the instructions and tool
+  shortened; a tool call repeated within a turn with the same input, as the model wrote it, is answered from the
+  first; and the instructions and tool
   list are marked for the provider's prompt cache, except through a gateway, which was measured to charge for
   writing the cache and never read it back. The tool list itself is kept short, since without a cache it is
   read again on every round. The conversation runs on the middle tier.
   The tool list holds only what no skill already does: `ingest` and `save_jobs` are for skills, which check
   their input first; `scrape` and `search_jobs` are what `read_posting` and `find_jobs` do; and a written
-  document's card already links its PDF. A held step is known again however its input's keys are ordered, since
-  input read back from storage has its keys sorted; a call repeated within a turn is known by its input as the
-  model wrote it. The conversation's window is counted back from the
-  user's last message, so work a stopped turn left after it never pushes that message out.
+  document's card already links its PDF.
 - **The tool list as the model sees it:** a tool's input is shown without its validating patterns and the
   schema's own address, since an id's pattern is two hundred characters the model does not need to write one.
   What the model sends back is still checked against the full shape.
-- **The prompt's ceiling:** what is sent before the conversation itself, the instructions and the tool list, is
-  held under a size in `test/prompt-size.test.ts`. A new tool or a longer description fits under it or takes
-  something else out.
-- **Cost:** every model call goes through `generate` in `lib/ai`, which records it with its cost. A task's cost is
-  the sum of its calls, and today's spend is the sum of today's. Only unattended work is held to the budget, and it
-  does not run until a budget is set. The budget is checked before each review, not in the middle of one, so a
-  review that starts is always finished.
-  When the budget runs out the daily run stops reviewing, but finding and ranking cost nothing and carry on. A
-  search with no boards holds only jobs the user added and gives the run nothing to do; a run the user asks for
-  includes the searches they paused.
+- **The prompt's ceiling:** what is sent before the conversation itself, the instructions and the descriptions of
+  the tools and skills, is held under a size in `test/prompt-size.test.ts`. A new tool or a longer description
+  fits under it or takes something else out.
+- **Cost:** every model call that does the user's work goes through `generate` or `converse` in
+  `lib/ai/generate.ts`, which record it with its cost; only the one-word call that tries a provider is not
+  recorded. Only unattended work is held to the budget. The budget is checked before each review, not in the
+  middle of one, so a review that starts is always finished.
 - **Counting what a call cost:** a provider says what a round used only when the round ends, so a round cut short
   is counted at four characters a token, and stopping a reply does not make it look free. A model with no known
-  price, such as one on the user's machine, counts as nothing. A skill's estimate is priced at the models each
-  tier uses now, not as recorded, so a change of provider or gateway shows at once.
-- **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every model
-  call and restored when a document is rendered. A link is found however it is written, with or without its scheme
+  price, such as one on the user's machine, counts as nothing.
+- **Privacy:** name, email, phone, address and links are replaced with placeholders inside `lib/ai` before every
+  model call, and put back in every answer as it comes back, so what is stored and shown holds the real details.
+  A link is found however it is written, with or without its scheme
   and `www.`, and never inside a longer word or address, so `you.dev` stays in `jobs@you.dev`.
   Before a document is sent to a model, the email and phone in it are found by rule and saved as the user's
   contact details, so that call already hides them. Its links are hidden for that call alone and not saved, since
@@ -425,7 +422,6 @@ It is built for any job seeker, and first for tech workers. It works in English.
   `you.dev` beside `me@you.dev`, would otherwise be replaced inside it and the email never found whole. A name is
   replaced only in full, so a first name alone stays. A reply read as it is written holds back text after an
   unclosed `[`, since a placeholder such as `[NAME]` can arrive in two pieces.
-- **Local models** are selectable in onboarding. A skill that is reduced on a local model says so where it runs.
 
 ## The learning loop
 
