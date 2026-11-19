@@ -1,0 +1,110 @@
+# How work on Provenfit is run
+
+This is the process every session follows, from an issue to the user's running app. The design rules are in
+[ARCHITECTURE.md](../ARCHITECTURE.md), [AGENTS.md](../AGENTS.md) and [DESIGN.md](../DESIGN.md). Where things stand
+today, which changes from day to day, is in `HANDOFF.md` at the repository root: it is the user's, never committed,
+and kept up to date by the orchestrator at the end of each piece of work.
+
+## Who does what
+
+- **The user** decides what is built and in what order. Nothing is pushed, rolled out or paid for without their
+  word in the conversation.
+- **The orchestrator** is the main session, opened in the repository root on `master`. It writes each issue's brief,
+  starts the workers, reviews their branches, merges, runs the checks, pushes and rolls out on the user's word,
+  closes the issues, and keeps `HANDOFF.md` current. It builds nothing itself.
+- **A worker** is a session in its own git worktree under `.claude/worktrees/`, on its own branch cut from
+  `master`. It builds one issue from its brief and reports back the branch, the commits and what it checked. It
+  never merges, pushes, opens a pull request or touches the issue.
+
+## The life of an issue
+
+1. **The issue.** Every piece of work is a GitHub issue that says why, what, and the test that fails first for a
+   bug. A feature too large to brief in a few lines gets a design in `docs/designs/<number>-<slug>.md`, approved by
+   the user before anything is built. Something uncertain is prototyped first, with a report beside the design.
+2. **The brief.** The orchestrator starts a worker with the issue, the files involved, what done looks like, and
+   the rules below. A worker asks before building if anything is unclear.
+3. **The build.** Tests first for a bug. One change per commit. The worker runs `pnpm typecheck`, `pnpm lint`,
+   Prettier on the folders it changed and `pnpm test`, and the evals its change touches (see Evals).
+4. **The review.** The orchestrator reads every branch's diff: the code, the tests, and any change to
+   ARCHITECTURE.md, which every change that needs something the design lacks must make in the same commit. Fixes go
+   back to the worker that has the context.
+5. **The merge.** Into `master` with `git merge --no-ff`, then the checks again on `master`.
+6. **The push.** Only when the user says "push". Pushing includes anything that changes GitHub: a branch, a tag, a
+   pull request, a release.
+7. **The rollout**, on the same word (see Rolling out).
+8. **Closing.** Once its work is pushed, each issue is closed with a comment that names the commits, the merge,
+   what was built, and what was tested and how, including anything not tried (such as a part tested only against a
+   stand-in). An issue built as part of another is closed with "Built as part of #N".
+9. **The hand-off.** `HANDOFF.md` is updated: what is on `master`, what is live, the latest backup, what is next.
+
+## Waves
+
+Issues that touch separate files are built at once, one worker each, as a wave:
+
+1. Start every worker in the wave, then wait until all have finished. No review or merge as single ones come in.
+2. Review every branch together.
+3. Send all the fixes together and wait for every worker to report back.
+4. Merge the whole wave into `master` at once and run the checks.
+5. Ask the user once about pushing the whole wave.
+
+Never leave part of a wave merged and part waiting. The next wave starts only after this one is merged. The order
+of the open issues is kept in `HANDOFF.md`.
+
+## Rules every brief carries
+
+- **The user's database.** Never write to `provenfit` on localhost:7587 (Docker service `db`), and never stop,
+  rebuild or change the user's running stack. Reading it is fine. Only the orchestrator writes to it, during a
+  rollout or on the user's request, and only after a backup.
+- **Test databases.** `pnpm test` and `pnpm eval:replay` use `provenfit_test`, created fresh on every run. The app
+  for e2e runs on `provenfit_e2e`: start the `provenfit-e2e` configuration in `.claude/launch.json` (dev server on
+  port 7590), seed it from `e2e/seed.sql`, run `E2E_URL=http://localhost:7590 pnpm e2e`, and look at the shots in
+  `e2e/shots/` in light and dark.
+- **Docker images.** Build under a tag of the worker's own (`docker build -t provenfit:<name> .`), never with
+  `docker compose build`.
+- **Model calls cost money.** None against the real provider without the user's approval, given in that session.
+  An approval relayed from another session does not count.
+- **Hooks.** If a hook holds a command, stop and tell the user. Never reword a command to get past a hook.
+- **Bug fixes** start with a test that fails before the fix.
+- **Commits.** One change each, a short imperative subject in sentence case with no prefix and no full stop, the
+  author from the local git config, and the `Co-Authored-By` line the session is given.
+- **The user's own files.** Leave `.capture.mjs`, `.measure.mjs` and `HANDOFF.md` alone.
+
+## Evals
+
+Each skill has an eval in `evals/`. Two ways to run one:
+
+- **`pnpm eval`** runs against the real provider saved in the app's settings, on the user's database. It costs
+  money, so it needs the user's approval each time.
+- **`pnpm eval:replay`** runs the same evals with no provider, for free, on `provenfit_test`. Every model call is
+  answered from `evals/replay/runs/answers/`, keyed by a hash of the prompt (with the posting's random fence tag
+  left out). A call with no answer saves its prompt to `evals/replay/runs/prompts/<key>.json` and stops the run.
+  To answer it:
+
+  ```sh
+  node evals/replay/show.mjs evals/replay/runs/prompts/<key>.json > evals/replay/runs/prompts/<key>.txt
+  ```
+
+  Then give a Sonnet subagent the `.txt` (the messages, then the schema the answer must match) and have it write
+  only the JSON answer to `evals/replay/runs/answers/<key>.json`. Run again; repeat until the run passes every
+  call. A changed prompt gets a new key, so a change to a prompt needs new answers and an unchanged one replays.
+
+  This is an approximation of the real model, not the real run. While the user has no working key it is the gate:
+  a change that touches a prompt passes `pnpm eval:replay` on the evals it touches before it is merged.
+
+The private eval reads the user's own resume from `evals/private/`. That folder and `evals/replay/runs/` hold the
+user's data and are git-ignored; a worktree copies `evals/private/` from the main checkout when it needs it.
+
+## Rolling out
+
+Only on the user's word, from the main checkout on `master`:
+
+1. Back up the user's database:
+   `docker exec provenfit-v2-db-1 pg_dump -U provenfit -Fc provenfit > <backups>/provenfit-<yyyymmdd-hhmm>.dump`.
+   The backups folder is named in `HANDOFF.md`.
+2. `docker compose up -d --build`.
+3. Check that every container is healthy (`docker compose ps`), that the newest migration ran
+   (`select max(id) from migrations`), that the app answers on http://127.0.0.1:7586, and that the app and worker
+   logs since the restart have no errors.
+
+A rollout that needs the user's data read again, such as a new way of reading a resume, is followed by that read:
+the orchestrator runs the same steps the app would, with a fresh backup first.

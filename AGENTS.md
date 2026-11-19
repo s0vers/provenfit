@@ -12,6 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is the design: its rules, layout, tables, tools, skills and build order bind every change. When a change needs something the design lacks, change ARCHITECTURE.md in the same commit.
 
+How work is run, from an issue to the user's running app (orchestrator and workers, waves, evals with or without a
+key, rolling out, closing issues), is in [docs/WORKFLOW.md](docs/WORKFLOW.md).
+
 Before building or changing any screen or component, read [DESIGN.md](DESIGN.md) and open `design/mockup-chat-first.html`. Build from `components/ui/` and the tokens it lists. After a change, run `pnpm e2e` against the running app and look at the pictures it saves in `e2e/shots/`, in light and in dark.
 
 ## Code rules
