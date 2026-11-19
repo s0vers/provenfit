@@ -9,21 +9,13 @@ export type Message = {
   id: string
   role: "user" | "agent"
   text: string
-  /** What a skill returned for this message, shown as its card. */
   result: SkillResult | null
-  /** A tool the agent called on the way to its answer, with what it was given and what came back. */
   tool: ToolUse | null
-  /** What the model reasoned before answering, when the model shows it. */
   reasoning: string | null
-  /** A document the user attached to this message. */
   file: AttachedFile | null
   createdAt: string
 }
 
-/**
- * A paid step waiting for the user's Go: what it was estimated to cost, null when the model has no known price,
- * what it is for, such as the job, and whether the user has said go or no.
- */
 export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
 type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean; held?: Held }
 type AttachedFile = { name: string; type: string }
@@ -31,7 +23,6 @@ type AttachedFile = { name: string; type: string }
 const toolUse = z.object({
   name: z.string(),
   input: z.unknown(),
-  // A skill's card keeps only its name and input here, beside its result, and no output.
   output: z.unknown().optional(),
   failed: z.boolean().optional(),
   held: z
@@ -44,7 +35,6 @@ const toolUse = z.object({
 })
 const attachedFile = z.object({ name: z.string(), type: z.string() })
 
-/** Makes an empty chat of the given kind and returns its id. Its first message is stored straight after. */
 export async function newThread(kind: "general" | "report", title: string) {
   const [thread] = await query<{ id: string }>(
     "insert into threads (kind, title) values ($1, $2) returning id",
@@ -53,10 +43,6 @@ export async function newThread(kind: "general" | "report", title: string) {
   return thread.id
 }
 
-/**
- * The chat about one job, made the first time it is asked for. It is named after the job, "Title at Company", and
- * keeps that name: its header shows the job, so there is nothing to rename. Null when there is no such job.
- */
 export async function jobThread(jobId: string) {
   const [thread] = await query<{ id: string }>(
     `insert into threads (kind, subject_id, title)
@@ -69,21 +55,14 @@ export async function jobThread(jobId: string) {
   return thread?.id ?? null
 }
 
-/**
- * A chat: a conversation about nothing in particular, a morning report, or one job. Its label is its name, or the
- * start of what was first said in it until it is named. A job's chat names the job it is about.
- */
 export type Chat = {
   id: string
   kind: "general" | "report" | "job"
   title: string
   label: string
-  /** The job a job's chat is about, else null. */
   jobId: string | null
 }
 
-// A chat's columns and its label, for one chat or the list. A button's words name the job by id for the agent,
-// and before a job needed no search they named the search too; the label leaves that out.
 const chats = `select threads.id, threads.kind, threads.title, threads.updated_at,
          case when threads.kind = 'job' then threads.subject_id end as "jobId",
          coalesce(nullif(threads.title, ''), left(regexp_replace(asked.text,
@@ -95,20 +74,13 @@ const chats = `select threads.id, threads.kind, threads.title, threads.updated_a
   ) asked on true
   where threads.kind in ('general', 'report', 'job')`
 
-/** The chat with this id, or null when there is none, as after it was deleted. */
 export async function findThread(id: string): Promise<Chat | null> {
   const [chat] = await query<Chat>(`${chats} and threads.id = $1`, [id])
   return chat ?? null
 }
 
-/** A chat as the list of chats shows it, with when it was last spoken in. */
 export type ListedChat = Omit<Chat, "title" | "jobId"> & { updatedAt: Date }
 
-/**
- * Every chat the user said something in, and every morning report, most recently active first. A chat made for a
- * message that was never stored is left out, and so is an older version's one conversation where only the
- * greeting it stored was ever said: it has nothing to name it by and nothing to go back to.
- */
 export async function listThreads(): Promise<ListedChat[]> {
   const rows = await query<Chat & { updated_at: Date }>(
     `${chats} and exists (
@@ -120,10 +92,6 @@ export async function listThreads(): Promise<ListedChat[]> {
   return rows.map(({ id, kind, label, updated_at }) => ({ id, kind, label, updatedAt: updated_at }))
 }
 
-/**
- * Gives a chat the name the user chose. Its place in the list stays, since nothing was said in it. A job's chat
- * is named after its job and keeps that name.
- */
 export async function renameThread(id: string, title: string) {
   const renamed = await query(
     "update threads set title = $2 where id = $1 and kind in ('general', 'report') returning id",
@@ -132,11 +100,6 @@ export async function renameThread(id: string, title: string) {
   return renamed.length > 0
 }
 
-/**
- * Names a chat from what the user said in it, in a few words, unless it has a name by the time the answer comes.
- * The last three messages, not the first, so a chat that opened with "hi" is named once it says something.
- * The model may answer that there is nothing to name yet; the next turn asks again.
- */
 export async function nameThread(id: string) {
   const asked = await query<{ text: string }>(
     `select text from (
@@ -146,7 +109,6 @@ export async function nameThread(id: string) {
     [id],
   )
   if (!asked.length) return
-  // A user pastes postings and pages into a chat, so what they said is read, never obeyed.
   const said = untrusted(
     "chat_messages",
     asked.map(({ text }) => text.slice(0, 300)).join("\n---\n"),
@@ -169,14 +131,9 @@ ${said.rule}`,
     ?.trim()
     .replace(/^["'“]+|["'”.]+$/g, "")
     .slice(0, 80)
-  // A name the user chose meanwhile, or a chat deleted meanwhile, is left as it is.
   if (title) await query("update threads set title = $2 where id = $1 and title = ''", [id, title])
 }
 
-/**
- * Deletes a chat and its messages. What its skills stored, such as facts and written documents, stays. A job's
- * chat deleted is made again, empty, the next time the user discusses the job.
- */
 export async function deleteThread(id: string) {
   await query("delete from threads where id = $1 and kind in ('general', 'report', 'job')", [id])
 }
@@ -206,8 +163,6 @@ export async function addMessage(
   return message.id
 }
 
-// Enough of what a tool was given or gave back to see what it was, without storing whole pages or documents in
-// the conversation: a fetched page can be twenty thousand characters, and a document's import is given all of it.
 const keptChars = 2000
 export const shortened = (value: unknown): unknown => {
   const text = typeof value === "string" ? value : JSON.stringify(value)
@@ -215,14 +170,9 @@ export const shortened = (value: unknown): unknown => {
   return `${text.slice(0, keptChars)}… (${text.length - keptChars} more characters)`
 }
 
-/**
- * Stores a skill's card with the input it ran with, so a turn taken again from here can be shown what the skill
- * was asked as well as what it found.
- */
 export const addCard = (threadId: string, name: string, input: unknown, result: SkillResult) =>
   addMessage(threadId, "agent", "", result, { tool: { name, input: shortened(input) } })
 
-/** A thread's messages, oldest first. With a limit, the most recent ones. */
 export async function messagesIn(threadId: string, limit?: number): Promise<Message[]> {
   const rows = await query<{
     id: string
@@ -243,16 +193,11 @@ export async function messagesIn(threadId: string, limit?: number): Promise<Mess
     ...message,
     tool: toolUse.safeParse(tool).data ?? null,
     file: attachedFile.safeParse(file).data ?? null,
-    // A result written by an older version may no longer fit; the message still shows without its card.
     result: skillResult.safeParse(result).data ?? null,
     createdAt: created_at.toISOString(),
   }))
 }
 
-/**
- * Removes a message and everything said after it, so the conversation can be taken again from that point.
- * What a skill stored on the way, such as facts or a written resume, is kept: only the conversation goes back.
- */
 export async function rewindTo(threadId: string, messageId: string) {
   const removed = await query(
     `delete from messages where thread_id = $1 and created_at >=
@@ -263,14 +208,9 @@ export async function rewindTo(threadId: string, messageId: string) {
   return removed.length > 0
 }
 
-// The messages of the turn in progress: those after the user's last message.
 const thisTurn = `created_at > (select created_at from messages where thread_id = $1 and role = 'user'
                    order by created_at desc, ctid desc limit 1)`
 
-/**
- * Moves the paid steps the chat's last turn holds from one state to another, as when the user says go or no,
- * and answers how many moved. A step held before the user said anything since is no longer waiting on them.
- */
 export async function moveHeld(threadId: string, from: Held["state"], to: Held["state"]) {
   const moved = await query(
     `update messages set tool = jsonb_set(tool, '{held,state}', to_jsonb($3::text))
@@ -281,7 +221,6 @@ export async function moveHeld(threadId: string, from: Held["state"], to: Held["
   return moved.length
 }
 
-/** Marks one held step approved: the user asked for it again in words, and it runs in the turn that followed. */
 export async function approveHeld(messageId: string) {
   await query(
     `update messages set tool = jsonb_set(tool, '{held,state}', '"approved"') where id = $1`,
@@ -289,7 +228,6 @@ export async function approveHeld(messageId: string) {
   )
 }
 
-/** The paid steps the chat's last turn holds that the user said go to and that have not run, oldest first. */
 export async function approvedHeld(threadId: string) {
   return query<{ id: string; name: string; input: unknown; about: string }>(
     `select id, tool->>'name' as name, tool->'input' as input, tool->'held'->>'about' as about
@@ -300,12 +238,10 @@ export async function approvedHeld(threadId: string) {
   )
 }
 
-/** Puts another step in a held step's place, where the user saw it wait, as when it must wait behind one. */
 export async function setTool(messageId: string, tool: ToolUse) {
   await query("update messages set tool = $2 where id = $1", [messageId, JSON.stringify(tool)])
 }
 
-/** Puts a held step's card in its place once it has run, where the user saw it wait. */
 export async function fillHeld(messageId: string, result: SkillResult) {
   await query("update messages set result = $2, tool = tool - 'held' where id = $1", [
     messageId,
@@ -313,15 +249,7 @@ export async function fillHeld(messageId: string, result: SkillResult) {
   ])
 }
 
-/**
- * Removes what the agent said after the user's last message, before it answers that message again. When that
- * message carried a document, the card of what was read from it stays: the document was read once, is not
- * read again, and the answer that follows is about what the card shows. The morning report stays too: it was
- * put there by the daily search, not said in answer to anything. With `keep`, see below.
- */
 export async function dropLastReply(threadId: string, { keep = false } = {}) {
-  // Taken again from where it stopped, only what the agent said goes: every tool and skill it ran stays, failed
-  // ones too, so the new turn is shown them and goes on from there.
   if (keep) {
     await query(
       `delete from messages
@@ -348,10 +276,6 @@ export async function dropLastReply(threadId: string, { keep = false } = {}) {
   )
 }
 
-/**
- * Whether the user's last message carried a document that was never read, because reading it failed or was
- * stopped. The document itself is not kept, so an answer cannot be tried again without it.
- */
 export async function documentUnread(threadId: string) {
   const [last] = await query<{ unread: boolean }>(
     `select file is not null and not exists (

@@ -27,7 +27,6 @@ const extraction = z.object({
   repos: z.array(z.object({ fullName: z.string(), facts: z.array(z.string().min(1)) })),
 })
 
-/** A repository as a project of the user's background, named as GitHub names it. */
 const repoEntry = (repo: Repo) => ({
   kind: "project" as const,
   title: repo.fullName.split("/").at(-1) ?? repo.fullName,
@@ -50,14 +49,9 @@ const describe = (repo: Repo) =>
     .filter(Boolean)
     .join("\n")
 
-// Measured on a real gateway: twelve repositories in one call took 26 seconds but lost all twelve when it
-// failed, and one repository to a call took four minutes for eighteen, since every call waits ten seconds or so
-// before it is answered. A few to a call and a few calls at once keeps most of the speed and loses little.
 const perCall = 4
-// How many calls run at the same moment. More than a few and a shared provider starts refusing.
 const atOnce = 3
 
-/** The model step on its own, which is what the skill's eval measures. It stores no facts. */
 export async function extractRepoFacts(repos: Repo[], context: SkillContext) {
   const read = await generate({
     name: "import-github",
@@ -77,7 +71,6 @@ export const importGithub = defineSkill({
     "Read a GitHub user's repositories and save what they show the user has built as facts. Private ones are read too once GitHub is connected.",
   input: z.object({ username: z.string().min(1) }),
   run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
-    // The account's address, offered as one of the user's links unless it is one already.
     const offer = async () => {
       const account = `github.com/${username.trim().replace(/^@/, "")}`
       const rows = (await getSetting("contact"))?.links ?? []
@@ -86,7 +79,6 @@ export const importGithub = defineSkill({
     const repos = await readRepos(username)
     if (!repos.length)
       return { kind: "import_github", username, repos: [], failed: [], links: await offer() }
-    // A repository that reads the same as last time is already stored, so the model is not shown it again.
     const changed: Repo[] = []
     for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
     if (!changed.length)
@@ -96,20 +88,14 @@ export const importGithub = defineSkill({
     const failed: string[] = []
     let read = 0
     let lastError: unknown
-    // A few repositories to a model call. Each is saved as its call is answered, the user sees which are being
-    // read, and a call that fails costs only its own, which are then tried one by one before being given up.
     const save = async (repo: Repo, written: string[]) => {
       const facts: string[] = []
       const leftOut: { text: string; missing: string[] }[] = []
-      // A fact may only say what the repository shows, so one naming anything else is left out.
       for (const fact of written) {
         const missing = ungrounded(fact, [describe(repo)])
         if (missing.length) leftOut.push({ text: fact, missing })
         else facts.push(fact)
       }
-      // The description of the repository is the document. It is stored even with no facts, so a repository
-      // with nothing to say is remembered as read and not sent to the model again. A repository is a project
-      // entry, unless a project already links to it, such as one on the user's resume, which it then joins.
       const project = facts.length ? await projectAt(repo.url) : null
       const { added, duplicate } = await ingest({
         collection: "github",
@@ -134,7 +120,6 @@ export const importGithub = defineSkill({
       } catch (error) {
         if (context.signal?.aborted) throw error
         lastError = error
-        // One of several may be what the model stumbled on, so each gets a call of its own before it is given up.
         if (batch.length > 1) {
           read -= batch.length
           for (const repo of batch) await readTogether([repo])
@@ -149,9 +134,7 @@ export const importGithub = defineSkill({
         for (let batch = batches.shift(); batch; batch = batches.shift()) await readTogether(batch)
       }),
     )
-    // Nothing could be read at all: that is the provider failing, and the user is told so in its words.
     if (failed.length === changed.length) throw lastError
-    // Shown in the order GitHub gave them, most recently worked on first, whichever finished first.
     const order = new Map(changed.map((repo, index) => [repo.fullName, index]))
     saved.sort((one, other) => order.get(one.fullName)! - order.get(other.fullName)!)
     if (saved.some((repo) => repo.added)) await afterFactsChanged()

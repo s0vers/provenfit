@@ -31,7 +31,6 @@ const proposal = z.object({
   terms: z.array(z.string().min(1)),
 })
 
-/** The model step on its own, which is what the skill's eval measures. It stores nothing. */
 export async function proposeFrom(
   posting: { title: string; company: string },
   reason: string,
@@ -49,7 +48,6 @@ export async function proposeFrom(
   const terms = [...new Set(proposed.terms.map((term) => term.trim().toLowerCase()))].filter(
     Boolean,
   )
-  // A rule with no words to find it by could never act, so it is not worth proposing.
   if (!proposed.learn || !proposed.statement.trim() || !terms.length) return null
   return { statement: proposed.statement.trim(), direction: proposed.direction, terms }
 }
@@ -66,8 +64,6 @@ export const learnFromFeedback = defineSkill({
 
     const proposed = reason ? await proposeFrom(job, reason, context) : null
     const learningId = proposed ? await proposeLearning(proposed, feedbackId) : null
-    // With or without a reason, postings much like this one now rank lower. A proposed learning acts on
-    // nothing until it is approved, which ranks everything again.
     await rankAround(job.id)
     return {
       kind: "learn_from_feedback",

@@ -1,18 +1,12 @@
 import type { Posting } from "../posting"
 import { titleWords } from "../titles"
 
-/** What every source is asked. `country` narrows a board that can filter by where it hires. */
 export type JobQuery = { titles: string[]; country?: string }
 
 export type JobSource = { search: (query: JobQuery) => Promise<Posting[]> }
 
-// Keyword boards take one query per request and rate-limit bursts (Jobicy answers 429 at ten), so a few run at once.
 const queriesAtOnce = 3
 
-/**
- * Runs one board query per title, skipping titles that would match the same postings, and merges the results.
- * Fails only when every query failed.
- */
 export async function perTitle(titles: string[], searchOne: (title: string) => Promise<Posting[]>) {
   const distinct = [
     ...new Map(titles.map((title) => [titleWords(title).sort().join(" "), title])).values(),
@@ -29,13 +23,8 @@ export async function perTitle(titles: string[], searchOne: (title: string) => P
   return [...byId.values()]
 }
 
-// A keyword board's later pages match less and less, so this holds a broad title to a few seconds.
 const maxPages = 5
 
-/**
- * Reads a paginated board: the first page, then each next one while the last page held an item `wanted` keeps.
- * Every item read is returned; the caller filters.
- */
 export async function readPages<T>(
   page: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>,
   wanted: (item: T) => boolean,
@@ -52,7 +41,6 @@ export async function readPages<T>(
   return items
 }
 
-/** Maps a board's items one at a time, so one malformed item is skipped instead of failing the whole board. */
 export function mapItems<T>(items: T[], map: (item: T) => Posting): Posting[] {
   return items.flatMap((item) => {
     try {
@@ -63,10 +51,8 @@ export function mapItems<T>(items: T[], map: (item: T) => Posting): Posting[] {
   })
 }
 
-/** ISO date for a board's timestamp, in seconds or as text, or "" when the board sent nothing usable. */
 export const boardDate = (value: string | number | null | undefined) => {
   if (value === null || value === undefined || value === "") return ""
-  // A time with no zone is read as UTC, so the same posting gets the same date on every machine.
   const unzoned =
     typeof value === "string" && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(value)
   const date = new Date(

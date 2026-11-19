@@ -7,12 +7,10 @@ import { hosted, systemApis, type Listing, type System } from "./systems"
 
 export type Board = { system: System; slug: string; name: string }
 
-// Seeding inserts twelve thousand rows, so it runs once per process and is kept across Next's reloads.
-const held = globalThis as { provenfitBoardsSeeded?: Promise<void> }
+const perProcess = globalThis as { provenfitBoardsSeeded?: Promise<void> }
 
-/** Adds the boards from the committed lists that the database does not have yet. */
 function seedBoards() {
-  held.provenfitBoardsSeeded ??= (async () => {
+  perProcess.provenfitBoardsSeeded ??= (async () => {
     for (const system of hosted) {
       const listed = await readBoardList(system)
       await query(
@@ -24,21 +22,14 @@ function seedBoards() {
       )
     }
   })().catch((error) => {
-    held.provenfitBoardsSeeded = undefined
+    perProcess.provenfitBoardsSeeded = undefined
     throw error
   })
-  return held.provenfitBoardsSeeded
+  return perProcess.provenfitBoardsSeeded
 }
 
-// A careers page is read forty job pages at a time and skips a page that fails, so a job missing from one read
-// may still be open. Only a hosted board's API lists every job it has.
 const listsEverything = (system: System) => (hosted as readonly System[]).includes(system)
 
-/**
- * Replaces a board's listings with what it lists now, keeping descriptions already fetched for jobs still listed.
- * A hosted board's jobs that it no longer lists are closed, and those it lists again are opened. A read that
- * lists nothing closes nothing: it cannot be told from a board that is broken.
- */
 export async function saveBoard(board: Board, listings: Listing[]) {
   const unique = [...new Map(listings.map((listing) => [listing.jobId, listing])).values()]
   const client = await pool.connect()
@@ -86,7 +77,6 @@ export async function saveBoard(board: Board, listings: Listing[]) {
   }
 }
 
-/** A board that cannot be read keeps no listings: nothing vouches that they are still open. */
 async function failBoard(board: Board, error: unknown) {
   const message = error instanceof Error ? error.message : String(error)
   await query("delete from board_postings where system = $1 and slug = $2", [
@@ -99,10 +89,6 @@ async function failBoard(board: Board, error: unknown) {
   )
 }
 
-/**
- * Reads every board that is due: never read, read over a day ago with jobs on it, or a week ago when it was empty
- * or failed. Boards the user connected go first. With a time budget, no board starts after it is spent.
- */
 export async function refreshBoards(
   options: { budgetMs?: number; limit?: number; atOnce?: number } = {},
 ) {

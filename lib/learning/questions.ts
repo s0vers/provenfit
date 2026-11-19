@@ -8,10 +8,6 @@ import { gapOf } from "./gaps"
 
 type Row = { id: string; requirement: string; askedBy: number }
 
-/**
- * A gap question: the requirement as the postings state it, and what the user is asked about it, a question
- * about them or a kind of link to add.
- */
 export type Question = Row & ({ kind: "ask"; question: string } | { kind: "link"; link: LinkKind })
 
 const unanswered = () =>
@@ -21,11 +17,6 @@ const unanswered = () =>
      order by asked_by desc, created_at, id`,
   )
 
-/**
- * Rebuilds the gap questions from the reviews as they stand: one per requirement that is open in some review,
- * counted by how many reviews leave it open. It asks no model. A question the user already answered is kept as
- * answered, so it is never asked twice.
- */
 export async function refreshQuestions() {
   await query("update questions set asked_by = 0 where answer is null")
   await query(
@@ -39,10 +30,6 @@ export async function refreshQuestions() {
   )
 }
 
-/**
- * The unanswered questions the most reviews are waiting on. An instruction to applicants is never asked, and a
- * kind of link is asked for once, and only while the user has no link of that kind.
- */
 export async function openQuestions(limit: number): Promise<Question[]> {
   const [rows, contact] = await Promise.all([unanswered(), getSetting("contact")])
   const had = new Set<LinkKind>(contact?.links?.map((link) => link.kind))
@@ -58,10 +45,6 @@ export async function openQuestions(limit: number): Promise<Question[]> {
   return questions.slice(0, limit)
 }
 
-/**
- * Marks every review that leaves something open as stale, and ranks everything again. New facts can only help
- * a review by proving what was open, so those are the reviews worth running again.
- */
 export async function afterFactsChanged() {
   await query(
     `update jobs set review_stale = true
@@ -72,10 +55,6 @@ export async function afterFactsChanged() {
   await rankJobs()
 }
 
-/**
- * Marks every review and written document that cites a fact as stale. The fact was changed or removed, so what
- * it proved may no longer hold.
- */
 export async function afterFactRetired(factId: string) {
   await query(
     `update jobs set review_stale = true
@@ -85,7 +64,6 @@ export async function afterFactRetired(factId: string) {
                    where cited->>'factId' = $1)`,
     [factId],
   )
-  // A document's lines sit at different depths in each kind, so the fact is looked for at any depth.
   await query(
     `update applications set stale = true
      where jsonb_path_exists(
@@ -96,14 +74,8 @@ export async function afterFactRetired(factId: string) {
   )
 }
 
-// The document a yes is stored as, so Undo finds it again.
-const answerOf = (id: string, requirement: string) => `question ${id}: ${requirement}`
+const answerDocument = (id: string, requirement: string) => `question ${id}: ${requirement}`
 
-/**
- * Records the user's answer to a gap question. A yes becomes a fact with the user as its source, which is the
- * fastest way the facts grow. A no is remembered so the question is not asked again. Returns the fact saved, or
- * null when nothing was.
- */
 export async function answerQuestion(id: string, yes: boolean): Promise<string | null> {
   const [asked] = await query<{ requirement: string }>(
     "select requirement from questions where id = $1 and answer is null",
@@ -111,7 +83,6 @@ export async function answerQuestion(id: string, yes: boolean): Promise<string |
   )
   if (!asked) return null
   const gap = gapOf(asked.requirement)
-  // A link is added on Profile, not by answering. No dismisses every requirement asking for that kind.
   if (gap.kind === "link") {
     if (yes) return null
     const same = (await unanswered()).filter((row) => {
@@ -128,28 +99,24 @@ export async function answerQuestion(id: string, yes: boolean): Promise<string |
      returning requirement`,
     [id, yes ? "yes" : "no"],
   )
-  // An instruction to applicants is never asked, so it never saves a fact.
   if (!question || !yes || gap.kind !== "ask") return null
   await ingest({
     collection: "other",
     origin: "question",
     name: `Your answer: ${question.requirement}`,
-    content: answerOf(id, question.requirement),
+    content: answerDocument(id, question.requirement),
     facts: [gap.fact],
   })
   await afterFactsChanged()
   return gap.fact
 }
 
-/**
- * Takes an answer back, as the user does with Undo just after giving it: the fact a yes saved is deleted, not
- * kept as history, and the question is asked again.
- */
 export async function undoAnswer(id: string) {
   const [question] = await query<{ requirement: string }>(
     `update questions set answer = null, answered_at = null where id = $1 and answer is not null
      returning requirement`,
     [id],
   )
-  if (question && (await forget(answerOf(id, question.requirement)))) await afterFactsChanged()
+  if (question && (await forget(answerDocument(id, question.requirement))))
+    await afterFactsChanged()
 }

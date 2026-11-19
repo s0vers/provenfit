@@ -3,11 +3,6 @@ import { z } from "zod"
 import { defineSkill } from "./define"
 import type { proposeSearchResult } from "./results"
 
-/**
- * Shows the user the positions the agent would search for, as a list they can edit and confirm. It asks no
- * model and stores nothing: the titles come from the agent, which read the user's facts, and the search is
- * made only when the user confirms the list.
- */
 export const proposeSearch = defineSkill({
   name: "propose_search",
   description:

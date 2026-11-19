@@ -8,7 +8,6 @@ import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
 import { addMessage } from "./index"
 
-// Before a model is connected the agent cannot write, so what it says until then is fixed here.
 const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
 
 I run on this computer and think with an AI model you choose. To connect one, paste an API key from Anthropic, OpenAI or Google here. I keep it on this computer and shorten it in this conversation.
@@ -23,22 +22,12 @@ const connected = (provider: NonNullable<ProviderChoice["provider"]>, through = 
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
 
-/**
- * What a new chat opens with, worked out from what is stored and never stored itself: the request for a model
- * until one is connected, then the request for the user's background until they give it or turn it down, then
- * nothing.
- */
 export async function greeting() {
   const provider = await getSetting("provider")
   if (!provider) return opening
   return (await openSetup()).includes("background") ? connected(provider) : null
 }
 
-/**
- * Answers a message sent before any model is connected. The message is read by rule for a key or a server
- * address, which is tried with one real call and saved when it is answered. The message is stored with the key
- * shortened, so the key is in the settings and nowhere else, and is never part of what a model is sent.
- */
 export async function connectFromMessage(threadId: string, text: string) {
   await addMessage(threadId, "user", hideKeys(text))
   const found = providerIn(text)
@@ -49,11 +38,9 @@ export async function connectFromMessage(threadId: string, text: string) {
   const { choice } = reached
   const answered = await connectProvider(choice)
   if (!answered.ok) {
-    // Through a gateway the model was Provenfit's pick, so a failure says which one it was.
     const tried = choice.baseUrl && answered.tried ? ` I tried ${answered.tried}.` : ""
     return say(`${answered.reason}${tried} Check it and send it again.`)
   }
-  // Through a gateway the user is told which models were found there, since they did not choose them.
   const through =
     choice.provider === "anthropic" && choice.baseUrl && choice.models
       ? ` I'll use ${[...new Set(Object.values(choice.models))].join(", ")} through ${new URL(choice.baseUrl).host}.`
@@ -61,7 +48,6 @@ export async function connectFromMessage(threadId: string, text: string) {
   return say(connected(choice.provider!, through))
 }
 
-// What the agent is told about each step that is still open: why it matters and how to finish it.
 const asks: Record<SetupStep, string> = {
   background:
     "nothing is known about them yet. Ask them to attach a resume with the paperclip, to tell you about their work, or to give a GitHub username.",
@@ -73,7 +59,6 @@ const asks: Record<SetupStep, string> = {
     "optional. Ask whether they want a notification on their phone when the morning report is ready. It needs the free ntfy app and a topic address such as https://ntfy.sh/a-name-only-they-know. Then call save_settings with pushUrl.",
 }
 
-/** The steps of getting started that are neither done nor turned down, in the order they are asked. */
 export async function openSetup(): Promise<SetupStep[]> {
   const [facts, searches, budget, push, skipped] = await Promise.all([
     listFacts(),
@@ -93,10 +78,6 @@ export async function openSetup(): Promise<SetupStep[]> {
   )
 }
 
-/**
- * Whether GitHub is connected, said to the model on every turn so it knows what import_github can read and
- * how the user can give it more. The token itself is never part of this.
- */
 export async function githubNote() {
   const login = await getSetting("githubLogin")
   return login
@@ -109,11 +90,6 @@ this conversation, and never sent to a model.`
 
 const kindNames = { linkedin: "LinkedIn", github: "GitHub", site: "website" }
 
-/**
- * The user's links, said to the model on every turn so it can name the one the user asks to change with
- * save_settings. Each address reaches the model as a placeholder, like any contact detail, and is put back in
- * what the tool is given.
- */
 export async function linksNote() {
   const links = (await getSetting("contact"))?.links ?? []
   if (!links.length) return ""
@@ -124,19 +100,11 @@ export async function linksNote() {
   return `The user's links: ${rows.join("; ")}.`
 }
 
-/**
- * What the model is told while a new user is still getting started, or nothing once every step is done or
- * turned down. It is worked out from what is stored, so the user can do the steps in any order, in the
- * conversation or on the pages, and is never asked for what they already gave. `raising` is the step this
- * note tells the model to bring up, which the caller records with `stepRaised` once the reply is written.
- */
 export async function setupNote(): Promise<{ note: string; raising: SetupStep | null }> {
   const open = await openSetup()
   if (!open.length) return { note: "", raising: null }
   const raised = (await getSetting("setupRaised")) ?? []
   const next = open.find((step) => !raised.includes(step))
-  // Each step is brought up in one reply and then left alone. A model told only "do not repeat yourself"
-  // repeated itself in nearly every reply, so which steps were raised is kept here and not left to it.
   const quiet = open.filter((step) => step !== next)
   const waiting = quiet.length
     ? `\nStill open, and already raised or for later: ${quiet.join(", ")}. Say nothing about these unless the user brings one up; then: ${quiet.map((step) => `${step}: ${asks[step]}`).join(" ")}`
@@ -150,10 +118,6 @@ two, this once. When they say no or later to it, call save_settings with it in "
   }
 }
 
-/**
- * Records that a reply brought a step up. It is called when the reply has been written, not when it is asked
- * for: a reply that fails or is stopped said nothing, and the step must come up in the one that follows.
- */
 export async function stepRaised(step: SetupStep) {
   const raised = (await getSetting("setupRaised")) ?? []
   if (!raised.includes(step)) await setSetting("setupRaised", [...raised, step])

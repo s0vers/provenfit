@@ -19,7 +19,6 @@ import { buildCv, buildResume, writeCoverLetter } from "./write"
 import { trackApplication } from "./track-application"
 import { skillResult, type SkillResult } from "./results"
 
-/** Every skill, by the name the model calls it. A skill that is not listed here cannot be run. */
 export const skills = {
   ask_gaps: askGaps,
   ats_check: atsCheck,
@@ -45,7 +44,6 @@ type SkillName = keyof typeof skills
 
 export class UnknownSkill extends PlainError {}
 
-/** Runs a skill by name, checking what goes in and what comes out. This is the only way a skill is run. */
 export async function runSkill(
   name: string,
   input: unknown,
@@ -57,10 +55,6 @@ export async function runSkill(
   return skillResult.parse(await run(skill.input.parse(input), { ...context, skill: name }))
 }
 
-/**
- * Throws `NotReady` when a skill cannot run with this input yet, as its `ready` says. A skill without one, or an
- * input it does not take, passes: running it says what is wrong.
- */
 export async function checkReady(name: string, input: unknown) {
   const skill = (skills as Record<string, (typeof skills)[SkillName]>)[name]
   const ready = skill && "ready" in skill ? skill.ready : undefined
@@ -68,11 +62,6 @@ export async function checkReady(name: string, input: unknown) {
   if (ready && given?.success) await (ready as (input: unknown) => Promise<void>)(given.data)
 }
 
-/**
- * What running a skill with this input would cost, for a skill that waits for the user's Go: `{ usd }`, with
- * null when the model has no known price. Null when it would not wait: the skill has no cost, the input would be
- * answered from storage, or the input is not one the skill takes, which running it will say.
- */
 export async function estimate(
   name: string,
   input: unknown,

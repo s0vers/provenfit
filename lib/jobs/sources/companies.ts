@@ -4,7 +4,6 @@ import { systemApis, systems, type System } from "../boards/systems"
 import { matchesTitle, titleWords, wordPattern } from "../titles"
 import type { JobSource } from "./shared"
 
-// A description is one request each, so a broad title is held to the newest postings.
 const maxDescribed = 150
 const requestsAtOnce = 8
 
@@ -21,7 +20,6 @@ type Row = {
   description: string | null
 }
 
-/** Listings whose title has every word of some title in it. SQL narrows by pattern; matchesTitle decides. */
 async function listingsTitled(titles: string[]) {
   const patterns: string[] = []
   const clauses = titles
@@ -47,7 +45,6 @@ async function listingsTitled(titles: string[]) {
   return rows.filter((row) => matchesTitle(row.title, titles))
 }
 
-/** Fetches and stores the descriptions the listings lack, asking twice. One that cannot be read is left out. */
 async function describe(rows: Row[]) {
   const describers = Object.fromEntries(
     systems.map((system) => [system, systemApis[system].describer()]),
@@ -59,21 +56,17 @@ async function describe(rows: Row[]) {
       const row = missing[next++]
       const read = () => describers[row.system](row.slug, row.job_id)
       try {
-        // A board API that times out or answers 5xx under load usually answers the second ask.
         row.description = await read().catch(read)
         await query(
           "update board_postings set description = $4 where system = $1 and slug = $2 and job_id = $3",
           [row.system, row.slug, row.job_id, row.description],
         )
-      } catch {
-        // Left out of this search; the next one tries again.
-      }
+      } catch {}
     }
   }
   await Promise.all(Array.from({ length: requestsAtOnce }, reader))
 }
 
-/** Postings on company boards whose titles match the search, read from the listings a refresh stored. */
 export const companies: JobSource = {
   async search({ titles }) {
     const newest = (await listingsTitled(titles))

@@ -8,22 +8,15 @@ import { systemApis, type System } from "./boards/systems"
 import type { Status } from "./requirement"
 import { sourceNames, type SourceId } from "./sources"
 
-/** The one place each job sits, worked out when it is read from what is stored. */
 export const shelves = ["listed", "older", "closed", "unfit"] as const
 export type Shelf = (typeof shelves)[number]
 
 const ageLimitWhenUnset = 21
 
-/** How many days a job stays listed after it was first seen, unless it is pinned or applied for. */
 export async function ageLimitDays() {
   return (await getSetting("jobAgeLimitDays")) ?? ageLimitWhenUnset
 }
 
-/**
- * The shelf of the job `j` with its application `a`, as SQL. The first rule that applies decides: the user said it
- * is not a fit; they pinned it or applied for it; its board closed it; it was first seen longer ago than the age
- * limit, given as the parameter `age`; otherwise it is listed. Today, the daily run and the Jobs page share it.
- */
 export const shelfOf = (age: string) => `case
   when exists (select 1 from feedback f
                where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit') then 'unfit'
@@ -37,7 +30,6 @@ export const jobFilters = z.object({
   searchId: z.uuid().optional(),
   stage: z.enum([...stages, "none"]).optional(),
   proof: z.enum(["all_proven", "some_open", "not_reviewed"]).optional(),
-  /** A feed's id, "pasted", or a company board as "board:<system>:<slug>". */
   source: z.string().min(1).max(300).optional(),
   remote: z.boolean().optional(),
   salaryStated: z.boolean().optional(),
@@ -46,7 +38,6 @@ export const jobFilters = z.object({
 })
 export type JobFilters = z.infer<typeof jobFilters>
 
-// A date cursor is the time as Postgres writes it, which keeps the microseconds a JavaScript date would drop.
 export const jobCursor = z.discriminatedUnion("sort", [
   z.object({ sort: z.literal("rank"), rank: z.number(), id: z.uuid() }),
   z.object({ sort: z.literal("date"), postedAt: z.string().max(40), id: z.uuid() }),
@@ -59,7 +50,6 @@ export type JobListRow = {
   company: string
   location: string
   url: string
-  /** "Remotive", "Stripe (Greenhouse)", "Acme (careers page)" or "Added by you". */
   sourceLabel: string
   rank: number
   note: string | null
@@ -73,7 +63,6 @@ export type JobListRow = {
   pinned: boolean
 }
 
-/** A like pattern for text that starts with `prefix`, every character of it read as itself. */
 export const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, "\\$&")}%`
 
 const sourceLabel = (row: {
@@ -89,14 +78,9 @@ const sourceLabel = (row: {
   return `${row.board ?? row.company} (${system})`
 }
 
-// A posting's statuses in the order its review lists them, or null before it is reviewed.
 const proofOf = `(select array_agg(one->>'status' order by position)
   from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position))`
 
-/**
- * One page of jobs on a shelf, filtered and sorted, after the cursor `after`. Paging is by keyset, so a job is
- * shown once however far the user scrolls, unless a rerank moves it across the cursor between two pages.
- */
 export async function listJobs(
   filters: JobFilters,
   after: JobCursor | null,
@@ -152,16 +136,11 @@ export async function listJobs(
   return { rows: rows.map((row) => row.shown), next }
 }
 
-/** One job as the Jobs list shows it, wherever it is shelved, or null when there is no job with that id. */
 export async function jobRow(jobId: string): Promise<JobListRow | null> {
   const [row] = await selectRows("j.id = $2", [await ageLimitDays(), jobId])
   return row?.shown ?? null
 }
 
-/**
- * Jobs as the list shows them, with the time each was posted as Postgres writes it, for a date cursor. `rest` is
- * what follows `where`, and `$1` in it is the age limit.
- */
 async function selectRows(rest: string, values: unknown[]) {
   const rows = await query<{
     id: string
@@ -221,10 +200,6 @@ async function selectRows(rest: string, values: unknown[]) {
   }))
 }
 
-/**
- * What the Source filter offers: each feed that has found a job, "Added by you" when the user has added one, and
- * each company board with jobs, by the value the filter takes and the label it shows.
- */
 export async function sourceOptions(): Promise<{ value: string; label: string }[]> {
   const rows = await query<{
     source: string

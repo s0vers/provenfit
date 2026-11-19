@@ -20,7 +20,6 @@ import { callTool } from "@/lib/tools"
 import { defineSkill, type SkillContext } from "./define"
 import type { importDocumentResult } from "./results"
 
-// A long CV fits well inside this; anything longer is cut so one upload cannot fill the model's context.
 const maxChars = 40_000
 
 const system = `You turn a document about one person into facts for their job search.
@@ -51,18 +50,12 @@ Choose the collection: "resume" for a resume or CV, "profile" for what the perso
 const extraction = z.object({
   collection: z.enum(["profile", "resume", "other"]),
   facts: z.array(z.string().min(1)),
-  // A model that cannot give the structure still gives the facts, stored with no entry as before.
   entries: z.array(entryHeader.extend({ facts: z.array(z.string().min(1)) })).default([]),
   contact: z.object({ name: z.string(), address: z.string(), title: z.string().default("") }),
 })
 
 const headerFields = ["title", "organisation", "place", "starts", "ends", "link"] as const
 
-/**
- * What the model read, kept only where the document says it. A fact that names a number, tool or employer the
- * document does not is left out and shown to the user, who can add it by hand if it is true. So is a header
- * field: an entry keeps its place in the order with that field empty.
- */
 function grounded(read: z.infer<typeof extraction>, source: string) {
   const leftOut: { text: string; missing: string[] }[] = []
   const keep = (texts: string[]) =>
@@ -91,11 +84,6 @@ const emails = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 const links = /\b(?:https?:\/\/|www\.)[^\s<>()]+|\b(?:linkedin\.com|github\.com)\/[^\s<>()]+/gi
 const phones = /(?:\+|\(\d)[\d\s().-]{7,}\d|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/g
 
-/**
- * The email and phone in a document, found on this machine and saved as the user's contact details before the
- * model is asked anything, so the model call that follows already hides them. Links are not saved: a page names
- * other people's links too. The model call hides them for that call alone, and the card offers the user's own.
- */
 async function rememberContact(text: string) {
   const contact = (await getSetting("contact")) ?? {}
   const found = {
@@ -105,17 +93,10 @@ async function rememberContact(text: string) {
   await setSetting("contact", { ...contact, ...found })
 }
 
-/** The links a document holds, each once. One written at the end of a sentence loses its full stop. */
 const linksIn = (text: string) => [
   ...new Set((text.match(links) ?? []).map((link) => link.replace(/[.,;:!?'"*_]+$/, ""))),
 ]
 
-/**
- * The links to offer as rows of the user's own after reading a document: the page's own address when one was
- * read, then the links in its text that look like the user's profiles. That is a LinkedIn profile, a GitHub account, or a site
- * with no path on the email's domain or named for the user. It guesses, so nothing is added until the user
- * clicks. A link already in the list is not offered.
- */
 export function ownLinks(text: string, contact: Contact, page?: string) {
   const domain = contact.email?.split("@")[1]?.toLowerCase()
   const names = (contact.name ?? "")
@@ -136,10 +117,6 @@ export function ownLinks(text: string, contact: Contact, page?: string) {
   return offered
 }
 
-/**
- * The address the model read, or undefined. A model asked for an address on a resume that has none answers with
- * the nearest thing in the header: a placeholder, which is restored as the email, or the email itself.
- */
 function location(address: string, known: Contact) {
   const read = address.trim()
   if (!read || /^\[[A-Z_\d]+\]$/.test(read)) return undefined
@@ -147,10 +124,6 @@ function location(address: string, known: Contact) {
   return same(known.email) || same(known.phone) ? undefined : read
 }
 
-/**
- * The model step on its own, which is what the skill's eval measures. It stores no facts. `saved` are the facts
- * already stored from this text, whose words a fact that says the same keeps, so it keeps its id too.
- */
 export async function extractFacts(
   text: string,
   context: SkillContext,
@@ -185,7 +158,6 @@ export const importDocument = defineSkill({
     name: z.string().min(1),
     text: z.string().min(1).optional(),
     url: z.string().min(1).optional(),
-    /** The addresses behind a PDF's words, read beside its text. */
     links: z.array(z.string()).optional(),
     origin: z.enum(["upload", "chat"]),
   }),
@@ -193,21 +165,14 @@ export const importDocument = defineSkill({
     { name, text: given, url, links: behind = [], origin },
     context,
   ): Promise<z.infer<typeof importDocumentResult>> => {
-    // A page is read here and not copied in by the model: copying it costs a second pass through the model,
-    // and the facts would then be checked against the model's copy and not against the page.
     const text = given ?? (url ? (await callTool("fetch_page", { url })).text : "")
     if (!text.trim()) throw new Error("There was nothing to read.")
-    // A page, or a document read for one of the user's links, is named by its address, as the link is stored,
-    // so its facts are listed under that link however it was reached.
     const rows = (await getSetting("contact"))?.links ?? []
     const link = rows[sameLinkAt(rows, url ?? name)]?.url ?? url
     if (link) name = link
-    // The model reads the links behind the words too, but the document is known by its own text.
     const shown = withLinks({ text, links: behind })
     const found = linksIn(shown)
     const offer = async () => ownLinks(shown, (await getSetting("contact")) ?? {}, url)
-    // The same text was read before, so its facts are already stored and there is nothing to pay for, unless it
-    // is a resume stored before its parts were read: that is read once more, and keeps the facts it gave.
     const stored = await storedCollection(text)
     if (stored && link) await nameDocument(text, link)
     const earlier = stored === "resume" ? await storedResume(text) : null
@@ -227,7 +192,6 @@ export const importDocument = defineSkill({
     const read = await extractFacts(shown, context, found, again ?? [])
     const { collection, contact } = read
     const { facts, entries, title, leftOut } = grounded(read, shown)
-    // The name and address can only be read by the model, so they are hidden from the next call on.
     const known = (await getSetting("contact")) ?? {}
     await setSetting("contact", {
       ...known,
@@ -253,10 +217,7 @@ export const importDocument = defineSkill({
       : await ingest(document)
     const { added, duplicate } = saved
     if (saved.documentId && entries.length) await joinRepositories(saved.documentId)
-    // New facts change what is close and may prove what reviews left open.
     if (added) await afterFactsChanged()
-    // A resume with entries is the user's base from now on. Older facts that say what it says, and the facts of
-    // the one it replaces that it does not, are offered for retiring, and nothing is retired until then.
     const {
       known: older,
       gone,

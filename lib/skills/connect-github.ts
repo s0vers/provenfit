@@ -20,7 +20,6 @@ export const connectGithub = defineSkill({
         chooseUrl: chooseRepositoriesUrl(),
       }
     } catch (error) {
-      // It asks no model, so a request that went nowhere went nowhere at GitHub, and is said so.
       if (error instanceof PlainError) throw error
       throw new GitHubError("GitHub could not be reached.", { cause: error })
     }

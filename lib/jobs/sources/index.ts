@@ -7,13 +7,11 @@ import { remoteok } from "./remoteok"
 import { remotive } from "./remotive"
 import type { JobQuery } from "./shared"
 
-/** Every board Provenfit can search, by the name stored with each posting it finds. */
 export const sources = { arbeitnow, companies, himalayas, jobicy, remoteok, remotive } as const
 
 export type SourceId = keyof typeof sources
 export const sourceIds = Object.keys(sources) as [SourceId, ...SourceId[]]
 
-/** Each board's name as the user sees it, on the Searches page and as where a job came from. */
 export const sourceNames: Record<SourceId, string> = {
   arbeitnow: "Arbeitnow",
   companies: "Company boards",
@@ -30,10 +28,6 @@ const reasonFor = (error: unknown) => {
     : message.slice(0, 160)
 }
 
-/**
- * Asks the chosen boards at once. A board that fails is reported beside the postings the others found, so one
- * board being down never empties a search.
- */
 export async function searchSources(query: JobQuery, chosen: readonly SourceId[] = sourceIds) {
   const settled = await Promise.allSettled(chosen.map((id) => sources[id].search(query)))
   const postings: Posting[] = []

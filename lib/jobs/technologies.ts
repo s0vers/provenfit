@@ -1,9 +1,3 @@
-// The terms the profile map is built from, with no model. Written by hand from common job-posting vocabulary,
-// not from any user's facts, so the map finds the same nodes for everyone. Changing this list rebuilds every
-// map. Each line is "Name|category|other spellings|flags". Flag "c" marks a name that is
-// also an ordinary English word ("Go ahead", "react to this"), which routes only when written with this
-// capital and not as a sentence's first word, or through a spelling that is not a word.
-
 export const categories = [
   "Languages",
   "Frontend",

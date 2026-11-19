@@ -9,12 +9,6 @@ const pagesOf = async (document: WrittenDocument, contact: Contact) => {
   return pages
 }
 
-/**
- * The one line to leave out next, in a fixed order so the user can predict it: the last project while more than
- * two are shown; else the last line of the entry with the most lines, projects before roles and later entries
- * before earlier on a tie, never taking a role below one line; else the summary's last line. Null when nothing
- * more may go.
- */
 function nextCut(document: WrittenDocument): { text: string[]; apply: () => void } | null {
   const projects = document.sections.find((section) => section.kind === "projects")
   if (projects && projects.entries.length > 2) {
@@ -49,11 +43,6 @@ function nextCut(document: WrittenDocument): { text: string[]; apply: () => void
   return null
 }
 
-/**
- * A resume fitted to one page: lines are left out in a fixed order until it fits, each render about 90 ms.
- * Returns the fitted document, the lines left out, and how many pages it runs to, which is more than one only
- * when nothing more could go.
- */
 export async function fitOnePage(document: WrittenDocument, contact: Contact) {
   const fitted: WrittenDocument = structuredClone(document)
   const trimmed: string[] = []

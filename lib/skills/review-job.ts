@@ -14,9 +14,7 @@ import { refreshQuestions } from "@/lib/learning/questions"
 import { defineSkill, type SkillContext } from "./define"
 import type { reviewJobResult } from "./results"
 
-// A posting's first requirements are the ones it screens on; a longer list mostly repeats them.
 const maxRequirements = 8
-// The facts offered as possible proof of one requirement.
 const factsOffered = 4
 const descriptionChars = 12_000
 
@@ -58,11 +56,6 @@ const verdicts = z.object({
 
 type Posting = { title: string; company: string; description: string }
 
-/**
- * Reviews a posting against facts: reads its requirements, offers each the closest facts, and asks for a verdict
- * on each. A requirement is only ever proven by a fact that was offered for it; a verdict citing anything else
- * is turned back to open. `lookup` finds the facts for a requirement, which lets the eval supply its own.
- */
 export async function reviewPosting(
   posting: Posting,
   lookup: (requirement: string) => Promise<Fact[]>,
@@ -79,16 +72,12 @@ export async function reviewPosting(
     timeoutMs: 45_000,
     ...context,
   })
-  // A requirement is in the posting's own terms. One naming a tool or a number the posting does not is the
-  // model's, not the employer's, and would send the review looking for proof nobody asked for.
   const asked = read.requirements
     .filter((one) => !ungrounded(one.text, [header, posting.description]).length)
     .slice(0, maxRequirements)
   if (!asked.length) return { summary: "The posting states no requirements.", requirements: [] }
 
   const offered = await Promise.all(asked.map((one) => lookup(one.text)))
-  // A fact is often offered for several requirements. It is listed once, under a short label, which is easier for
-  // a model to copy exactly than a database id, and each requirement names the labels it was offered.
   const labels = new Map<string, string>()
   const listed: string[] = []
   const labelled = offered.map((facts) =>
@@ -127,7 +116,6 @@ export async function reviewPosting(
       .filter(({ label }) => verdict?.evidence.includes(label))
       .map(({ fact }) => ({ factId: fact.id, text: fact.text, source: fact.source }))
     if (!verdict) return { ...one, status: "open", reason: "Not checked.", evidence: [] }
-    // Proof is a fact that was offered for this requirement. Without one it is not proven, whatever was said.
     if (verdict.status === "proven" && !evidence.length)
       return { ...one, status: "open", reason: "No fact was cited as proof.", evidence: [] }
     return {
@@ -158,7 +146,6 @@ export const reviewJob = defineSkill({
 
     const found = await reviewPosting(job, (text) => route(text, { limit: factsOffered }), context)
     await saveReview(job.id, found)
-    // What this review left open may be worth asking the user about.
     await refreshQuestions()
     return { ...head, location, url, ...found }
   },

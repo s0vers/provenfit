@@ -3,13 +3,8 @@ import path from "node:path"
 
 import type { Hosted } from "./systems"
 
-/**
- * The company boards Provenfit knows from the start, one committed file per system: data/boards/<system>.csv, a
- * `slug,name` header, then one board a line. A committed file ships with the app and shows each change as a diff.
- */
 type ListedBoard = { slug: string; name: string }
 
-/** One CSV line's fields. A quoted field may hold commas and doubled quotes. */
 function fields(line: string) {
   const out: string[] = []
   let i = 0

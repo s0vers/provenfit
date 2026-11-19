@@ -26,7 +26,6 @@ export const findJobs = defineSkill({
       throw new NoSuchSearch(
         `There is no search called "${name}". Give the job titles to start one.`,
       )
-    // New titles replace the old ones; the boards and country chosen before are kept.
     const search = titles
       ? await saveSearch(name, {
           titles,

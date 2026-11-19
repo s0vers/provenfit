@@ -4,10 +4,8 @@ import { runSkill } from "@/lib/skills"
 import { addMessage, newThread } from "@/lib/threads"
 import { callTool } from "@/lib/tools"
 
-// The run happens once the user's morning has started, so its report is fresh when they look.
-const hourOfDay = 7
+const morningHour = 7
 
-/** The date and hour it is now where the user is. */
 function localNow(timeZone: string, now: Date) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
@@ -24,23 +22,16 @@ function localNow(timeZone: string, now: Date) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) }
 }
 
-/** Whether the daily run should start: it is past the hour where the user is, and today has not had a run. */
 export function isDue(now: Date, timeZone: string, lastRun: Date | null) {
   const { date, hour } = localNow(timeZone, now)
-  return hour >= hourOfDay && (!lastRun || localNow(timeZone, lastRun).date !== date)
+  return hour >= morningHour && (!lastRun || localNow(timeZone, lastRun).date !== date)
 }
 
-/** The day it is where the user is, as "14 Nov", which names the morning report's chat. */
 const dayIn = (timeZone: string, now: Date) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone }).format(now)
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/**
- * Runs the daily search once if it is due, as a task, then puts its report in a chat of its own and sends a push
- * notification that opens it. A run that fails is recorded as failed and not tried again until tomorrow, so a
- * broken provider cannot be asked over and over.
- */
 export async function runDailyIfDue(now = new Date()) {
   const timeZone = (await getSetting("timeZone")) ?? "UTC"
   const [last] = await query<{ created_at: Date }>(
@@ -58,7 +49,6 @@ export async function runDailyIfDue(now = new Date()) {
     await query("update tasks set state = 'done', finished_at = now() where id = $1", [task.id])
     const fresh = report.searches.reduce((sum, search) => sum + search.fresh, 0)
     const reviewed = report.searches.flatMap((search) => search.reviewed)
-    // A chat a day that says nothing new would bury the chats the user started, so a quiet day makes none.
     if (!fresh && !reviewed.length) return true
     const chat = await newThread("report", `Morning report, ${dayIn(timeZone, now)}`)
     await addMessage(chat, "agent", "", report)

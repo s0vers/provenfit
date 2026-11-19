@@ -9,7 +9,6 @@ import { findJobs } from "./find-jobs"
 import type { dailySearchResult } from "./results"
 import { reviewJob } from "./review-job"
 
-// The best few new postings of each search are worth a review without being asked; the rest wait for the user.
 const reviewsPerSearch = 3
 
 export const dailySearch = defineSkill({
@@ -20,8 +19,6 @@ export const dailySearch = defineSkill({
   run: async (_, context): Promise<z.infer<typeof dailySearchResult>> => {
     const searches = []
     let stopped: string | null = null
-    // A search with no boards only holds postings the user added, so there is nothing to ask. The unattended
-    // run leaves out the searches the user switched off; asking for a run includes them.
     const wanted = (await listSearches()).filter(
       (one) => one.criteria.sources.length && (one.daily || !context.unattended),
     )
@@ -30,7 +27,6 @@ export const dailySearch = defineSkill({
       const reviewed = []
       for (const job_id of stopped ? [] : await bestUnreviewed(search.id, reviewsPerSearch)) {
         try {
-          // Checked once per review, so a review that starts is always finished and paid for in full.
           if (context.unattended) await assertWithinBudget()
           const review = await reviewJob.run(
             { jobId: job_id, again: false },
@@ -43,7 +39,6 @@ export const dailySearch = defineSkill({
             proof: review.requirements.map((one) => one.status),
           })
         } catch (error) {
-          // The budget ends the reviews, not the run: finding and ranking are free and carry on.
           if (!(error instanceof BudgetReached)) throw error
           stopped = error.message
           break
