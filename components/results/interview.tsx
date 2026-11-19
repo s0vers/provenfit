@@ -20,7 +20,6 @@ export function TrackApplicationCard({
   )
 }
 
-/** Likely questions for one job, each with what the user can say from their facts, or marked open. */
 export function InterviewPrepCard({ result }: { result: z.infer<typeof interviewPrepResult> }) {
   const { title, company, questions } = result
   return (
@@ -37,7 +36,6 @@ export function InterviewPrepCard({ result }: { result: z.infer<typeof interview
             <div className="flex items-start gap-3">
               <p className="min-w-0 flex-1 text-sm font-medium">{one.question}</p>
               {one.points.length === 0 && (
-                // Amber, because it is open: nothing in the user's facts answers it yet.
                 <Badge className="bg-open-wash text-open-ink">open</Badge>
               )}
             </div>

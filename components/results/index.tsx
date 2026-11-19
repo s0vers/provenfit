@@ -13,7 +13,6 @@ import { AskGapsCard, LearnFromFeedbackCard, ReevaluateCard } from "./learning"
 import { ProposeSearchCard } from "./propose-search"
 import { ReviewJobCard } from "./review"
 
-/** The one place a skill result becomes a card. The conversation and the pages both render results through it. */
 export function ResultCard({ result }: { result: SkillResult }) {
   switch (result.kind) {
     case "import_document":

@@ -20,7 +20,6 @@ import { ReviewFindings } from "./review"
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
 
-/** What opens under a job when it is clicked: what matches and what does not, what is written, what to do. */
 function JobDetails({
   jobId,
   job,
@@ -28,7 +27,6 @@ function JobDetails({
 }: {
   jobId: string
   job: LoadedJob
-  /** Reads the job again after something on it changed. */
   changed: () => void
 }) {
   const [moving, move] = useTransition()
@@ -100,7 +98,6 @@ function JobDetails({
   )
 }
 
-/** Pin keeps a job listed however old it gets. It is a toggle beside the row, not inside its button. */
 function PinToggle({ jobId, pinned }: { jobId: string; pinned: boolean }) {
   const [on, setOn] = useState(pinned)
   const [saving, save] = useTransition()
@@ -130,19 +127,13 @@ function PinToggle({ jobId, pinned }: { jobId: string; pinned: boolean }) {
   )
 }
 
-/**
- * One job as a row that opens in place. Clicking it shows the job's details right there, in the conversation,
- * the panel or the page it is in, so looking closer at a job never means leaving what the user was doing.
- */
 export function JobRow({
   job,
   card,
   current,
 }: {
   job: JobRowData
-  /** In the Today panel each job is a card of its own; elsewhere it is a row of a list. */
   card?: boolean
-  /** The job whose chat is open, outlined as the mockup draws it. */
   current?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -151,7 +142,6 @@ export function JobRow({
   const read = () => load(async () => setLoaded(await loadJob(job.jobId)))
   const toggle = () => {
     setOpen(!open)
-    // Read when first opened, and again each time, since a review or a resume may have been made since.
     if (!open) read()
   }
   const where = [job.company, job.location].filter(Boolean).join(" · ")
@@ -190,7 +180,6 @@ export function JobRow({
           )}
         >
           {card ? (
-            // The panel is narrow, so the title has the first line to itself and the strip shares the second.
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{job.title}</span>

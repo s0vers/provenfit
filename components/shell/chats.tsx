@@ -6,7 +6,6 @@ import { listThreads } from "@/lib/threads"
 import { cn } from "@/lib/utils"
 import { runningThreads } from "@/lib/worker/tasks"
 
-/** How long ago something was said, as short as a list row allows: "now", "5m", "3h", "2d", then the date. */
 function ago(then: Date, now: Date, timeZone: string) {
   const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000)
   if (minutes < 1) return "now"
@@ -16,16 +15,7 @@ function ago(then: Date, now: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone }).format(then)
 }
 
-/**
- * The user's chats, most recently active first, each a link to its address. A chat a reply is running in shows
- * a spinner, read when the list is drawn, not pushed live. The Today panel and the side sheet both show it.
- */
-export async function Chats({
-  current,
-}: {
-  /** The chat open beside the list, marked as the current page. */
-  current: string | null
-}) {
+export async function Chats({ current }: { current: string | null }) {
   const [chats, running, zone] = await Promise.all([
     listThreads(),
     runningThreads(),

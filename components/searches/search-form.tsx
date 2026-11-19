@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input"
 
 type Board = { id: string; name: string }
 
-/** The fields of a search. A search that exists keeps its name, since the name is what chat calls it by. */
 export function SearchForm({
   boards,
   search,

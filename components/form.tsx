@@ -37,11 +37,6 @@ const useForm = () => {
   return form
 }
 
-/**
- * A form checked against its rules in the browser before it is sent, and again by its action on the server.
- * What is wrong is shown beside each field, the first wrong field is focused, and what was typed is kept. The
- * browser's own validation bubbles are switched off, so there is one way a mistake is shown.
- */
 export function ValidatedForm({
   rules,
   action,
@@ -51,14 +46,12 @@ export function ValidatedForm({
 }: {
   rules: FormRules
   action: Action
-  /** Clears the fields after a save, for a form that adds something. */
   resetOnSaved?: boolean
   className?: string
   children: ReactNode
 }) {
   const [state, send, sending] = useActionState(action, {})
   const [, startTransition] = useTransition()
-  // What the browser found on the last try. The server's answer replaces it once the form is sent.
   const [found, setFound] = useState<Record<string, string[]> | null>(null)
   const [cleared, setCleared] = useState<string[]>([])
   const form = useRef<HTMLFormElement>(null)
@@ -70,8 +63,6 @@ export function ValidatedForm({
     if (state.saved && resetOnSaved) form.current?.reset()
   }, [state, resetOnSaved])
 
-  // After a failed try, the first field with a problem is where the user needs to be.
-  // Only when a new set of problems arrives, not as each one is cleared.
   useEffect(() => {
     const first = Object.keys(all)[0]
     if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"], #${first}`)?.focus()
@@ -107,7 +98,6 @@ export function ValidatedForm({
   )
 }
 
-/** What a control needs to be tied to its field: its name, its label, and whether it is wrong. */
 type ControlProps = {
   id: string
   name: string
@@ -115,10 +105,6 @@ type ControlProps = {
   "aria-describedby": string | undefined
 }
 
-/**
- * One labelled field of a ValidatedForm. Its control is given the props that tie it to the label and to the
- * message under it, and the message goes away as soon as the field is changed.
- */
 export function FormField({
   name,
   label,
@@ -130,7 +116,6 @@ export function FormField({
   name: string
   label: string
   description?: string
-  /** Needed when a page shows the same form more than once. */
   id?: string
   className?: string
   children: (control: ControlProps) => ReactNode
@@ -162,13 +147,11 @@ export function FormField({
   )
 }
 
-/** Clears a field's message when a control that reports changes itself, such as a Select, changes. */
 export function useClearField(name: string) {
   const { clear } = useForm()
   return () => clear(name)
 }
 
-/** The form's button, with what the save came to beside it. It cannot be pressed again while saving. */
 export function FormSubmit({
   children,
   saving,

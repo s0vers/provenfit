@@ -13,10 +13,6 @@ const rowOf = (row: JobListRow): JobRowData => ({
   unfit: row.shelf === "unfit",
 })
 
-/**
- * The jobs on one shelf, the first page drawn on the server and each next page fetched by More. A job a rerank
- * moved across the last row is not shown twice.
- */
 export function JobList({
   filters,
   first,

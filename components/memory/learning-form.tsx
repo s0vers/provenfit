@@ -6,7 +6,6 @@ import { FormField, FormSubmit, ValidatedForm } from "@/components/form"
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-/** Rewords a learning and the words that trigger it. */
 export function LearningForm({
   id,
   statement,

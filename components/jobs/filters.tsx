@@ -16,10 +16,8 @@ import { stageNames, stages } from "@/lib/applications/stages"
 
 type Option = { value: string; label: string }
 
-// "" is the choice that filters nothing, so it is left out of the address.
 const any = ""
 
-/** One filter as a small select. Choosing changes the address, and the list loads again from the top. */
 function Filter({
   name,
   label,
@@ -51,10 +49,6 @@ function Filter({
   )
 }
 
-/**
- * Every way to narrow the Jobs list, in one bar. Each choice lives in the address, so a filtered list is a link
- * and a reload keeps it.
- */
 export function JobFilters({ searches, sources }: { searches: Option[]; sources: Option[] }) {
   const router = useRouter()
   const pathname = usePathname()

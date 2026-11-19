@@ -8,7 +8,6 @@ import { AddLinks } from "./add-link"
 import { KnownFacts } from "./known-facts"
 import { LeftOutList } from "./left-out"
 
-// The first few facts show what was understood; the rest are one click away.
 const shownAtFirst = 5
 
 const collectionNames = { profile: "Profile", resume: "Resume", github: "GitHub", other: "Other" }
@@ -35,7 +34,6 @@ const kindNames = {
   education: "Education",
 }
 
-/** A part of the user's background as the document lists it: its header, then the facts under it. */
 function EntryRows({ entry }: { entry: Entry }) {
   const dates = [entry.starts, entry.ends].filter(Boolean).join(" – ")
   const under = [entry.organisation, entry.place].filter(Boolean).join(", ")
@@ -61,7 +59,6 @@ function EntryRows({ entry }: { entry: Entry }) {
 
 export function ImportDocumentCard({ result }: { result: z.infer<typeof importDocumentResult> }) {
   const { name, collection, facts, entries = [], added, duplicate, leftOut } = result
-  // A model that could not give a resume's parts still saved its facts; the writer can only use them loosely.
   const unread = result.entries && !entries.length && collection === "resume" && facts.length > 0
   const outcome = duplicate
     ? "Already saved"

@@ -12,7 +12,6 @@ import type { LinkKind } from "@/lib/settings/links"
 
 import { AskRow } from "./ask-row"
 
-// Long enough to read the fact and reach Undo, short enough that the list moves on by itself.
 const savedFor = 6000
 
 const linkNames: Record<LinkKind, string> = {
@@ -21,11 +20,6 @@ const linkNames: Record<LinkKind, string> = {
   site: "website",
 }
 
-/**
- * A gap question, answered in place. A yes to a question becomes a fact, which the row then shows with Undo for
- * a few seconds before the list moves on. A posting that asks for a link is answered by adding one on Profile,
- * and No stops asking for that kind.
- */
 export function GapQuestion({ question }: { question: Question }) {
   const router = useRouter()
   const [saved, setSaved] = useState<string | null>(null)

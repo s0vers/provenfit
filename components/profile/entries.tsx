@@ -26,8 +26,7 @@ export type EntryRowData = EntryHeader & {
   facts: { id: string; text: string }[]
 }
 
-// A select item cannot hold an empty value, so filing under no entry has a value of its own.
-const none = "none"
+const noEntry = "none"
 
 const fields = [
   ["title", "Title"],
@@ -43,7 +42,6 @@ function heading(entry: EntryRowData) {
   return [entry.organisation, dates].filter(Boolean).join(" · ")
 }
 
-/** One fact of an entry, with where it is filed. Choosing another entry moves it there at once. */
 function FactMove({
   fact,
   entryId,
@@ -65,7 +63,7 @@ function FactMove({
         onValueChange={(next) => {
           if (!next || next === chosen) return
           setChosen(next)
-          startMove(() => moveEntryFact(fact.id, next === none ? null : next))
+          startMove(() => moveEntryFact(fact.id, next === noEntry ? null : next))
         }}
       >
         <SelectTrigger size="sm" aria-label="Filed under" className="max-w-48 shrink-0">
@@ -85,14 +83,13 @@ function FactMove({
   )
 }
 
-/** One entry of the user's resume. Pressing it opens its header, its facts and Hide, in place. */
 function EntryRow({ entry, targets }: { entry: EntryRowData; targets: EntryRowData[] }) {
   const [switching, startSwitch] = useTransition()
   const moveTo = [
     ...targets
       .filter((one) => !one.hidden || one.id === entry.id)
       .map((one) => ({ value: one.id, label: one.title || one.kind })),
-    { value: none, label: "None" },
+    { value: noEntry, label: "None" },
   ]
   return (
     <li className="border-b last:border-b-0">
@@ -146,7 +143,6 @@ function EntryRow({ entry, targets }: { entry: EntryRowData; targets: EntryRowDa
   )
 }
 
-/** The roles, projects, skills and education written documents are cut from, in the user's order. */
 export function Entries({ entries }: { entries: EntryRowData[] }) {
   return (
     <ul className="overflow-hidden rounded-card bg-card shadow-card">

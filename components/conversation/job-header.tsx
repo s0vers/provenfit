@@ -4,10 +4,6 @@ import { stageNames, type Stage } from "@/lib/applications/stages"
 import type { Status } from "@/lib/jobs/requirement"
 import { cn } from "@/lib/utils"
 
-/**
- * What a job's chat shows of its job beside the title, as in the mockup: the proof strip, how much is proven, and
- * where the application stands. The title, company and place are the header's own title and line under it.
- */
 export function JobHeaderMarks({ proof, stage }: { proof: Status[] | null; stage: Stage | null }) {
   const proven = proof?.filter((status) => status === "proven").length ?? 0
   return (

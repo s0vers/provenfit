@@ -19,7 +19,6 @@ const kinds: Record<string, DocumentKind> = {
   write_cover_letter: "cover_letter",
 }
 
-/** One written line, with the facts behind it for anyone who hovers to check it. */
 function Written({ line, bullet }: { line: Line; bullet?: boolean }) {
   return (
     <li
@@ -31,10 +30,8 @@ function Written({ line, bullet }: { line: Line; bullet?: boolean }) {
   )
 }
 
-/** A written document. Every line shown is proven or claims nothing; what could not be proven is listed apart. */
 export function DocumentCard({ result }: { result: z.infer<typeof documentResult> }) {
   const { kind, jobId, title, company, document, removed, trimmed = [], pages = 1 } = result
-  // A resume cut from entries with no role among them, which only the user can fill.
   const noRoles =
     kind === "build_resume" &&
     document.sections.some((section) => section.kind !== "plain") &&
@@ -125,7 +122,6 @@ export function DocumentCard({ result }: { result: z.infer<typeof documentResult
           </ul>
         </div>
       )}
-      {/* What comes next for this job, where the document just landed, so the user need not scroll back to it. */}
       <div className="mt-3 border-t border-border pt-2.5">
         <JobActions
           job={{ id: result.jobId, title: result.title, company: result.company }}

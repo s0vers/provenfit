@@ -6,10 +6,6 @@ import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
-/**
- * The list of chats as a side sheet, for screens too narrow for the Today panel that otherwise holds it. Opening
- * a chat from it closes it.
- */
 export function ChatsSheet({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (

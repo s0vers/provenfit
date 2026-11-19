@@ -102,6 +102,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   any other button is the user's next message. A job also has a
   page of its own, as another way in, never the only one. Under a reply the
   usual next steps are offered as one click.
+  A message a button sent names its job by id, so the agent knows exactly which is meant, and the conversation
+  shows the user the words without it.
 - **One chat per job:** each job has a chat of its own, made the first time the user presses Discuss, which is
   the one job button that leaves the page. It is named "Title at Company" and never renamed, since its header
   shows the job; deleted, it is made again on the next Discuss. Every reply in it is told the job's id, rank,
@@ -153,6 +155,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   agreed in the conversation. Profile's links are saved a row at a time, the moment each changes, so the contact
   form leaves them as they are. On the provider form a key left blank keeps the key already saved, since the
   browser is never sent it. A search may have no boards: it then holds only the jobs the user adds by hand.
+  After a failed try the first wrong field is focused, once for each new set of problems and not as each is
+  cleared, and a field's message goes as soon as it changes. The browser's own validation bubbles are off, so
+  there is one way a mistake shows. A saved search keeps its name, since the name is what the conversation calls
+  it by.
 - **Job intake:** the daily search, a search on demand, a pasted link and pasted text all go through `read_posting`.
   A link or text the user adds, in a chat or with the Add a job card on the Jobs page, is first looked for among
   the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
@@ -183,6 +189,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Written PDFs:** a written document opens as a PDF from `/api/documents`, with the user's contact details added
   at the top. A link made before a job had one application also names a search, which is ignored so the link
   still opens.
+  Links to them are made from the address the browser used, so they work however the app is reached.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's title and company are copied from the posting
@@ -278,6 +285,10 @@ evals/          one file per skill, run against the real provider with `pnpm eva
 design/         mockups
 site/           the public homepage, a separate Next.js project
 ```
+
+A page drawn on the server cannot call into a client component's file, so what such a page needs from one, such
+as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/job-path.ts`). A day a job row
+shows is written in UTC, so the page drawn on the server and in the browser agree.
 
 ## Data
 
@@ -378,6 +389,7 @@ their computer. No model can read that message, since none is connected, so Prov
 and saved when it is answered. The message is stored with the key shortened, so the key is in the settings and
 nowhere in the conversation, and is never part of what a model is sent. The browser's time zone arrives with
 the message, so it is never asked for.
+The key is shown shortened from the moment the message is sent, as it will be stored.
 A model on the user's computer serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
@@ -408,6 +420,11 @@ from a sign-in lasts eight hours and is renewed when it is next needed, with a t
 Settings shows the account, links to where the repositories are chosen, and disconnects it.
 
 GitHub not answering for a moment does not end the sign-in: the card asks again.
+The card asks again a little later than GitHub named, so a slow clock never makes it ask too soon. Signed in with
+nothing picked yet, the user is on GitHub choosing, so it keeps asking whether they have. In the conversation the
+answer that finishes the sign-in also reads the repositories at once, with no second click. A short message that
+only asks to connect GitHub, however it is put, starts the sign-in as the button does, with no model asked;
+anything longer, or asking to disconnect, goes to the agent.
 A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
 Like the model key it is read by rule (`lib/github/token.ts`), checked with GitHub, saved in settings, and
 stored in the conversation shortened, so it never reaches a model. With either, `import_github` for the user's

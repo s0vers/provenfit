@@ -24,7 +24,6 @@ const fontSize = 11
 const textWidth = (text: string, size = fontSize) => text.length * size * 0.56
 const radius = (facts: number) => 3 + Math.sqrt(facts) * 1.3
 
-// Evergreen means proven, and amber and grey mean open and missing, which a node never is.
 const tone = (node: Drawable) => (node.proven ? "fill-proof" : "fill-foreground")
 
 function fit(points: { x: number; y: number }[], pad: number): Box {
@@ -35,14 +34,8 @@ function fit(points: { x: number; y: number }[], pad: number): Box {
   return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }
 }
 
-/**
- * Places every node once, with no animation: each cluster is pulled toward an anchor of its own so clusters are
- * told apart, shared facts pull nodes together, and nodes and their labels push apart. The tuning was chosen by
- * looking at pictures of a profile shaped like a real one.
- */
 function layout(nodes: Drawable[], connections: Connection[]) {
   const clusters = [...new Set(nodes.map((node) => node.cluster))]
-  // Projects and roles join tools in every other cluster, so they sit in the middle with the rest around them.
   const around = clusters.filter((cluster) => cluster !== "Projects" && cluster !== "Roles")
   const anchors = new Map<string, { x: number; y: number }>([
     ["Projects", { x: -90, y: 10 }],
@@ -99,10 +92,6 @@ function layout(nodes: Drawable[], connections: Connection[]) {
   return { placed, lines, labels, box: fit([...ends, ...labels], 24) }
 }
 
-/**
- * The profile map in one SVG. Wheel zooms around the pointer and a drag pans, both by moving the viewBox. A
- * click that did not drag opens the node under it in the list, which is how a keyboard reaches each node too.
- */
 export function MapDrawing({
   nodes,
   connections,
@@ -125,8 +114,7 @@ export function MapDrawing({
 
   useEffect(() => {
     const element = svg.current!
-    // React's wheel listener is passive, and the page must not scroll while the map zooms.
-    const onWheel = (event: WheelEvent) => {
+    const zoomInsteadOfScrolling = (event: WheelEvent) => {
       event.preventDefault()
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
         element.getScreenCTM()!.inverse(),
@@ -139,8 +127,8 @@ export function MapDrawing({
         h: box.h * k,
       }))
     }
-    element.addEventListener("wheel", onWheel, { passive: false })
-    return () => element.removeEventListener("wheel", onWheel)
+    element.addEventListener("wheel", zoomInsteadOfScrolling, { passive: false })
+    return () => element.removeEventListener("wheel", zoomInsteadOfScrolling)
   }, [])
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
@@ -160,16 +148,14 @@ export function MapDrawing({
     drag.current = null
     if (!pressed || pressed.moved) return
     const at = toSvg(event.clientX, event.clientY)
-    // Pointer capture sends every event to the SVG, so the node is found by where the click landed: on its dot
-    // or on its label.
-    const hit = drawn.placed.find(
+    const nodeUnderPointer = drawn.placed.find(
       (node) =>
         Math.hypot(at.x - node.x, at.y - node.y) <= node.r + 4 ||
         (Math.abs(at.x - node.x) <= textWidth(node.name) / 2 &&
           at.y >= node.y + node.r &&
           at.y <= node.y + node.r + fontSize + 4),
     )
-    if (hit) reveal(hit.key)
+    if (nodeUnderPointer) reveal(nodeUnderPointer.key)
   }
 
   return (

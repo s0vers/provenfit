@@ -5,10 +5,6 @@ import type { dailySearchResult } from "@/lib/skills/results"
 
 import { JobRow } from "./job-row"
 
-/**
- * The report of a run of every saved search: what each found and which postings it reviewed. Each reviewed job
- * opens in place like any job row; a report stored before reports named their jobs shows them as plain rows.
- */
 export function DailySearchCard({ result }: { result: z.infer<typeof dailySearchResult> }) {
   const { searches, stopped } = result
   return (

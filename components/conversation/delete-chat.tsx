@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-/** Deleting a chat takes what was said in it, so it is confirmed first. What it stored stays. */
 export function DeleteChat({ chat, label }: { chat: string; label: string }) {
   return (
     <AlertDialog>

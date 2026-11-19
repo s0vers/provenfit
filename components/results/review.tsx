@@ -6,10 +6,6 @@ import type { reviewJobResult } from "@/lib/skills/results"
 
 type Review = z.infer<typeof reviewJobResult>
 
-/**
- * What a review found: its summary, then every requirement with its status and, when proven, the fact and
- * document that prove it. The card below and a job opened in place both show a review through this.
- */
 export function ReviewFindings({
   summary,
   requirements,
@@ -40,7 +36,6 @@ export function ReviewFindings({
   )
 }
 
-/** A review as a card of its own: the job it is about, what was found, and what to do next. */
 export function ReviewJobCard({ result }: { result: Review }) {
   const { jobId, title, company, location, url, summary, requirements } = result
   const proof = requirements.map((one) => one.status)
@@ -66,7 +61,6 @@ export function ReviewJobCard({ result }: { result: Review }) {
         )}
       </header>
       <ReviewFindings summary={summary} requirements={requirements} />
-      {/* What to do with the job now that it is reviewed, without typing or leaving the conversation. */}
       <div className="border-t border-border py-2.5">
         <JobActions job={{ id: jobId, title, company }} reviewed />
       </div>

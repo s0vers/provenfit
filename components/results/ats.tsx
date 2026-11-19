@@ -21,7 +21,6 @@ function Terms({ label, terms }: { label: string; terms: string[] }) {
   )
 }
 
-/** Which of a posting's terms a document contains. A missing term is split by whether a fact could back it. */
 export function AtsCheckCard({ result }: { result: z.infer<typeof atsCheckResult> }) {
   const { title, company, document, found, total, keywords } = result
   const pick = (wanted: (one: (typeof keywords)[number]) => boolean) =>

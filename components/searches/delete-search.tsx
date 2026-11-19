@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
-/** Deleting a search stops it looking, which the user may not mean, so it is confirmed first. */
 export function DeleteSearch({ id, name, jobs }: { id: string; name: string; jobs: number }) {
   return (
     <AlertDialog>

@@ -16,10 +16,6 @@ import { messagesIn, type Chat } from "@/lib/threads"
 import { greeting } from "@/lib/threads/setup"
 import { lastEnd, runningTask, turnsSpent } from "@/lib/worker/tasks"
 
-/**
- * One chat with the Today panel beside it, or a new chat when `chat` is null. A new chat stores nothing until
- * its first message, so it reads no thread and shows the greeting that is due, if any.
- */
 export async function ChatScreen({ chat }: { chat: Chat | null }) {
   const id = chat?.id ?? null
   const [messages, running, spent, opening, provider, github] = await Promise.all([
@@ -31,10 +27,8 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
     getSetting("githubLogin"),
   ])
   const unfinished = id && !running ? await lastEnd(id) : null
-  // A job's chat is headed by its job, not by a name, so it has nothing to rename.
   const job = chat?.jobId ? await jobById(chat.jobId) : null
 
-  // The address the browser used, so links to written PDFs work however the app is reached.
   const asked = await headers()
   const origin = `${asked.get("x-forwarded-proto") ?? "http"}://${asked.get("host") ?? "localhost:7586"}`
 
@@ -77,7 +71,6 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
       aside={<Today chat={id} job={chat?.jobId ?? null} />}
     >
       <Conversation
-        // A chat's task, progress and failure belong to it, so another chat starts from nothing.
         key={id ?? "new"}
         chat={id}
         jobId={chat?.jobId ?? null}

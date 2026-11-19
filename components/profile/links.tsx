@@ -26,9 +26,7 @@ const kindNames: Record<LinkKind, string> = {
 }
 const kinds = linkKinds.map((kind) => ({ value: kind, label: kindNames[kind] }))
 
-/** One link as a row. Each change is saved the moment it is made, so the row has no Save button. */
 function LinkRow({ link }: { link: Link }) {
-  // The choice shows at once; the page then draws the row again from what was saved.
   const [shown, setShown] = useState(link)
   const [saving, startSaving] = useTransition()
   const change = (next: { kind?: LinkKind; onResume?: boolean }) => {
@@ -38,14 +36,12 @@ function LinkRow({ link }: { link: Link }) {
   const [failed, setFailed] = useState<string | null>(null)
   const [reading, startReading] = useTransition()
   const pdf = useRef<HTMLInputElement>(null)
-  // A read that starts opens its chat; one that cannot start says why under the row.
   const read = (form: FormData) =>
     startReading(async () => {
       setFailed(null)
       const sent = await readLink(link.url, form)
       if (sent?.error) setFailed(sent.error)
     })
-  // A LinkedIn profile is read from its PDF whatever the user calls it, since it is never fetched.
   const linkedin = link.kind === "linkedin" || linkKind(link.url) === "linkedin"
   return (
     <li className="border-b py-2.5 last:border-b-0">
@@ -126,7 +122,6 @@ function LinkRow({ link }: { link: Link }) {
   )
 }
 
-/** The user's links, a row each, and a field that adds one. */
 export function Links({ links }: { links: Link[] }) {
   return (
     <div className="flex flex-col gap-4">

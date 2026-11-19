@@ -6,16 +6,11 @@ import { addLink } from "@/app/actions"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
-/**
- * Offers to keep an address a card found as one of the user's links. It saves at once and sends no message,
- * since what was clicked needs no model. A link that is a row already is left as it is, and both say "Added".
- */
 function AddLinkButton({ url }: { url: string }) {
   const [added, setAdded] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const [adding, startAdding] = useTransition()
   if (added) return <span className="text-[13px] text-muted-foreground">Added {url}</span>
-  // An address taken from a page may not be one a link can be, such as one with a port.
   if (refused)
     return (
       <span role="alert" className="text-[13px] text-destructive">
@@ -44,7 +39,6 @@ function AddLinkButton({ url }: { url: string }) {
   )
 }
 
-/** One Add button for each address a card offers. */
 export function AddLinks({ links }: { links: string[] }) {
   if (!links.length) return null
   return (

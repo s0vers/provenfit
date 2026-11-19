@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 
-// One stroke style for every icon, drawn on a 20-unit grid as in the mockup.
 function Icon({ children, className = "size-5" }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -20,7 +19,6 @@ function Icon({ children, className = "size-5" }: { children: ReactNode; classNa
 
 type Props = { className?: string }
 
-/** The Provenfit logo: a check built from two pieces, the short arm's tenon seated in the long arm. */
 export const Logo = ({ className }: Props) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
     <path

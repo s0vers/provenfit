@@ -9,10 +9,6 @@ import { Spinner } from "@/components/ui/spinner"
 
 type Known = { id: string; text: string; source: string }
 
-/**
- * Facts a resume upload offers to retire, each ticked. Retire them retires the ticked ones at once and sends no
- * message, since what was clicked needs no model. Nothing is retired until it is pressed.
- */
 function Retirable({ heading, facts }: { heading: string; facts: Known[] }) {
   const [ticked, setTicked] = useState(() => new Set(facts.map((fact) => fact.id)))
   const [retired, setRetired] = useState<number | null>(null)
@@ -67,10 +63,6 @@ function Retirable({ heading, facts }: { heading: string; facts: Known[] }) {
 
 const count = (facts: Known[]) => `${facts.length} older ${facts.length === 1 ? "fact" : "facts"}`
 
-/**
- * Under a resume's card: the older facts it says again, the facts of the resume it replaced that it does not,
- * and each date an older fact gives that it does not.
- */
 export function KnownFacts({
   known,
   gone,

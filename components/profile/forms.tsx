@@ -81,7 +81,6 @@ export function AddFactForm() {
   )
 }
 
-/** One fact as a row. Pressing it opens the fact for rewording or removing, in place. */
 export function FactRow({ id, text }: { id: string; text: string }) {
   return (
     <li className="border-b last:border-b-0">

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 
-/** One thing in Needs you: what is asked, a line under it, and the buttons that answer it. */
 export function AskRow({
   title,
   detail,

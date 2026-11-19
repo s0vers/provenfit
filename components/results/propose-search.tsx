@@ -15,10 +15,6 @@ const titlesIn = (typed: string) =>
     .map((title) => title.trim())
     .filter(Boolean)
 
-/**
- * The positions the agent suggests searching for, as one list the user can see whole: untick one, reword one,
- * add more, then start the search with one button. Typing titles from nothing is the hard way to begin.
- */
 export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSearchResult> }) {
   const chat = useContext(SendContext)
   const [titles, setTitles] = useState(() =>
@@ -27,14 +23,12 @@ export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSe
   const [more, setMore] = useState("")
   const [country, setCountry] = useState(result.country)
 
-  // A title still in the field when the search starts counts too, so nothing typed is lost.
   const chosen = [
     ...titles.filter((one) => one.wanted && one.title.trim()).map((one) => one.title.trim()),
     ...titlesIn(more),
   ]
   const change = (index: number, next: Partial<(typeof titles)[number]>) =>
     setTitles((before) => before.map((one, at) => (at === index ? { ...one, ...next } : one)))
-  // What was typed joins the list as rows of its own and the field empties, ready for the next one.
   const add = () => {
     setTitles((before) => [...before, ...titlesIn(more).map((title) => ({ title, wanted: true }))])
     setMore("")
@@ -67,7 +61,6 @@ export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSe
         <Input
           value={more}
           onChange={(event) => setMore(event.target.value)}
-          // Enter adds the position and stays in the field. It never starts the search: that is the button's.
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return
             event.preventDefault()
@@ -89,7 +82,6 @@ export function ProposeSearchCard({ result }: { result: z.infer<typeof proposeSe
           aria-label="Country"
           className="h-9 w-44"
         />
-        {/* Shown while the agent is still working too, so the card never looks like it has no way forward. */}
         <Button
           disabled={!chat || !chosen.length}
           onClick={() =>
