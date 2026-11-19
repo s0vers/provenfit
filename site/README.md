@@ -21,18 +21,18 @@ The Open Graph image downloads its font from Google Fonts at build time, as `nex
 
 ## Where things live
 
-| Path | What it owns |
-| --- | --- |
-| `app/page.tsx` | The homepage: every section, its copy, and the JSON-LD |
-| `app/guide/page.tsx` | `/guide`, the how-to-use steps with their screenshots |
-| `app/ui.tsx` | The header, footer, screenshot and snippet parts both pages share |
-| `app/guide.ts` | The how-to-use steps, their one-line summaries and screenshots, shared by the homepage, `/guide` and `/guide.md` |
-| `app/guide.md/route.ts` | The guide as Markdown, built at build time |
-| `public/shots/` | Screenshots of the app, light and dark, with a phone-sized one for the first |
-| `app/copy-button.tsx` | The only client component, the copy button on every snippet and on the guide |
-| `app/site.ts` | The site URL, the repository URL, the description, and the install and update commands |
-| `app/layout.tsx` | Fonts and metadata |
-| `app/opengraph-image.tsx`, `app/sitemap.ts`, `app/robots.ts`, `app/icon.svg` | Generated metadata files |
+| Path                                                                         | What it owns                                                                                                     |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `app/page.tsx`                                                               | The homepage: every section, its copy, and the JSON-LD                                                           |
+| `app/guide/page.tsx`                                                         | `/guide`, the how-to-use steps with their screenshots                                                            |
+| `app/ui.tsx`                                                                 | The header, footer, screenshot and snippet parts both pages share                                                |
+| `app/guide.ts`                                                               | The how-to-use steps, their one-line summaries and screenshots, shared by the homepage, `/guide` and `/guide.md` |
+| `app/guide.md/route.ts`                                                      | The guide as Markdown, built at build time                                                                       |
+| `public/shots/`                                                              | Screenshots of the app, light and dark, with a phone-sized one for the first                                     |
+| `app/copy-button.tsx`                                                        | The only client component, the copy button on every snippet and on the guide                                     |
+| `app/site.ts`                                                                | The site URL, the repository URL, the description, and the install and update commands                           |
+| `app/layout.tsx`                                                             | Fonts and metadata                                                                                               |
+| `app/opengraph-image.tsx`, `app/sitemap.ts`, `app/robots.ts`, `app/icon.svg` | Generated metadata files                                                                                         |
 
 `app/icon.svg` is written by `node scripts/make-icons.mjs` in the repository root, with the app's favicons. The mark's two paths also appear in `app/ui.tsx` and `app/opengraph-image.tsx`, so change them together.
 

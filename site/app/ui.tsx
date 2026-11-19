@@ -7,7 +7,8 @@ export const link =
   "underline decoration-line underline-offset-4 transition-[text-decoration-color] duration-150 hover:decoration-current"
 
 // Headlines are plain sentences in the app's own face: semibold, tight, and balanced across lines.
-export const h2 = "text-3xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-[2.5rem]"
+export const h2 =
+  "text-3xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-[2.5rem]"
 
 /** A floating pane, as every surface in the app is: white on the canvas, with one soft raised shadow. */
 export const pane = "bg-pane rounded-pane shadow-raised"
@@ -38,34 +39,23 @@ export function Rich({ text }: { text: string }) {
       </code>
     ) : (
       part
-    )
+    ),
   )
 }
 
 /** Terminal commands with a copy button. Lines starting with # are notes, not commands, and are not prompted. */
-export function Snippet({
-  lines,
-  title = "Terminal",
-}: {
-  lines: string[]
-  title?: string
-}) {
+export function Snippet({ lines, title = "Terminal" }: { lines: string[]; title?: string }) {
   return (
-    <div className="bg-code text-code-ink rounded-card overflow-hidden shadow-card">
-      <div className="border-code-ink/10 flex items-center justify-between border-b pl-4">
-        <p className="text-code-ink/70 font-mono text-xs">{title}</p>
+    <div className="overflow-hidden rounded-card bg-code text-code-ink shadow-card">
+      <div className="flex items-center justify-between border-b border-code-ink/10 pl-4">
+        <p className="font-mono text-xs text-code-ink/70">{title}</p>
         <CopyButton text={lines.join("\n")} />
       </div>
       <pre className="overflow-x-auto px-4 py-4 font-mono text-[0.8125rem] leading-relaxed">
         <code>
           {lines.map((line) => (
-            <span
-              key={line}
-              className={`block ${line.startsWith("#") ? "text-code-ink/60" : ""}`}
-            >
-              {!line.startsWith("#") && (
-                <span className="text-code-ink/40 select-none">$ </span>
-              )}
+            <span key={line} className={`block ${line.startsWith("#") ? "text-code-ink/60" : ""}`}>
+              {!line.startsWith("#") && <span className="text-code-ink/40 select-none">$ </span>}
               {line}
             </span>
           ))}
@@ -92,15 +82,8 @@ export function Mark({ className }: { className?: string }) {
 }
 
 /** A link with a #section is a plain anchor: the browser lands it below the sticky header, which the client router does not. Other links use the router. */
-export function PageLink({
-  href,
-  ...props
-}: React.ComponentProps<"a"> & { href: string }) {
-  return href.includes("#") ? (
-    <a href={href} {...props} />
-  ) : (
-    <Link href={href} {...props} />
-  )
+export function PageLink({ href, ...props }: React.ComponentProps<"a"> & { href: string }) {
+  return href.includes("#") ? <a href={href} {...props} /> : <Link href={href} {...props} />
 }
 
 const navLink =
@@ -162,7 +145,7 @@ export function SiteFooter() {
   return (
     <footer className="mx-auto mt-24 flex max-w-6xl flex-col gap-3 px-4 py-8 text-[0.9375rem] text-muted sm:mt-32 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <p className="flex items-center gap-2.5">
-        <Mark className="text-ink size-4" />
+        <Mark className="size-4 text-ink" />
         Free and open source under the MIT license.
       </p>
       <a href={repoUrl} className={link}>

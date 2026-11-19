@@ -68,7 +68,7 @@ function Check({ className }: { className: string }) {
 
 function AgentMark() {
   return (
-    <span className="bg-proof -mt-0.5 grid size-7 flex-none place-items-center rounded-full text-white">
+    <span className="-mt-0.5 grid size-7 flex-none place-items-center rounded-full bg-proof text-white">
       <Check className="size-4" />
     </span>
   )
@@ -98,7 +98,7 @@ function Evidence({ rows = requirements }: { rows?: typeof requirements }) {
   return (
     <ul>
       {rows.map((one) => (
-        <li key={one.text} className="border-line flex items-start gap-3 border-t py-2.5">
+        <li key={one.text} className="flex items-start gap-3 border-t border-line py-2.5">
           <StatusTag status={one.status} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{one.text}</p>
@@ -141,11 +141,11 @@ export function ShellPreview() {
     <figure
       role="img"
       aria-label="Provenfit's main screen for a made-up frontend engineer. A conversation shows a job review with three of four requirements proven, each with the fact behind it. The candidate replies that they used GraphQL, and the review becomes fully proven. A side panel lists today's matches with their proof."
-      className="rounded-pane bg-canvas shadow-raised flex gap-2 p-2 text-left text-sm leading-normal sm:gap-2.5 sm:p-2.5"
+      className="flex gap-2 rounded-pane bg-canvas p-2 text-left text-sm leading-normal shadow-raised sm:gap-2.5 sm:p-2.5"
     >
       <div aria-hidden="true" className="contents">
-        <div className="bg-pane shadow-raised flex min-w-0 flex-1 flex-col rounded-[18px]">
-          <div className="border-line flex items-center gap-3 border-b px-4 py-3.5 sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-col rounded-[18px] bg-pane shadow-raised">
+          <div className="flex items-center gap-3 border-b border-line px-4 py-3.5 sm:px-6">
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold tracking-tight sm:text-lg">
                 Senior Frontend Engineer
@@ -167,7 +167,7 @@ export function ShellPreview() {
                 </div>
               </div>
             </div>
-            <p className="bg-proof max-w-[85%] self-end rounded-[20px_20px_6px_20px] px-4.5 py-2.5 text-[15px] text-white">
+            <p className="max-w-[85%] self-end rounded-[20px_20px_6px_20px] bg-proof px-4.5 py-2.5 text-[15px] text-white">
               I used GraphQL at Ledgerly for two years
             </p>
             <div className="flex gap-3.5">
@@ -186,7 +186,7 @@ export function ShellPreview() {
           </div>
         </div>
 
-        <div className="bg-pane shadow-raised hidden w-80 flex-none flex-col rounded-[18px] p-5 lg:flex">
+        <div className="hidden w-80 flex-none flex-col rounded-[18px] bg-pane p-5 shadow-raised lg:flex">
           <p className="mb-3.5 text-lg font-semibold tracking-tight">Today</p>
           <div className="flex gap-2">
             {[
@@ -204,7 +204,7 @@ export function ShellPreview() {
           {matches.map((match) => (
             <div
               key={match.company}
-              className="border-line flex items-center gap-3 border-b py-2.5 last:border-b-0"
+              className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{match.title}</p>
@@ -219,10 +219,10 @@ export function ShellPreview() {
               <p className="text-sm font-medium">Kubernetes?</p>
               <p className="text-[13px] text-muted">6 jobs ask for it</p>
             </div>
-            <span className="bg-proof flex h-7.5 items-center rounded-full px-3.5 text-[13px] font-medium text-white">
+            <span className="flex h-7.5 items-center rounded-full bg-proof px-3.5 text-[13px] font-medium text-white">
               Yes
             </span>
-            <span className="bg-sunk flex h-7.5 items-center rounded-full px-3.5 text-[13px] font-medium">
+            <span className="flex h-7.5 items-center rounded-full bg-sunk px-3.5 text-[13px] font-medium">
               No
             </span>
           </div>
@@ -278,18 +278,16 @@ export function DocumentPreview() {
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">Resume</p>
-            <p className="truncate text-[13px] text-muted">
-              Senior Frontend Engineer · Quillstack
-            </p>
+            <p className="truncate text-[13px] text-muted">Senior Frontend Engineer · Quillstack</p>
           </div>
-          <span className="bg-sunk flex h-7 items-center rounded-full px-3 text-xs font-medium">
+          <span className="flex h-7 items-center rounded-full bg-sunk px-3 text-xs font-medium">
             PDF
           </span>
-          <span className="bg-proof-wash text-proof-ink rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap">
+          <span className="rounded-full bg-proof-wash px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-proof-ink">
             7 lines proven
           </span>
         </div>
-        <div className="border-line mt-3 flex flex-col gap-3.5 border-t pt-3.5 text-sm">
+        <div className="mt-3 flex flex-col gap-3.5 border-t border-line pt-3.5 text-sm">
           <div>
             <p className="mb-1 text-xs font-medium text-muted">Summary</p>
             <p>Frontend engineer who led a design system used by six product teams.</p>
@@ -302,7 +300,7 @@ export function DocumentPreview() {
             <p>Mentored three mid-level engineers, two of whom were promoted.</p>
           </div>
         </div>
-        <div className="bg-open-wash text-open-ink mt-3.5 rounded-xl px-3 py-2.5 text-[13px]">
+        <div className="mt-3.5 rounded-xl bg-open-wash px-3 py-2.5 text-[13px] text-open-ink">
           <p className="font-medium">1 line removed</p>
           <p className="mt-1">
             Ran Kubernetes clusters in production.{" "}

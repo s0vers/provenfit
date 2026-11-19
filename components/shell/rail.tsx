@@ -15,7 +15,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 
 export type Destination =
-  "chat" | "jobs" | "profile" | "searches" | "applications" | "memory" | "settings"
+  | "chat"
+  | "jobs"
+  | "profile"
+  | "searches"
+  | "applications"
+  | "memory"
+  | "settings"
 
 type Entry = { id: Destination; href: string; label: string; icon: ReactNode }
 

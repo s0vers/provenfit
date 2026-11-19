@@ -18,7 +18,7 @@ const logo = "#307c1b"
 // Satori needs a TTF, which next/font does not expose. Subsetting to the drawn text keeps the download small.
 async function googleFont(family: string, weight: number, text: string) {
   const css = await fetch(
-    `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`
+    `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`,
   ).then((r) => r.text())
   const url = css.match(/src: url\((.+?)\) format\('truetype'\)/)?.[1]
   if (!url) throw new Error(`Google Fonts returned no TTF for ${family}`)
@@ -58,7 +58,13 @@ export default async function Image() {
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div
-            style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40, fontWeight: 600 }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 18,
+              fontSize: 40,
+              fontWeight: 600,
+            }}
           >
             <svg width={56} height={56} viewBox="0 0 24 24">
               <path
@@ -118,6 +124,6 @@ export default async function Image() {
           style: "normal",
         },
       ],
-    }
+    },
   )
 }
