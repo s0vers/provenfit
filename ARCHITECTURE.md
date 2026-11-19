@@ -145,7 +145,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   shows is written in UTC, so the page drawn on the server and in the browser agree.
   The list pages by keyset, with a date cursor kept as Postgres writes the time, since a JavaScript date drops
   its microseconds. Deleting a search keeps its jobs, with their reviews, applications and chats; only the record
-  that it found them goes.
+  that it found them goes. A job's old address, under a search, leads to the job's own page, so a link in a
+  chat or a bookmark still works.
 - **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role
   outweighs a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a
   rejection at another company counts, since one company's postings share its boilerplate whatever the role.
@@ -387,7 +388,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   process, and a failed download is not remembered, or every later call would fail too.
 - **Reading a resume's structure:** a PDF's links are kept beside its text, since a resume that prints "GitHub"
   holds the address only in the link. A file with pages but no text, such as a scan, is refused, and so is one
-  over 10 MB. One fact restates another when at least 0.7 of the shorter one's words, small words left out, are
+  over 10 MB; a server action takes up to 11 MB to reach that check, since a resume is often over Next's 1 MB
+  default. One fact restates another when at least 0.7 of the shorter one's words, small words left out, are
   in the longer: measured on a user's resume and site, restatements scored 0.75 to 1 and different facts at most
   0.67, which embeddings could not tell apart. Each fact is stamped as it is written, not with the transaction's
   time, so the lines under an entry keep the document's order, and a fact filed again with its words unchanged
@@ -464,7 +466,7 @@ changes the order of every list, and ranking is free.
 
 ## Stack
 
-- Next.js, built with standalone output. Read `node_modules/next/dist/docs/` before writing Next code.
+- Next.js. Read `node_modules/next/dist/docs/` before writing Next code.
 - Postgres with pgvector: relational data, vectors and full-text search in one database.
 - A worker process that runs the schedule. Replies and imports run as tasks in the app.
 - Local embedding model. Anthropic has no embeddings API and an OpenAI-compatible server may not serve one, so
@@ -624,23 +626,22 @@ not a skill of its own: every writing skill and interview prep run it.
 
 ## Onboarding
 
-Getting started happens in the conversation, in the user's own words, with no form. A new chat opens on
-the agent asking for a model. That greeting is worked out from what is stored (`greeting()` in
-`lib/threads/setup.ts`) and never stored itself, so a chat holds only what was said in it, and the first
-message makes the chat and gives it an address of its own. The user pastes an API key, or writes the address and model name of a model on
-their computer. No model can read that message, since none is connected, so Provenfit reads it by rule
-(`lib/ai/connect.ts`): the shape of a key says which provider it is for. The choice is tried with one real call
-and saved when it is answered. The message is stored with the key shortened, and shown that way from the
-moment it is sent, so the key is in the settings and nowhere in the conversation, and is never part of what a
-model is sent. The browser's time zone arrives with
-the message, so it is never asked for.
+Getting started happens in the conversation, in the user's own words, with no form. A new chat opens on the
+agent asking for a model. That greeting is worked out from what is stored (`greeting()` in
+`lib/threads/setup.ts`) and never stored itself, so a chat holds only what was said in it. The user pastes an API
+key, or writes the address and model name of a model on their computer. No model can read that message, since
+none is connected, so Provenfit reads it by rule (`lib/ai/connect.ts`): the shape of a key says which provider it
+is for. The choice is tried with one real call and saved when it is answered. The message is stored with the key
+shortened, and shown that way from the moment it is sent, so the key is in the settings and nowhere in the
+conversation, and is never part of what a model is sent. The browser's time zone arrives with the message, so it
+is never asked for.
 
 An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
 shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
 other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
-one. The call that tries a choice uses the fast tier.
-What it tried and what came back is written to the server's log, never the key. A model on the user's
-computer serves one model, which stands in for all three tiers.
+one. The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
+it tried and what came back, and so is a gateway's model list, never the key. A model on the user's computer
+serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
 sends its address with their key. Provenfit asks the gateway for its model list (`lib/ai/gateway.ts`); one
@@ -648,7 +649,8 @@ that serves Claude is spoken to in Anthropic's format, with its newest Opus, Son
 tiers, and its models are priced as the models behind their names. Any other gateway is spoken to in OpenAI's
 format with the model the user names. Everything Provenfit sends a model then passes through the gateway.
 
-Gateways differ on which header carries the key, so it is sent in both. A gateway may list a model twice, once
+Gateways differ on which header carries the key, so the model list is asked for with it in both. A gateway may
+list a model twice, once
 plain and once as a variant such as `[1m]` for a longer context: the plain one is the tier's model, and a
 variant is used only when the user names it. A name the gateway does not list is set aside: a gateway
 that serves Claude then uses its newest model of each family, and any other asks the user which model to use,
@@ -658,19 +660,18 @@ tier it lacks uses Opus.
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
 resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
-step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open step
-is brought up in one reply and then left alone unless the user returns to it. Every
-step can be changed later on the Profile, Searches and Settings pages.
+step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open
+step is brought up in one reply and then left alone unless the user returns to it.
 
 Which steps were raised is recorded once the reply is written, not left to the model, because a model told only
-"do not repeat yourself"
-repeated itself in nearly every reply. Whether GitHub is connected, and the user's links as placeholders, are
-told to the model on every turn beside the facts, so it knows what `import_github` can read and can name the link
-the user asks to change. Through a gateway the user is told which models were found there, and a failure names
-the one Provenfit picked, since the user did not choose it.
+"do not repeat yourself" repeated itself in nearly every reply. Whether GitHub is connected, and the user's links
+as placeholders, are told to the model on every turn beside the facts, so it knows what `import_github` can read
+and can name the link the user asks to change. Through a gateway that serves Claude the user is told which
+models Provenfit will use there, and a failed try through any address names the model it tried, since the user
+may not have chosen it.
 
-A document sent alone is answered by its card, except a new user's first resume, which is answered to take them on
-to the next step.
+A document sent alone is answered by its card alone once every getting-started step is done; until then the
+agent answers it too, to take the user on to the next step.
 
 GitHub is read without a sign-in for public repositories. For private ones the user signs in to GitHub from
 the conversation or the Settings page, with no token to make or paste. Provenfit shows a code; the user enters
@@ -684,7 +685,6 @@ The model is told only that the code is on the card, not the code, so it does no
 The page showing the code asks the server on a timer whether it has been entered. What GitHub needs to finish
 the sign-in is kept in the settings, so nothing waits in the background and a restart loses nothing. Access
 from a sign-in lasts eight hours and is renewed when it is next needed, with a token GitHub gives for that.
-Settings shows the account, links to where the repositories are chosen, and disconnects it.
 
 The card asks again a little later than GitHub named, so a slow clock never makes it ask too soon. Signed in with
 nothing picked yet, the user is on GitHub choosing, so it keeps asking whether they have. In the conversation the
@@ -715,27 +715,23 @@ own account reads their private repositories too.
 - The embedding runtime is copied in by hand with the native library for the platform of the image only. Next does
   not trace it, and the package ships libraries for five platforms.
 - The worker is the same image started with `ROLE=worker`, so there is no second build and no TypeScript to ship.
-  It is a container of its own that publishes no port, so restarting the app never interrupts a run, and only it
-  runs the schedule. `ROLE` is a deployment switch, not a setting, so `instrumentation.ts` reads it from
-  `process.env`.
-- Compose needs no `.env`: every value has a default, and user settings come from the database.
-- Target: under 400 MB for the app image. Measured in CI on every build. It is 308 MB with the embedding runtime.
+  It is a container of its own that publishes no port, so restarting the app never interrupts a run. `ROLE` is a
+  deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
+- Compose needs no `.env`: it reads no variables, and user settings come from the database.
+- Target: under 400 MB for the app image, checked in CI on every pull request and push to master. It is about
+  351 MB with the embedding runtime.
 - pnpm runs no install script for `onnxruntime-node` or `protobufjs`: the first only fetches GPU libraries and the
   second only prints a notice. The embedding model runs on the CPU without either.
 - Next pins its root to the repository, and `site/` pins its own, since each holds a lockfile the other would
   otherwise take for its root.
 - The embedding model and the browser driver are left out of the server bundle: the model loads native bindings
   from `node_modules`, and the driver loads parts of itself by path.
-- A server action takes up to 11 MB, since a resume is often over Next's 1 MB default; `lib/knowledge/document.ts`
-  refuses anything over 10 MB.
-- A job's old address, under a search, leads to the job's own page, so a link in a chat or a bookmark still works.
 - The Compose project is `provenfit-v2`, and the database volume is named after it, so renaming the project would
   leave the stored data behind.
 - `db` and `app` are published on this machine only: Provenfit has no accounts, and the database port is there for
   `pnpm dev` and the tests.
 - The renderer is Lightpanda, AGPL-3.0, from its official image, unmodified. Its control port has no login, so it
-  is not published, and it
-  sits on a network of its own without `db`, so a page cannot find the database by name.
+  is not published, and it sits on a network of its own without `db`, so a page cannot find the database by name.
 - A page that reads the database calls `connection()`, so nothing is rendered when the image is built, where there
   is no database to read.
 
@@ -744,33 +740,22 @@ own account reads their private repositories too.
 Two numbers, shown in the Today panel:
 
 - **Kept rate:** of the jobs Provenfit reviewed, the share the user did not reject. A job in two searches counts once.
-- **Response rate:** of the applications the user sent, the share that reached an interview.
-  An application counts as sent from the moment the user applied, whatever happened next, and a rejection after
-  applying is an answer but not a response.
-
-Tracked without being shown: claim-check pass rate, share of requirements proven, cost per reviewed match, and
-corrected mistakes that came back, which must stay at zero.
+- **Responses:** of the applications at applied or a later stage, how many stand at interview or offer, shown as
+  "X of Y". Only the current stage counts, so an application rejected after its interview is sent but not a
+  response.
 
 ## Build order
 
-1. Scaffold: Next.js app, lint, typecheck, tests, CI, Dockerfile, Compose, image size check.
-2. `db` and `settings`: the full schema above, migrations, typed settings.
-3. `ai`: provider built from settings, budget, placeholders.
-4. `knowledge`: collections, ingest, retrieve.
-5. `tools`, then `jobs`.
-6. The shell and threads: rail, conversation, Today panel, onboarding.
-7. Skills, each with its result component and an eval: import, find, pick, review, then the writers and checks.
-8. `learning`: feedback, questions, learnings, the Memory page, `reevaluate`.
-9. Worker, the daily search and notifications.
-10. Applications by stage and `interview_prep`.
-
-Each step lands with its tests before the next begins.
+The first build is done, in this order: scaffold; `db` and `settings`; `ai`; `knowledge`; `tools`, then `jobs`;
+the shell and threads; the skills; `learning`; the worker, the daily search and notifications; applications by
+stage and `interview_prep`. Work since then comes from issues, run as [docs/WORKFLOW.md](docs/WORKFLOW.md) says.
 
 ## Later
 
-Not part of the build order. Each is added to the tables above when its turn comes.
+Not built. Each is added to the tables above when its turn comes.
 
-- A browser extension that sends the posting on screen to `read_posting`. The endpoint it calls ships in step 7.
+- A browser extension that sends the posting on screen to `read_posting`, through an endpoint that does not exist
+  yet.
 - Skills: `gap_report` (requirements missed most often across reviewed jobs), `answer_questions` (application form
   answers), `research_company`.
 - A sample profile in onboarding, export and import of all data, other languages.
