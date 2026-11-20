@@ -9,7 +9,7 @@ import {
   type Tensor,
 } from "@huggingface/transformers"
 
-import { fitted, nomic, type EmbeddingModel } from "@/lib/knowledge/embed"
+import { dimensions, fitted, nomic, type EmbeddingModel } from "@/lib/knowledge/embed"
 
 export type Runtime = { device: "cpu" | "dml"; dtype: "q8" | "fp16" | "fp32" }
 
@@ -39,8 +39,21 @@ const keyOf = (id: string, runtime: Runtime) => `${id}|${runtime.device}|${runti
 
 const extractors = new Map<string, Promise<FeatureExtractionPipeline>>()
 
+type Pipelined = Omit<EmbeddingModel, "pooling"> & {
+  pooling: EmbeddingModel["pooling"] | "last_token"
+}
+
+function widened(vector: number[]) {
+  if (vector.length >= dimensions) return fitted(vector)
+  const length = Math.hypot(...vector)
+  return [
+    ...vector.map((value) => value / length),
+    ...new Array(dimensions - vector.length).fill(0),
+  ]
+}
+
 const byPipeline =
-  (model: EmbeddingModel) =>
+  (model: Pipelined) =>
   (runtime: Runtime): Embed =>
   async (texts, as) => {
     const key = keyOf(model.id, runtime)
@@ -60,7 +73,7 @@ const byPipeline =
         pooling: model.pooling,
         normalize: true,
       })
-      vectors.push(...(output.tolist() as number[][]).map(fitted))
+      vectors.push(...(output.tolist() as number[][]).map(widened))
     }
     return vectors
   }
@@ -89,20 +102,49 @@ function load(id: string, kind: "embedding" | "reranker", runtime: Runtime) {
 const gemmaId = "onnx-community/embeddinggemma-300m-ONNX"
 const gemmaPrefix = { document: "title: none | text: ", query: "task: search result | query: " }
 
-const gemma =
+const bySentenceEmbedding =
+  (id: string, prefix: EmbeddingModel["prefix"]) =>
   (runtime: Runtime): Embed =>
   async (texts, as) => {
-    const { tokenizer, model } = await load(gemmaId, "embedding", runtime)
+    const { tokenizer, model } = await load(id, "embedding", runtime)
     const vectors: number[][] = []
     for (const text of texts) {
-      const inputs = await tokenizer([gemmaPrefix[as] + text], { padding: true, truncation: true })
+      const inputs = await tokenizer([prefix[as] + text], { padding: true, truncation: true })
       const { sentence_embedding } = (await model(inputs)) as { sentence_embedding: Tensor }
-      vectors.push(...(sentence_embedding.tolist() as number[][]).map(fitted))
+      vectors.push(...(sentence_embedding.tolist() as number[][]).map(widened))
     }
     return vectors
   }
 
-export const candidates: Candidate[] = [
+const gemma = bySentenceEmbedding(gemmaId, gemmaPrefix)
+
+const searchInstruction =
+  "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+
+const qwenId = "onnx-community/Qwen3-Embedding-0.6B-ONNX"
+
+const qwen: Pipelined = {
+  id: qwenId,
+  pooling: "last_token",
+  prefix: {
+    document: "",
+    query:
+      "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+  },
+}
+
+const gemma2Id = "onnx-community/embeddinggemma-2-ONNX"
+const harrierSmallId = "onnx-community/harrier-oss-v1-270m-ONNX"
+const harrierId = "onnx-community/harrier-oss-v1-0.6b-ONNX"
+const octenId = "Derbdale/Octen-Embedding-0.6B-ONNX"
+const arcticId = "Snowflake/snowflake-arctic-embed-m-v2.0"
+const gteId = "Alibaba-NLP/gte-modernbert-base"
+
+const only = process.env.RETRIEVAL_MODELS?.split(",")
+
+export const picked = (name: string) => !only || only.includes(name)
+
+const all: Candidate[] = [
   { name: "nomic-embed-text-v1.5", licence: "Apache-2.0", params: "137M", on: byPipeline(nomic) },
   { name: "embeddinggemma-300m", licence: "Gemma Terms of Use", params: "308M", on: gemma },
   {
@@ -115,12 +157,62 @@ export const candidates: Candidate[] = [
       prefix: { document: "", query: "Represent this sentence for searching relevant passages: " },
     }),
   },
+  { name: "qwen3-embedding-0.6b", licence: "Apache-2.0", params: "596M", on: byPipeline(qwen) },
+  {
+    name: "embeddinggemma-2",
+    licence: "Apache-2.0",
+    params: "270M text of 740M",
+    on: byPipeline({ id: gemma2Id, pooling: "mean", prefix: gemmaPrefix }),
+  },
+  {
+    name: "harrier-oss-v1-270m",
+    licence: "MIT",
+    params: "270M",
+    on: bySentenceEmbedding(harrierSmallId, { document: "", query: `${searchInstruction} ` }),
+  },
+  {
+    name: "harrier-oss-v1-0.6b",
+    licence: "MIT",
+    params: "596M",
+    on: bySentenceEmbedding(harrierId, { document: "", query: `${searchInstruction} ` }),
+  },
+  {
+    name: "octen-embedding-0.6b",
+    licence: "Apache-2.0",
+    params: "596M",
+    on: byPipeline({
+      id: octenId,
+      pooling: "last_token",
+      prefix: { document: " ", query: searchInstruction },
+    }),
+  },
+  {
+    name: "snowflake-arctic-embed-m-v2.0",
+    licence: "Apache-2.0",
+    params: "305M",
+    on: byPipeline({ id: arcticId, pooling: "cls", prefix: { document: "", query: "query: " } }),
+  },
+  {
+    name: "gte-modernbert-base",
+    licence: "Apache-2.0",
+    params: "149M",
+    on: byPipeline({ id: gteId, pooling: "cls", prefix: { document: "", query: "" } }),
+  },
 ]
+
+export const candidates = all.filter((candidate) => picked(candidate.name))
 
 export const modelIds: Record<string, string> = {
   "nomic-embed-text-v1.5": nomic.id,
   "embeddinggemma-300m": gemmaId,
   "mxbai-embed-large-v1": "mixedbread-ai/mxbai-embed-large-v1",
+  "qwen3-embedding-0.6b": qwenId,
+  "embeddinggemma-2": gemma2Id,
+  "harrier-oss-v1-270m": harrierSmallId,
+  "harrier-oss-v1-0.6b": harrierId,
+  "octen-embedding-0.6b": octenId,
+  "snowflake-arctic-embed-m-v2.0": arcticId,
+  "gte-modernbert-base": gteId,
 }
 
 export type Reranker = { name: string; id: string; licence: string; params: string }
