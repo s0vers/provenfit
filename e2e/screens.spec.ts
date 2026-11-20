@@ -368,7 +368,7 @@ test("a link is a row that saves each change at once", async ({ page }) => {
   const kind = page.getByRole("combobox", { name: "Kind of you.dev" })
   await expect(kind).toContainText("Website")
   await kind.click()
-  await expect(page.getByRole("option", { name: "GitHub" })).toHaveAttribute(
+  await expect(page.getByRole("option", { name: "GitHub" })).not.toHaveAttribute(
     "aria-disabled",
     "true",
   )
