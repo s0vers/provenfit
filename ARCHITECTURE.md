@@ -746,6 +746,9 @@ often; that wait is kept for every later ask, and an ask that comes sooner is an
 Access is renewed five minutes before it runs out, so a read that starts then does not lose it half way. The
 renewal token works once, so the new pair replaces the old, and when it no longer works, after six months
 unused or a revoke on GitHub, the connection is forgotten. Facts already read from repositories are kept.
+Renewing runs under a database lock the app and the worker share, and a read that waited for it uses the access
+the first stored, since two renewals at once would spend the token twice and the second would forget the
+connection.
 
 An import reads the thirty repositories pushed to most recently, since they say most about what the user does
 now; each is read again only when it has changed, so this bounds the first import, not every later one. Forks
