@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs"
 
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { extractFacts } from "@/lib/skills/import-document"
 
 const resume = readFileSync("test/fixtures/resume.txt", "utf8")
@@ -22,8 +21,6 @@ const stated = [
   "WCAG",
 ]
 const contact = ["jordan.rivera@example.com", "555-0134", "github.com/jordanrivera", "Jordan"]
-
-afterAll(() => pool.end())
 
 test("import_document keeps what the resume states, invents no numbers, and leaves contact details out", async () => {
   const { collection, facts } = await extractFacts(resume, { unattended: false })

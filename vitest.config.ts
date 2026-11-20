@@ -14,7 +14,12 @@ export default defineConfig(({ mode }) => {
   if (mode === "eval")
     return {
       resolve,
-      test: { include: ["evals/**/*.eval.ts"], testTimeout: 180_000, fileParallelism: false },
+      test: {
+        include: ["evals/**/*.eval.ts"],
+        setupFiles: ["test/end-pool.ts"],
+        testTimeout: 180_000,
+        fileParallelism: false,
+      },
     }
 
   if (mode === "replay") {
@@ -24,7 +29,7 @@ export default defineConfig(({ mode }) => {
       test: {
         include: ["evals/**/*.eval.ts"],
         globalSetup: "test/create-database.ts",
-        setupFiles: ["test/migrate-database.ts", "evals/replay/setup.ts"],
+        setupFiles: ["test/migrate-database.ts", "test/end-pool.ts", "evals/replay/setup.ts"],
         testTimeout: 180_000,
         fileParallelism: false,
       },
@@ -37,7 +42,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: ["test/**/*.test.ts"],
       globalSetup: "test/create-database.ts",
-      setupFiles: ["test/whole-answers.ts", "test/migrate-database.ts"],
+      setupFiles: ["test/whole-answers.ts", "test/migrate-database.ts", "test/end-pool.ts"],
       fileParallelism: false,
     },
   }

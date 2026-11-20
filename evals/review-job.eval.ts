@@ -1,6 +1,5 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { reviewPosting } from "@/lib/skills/review-job"
 
@@ -34,8 +33,6 @@ const facts: Fact[] = [
   entryId: null,
   score: 1,
 }))
-
-afterAll(() => pool.end())
 
 test("review_job proves what the facts support and leaves the rest open", async () => {
   const { summary, requirements } = await reviewPosting(posting, async () => facts, {

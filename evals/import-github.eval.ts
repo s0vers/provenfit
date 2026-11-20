@@ -1,10 +1,7 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { readRepos, type Repo } from "@/lib/github/read"
 import { extractRepoFacts } from "@/lib/skills/import-github"
-
-afterAll(() => pool.end())
 
 test("GitHub's public API still answers in the shape the reader expects", async () => {
   const repos = await readRepos("torvalds")

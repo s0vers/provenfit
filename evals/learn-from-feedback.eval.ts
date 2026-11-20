@@ -1,13 +1,10 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { mentions } from "@/lib/jobs/terms"
 import { proposeFrom } from "@/lib/skills/learn-from-feedback"
 
 const posting = { title: "Senior Frontend Engineer", company: "Cobalt Harbor" }
 const context = { unattended: false }
-
-afterAll(() => pool.end())
 
 test("a general preference becomes a learning with words a posting would use", async () => {
   const avoid = await proposeFrom(

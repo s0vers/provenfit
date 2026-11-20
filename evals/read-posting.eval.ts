@@ -1,9 +1,6 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { readHeader } from "@/lib/skills/read-posting"
-
-afterAll(() => pool.end())
 
 test("read_posting copies what a posting states and leaves the rest empty", async () => {
   const stated = await readHeader(
