@@ -44,7 +44,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 | Stage       | Reviewed, written, applied, interview, offer or rejected                                                    |
 | Question    | A gap question: an open requirement the reviews of many jobs share, asked of the user                       |
 | Feedback    | The user's verdict on a job, with a reason; one verdict on a job holds everywhere                           |
-| Learning    | Something proposed from feedback. Used only once approved; can be switched off, edited, deleted             |
+| Learning    | A rule proposed from feedback, which moves the rank of the postings that mention its words                  |
 | Thread      | A conversation with the agent: a general chat, a morning report or one job's chat                           |
 | Task        | One run of a reply, an import or a skill, with its steps; its cost is the sum of its model calls            |
 | Budget      | The daily cap on unattended spending                                                                        |
