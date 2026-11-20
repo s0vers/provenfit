@@ -36,6 +36,23 @@ export default defineConfig(({ mode }) => {
     }
   }
 
+  if (mode === "retrieval") {
+    const copy = new URL(server)
+    copy.pathname = "/provenfit_99"
+    process.env.DATABASE_URL = copy.href
+    return {
+      resolve,
+      test: {
+        include: ["evals/retrieval/**/*.run.ts"],
+        globalSetup: "evals/retrieval/guard.ts",
+        setupFiles: ["test/end-pool.ts"],
+        testTimeout: 3_600_000,
+        hookTimeout: 600_000,
+        fileParallelism: false,
+      },
+    }
+  }
+
   process.env.DATABASE_URL = testDatabaseOf(server)
   return {
     resolve,

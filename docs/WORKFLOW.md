@@ -103,6 +103,14 @@ prototype database migrated for #86, never the user's, and without the test setu
 prototype's eval set and stored runs from the folder `PROTOTYPE_DIR` names, the `.prototype` folder of #85's
 prototype worktree: `pnpm vitest run -c evals/profile-map/vitest.config.ts`.
 
+The retrieval measure, `pnpm eval:retrieval` (`evals/retrieval/`), compares embedding models and rerankers on the
+facts each turn and requirement needs. It runs against `provenfit_99`, a database restored from one of the user's
+backups, never the user's own, and its guard refuses any other. The user's labels, made by a subagent that saw no
+model output and checked by the user on a sample, live in the git-ignored `.retrieval/`; the made-up profiles in
+`evals/retrieval/profiles/` are committed. It never calls a paid model. It downloads the candidate models from
+Hugging Face and runs them on the CPU at four threads, since a GPU run disagreed with the CPU q8 users get (lowest
+cosine 0.958 to 0.982); start it at low priority, one run at a time, as it can run for most of an hour.
+
 ## Rolling out
 
 Only on the user's word, from the main checkout on `master`:

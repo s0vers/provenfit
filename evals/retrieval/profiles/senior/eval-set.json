@@ -1,0 +1,556 @@
+{
+  "scripts": [
+    {
+      "id": "c01",
+      "covers": "one skill (Kafka), follow-ups that need the history, a closing thanks",
+      "turns": [
+        {
+          "user": "how much kafka have i actually done?",
+          "agent": "Quite a lot. You brought Kafka into Ferrolink in 2014, ran 60-broker clusters at Cobaltline, used Amazon MSK at Tessellate and Larkspur, hold the Confluent Kafka developer certification and have 11 merged patches in Apache Kafka."
+        },
+        {
+          "user": "which of those was the biggest?",
+          "agent": "Cobaltline: 60 brokers on Kubernetes taking in 2 billion retail events a day. At Larkspur, MSK peaks at 400,000 messages per second."
+        },
+        {
+          "user": "and flink?",
+          "agent": "Flink was at Cobaltline: the streaming platform ran on Kafka and Flink, you designed exactly-once revenue metrics with Flink checkpoints, and wrote Flink jobs for stock level alerts."
+        },
+        {
+          "user": "ok thanks",
+          "agent": "You're welcome."
+        }
+      ]
+    },
+    {
+      "id": "c02",
+      "covers": "a broad question, a follow-up that only makes sense from history ('the other one'), a detail of that role",
+      "turns": [
+        {
+          "user": "what am i best at, honestly",
+          "agent": "Payments systems, by your own account and your record: Ferrolink's gateway, card authorisation at Brightmoor, and Orrery's ledger and reconciliation. Around that, 22 years of backend and data platforms and leading up to 45 engineers."
+        },
+        {
+          "user": "whats the biggest org ive run",
+          "agent": "Orrery Finance: 45 engineers in 6 teams across payments, ledger and reconciliation, grown from 22 in 2022."
+        },
+        {
+          "user": "and the other one, the platform group?",
+          "agent": "At Larkspur you lead 22 engineers in 3 teams, cloud infrastructure, developer experience and data platform, with 3 engineering managers."
+        },
+        {
+          "user": "what budget did i have there",
+          "agent": "The platform group's budget is £4 million a year."
+        }
+      ]
+    },
+    {
+      "id": "c03",
+      "covers": "asking for evidence, and two things the person never did (GCP, training ML models)",
+      "turns": [
+        {
+          "user": "can i prove i've cut cloud costs?",
+          "agent": "Yes: 31% off Larkspur's AWS spend, about £1.1 million a year; 38% off Cobaltline's data platform spend; 22% off Tessellate's in 2021. You also run monthly FinOps reviews at Larkspur."
+        },
+        {
+          "user": "any hard numbers on reliability?",
+          "agent": "99.95% platform availability at Tessellate through 2020, payment incidents down 60% year on year at Orrery, card authorisation under 120 ms at p99 at Brightmoor, and 99.9% for Quayline's dispatch database."
+        },
+        {
+          "user": "do i have anything on PCI?",
+          "agent": "Yes. You were technical owner of Ferrolink's PCI DSS Level 1 certification, and at Brightmoor you tokenised card numbers and narrowed the cardholder data environment."
+        },
+        {
+          "user": "have i ever used GCP",
+          "agent": "Nothing in your profile mentions Google Cloud. Your cloud work is all on AWS."
+        },
+        {
+          "user": "what about training ml models?",
+          "agent": "Nothing on training models. The nearest is the LLM gateway you set up at Larkspur for hosted models."
+        }
+      ]
+    },
+    {
+      "id": "c04",
+      "covers": "messages that need no facts (budget, thanks, stop) and a job search that needs the user's preferences",
+      "turns": [
+        {
+          "user": "set my daily budget to $3",
+          "agent": "Done, the daily budget is $3."
+        },
+        {
+          "user": "find me director of engineering roles in london, hybrid ideally",
+          "agent": "Searching for director of engineering roles in London, hybrid or remote, with up to 2 office days a week."
+        },
+        {
+          "user": "thanks",
+          "agent": "Any time."
+        },
+        {
+          "user": "stop",
+          "agent": "Stopped."
+        }
+      ]
+    },
+    {
+      "id": "c05",
+      "covers": "everyday words that name the person's projects or tools (prism, beacon, atlas, go, vault, harbour)",
+      "turns": [
+        {
+          "user": "what was that prism thing again",
+          "agent": "Prism was Cobaltline's self-service metrics layer: analysts defined metrics in YAML and queried them in SQL, serving 1,500 dashboards for 120 retail clients."
+        },
+        {
+          "user": "did i build something called beacon or was it atlas, i always mix them up",
+          "agent": "Both. Atlas was Tessellate's service catalogue for 70 services; Beacon is Larkspur's charger fleet health service."
+        },
+        {
+          "user": "when did i really learn to go fast on deploys?",
+          "agent": "At Tessellate, where deploy lead time fell from 3 days to 40 minutes on Argo CD, then at Larkspur, moving from weekly to daily deploys. Earlier, Brightmoor's release preparation went from 2 weeks to 3 days."
+        },
+        {
+          "user": "anything about keeping secrets in a vault?",
+          "agent": "Yes, you moved secrets management for all Kubernetes services at Tessellate to HashiCorp Vault."
+        },
+        {
+          "user": "i used to work on harbour stuff, what was that",
+          "agent": "Harbour was Quayline's backend for the handheld devices of 1,200 delivery drivers."
+        }
+      ]
+    },
+    {
+      "id": "c06",
+      "covers": "questions about a specific role and named projects, patents",
+      "turns": [
+        {
+          "user": "what did i actually do at ferrolink",
+          "agent": "Staff Engineer from 2013 to 2016: you designed the payment gateway for 3,000 merchants, brought in Kafka, designed idempotency keys, built multi-currency settlement and the Switchyard routing engine, and led 8 engineers as volume grew from £400 million to £3.2 billion a year."
+        },
+        {
+          "user": "tell me more about switchyard",
+          "agent": "Switchyard sent each card payment to the acquirer most likely to approve it, and raised approval rates by 2.3 percentage points."
+        },
+        {
+          "user": "how popular is kestrel-ledger these days",
+          "agent": "It has 2,400 stars, at least 5 fintech companies use it in production, and 60 people have contributed."
+        },
+        {
+          "user": "and my patents?",
+          "agent": "Two granted, on idempotent payment retries and on settlement reconciliation with probabilistic matching, and one pending on charger telemetry compression."
+        }
+      ]
+    },
+    {
+      "id": "c07",
+      "covers": "what to put on a resume for two kinds of job, whether an old role belongs, which talks to list",
+      "turns": [
+        {
+          "user": "applying for head of platform jobs, what should go on my resume?",
+          "agent": "Lead with Larkspur: 22 engineers in 3 teams, 31% off AWS spend, Backstage for 140 engineers, daily deploys. Then Tessellate's move of 70 services to EKS and deploys down to 40 minutes, and your CKA."
+        },
+        {
+          "user": "and for a director of payments role?",
+          "agent": "Orrery first: 45 engineers, the Kotlin ledger, card issuing in 9 months, the £6.5 million budget, SOC 2 and the board's risk committee. Then Ferrolink's gateway and Brightmoor's card authorisation."
+        },
+        {
+          "user": "is the telecom billing stuff at halberd worth keeping on?",
+          "agent": "A line is enough: it was your first role, 2004 to 2007, and cutting the billing run from 7 hours to 2.5 is still a good result."
+        },
+        {
+          "user": "which talks should i list for the platform jobs",
+          "agent": "KubeCon Europe 2024 on Backstage, the 2025 FinOps meetup on cutting AWS spend, and Kafka Summit 2019 on Kafka on Kubernetes."
+        }
+      ]
+    },
+    {
+      "id": "c08",
+      "covers": "earlier questions asked again in other words (streaming, largest team, Google Cloud), a closing thanks",
+      "turns": [
+        {
+          "user": "remind me how deep my streaming experience goes",
+          "agent": "Deep: Kafka at Ferrolink from 2014, Cobaltline's Kafka and Flink platform at 2 billion events a day with exactly-once metrics, Larkspur's charger telemetry at 400,000 messages a second, Kafka patches and the Confluent certification."
+        },
+        {
+          "user": "what's the largest team i've led?",
+          "agent": "45 engineers in 6 teams at Orrery Finance."
+        },
+        {
+          "user": "have i touched google cloud at all?",
+          "agent": "Not that your profile shows. Your cloud experience is AWS."
+        },
+        {
+          "user": "cheers",
+          "agent": "Cheers."
+        }
+      ]
+    }
+  ],
+  "requirementLists": [
+    {
+      "jobId": "p01",
+      "requirements": [
+        {
+          "text": "15+ years building backend systems with deep payments experience",
+          "must": true
+        },
+        {
+          "text": "Expert in Java or Kotlin on the JVM",
+          "must": true
+        },
+        {
+          "text": "Designing event-driven systems with Apache Kafka at scale",
+          "must": true
+        },
+        {
+          "text": "Double-entry ledgers and reconciliation",
+          "must": true
+        },
+        {
+          "text": "PCI DSS in a production card environment",
+          "must": true
+        },
+        {
+          "text": "Setting technical direction across several teams without managing them",
+          "must": true
+        },
+        {
+          "text": "Open Banking or account-to-account payments",
+          "must": false
+        },
+        {
+          "text": "Public writing or talks on distributed systems",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p02",
+      "requirements": [
+        {
+          "text": "12+ years in software engineering",
+          "must": true
+        },
+        {
+          "text": "At least 4 years leading engineering managers",
+          "must": true
+        },
+        {
+          "text": "Leading engineering in a regulated financial services firm",
+          "must": true
+        },
+        {
+          "text": "Technical background in payments or banking systems",
+          "must": true
+        },
+        {
+          "text": "Managing budgets and suppliers",
+          "must": true
+        },
+        {
+          "text": "Presenting to boards or risk committees",
+          "must": true
+        },
+        {
+          "text": "Faster Payments, Bacs or card schemes",
+          "must": true
+        },
+        {
+          "text": "Migrating a core banking or ledger platform",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p03",
+      "requirements": [
+        {
+          "text": "3+ years leading platform or infrastructure teams",
+          "must": true
+        },
+        {
+          "text": "Kubernetes in production on AWS",
+          "must": true
+        },
+        {
+          "text": "Building an internal developer platform, ideally with Backstage",
+          "must": true
+        },
+        {
+          "text": "Terraform and infrastructure as code",
+          "must": true
+        },
+        {
+          "text": "Reducing cloud costs at scale",
+          "must": true
+        },
+        {
+          "text": "Experience managing managers",
+          "must": true
+        },
+        {
+          "text": "Google Cloud Platform",
+          "must": false
+        },
+        {
+          "text": "ISO 27001 or SOC 2 experience",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p04",
+      "requirements": [
+        {
+          "text": "5+ years as a VP Engineering or equivalent",
+          "must": true
+        },
+        {
+          "text": "Leading an organisation of 150+ engineers, including directors",
+          "must": true
+        },
+        {
+          "text": "20+ years of experience in software engineering",
+          "must": true
+        },
+        {
+          "text": "Owning a P&L",
+          "must": true
+        },
+        {
+          "text": "HIPAA and US healthcare data regulations",
+          "must": true
+        },
+        {
+          "text": "US healthcare integrations such as HL7, FHIR and payer claims",
+          "must": true
+        },
+        {
+          "text": "Taking a company through an IPO or a successful exit",
+          "must": true
+        },
+        {
+          "text": "Running teams across US and European time zones",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p05",
+      "requirements": [
+        {
+          "text": "Apache Kafka and a stream processor such as Flink or Kafka Streams",
+          "must": true
+        },
+        {
+          "text": "Spark and large-scale batch processing",
+          "must": true
+        },
+        {
+          "text": "Strong Python and either Scala or Java",
+          "must": true
+        },
+        {
+          "text": "Data lakes on S3 with table formats such as Apache Iceberg or Delta Lake",
+          "must": true
+        },
+        {
+          "text": "dbt and Snowflake",
+          "must": true
+        },
+        {
+          "text": "8+ years in data engineering or backend engineering",
+          "must": true
+        },
+        {
+          "text": "Change data capture tools like Debezium",
+          "must": false
+        },
+        {
+          "text": "Contributions to open-source data projects",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p06",
+      "requirements": [
+        {
+          "text": "3+ years managing software engineers",
+          "must": true
+        },
+        {
+          "text": "Backend engineer background, ideally in Go",
+          "must": true
+        },
+        {
+          "text": "Building or running payment systems: acquiring, refunds, payouts or reconciliation",
+          "must": true
+        },
+        {
+          "text": "Running on-call and incident management for critical systems",
+          "must": true
+        },
+        {
+          "text": "Experience with event-driven systems",
+          "must": true
+        },
+        {
+          "text": "PCI DSS",
+          "must": false
+        },
+        {
+          "text": "Stripe, Adyen or other payment service providers",
+          "must": false
+        },
+        {
+          "text": "Kubernetes and AWS",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p07",
+      "requirements": [
+        {
+          "text": "ML training infrastructure with PyTorch at scale",
+          "must": true
+        },
+        {
+          "text": "GPU cluster scheduling with Slurm, Ray or Kubernetes",
+          "must": true
+        },
+        {
+          "text": "Model serving systems such as Triton or vLLM",
+          "must": true
+        },
+        {
+          "text": "Strong Python and either C++ or Rust",
+          "must": true
+        },
+        {
+          "text": "12+ years in infrastructure or distributed systems engineering",
+          "must": true
+        },
+        {
+          "text": "Leading technical direction across several teams",
+          "must": true
+        },
+        {
+          "text": "Google Cloud Platform and TPUs",
+          "must": false
+        },
+        {
+          "text": "Publications or open-source work in machine learning systems",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p08",
+      "requirements": [
+        {
+          "text": "3+ years managing engineering managers",
+          "must": true
+        },
+        {
+          "text": "IoT or connected devices at scale",
+          "must": true
+        },
+        {
+          "text": "OCPP or other charging protocols",
+          "must": true
+        },
+        {
+          "text": "Event streaming such as Kafka or MQTT",
+          "must": true
+        },
+        {
+          "text": "Experience on AWS",
+          "must": true
+        },
+        {
+          "text": "Leading through rapid growth",
+          "must": true
+        },
+        {
+          "text": "Energy, utilities or mobility",
+          "must": false
+        },
+        {
+          "text": "Time-series databases",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p09",
+      "requirements": [
+        {
+          "text": "Professional experience writing Rust or C++",
+          "must": true
+        },
+        {
+          "text": "Database internals: storage engines, transactions, MVCC",
+          "must": true
+        },
+        {
+          "text": "Implementing consensus protocols such as Raft or Paxos",
+          "must": true
+        },
+        {
+          "text": "10+ years of experience in systems programming",
+          "must": true
+        },
+        {
+          "text": "Performance profiling and optimisation on Linux",
+          "must": true
+        },
+        {
+          "text": "Contributions to open-source databases or storage systems",
+          "must": false
+        },
+        {
+          "text": "Running databases in production for financial services",
+          "must": false
+        }
+      ]
+    },
+    {
+      "jobId": "p10",
+      "requirements": [
+        {
+          "text": "Google Cloud Platform, including GKE, BigQuery and Cloud Spanner",
+          "must": true
+        },
+        {
+          "text": "4+ years leading SRE or platform organisations",
+          "must": true
+        },
+        {
+          "text": "Running Kubernetes at scale",
+          "must": true
+        },
+        {
+          "text": "Terraform and infrastructure as code",
+          "must": true
+        },
+        {
+          "text": "Incident management and SRE practices",
+          "must": true
+        },
+        {
+          "text": "Managing engineering managers",
+          "must": true
+        },
+        {
+          "text": "12+ years in infrastructure or software engineering",
+          "must": true
+        },
+        {
+          "text": "Observability tools such as Prometheus and Grafana",
+          "must": false
+        }
+      ]
+    }
+  ]
+}
