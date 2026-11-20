@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { kindFits, linkKind, linkKinds, type Link, type LinkKind } from "@/lib/settings/links"
+import { linkKind, linkKinds, type Link, type LinkKind } from "@/lib/settings/links"
 
 const kindNames: Record<LinkKind, string> = {
   linkedin: "LinkedIn",
@@ -59,7 +59,7 @@ function LinkRow({ link }: { link: Link }) {
           <SelectContent>
             <SelectGroup>
               {kinds.map(({ value, label }) => (
-                <SelectItem key={value} value={value} disabled={!kindFits(link.url, value)}>
+                <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>
               ))}

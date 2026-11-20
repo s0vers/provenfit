@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { checkGithubSignIn, githubAccess, githubApp, startGithubSignIn } from "@/lib/github/app"
+import { readRepo } from "@/lib/github/read"
 import { GitHubError, githubLogin, githubTokenIn, keepGithubToken } from "@/lib/github/token"
 import { hideKeys } from "@/lib/ai/connect"
 import { ingest } from "@/lib/knowledge/ingest"
@@ -61,6 +62,33 @@ function answerGitHub(status = 200) {
     if (url.includes("/users/jordanrivera/repos")) return Response.json(listed)
     if (url.endsWith("/repos/jordanrivera/quill-ui/readme"))
       return new Response("# quill-ui\nAccessible React components, tested with Playwright.")
+    return new Response("Not Found", { status: 404 })
+  })
+  return asked
+}
+
+const ledger = {
+  full_name: "acme/ledger",
+  description: "Double-entry bookkeeping for small teams",
+  language: "Go",
+  topics: ["accounting"],
+  stargazers_count: 0,
+  html_url: "https://github.com/acme/ledger",
+  fork: true,
+  archived: true,
+  private: true,
+}
+
+function answerRepository() {
+  const asked: { path: string; token: string | null }[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input)
+    const token = new Headers(init?.headers).get("Authorization")
+    asked.push({ path: url.replace("https://api.github.com", ""), token })
+    if (url.endsWith("/repos/acme/ledger"))
+      return token ? Response.json(ledger) : new Response("{}", { status: 404 })
+    if (url.endsWith("/repos/acme/ledger/readme"))
+      return new Response("# ledger\nPostings are balanced before they are stored.")
     return new Response("Not Found", { status: 404 })
   })
   return asked
@@ -190,6 +218,95 @@ test("a fact about a repository that names what it does not show is left out", a
 })
 
 const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+
+test("one repository is read by its name, fork, archived and private alike, once GitHub is connected", async () => {
+  await query("truncate settings")
+  const asked = answerRepository()
+  await expect(readRepo("acme", "ledger")).rejects.toThrow(
+    "GitHub has no repository github.com/acme/ledger that Provenfit may read. If it is private, connect GitHub first.",
+  )
+  await setSetting("githubToken", token)
+  expect(await readRepo("acme", "ledger")).toEqual({
+    fullName: "acme/ledger",
+    description: "Double-entry bookkeeping for small teams",
+    language: "Go",
+    topics: ["accounting"],
+    stars: 0,
+    url: "https://github.com/acme/ledger",
+    readme: "# ledger\nPostings are balanced before they are stored.",
+    private: true,
+  })
+  expect(asked.map(({ path }) => path)).toEqual([
+    "/repos/acme/ledger",
+    "/repos/acme/ledger",
+    "/repos/acme/ledger/readme",
+  ])
+  expect(asked.at(-1)?.token).toBe(`Bearer ${token}`)
+  const never = vi.spyOn(globalThis, "fetch")
+  never.mockClear()
+  await expect(readRepo("acme", "../etc")).rejects.toThrow(GitHubError)
+  expect(never).not.toHaveBeenCalled()
+})
+
+test("importing one repository saves its facts once, joins the resume's project, and offers its address", async () => {
+  await query("truncate settings")
+  await setSetting("githubToken", token)
+  answerRepository()
+  const written = ["Built ledger, double-entry bookkeeping for small teams, in Go."]
+  answerModel({ repos: [{ fullName: "acme/ledger", facts: written }] })
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: [],
+    entries: [
+      {
+        kind: "project",
+        title: "Ledger",
+        organisation: "Go",
+        place: "",
+        starts: "",
+        ends: "",
+        link: "github.com/acme/ledger",
+        facts: ["Contributed to Ledger"],
+      },
+    ],
+  })
+
+  const result = await runSkill(
+    "import_github",
+    { repository: "https://github.com/acme/ledger/tree/main" },
+    context,
+  )
+
+  expect(result).toMatchObject({
+    kind: "import_github",
+    repository: "acme/ledger",
+    repos: [{ fullName: "acme/ledger", facts: written, added: 1, duplicate: false }],
+    failed: [],
+    links: ["github.com/acme/ledger"],
+  })
+  expect(result).not.toHaveProperty("username")
+  const joined = await query<{ title: string; facts: string[] }>(
+    `select e.title, array_agg(c.text order by c.created_at) as facts
+     from entries e join chunks c on c.entry_id = e.id group by e.id`,
+  )
+  expect(joined).toEqual([{ title: "Ledger", facts: ["Contributed to Ledger", ...written] }])
+
+  const unasked = answerModel({ repos: [] })
+  expect(await runSkill("import_github", { repository: "acme/ledger" }, context)).toMatchObject({
+    repos: [],
+  })
+  expect(unasked.doGenerateCalls).toHaveLength(0)
+
+  await expect(runSkill("import_github", { repository: "orgs/acme" }, context)).rejects.toThrow(
+    "github.com/orgs/acme is an organisation",
+  )
+  await expect(
+    runSkill("import_github", { username: "jordanrivera", repository: "acme/ledger" }, context),
+  ).rejects.toThrow()
+})
 
 test("a GitHub token is found in what the user writes and shortened where it is stored", () => {
   expect(githubTokenIn(`here is my token ${token} thanks`)).toBe(token)

@@ -540,9 +540,9 @@ test("the agent is told the user's links, and adds, retypes, takes off the resum
         { url: "github.com/me", remove: true },
       ],
     }),
-  ).toMatchObject({ links: { removed: ["github.com/me"], refused: ["you.dev"] } })
+  ).toMatchObject({ links: { changed: ["you.dev"], removed: ["github.com/me"], refused: [] } })
   expect((await getSetting("contact"))?.links).toEqual([
-    { url: "you.dev", kind: "linkedin", onResume: true },
+    { url: "you.dev", kind: "github", onResume: true },
   ])
 })
 

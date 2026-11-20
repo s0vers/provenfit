@@ -239,6 +239,9 @@ test("the links behind a PDF's words are read with its text, and the user's own 
   expect(read.text).toContain("GitHub")
   expect(read.links).toEqual(["https://github.com/you"])
   expect(ownLinks(withLinks(read), {})).toEqual(["https://github.com/you"])
+  expect(
+    ownLinks("Built github.com/acme/ledger and github.com/you/quill-ui with github.com/you", {}),
+  ).toEqual(["github.com/you"])
 })
 
 const sampleResume = () => {

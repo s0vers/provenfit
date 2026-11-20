@@ -1,5 +1,5 @@
 import { getSetting } from "@/lib/settings"
-import { usernameShape } from "@/lib/settings/links"
+import { githubTarget, usernameShape } from "@/lib/settings/links"
 
 import { chooseRepositoriesUrl, githubAccess } from "./app"
 import { GitHubError } from "./token"
@@ -101,23 +101,39 @@ export async function readRepos(username: string): Promise<Repo[]> {
     .filter((repo) => !repo.fork && !repo.archived)
     .slice(0, reposRead)
 
-  return Promise.all(
-    own.map(async (repo) => {
-      const readme = await ask(
-        `/repos/${repo.full_name}/readme`,
-        "application/vnd.github.raw",
-        token,
-      )
-      return {
-        fullName: repo.full_name,
-        description: repo.description ?? "",
-        language: repo.language ?? "",
-        topics: repo.topics ?? [],
-        stars: repo.stargazers_count,
-        url: repo.html_url,
-        private: repo.private ?? false,
-        readme: readme.ok ? (await readme.text()).slice(0, readmeChars) : "",
-      }
-    }),
-  )
+  return Promise.all(own.map((repo) => withReadme(repo, token)))
+}
+
+async function withReadme(repo: ListedRepo, token: string | null): Promise<Repo> {
+  const readme = await ask(`/repos/${repo.full_name}/readme`, "application/vnd.github.raw", token)
+  return {
+    fullName: repo.full_name,
+    description: repo.description ?? "",
+    language: repo.language ?? "",
+    topics: repo.topics ?? [],
+    stars: repo.stargazers_count,
+    url: repo.html_url,
+    private: repo.private ?? false,
+    readme: readme.ok ? (await readme.text()).slice(0, readmeChars) : "",
+  }
+}
+
+export async function readRepo(owner: string, name: string): Promise<Repo> {
+  const target = githubTarget(`github.com/${owner}/${name}`)
+  if (!("repository" in target) || target.repository !== `${owner}/${name}`)
+    throw new GitHubError("That is not a GitHub repository.")
+  const token = await githubAccess()
+  const found = await ask(`/repos/${target.repository}`, "application/vnd.github+json", token)
+  if (found.status === 404)
+    throw new GitHubError(
+      `GitHub has no repository github.com/${target.repository} that Provenfit may read. ${
+        !token
+          ? "If it is private, connect GitHub first."
+          : fromSignIn(token)
+            ? `If it is private, choose it at ${chooseRepositoriesUrl()} and ask again.`
+            : "If it is private, the saved token cannot read it."
+      }`,
+    )
+  if (!found.ok) throw new GitHubError(`GitHub answered ${found.status}.`)
+  return withReadme((await found.json()) as ListedRepo, token)
 }

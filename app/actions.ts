@@ -70,7 +70,7 @@ import {
 import { keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
 import {
-  githubUser,
+  githubTarget,
   linkKind,
   linkKinds,
   sameLinkAt,
@@ -905,8 +905,11 @@ export async function changeLink(url: string, change: { kind?: LinkKind; onResum
 
 function reader(link: Link, pdf?: ReadDocument) {
   switch (link.kind) {
-    case "github":
-      return { skill: "import_github", input: { username: githubUser(link.url) ?? link.url } }
+    case "github": {
+      const target = githubTarget(link.url)
+      if ("refused" in target) return { error: target.refused }
+      return { skill: "import_github", input: target }
+    }
     case "site":
       return { skill: "import_document", input: { name: link.url, url: link.url, origin: "chat" } }
     case "linkedin":
@@ -936,7 +939,9 @@ export async function readLink(url: string, form: FormData): Promise<Sent> {
     }
   }
   const shown = shownLink(link.url)
-  const { skill, input } = reader(link, pdf)
+  const read = reader(link, pdf)
+  if ("error" in read) return read
+  const { skill, input } = read
   const sent = await startInChat(
     null,
     "import",

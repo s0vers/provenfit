@@ -7,12 +7,14 @@ import { AddLinks } from "./add-link"
 import { LeftOutList } from "./left-out"
 
 export function ImportGithubCard({ result }: { result: z.infer<typeof importGithubResult> }) {
-  const { username, repos } = result
+  const { repos } = result
   const added = repos.reduce((sum, repo) => sum + repo.added, 0)
   return (
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
       <header className="flex items-center gap-2.5 pb-1.5">
-        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">github.com/{username}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
+          github.com/{result.repository ?? result.username}
+        </h3>
         <span className="text-[13px] text-muted-foreground">
           {repos.length ? `${added} ${added === 1 ? "fact" : "facts"} saved` : "Nothing to save"}
         </span>

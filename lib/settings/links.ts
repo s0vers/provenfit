@@ -16,11 +16,28 @@ const address = (url: string) => {
   }
 }
 
-export function githubUser(url: string) {
+const repoName = /^(?!\.+$)[\w.-]{1,100}$/
+const notGithub = "That is not the address of a GitHub account or repository."
+
+export type GithubTarget = { username: string } | { repository: string } | { refused: string }
+
+export function githubTarget(url: string): GithubTarget {
   const at = address(url)
-  if (!at || !["github.com", "www.github.com"].includes(at.hostname.toLowerCase())) return null
-  const [, user, rest] = at.pathname.match(/^\/([^/]+)(\/?)$/) ?? []
-  return user && rest !== undefined && usernameShape.test(user) ? user : null
+  const host = at?.hostname.toLowerCase().replace(/\.$/, "")
+  if (host === "gist.github.com")
+    return { refused: "A gist is not an account or a repository. Read it as a website instead." }
+  if (!at || (host !== "github.com" && host !== "www.github.com")) return { refused: notGithub }
+  const [owner, name, ...rest] = at.pathname.split("/").filter(Boolean)
+  if (owner === "orgs" && name && usernameShape.test(name))
+    return {
+      refused: `github.com/orgs/${name} is an organisation, which is not read whole. Give the address of one of its repositories, such as github.com/${name}/<name>.`,
+    }
+  if (!owner || !usernameShape.test(owner)) return { refused: notGithub }
+  if (!name) return { username: owner }
+  const repo = name.replace(/\.git$/i, "")
+  if (!repoName.test(repo) || (rest.length > 0 && (rest[0] !== "tree" || rest.length < 2)))
+    return { refused: notGithub }
+  return { repository: `${owner}/${repo}` }
 }
 
 export function linkKind(url: string): LinkKind {
@@ -32,7 +49,7 @@ export function linkKind(url: string): LinkKind {
     /^(?:\/mwlite)?\/(?:(?:in|pub)\/[^/]|profile\/view)/i.test(at.pathname)
   )
     return "linkedin"
-  return githubUser(url) ? "github" : "site"
+  return "refused" in githubTarget(url) ? "site" : "github"
 }
 
 export const linkCore = (url: string) =>
@@ -43,9 +60,6 @@ export const linkCore = (url: string) =>
     .replace(/^www\./, "")
     .replace(/[?#].*$/, "")
     .replace(/\/+$/, "")
-
-export const kindFits = (url: string, kind: LinkKind) =>
-  kind !== "github" || githubUser(url) !== null
 
 export const linkAddress = z
   .string()

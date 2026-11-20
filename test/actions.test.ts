@@ -30,7 +30,7 @@ import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
 import * as skillsModule from "@/lib/skills"
-import { changeLinks, setSetting } from "@/lib/settings"
+import { changeLinks, getSetting, setSetting } from "@/lib/settings"
 import { readBase } from "@/lib/knowledge/entries"
 import { addFact, listFacts } from "@/lib/knowledge/facts"
 import { ingest } from "@/lib/knowledge/ingest"
@@ -718,6 +718,36 @@ test("Read on a link opens a chat named for it, which shows the request and what
   expect(await readLink("you.dev", new FormData())).toEqual({
     error: "That link is no longer in your list.",
   })
+})
+
+test("a repository row is read through GitHub, and a GitHub row that is no account or repository says why", async () => {
+  await setSetting("provider", "anthropic")
+  answering("")
+  const ran = vi.spyOn(skillsModule, "runSkill").mockResolvedValue({
+    kind: "import_github",
+    repository: "acme/ledger",
+    repos: [],
+    failed: [],
+    links: [],
+  })
+  await changeLinks([{ url: "github.com/acme/ledger.git" }, { url: "github.com/orgs/acme" }])
+  expect((await getSetting("contact"))?.links?.map((link) => link.kind)).toEqual(["github", "site"])
+
+  await readLink("github.com/acme/ledger.git", new FormData()).catch(() => undefined)
+  const [{ id: taskId }] = await query<{ id: string }>("select id from tasks")
+  await ended({ taskId })
+  expect(ran).toHaveBeenCalledWith(
+    "import_github",
+    { repository: "acme/ledger" },
+    expect.anything(),
+  )
+
+  await changeLinks([{ url: "github.com/orgs/acme", kind: "github" }])
+  expect(await readLink("github.com/orgs/acme", new FormData())).toEqual({
+    error:
+      "github.com/orgs/acme is an organisation, which is not read whole. Give the address of one of its repositories, such as github.com/acme/<name>.",
+  })
+  expect(await query("select id from tasks")).toHaveLength(1)
 })
 
 test("a LinkedIn row is read only from the PDF, and a missing file makes no chat", async () => {

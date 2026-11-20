@@ -114,7 +114,8 @@ export const readPostingResult = z.object({
 
 export const importGithubResult = z.object({
   kind: z.literal("import_github"),
-  username: z.string(),
+  username: z.string().optional(),
+  repository: z.string().optional(),
   repos: z.array(
     z.object({
       fullName: z.string(),

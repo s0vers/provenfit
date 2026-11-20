@@ -14,7 +14,7 @@ import {
 } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting, type Contact } from "@/lib/settings"
-import { linkCore, linkKind, newLink, sameLinkAt } from "@/lib/settings/links"
+import { githubTarget, linkCore, linkKind, newLink, sameLinkAt } from "@/lib/settings/links"
 import { callTool } from "@/lib/tools"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -106,7 +106,8 @@ export function ownLinks(text: string, contact: Contact, page?: string) {
   const looksOwn = (link: string) => {
     const [host, ...path] = linkCore(link).split("/")
     return (
-      linkKind(link) !== "site" ||
+      linkKind(link) === "linkedin" ||
+      "username" in githubTarget(link) ||
       (!path.length && (host === domain || names.some((part) => host.includes(part))))
     )
   }

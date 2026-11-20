@@ -11,7 +11,7 @@ import {
   setSetting,
   settingsForBrowser,
 } from "@/lib/settings"
-import { linkKind } from "@/lib/settings/links"
+import { githubTarget, linkKind } from "@/lib/settings/links"
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 
@@ -54,20 +54,18 @@ test("a link is kept once however it is written, and changed or removed by any s
   expect((await getSetting("contact"))?.links).toEqual([])
 })
 
-test("only a github.com/<user> address is read as GitHub, and a new link must look like one", async () => {
+test("any link can be typed GitHub, and a new link must look like one", async () => {
   await query("delete from settings where key = 'contact'")
   const done = await changeLinks([
-    { url: "github.com/jordanr/quill-ui", kind: "github" },
     { url: "nonsense" },
-    { url: "github.com/jordanr/quill-ui" },
-    { url: "github.com/jordanr/quill-ui", kind: "github" },
+    { url: "gist.github.com/jordanr" },
+    { url: "gist.github.com/jordanr", kind: "github" },
   ])
-  expect(done).toMatchObject({ added: ["github.com/jordanr/quill-ui"], changed: [] })
-  expect(done.refused).toEqual([
-    "github.com/jordanr/quill-ui",
-    "nonsense",
-    "github.com/jordanr/quill-ui",
-  ])
+  expect(done).toMatchObject({
+    added: ["gist.github.com/jordanr"],
+    changed: ["gist.github.com/jordanr"],
+  })
+  expect(done.refused).toEqual(["nonsense"])
   expect(linkForm.schema.safeParse({ url: "you.dev:7590" }).success).toBe(false)
 })
 
@@ -119,7 +117,11 @@ test("a link's kind is guessed from its address", () => {
     "linkedin.com/jobs/view/123": "site",
     "github.com/jordanr": "github",
     "https://www.github.com/jordanr/": "github",
-    "github.com/jordanr/quill-ui": "site",
+    "github.com/jordanr/quill-ui": "github",
+    "https://github.com/acme/ledger.git": "github",
+    "github.com/acme/ledger/tree/main/src?tab=readme": "github",
+    "github.com/acme/ledger/issues/3": "site",
+    "github.com/orgs/acme": "site",
     "github.com/-jordan": "site",
     "gist.github.com/jordanr": "site",
     "x.com/jordanr": "site",
@@ -128,6 +130,37 @@ test("a link's kind is guessed from its address", () => {
     "not a link": "site",
   }
   for (const [url, kind] of Object.entries(kinds)) expect(linkKind(url), url).toBe(kind)
+})
+
+test("a GitHub address is read as an account or a repository, and what is neither says why", () => {
+  const read = {
+    "github.com/jordanr": { username: "jordanr" },
+    "@jordanr": { refused: "That is not the address of a GitHub account or repository." },
+    "https://www.github.com/Acme/Ledger": { repository: "Acme/Ledger" },
+    "github.com/acme/ledger.git": { repository: "acme/ledger" },
+    "github.com/acme/ledger/": { repository: "acme/ledger" },
+    "github.com/acme/ledger/tree/release/2.0": { repository: "acme/ledger" },
+    "github.com/acme/ledger?tab=readme-ov-file#setup": { repository: "acme/ledger" },
+    "github.com/acme/ledger/pulls": {
+      refused: "That is not the address of a GitHub account or repository.",
+    },
+    "github.com/acme/..": {
+      refused: "That is not the address of a GitHub account or repository.",
+    },
+    "github.com/orgs/acme": {
+      refused:
+        "github.com/orgs/acme is an organisation, which is not read whole. Give the address of one of its repositories, such as github.com/acme/<name>.",
+    },
+    "github.com/orgs/acme/repositories": {
+      refused:
+        "github.com/orgs/acme is an organisation, which is not read whole. Give the address of one of its repositories, such as github.com/acme/<name>.",
+    },
+    "https://gist.github.com/jordanr/0a1b2c": {
+      refused: "A gist is not an account or a repository. Read it as a website instead.",
+    },
+    "you.dev": { refused: "That is not the address of a GitHub account or repository." },
+  }
+  for (const [url, target] of Object.entries(read)) expect(githubTarget(url), url).toEqual(target)
 })
 
 test("links stored as plain addresses read as rows on the resume, each link once", async () => {

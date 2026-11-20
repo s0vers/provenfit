@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { query } from "@/lib/db/client"
 
-import { kindFits, linkAddress, linkList, newLink, sameLinkAt, type LinkKind } from "./links"
+import { linkAddress, linkList, newLink, sameLinkAt, type LinkKind } from "./links"
 
 const isTimeZone = (value: string) => {
   try {
@@ -126,8 +126,7 @@ export async function changeLinks(edits: LinkEdit[]) {
       ...(edit.kind && { kind: edit.kind }),
       ...(edit.onResume !== undefined && { onResume: edit.onResume }),
     }
-    if (!kindFits(next.url, next.kind)) refused.push(edit.url)
-    else if (!row) done.added.push(links[links.push(next) - 1].url)
+    if (!row) done.added.push(links[links.push(next) - 1].url)
     else if (next.kind !== row.kind || next.onResume !== row.onResume) {
       links[at] = next
       done.changed.push(next.url)

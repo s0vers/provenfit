@@ -9,6 +9,7 @@ export function workingOn(input: unknown): string | undefined {
     said(given.url) ??
     said(given.link) ??
     (said(given.username) && `github.com/${said(given.username)}`) ??
+    said(given.repository) ??
     (titles.length ? titles.join(", ") : null) ??
     said(given.question) ??
     said(given.name) ??

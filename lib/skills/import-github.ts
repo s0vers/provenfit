@@ -2,12 +2,13 @@ import { z } from "zod"
 
 import { generate } from "@/lib/ai/generate"
 import { ungrounded } from "@/lib/ai/grounding"
-import { readRepos, type Repo } from "@/lib/github/read"
+import { readRepo, readRepos, type Repo } from "@/lib/github/read"
+import { GitHubError } from "@/lib/github/token"
 import { projectAt } from "@/lib/knowledge/entries"
 import { ingest, storedCollection } from "@/lib/knowledge/ingest"
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting } from "@/lib/settings"
-import { sameLinkAt } from "@/lib/settings/links"
+import { githubTarget, sameLinkAt } from "@/lib/settings/links"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { importGithubResult } from "./results"
@@ -65,24 +66,42 @@ export async function extractRepoFacts(repos: Repo[], context: SkillContext) {
   return new Map(read.repos.map((repo) => [repo.fullName.toLowerCase(), repo.facts]))
 }
 
+async function repositoryOf(written: string) {
+  const target = githubTarget(/github\.com/i.test(written) ? written : `github.com/${written}`)
+  if ("refused" in target) throw new GitHubError(target.refused)
+  if (!("repository" in target)) throw new GitHubError("That is not a GitHub repository.")
+  const [owner, name] = target.repository.split("/")
+  return readRepo(owner, name)
+}
+
 export const importGithub = defineSkill({
   name: "import_github",
   description:
-    "Read a GitHub user's repositories and save what they show the user has built as facts. Private ones are read too once GitHub is connected.",
-  input: z.object({ username: z.string().min(1) }),
-  run: async ({ username }, context): Promise<z.infer<typeof importGithubResult>> => {
+    "Read a GitHub user's repositories, or one as owner/name, and save what they show the user built as facts. Private ones too once GitHub is connected.",
+  input: z
+    .object({ username: z.string().min(1), repository: z.string().min(1) })
+    .partial()
+    .refine(
+      (input) => (input.username === undefined) !== (input.repository === undefined),
+      "Give a username or a repository, not both.",
+    ),
+  run: async (input, context): Promise<z.infer<typeof importGithubResult>> => {
+    const one = input.repository === undefined ? null : await repositoryOf(input.repository)
+    const source = one
+      ? { repository: one.fullName }
+      : { username: input.username!.trim().replace(/^@/, "") }
     const offer = async () => {
-      const account = `github.com/${username.trim().replace(/^@/, "")}`
+      const address = `github.com/${source.repository ?? source.username}`
       const rows = (await getSetting("contact"))?.links ?? []
-      return sameLinkAt(rows, account) < 0 ? [account] : []
+      return sameLinkAt(rows, address) < 0 ? [address] : []
     }
-    const repos = await readRepos(username)
+    const repos = one ? [one] : await readRepos(input.username!)
     if (!repos.length)
-      return { kind: "import_github", username, repos: [], failed: [], links: await offer() }
+      return { kind: "import_github", ...source, repos: [], failed: [], links: await offer() }
     const changed: Repo[] = []
     for (const repo of repos) if (!(await storedCollection(describe(repo)))) changed.push(repo)
     if (!changed.length)
-      return { kind: "import_github", username, repos: [], failed: [], links: await offer() }
+      return { kind: "import_github", ...source, repos: [], failed: [], links: await offer() }
 
     const saved: z.infer<typeof importGithubResult>["repos"] = []
     const failed: string[] = []
@@ -138,6 +157,6 @@ export const importGithub = defineSkill({
     const order = new Map(changed.map((repo, index) => [repo.fullName, index]))
     saved.sort((one, other) => order.get(one.fullName)! - order.get(other.fullName)!)
     if (saved.some((repo) => repo.added)) await afterFactsChanged()
-    return { kind: "import_github", username, repos: saved, failed, links: await offer() }
+    return { kind: "import_github", ...source, repos: saved, failed, links: await offer() }
   },
 })

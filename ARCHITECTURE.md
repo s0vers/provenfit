@@ -228,20 +228,25 @@ It is built for any job seeker, and first for tech workers. It works in English.
   LinkedIn profile is never fetched or loaded there, whether given or reached through a redirect, which is
   followed one hop at a time so each address is checked before it is asked for: LinkedIn shows a profile only
   to people signed in, and its public pages list other people, whose details would be read in as the user's. The renderer follows redirects on its own, so a page that leads it to a profile is refused
-  and nothing it read is kept. The user attaches the PDF its "Save to PDF" makes instead.
+  and nothing it read is kept. The user attaches the PDF its "Save to PDF" makes instead. A GitHub account or
+  repository is read through GitHub's API, not as a page.
   A page's text is cut at twenty thousand characters: enough for a long posting, and small enough that one page
   cannot fill a prompt. Structured data is often added by script, so a page that declares none as served is read
   in the renderer before `scrape` gives up on it.
 - **The user's links:** each is read on request, by its kind, since each kind picks a reader: a website as a
-  page, a GitHub account through `import_github`, a LinkedIn profile from its PDF. An address is GitHub only as
-  `github.com/<user>`, since `import_github` reads an account; a repository's address is a website. Removing a
+  page, a GitHub account or repository through `import_github`, a LinkedIn profile from its PDF. An address is
+  GitHub as `github.com/<user>` or `github.com/<owner>/<name>`, with or without `/tree/<branch>`, a trailing
+  `.git` or a query, since GitHub's reader gives a repository's description, language, topics and README, reads
+  a private one once GitHub is connected, and skips one that has not changed. Any row may be set to GitHub, and
+  Read on one that is neither says why in plain words: an organisation's page is not read whole, and a gist is
+  read as a website. Removing a
   link keeps the facts it gave, which the user removes one at a time like any fact. A read opens a chat named for the link, so no model names it,
   and a page or PDF is stored under the link's address, so its facts are listed there however it was reached.
   A page given by its address is read by Provenfit, never copied in by the model: copying costs a second pass
   through the model, and the facts would then be checked against the model's copy and not against the page. A
   document is cut at forty thousand characters, so one upload cannot fill the model's context. After it is read,
   its card offers as the user's own links the page's own address and the links in it that look like their
-  profiles: a LinkedIn profile, a GitHub account, or a site with no path on the email's domain or named for the
+  profiles: a LinkedIn profile, a GitHub account but not a repository, which may be anyone's, or a site with no path on the email's domain or named for the
   user. That is a guess, so nothing is added until the user clicks.
   A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
   addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
@@ -702,7 +707,7 @@ not a skill of its own: every writing skill and interview prep run it.
 | Skill                 | Does                                                                           |
 | --------------------- | ------------------------------------------------------------------------------ |
 | `import_document`     | Turn an upload or a chat answer into facts in the right collection             |
-| `import_github`       | Turn the user's repositories into facts in `github`                            |
+| `import_github`       | Turn the user's repositories, or one repository, into facts in `github`        |
 | `connect_github`      | Start a sign-in to GitHub: a code the user enters on GitHub's own site         |
 | `propose_search`      | Suggest positions to search for, as a list the user edits and confirms         |
 | `find_jobs`           | Plan a search, run the sources, store new postings                             |
@@ -800,7 +805,9 @@ connection.
 
 An import reads the thirty repositories pushed to most recently, since they say most about what the user does
 now; each is read again only when it has changed, so this bounds the first import, not every later one. Forks
-and archived repositories are left out, since a fork is mostly someone else's work. Only the first 4,000
+and archived repositories are left out, since a fork is mostly someone else's work; one repository read by its
+address is read whatever it is, since the user named it, and joins the resume's project that links to it as a
+repository from an account does. Only the first 4,000
 characters of a README are read, since the rest is usually setup instructions.
 
 A user who would sooner make a token can still paste a GitHub personal access token into the conversation.
