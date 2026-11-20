@@ -126,13 +126,16 @@ test("a posting that names the user's own skills and tools ranks above one that 
   expect(companies).toEqual(["Quillstack", "Gridwell"])
 })
 
-test("a user with no skill or tool on the profile map keeps the rank of likeness alone", async () => {
+test.each([
+  ["no skill or tool", "Cared for ICU patients on night shifts at Mercy General"],
+  ["only a soft skill", "Cared for ICU patients and briefed stakeholders at Mercy General"],
+])("a user with %s on the profile map keeps the rank of likeness alone", async (_, fact) => {
   await ingest({
     collection: "resume",
     origin: "upload",
     name: "resume.txt",
     content: "resume",
-    facts: ["Cared for ICU patients on night shifts at Mercy General"],
+    facts: [fact],
   })
   await find({ search: "Frontend", titles: ["Frontend Engineer"] })
   await pick()

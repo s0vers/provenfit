@@ -174,14 +174,18 @@ It is built for any job seeker, and first for tech workers. It works in English.
   vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
   Likeness is then weighed by how much of what a posting asks for the user has: of the skills and tools from
   `lib/jobs/technologies.ts` it names, the share that are nodes on the user's map, so a third of the rank rides
-  on it. A user with no skill or tool node, such as a nurse, whose field the list does not cover, keeps the rank
-  of likeness alone. Measured by how often a fit job ranks above a not-fit one: the user's own 50 marks rose from
-  72% to 80%, and four made-up users in `evals/ranking/profiles/` went from 87% to 92% (a designer), 68% to 96%
-  (a senior engineer with a long CV), and stayed at 94% (a nurse) and 90% (a graduate with eight facts). The one
-  set it lost on was 20 of the user's jobs held out from choosing it, with three fits, from 55% to 47%: a soft
-  skill such as "stakeholders" gives a sales posting the user's whole share. Counting the nodes a posting names,
-  without the share, ranked worse than likeness. The user's marks are kept in `evals/private/`, apart from
-  feedback, which would move the very ranks they judge.
+  on it. The list's practices, such as "stakeholders" or "mentoring", are left out on both sides, since they name
+  no skill a posting can check and a sales posting that says "stakeholders" took the user's whole share. A user
+  with no skill or tool node left, such as a nurse, whose field the list does not cover, keeps the rank of
+  likeness alone, even when a fact of theirs mentions stakeholders. A posting that names none of the counted
+  terms has a share of none; counting it as neutral instead lost on the held-out set below, from 55% to 47%.
+  Measured by how often a fit job ranks above a not-fit one: the user's own 50 marks rose from 72% to 77%, the
+  30 of them it was chosen on from 79% to 85%, and the 20 held out from choosing it, with three fits, stayed at
+  55%. Five made-up users in `evals/ranking/profiles/` went from 87% to 92% (a designer) and 68% to 93% (a
+  senior engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions
+  stakeholders) and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share,
+  ranked worse than likeness. The user's marks are kept in `evals/private/`, apart from feedback, which would
+  move the very ranks they judge.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation

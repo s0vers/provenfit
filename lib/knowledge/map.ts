@@ -367,12 +367,13 @@ export async function spelledOnMap() {
 }
 
 const askable = technologies
-  .filter((tech) => tech.kind !== "certification")
+  .filter((tech) => tech.kind !== "certification" && tech.category !== "Practices")
   .map((tech) => [tech.name, ...tech.spellings])
 
 export async function skillCover() {
   const own = await query<{ spellings: string[] }>(
-    "select spellings from map_nodes where not hidden and kind in ('skill', 'tool')",
+    `select spellings from map_nodes
+     where not hidden and kind in ('skill', 'tool') and cluster <> 'Practices'`,
   )
   if (!own.length) return () => 1
   return (text: string) => {
