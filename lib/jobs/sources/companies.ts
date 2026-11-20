@@ -68,6 +68,7 @@ async function describe(rows: Row[]) {
 }
 
 export const companies: JobSource = {
+  listing: "boards",
   async search({ titles }) {
     const newest = (await listingsTitled(titles))
       .sort((a, b) => b.posted_at.localeCompare(a.posted_at))

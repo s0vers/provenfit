@@ -21,6 +21,7 @@ const fixMojibake = (text: string) =>
   /Ã.|â€/.test(text) ? Buffer.from(text, "latin1").toString("utf8") : text
 
 export const remoteok: JobSource = {
+  listing: "queried",
   search: ({ titles }) =>
     perTitle(titles, async (title) => {
       let jobs: RemoteOkJob[] = []

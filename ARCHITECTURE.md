@@ -149,7 +149,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
-  so; listed when pinned or with an application at any stage but rejected; Closed when its board closed it;
+  so; listed when pinned or with an application at any stage but rejected; Closed when its board or feed closed it;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
   otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A job first seen since
   the user last opened the Jobs page is marked New. The page reads that time as it is drawn and writes the time it
@@ -326,10 +326,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Every posting shows a link to the board it came from, as the boards ask.
   A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
   closes the board's stored jobs it no longer lists, so one dropped while the board was failing still closes,
-  and opens again those it lists once more; a failed or empty read closes nothing. A feed's job is never closed
-  for being missing, since feeds are asked by tag or title. A careers page's read stops at forty job pages, so a job missing from it has not closed: its
-  job closes only when its own page says so, as any job does when `read_posting` reads that from its page. A job
-  seen again is open again.
+  and opens again those it lists once more; a failed or empty read closes nothing. A careers page's read stops at
+  forty job pages, so a job missing from it has not closed: its job closes only when its own page says so, as any
+  job does when `read_posting` reads that from its page. A job seen again is open again.
+  Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Remotive's is whole:
+  one request returns every job it has, and the search keeps the matching titles, so a read that succeeds and
+  lists something closes its stored jobs it no longer lists, whichever search found them, and opens again those
+  it lists, matching or not. The others are queried: Remote OK and Jobicy by tag, Himalayas by title, and
+  Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
+  older, or belong to a search that is paused, changed or deleted, or to days the machine was off, so none is
+  closed for being missing. The company boards' source closes nothing itself, since its boards close their jobs.
   The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
   they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
   A board the user connected before it was listed is stored with its slug as its name, and takes the list's name.
