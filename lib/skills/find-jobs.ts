@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { PlainError } from "@/lib/ai/plain"
 import { addMatches, rankJobs } from "@/lib/jobs/matches"
-import { savePostings } from "@/lib/jobs/save"
+import { closeUnlisted, savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
 import { searchSources, sourceIds } from "@/lib/jobs/sources"
 
@@ -34,11 +34,12 @@ export const findJobs = defineSkill({
         })
       : known!
 
-    const { postings, failed } = await searchSources(
+    const { postings, failed, listings } = await searchSources(
       { titles: search.criteria.titles, country: search.criteria.country },
       search.criteria.sources,
     )
     const { saved, jobIds } = await savePostings(postings)
+    for (const listing of listings) await closeUnlisted(listing.source, listing.externalIds)
     await addMatches(search.id, jobIds)
     await rankJobs(jobIds)
     return {

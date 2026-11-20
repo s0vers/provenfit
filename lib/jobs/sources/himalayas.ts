@@ -23,6 +23,7 @@ type HimalayasJob = {
 const titleCase = (text: string) => text.replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 export const himalayas: JobSource = {
+  listing: "queried",
   search({ titles, country }) {
     const where = country ? `&country=${encodeURIComponent(titleCase(country))}` : ""
     return perTitle(titles, async (title) => {

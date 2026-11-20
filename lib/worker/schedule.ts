@@ -1,6 +1,7 @@
 import { refreshBoards } from "@/lib/jobs/boards/refresh"
 
 import { runDailyIfDue } from "./daily"
+import { runPageCheckIfDue } from "./page-check"
 
 const minute = 60_000
 const boardsEvery = 6 * 60 * minute
@@ -10,6 +11,7 @@ export function startSchedule() {
   let dailyRunning = false
   let boardsRunning = false
   let boardsNext = Date.now()
+  let pagesRunning = false
 
   const tick = async () => {
     if (!dailyRunning) {
@@ -30,6 +32,19 @@ export function startSchedule() {
           (error) => console.error("Company boards:", error),
         )
         .finally(() => (boardsRunning = false))
+    }
+    if (!pagesRunning) {
+      pagesRunning = true
+      void runPageCheckIfDue()
+        .then(
+          (read) =>
+            read &&
+            console.log(
+              `Feed postings: ${read.checked} checked, ${read.closed} closed, ${read.failed} failed`,
+            ),
+          (error) => console.error("Feed postings:", error),
+        )
+        .finally(() => (pagesRunning = false))
     }
   }
   setTimeout(() => {

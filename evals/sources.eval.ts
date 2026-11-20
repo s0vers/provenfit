@@ -1,13 +1,14 @@
 import { expect, test } from "vitest"
 
 import { posting } from "@/lib/jobs/posting"
-import { sources } from "@/lib/jobs/sources"
+import { searchSources } from "@/lib/jobs/sources"
 
 const boards = ["remotive", "himalayas", "jobicy", "remoteok", "arbeitnow"] as const
 const titles = ["Frontend Engineer", "Software Engineer"]
 
 test.each(boards)("%s answers a search with postings in the one shape", async (id) => {
-  const found = await sources[id].search({ titles })
+  const { postings: found, failed } = await searchSources({ titles }, [id])
+  expect(failed).toEqual([])
   console.log(
     `${id}: ${found.length} postings${found[0] ? `, first: ${found[0].title} at ${found[0].company}` : ""}`,
   )

@@ -22,6 +22,7 @@ type JobicyJob = {
 }
 
 export const jobicy: JobSource = {
+  listing: "queried",
   search: ({ titles }) =>
     perTitle(titles, async (title) => {
       const tag = titleWords(title).join(" ")

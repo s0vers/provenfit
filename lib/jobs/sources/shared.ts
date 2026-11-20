@@ -3,7 +3,13 @@ import { titleWords } from "../titles"
 
 export type JobQuery = { titles: string[]; country?: string }
 
-export type JobSource = { search: (query: JobQuery) => Promise<Posting[]> }
+export type JobSource =
+  | { listing: "whole"; read: () => Promise<Posting[]> }
+  | {
+      listing: "queried" | "boards"
+      search: (query: JobQuery) => Promise<Posting[]>
+      pageOf?: (job: { externalId: string; url: string }) => string
+    }
 
 const queriesAtOnce = 3
 
