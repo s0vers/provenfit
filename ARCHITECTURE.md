@@ -357,6 +357,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Stages:** writing any document moves a reviewed application on to written, and never moves a later stage
   back. Interview prep is kept on the job's application, and a job with none is given one at the interview
   stage, since someone preparing has applied even if they wrote their documents elsewhere.
+- **Stage history:** each stage an application reaches is kept in `stage_changes` with when, so a rejection after
+  an interview still shows the interview. The database records it, with a trigger on `applications`, since a
+  stage is set from several places, a document, a button, a skill and interview prep, and a writer added later
+  could forget to. Setting the stage it already has records nothing. Applications stored before the history are
+  given only what their stage proves, with no date, since when they got there is not known: one at interview has
+  passed applied, one at offer has passed interview and applied, and one rejected or at any other stage has only
+  that stage, since a rejection does not say how far it got.
 - **The PDF:** the layout follows Jake's Resume by Jake Gutierrez (github.com/jakegut/resume), itself after
   sb2nov/resume, used under CC BY 4.0. It is drawn here from scratch, and the PDF's creator field credits it. It
   is set in Times, which every PDF reader has built in, so nothing is shipped and an applicant tracking system
@@ -582,6 +589,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
 | `matches`        | Which search found which posting                                                                                            |
 | `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
+| `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
 | `questions`      | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
@@ -793,9 +801,9 @@ own account reads their private repositories too.
 Two numbers, shown in the Today panel:
 
 - **Kept rate:** of the jobs Provenfit reviewed, the share the user did not reject. A job in two searches counts once.
-- **Responses:** of the applications at applied or a later stage, how many stand at interview or offer, shown as
-  "X of Y". Only the current stage counts, so an application rejected after its interview is sent but not a
-  response.
+- **Responses:** of the applications that ever reached applied, interview or offer, how many ever reached
+  interview or offer, shown as "X of Y". It is read from the stage history, so an application rejected after its
+  interview is sent and a response, and one marked rejected without ever being applied for is neither.
 
 ## Build order
 

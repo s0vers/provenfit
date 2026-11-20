@@ -10,5 +10,5 @@ export const stageNames: Record<Stage, string> = {
   rejected: "Rejected",
 }
 
-export const sent: Stage[] = ["applied", "interview", "offer", "rejected"]
+export const sent: Stage[] = ["applied", "interview", "offer"]
 export const responded: Stage[] = ["interview", "offer"]

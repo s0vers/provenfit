@@ -96,9 +96,45 @@ test("a job can be tracked without writing for it, and its stage moves forward a
     proof: null,
     hasPrep: false,
   })
-  expect(await responseRate()).toEqual({ responded: 1, sent: 3 })
+  expect(await responseRate()).toEqual({ responded: 1, sent: 2 })
 
   await expect(track("Quillstack", "hired")).rejects.toThrow()
+})
+
+test("an application rejected after its interview was sent and had a response", async () => {
+  await track("Quillstack", "applied")
+  await track("Quillstack", "interview")
+  await track("Quillstack", "rejected")
+  await track("Lumen", "offer")
+  await track("Ottervale", "rejected")
+
+  expect(await responseRate()).toEqual({ responded: 2, sent: 2 })
+})
+
+test("every way a stage changes is recorded once, with its date", async () => {
+  await track("Quillstack", "applied")
+  await track("Quillstack", "applied")
+  await track("Quillstack", "interview")
+  answerWith(
+    {
+      summary: [{ text: "Led a design system.", facts: ["F1", "F2"] }],
+      skills: [],
+      entries: [],
+    },
+    { verdicts: [{ line: 1, verdict: "supported", reason: "Stated." }] },
+  )
+  await runSkill("build_resume", { jobId: ids.Lumen }, context)
+
+  const rows = await query<{ company: string; stage: string; dated: boolean }>(
+    `select j.company, c.stage, c.changed_at is not null as dated
+     from stage_changes c join applications a on a.id = c.application_id join jobs j on j.id = a.job_id
+     order by j.company, c.changed_at, c.stage`,
+  )
+  expect(rows).toEqual([
+    { company: "Lumen", stage: "written", dated: true },
+    { company: "Quillstack", stage: "applied", dated: true },
+    { company: "Quillstack", stage: "interview", dated: true },
+  ])
 })
 
 test("writing a document does not move an application back from a later stage", async () => {

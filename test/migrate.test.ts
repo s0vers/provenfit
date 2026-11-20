@@ -30,6 +30,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
     "questions",
     "searches",
     "settings",
+    "stage_changes",
     "tasks",
     "threads",
   ])
@@ -38,7 +39,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("25")
+  expect(count).toBe("26")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -407,5 +408,36 @@ test("repositories read before entries existed each become a project holding the
       link: "https://github.com/s0vers/next-i18n-starter",
       facts: ["fact of g1", "fact of g2"],
     },
+  ])
+})
+
+test("applications stored before their history get only the stages their current stage proves", async () => {
+  await migrate({ pool: old, until: "0025-no-search-template" })
+  await old.query(`
+    delete from applications;
+    insert into jobs (id, source, external_id, url, title, company, posting, embedding) values
+      ('22222222-2222-4222-8222-222222222231', 'remotive', '31', 'u', 'Offer', 'A', '{}', ${vector}),
+      ('22222222-2222-4222-8222-222222222232', 'remotive', '32', 'u', 'Interview', 'B', '{}', ${vector}),
+      ('22222222-2222-4222-8222-222222222233', 'remotive', '33', 'u', 'Rejected', 'C', '{}', ${vector}),
+      ('22222222-2222-4222-8222-222222222234', 'remotive', '34', 'u', 'Written', 'D', '{}', ${vector});
+    insert into applications (job_id, stage) values
+      ('22222222-2222-4222-8222-222222222231', 'offer'),
+      ('22222222-2222-4222-8222-222222222232', 'interview'),
+      ('22222222-2222-4222-8222-222222222233', 'rejected'),
+      ('22222222-2222-4222-8222-222222222234', 'written');
+  `)
+
+  await migrate({ pool: old, until: "0026-stage-changes" })
+
+  const { rows } = await old.query(
+    `select j.title, array_agg(c.stage order by c.stage) as stages, bool_and(c.changed_at is null) as undated
+     from stage_changes c join applications a on a.id = c.application_id join jobs j on j.id = a.job_id
+     group by j.title order by j.title`,
+  )
+  expect(rows).toEqual([
+    { title: "Interview", stages: ["applied", "interview"], undated: true },
+    { title: "Offer", stages: ["applied", "interview", "offer"], undated: true },
+    { title: "Rejected", stages: ["rejected"], undated: true },
+    { title: "Written", stages: ["written"], undated: true },
   ])
 })
