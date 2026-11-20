@@ -1,9 +1,9 @@
 import { z } from "zod"
 
-import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { findJob } from "@/lib/jobs/job"
-import { saveReview } from "@/lib/jobs/review"
+import { countStaleReviews, saveReview, staleReviews } from "@/lib/jobs/review"
+import { listSearches } from "@/lib/jobs/searches"
 import { openQuestions, refreshQuestions } from "@/lib/learning/questions"
 import { route } from "@/lib/knowledge/route"
 
@@ -32,13 +32,8 @@ export const reevaluate = defineSkill({
   input: z.object({ reviews: z.number().int().min(0).max(5).default(0) }),
   run: async ({ reviews }, context): Promise<z.infer<typeof reevaluateResult>> => {
     await rankJobs()
-    const stale = await query<{ id: string }>(
-      `select id from jobs where review_stale and review is not null
-       order by rank desc, id limit $1`,
-      [reviews],
-    )
     const reviewed = []
-    for (const { id } of stale) {
+    for (const id of await staleReviews(reviews)) {
       const job = await findJob(id)
       if (!job) continue
       const found = await reviewPosting(
@@ -54,10 +49,7 @@ export const reevaluate = defineSkill({
       })
     }
     if (reviewed.length) await refreshQuestions()
-    const [{ remaining, searches }] = await query<{ remaining: number; searches: number }>(
-      `select (select count(*) from jobs where review_stale and review is not null)::int as remaining,
-              (select count(*) from searches)::int as searches`,
-    )
-    return { kind: "reevaluate", searches, stale: remaining, reviewed }
+    const [stale, searches] = await Promise.all([countStaleReviews(), listSearches()])
+    return { kind: "reevaluate", searches: searches.length, stale, reviewed }
   },
 })

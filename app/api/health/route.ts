@@ -1,10 +1,7 @@
-import { query } from "@/lib/db/client"
+import { reachable } from "@/lib/db/client"
 
 export async function GET() {
-  try {
-    await query("select 1")
-    return Response.json({ ok: true })
-  } catch {
-    return Response.json({ ok: false }, { status: 503 })
-  }
+  return (await reachable())
+    ? Response.json({ ok: true })
+    : Response.json({ ok: false }, { status: 503 })
 }
