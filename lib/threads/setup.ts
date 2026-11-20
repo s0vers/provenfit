@@ -54,7 +54,7 @@ const asks: Record<SetupStep, string> = {
   search:
     "they have no search. Do not ask them to type job titles: call propose_search with the titles their facts support, and say in a sentence that they can edit the list. Once they confirm it, call find_jobs and pick_jobs.",
   budget:
-    "there is no daily budget, so nothing runs on its own. Say that with a budget you search and review new jobs every morning, and ask how many dollars a day you may spend; a dollar or two is usual. Then call save_settings with dailyBudgetUsd.",
+    "there is no daily budget, so you find and rank new jobs every morning but review none. Say that with a budget you also review the best of them, and ask how many dollars a day you may spend; a dollar or two is usual. Then call save_settings with dailyBudgetUsd.",
   notifications:
     "optional. Ask whether they want a notification on their phone when the morning report is ready. It needs the free ntfy app and a topic address such as https://ntfy.sh/a-name-only-they-know. Then call save_settings with pushUrl.",
 }

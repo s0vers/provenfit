@@ -37,7 +37,10 @@ export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) 
   )
   const asking = steps.every((step) => step.held.state === "waiting")
   return (
-    <section className="my-2.5 rounded-card px-4 py-3.5 shadow-card" aria-label="Needs you">
+    <section
+      className="my-2.5 rounded-card px-4 py-3.5 shadow-card"
+      aria-label="Waiting for your Go"
+    >
       <h4 className="mb-2 flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
         <span className="size-1.5 rounded-full bg-open" aria-hidden="true" />
         Needs you

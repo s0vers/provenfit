@@ -19,7 +19,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
    store.
 3. Dependencies point one way: `app` → `threads` and `worker` → `skills` → `tools` → domain modules → `db`,
    `settings`, `ai`. Nothing imports upward. Only domain modules, `settings` and `ai`'s cost records touch the
-   database.
+   database. The health route asks `lib/db` only whether the database answers, which belongs to no domain, and
+   `test/layers.test.ts` holds the rest above the domain modules to no query of their own.
 4. The user never edits a file. Every input is collected in onboarding or settings and stored in the database.
 5. Types and the schema are written before the logic that uses them.
 6. Every result card has one typed shape and one component that renders it. Chat and pages both use that component.
@@ -575,7 +576,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
 | `map_node_facts` | Which facts each node is about                                                                                              |
 | `map_build`      | The hash of what the map was last built from, and when                                                                      |
-| `searches`       | Named searches: criteria, whether the daily run takes it, and a template name nothing reads                                 |
+| `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
@@ -746,6 +747,9 @@ often; that wait is kept for every later ask, and an ask that comes sooner is an
 Access is renewed five minutes before it runs out, so a read that starts then does not lose it half way. The
 renewal token works once, so the new pair replaces the old, and when it no longer works, after six months
 unused or a revoke on GitHub, the connection is forgotten. Facts already read from repositories are kept.
+Renewing runs under a database lock the app and the worker share, and a read that waited for it uses the access
+the first stored, since two renewals at once would spend the token twice and the second would forget the
+connection.
 
 An import reads the thirty repositories pushed to most recently, since they say most about what the user does
 now; each is read again only when it has changed, so this bounds the first import, not every later one. Forks

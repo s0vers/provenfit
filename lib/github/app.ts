@@ -1,3 +1,4 @@
+import { pool } from "@/lib/db/client"
 import { clearSetting, getSetting, setSetting } from "@/lib/settings"
 
 import { GitHubError, githubLogin } from "./token"
@@ -110,25 +111,54 @@ export async function checkGithubSignIn(userCode: string, now = Date.now()): Pro
 }
 
 const renewEarlyMs = 5 * 60_000
+const renewLock = 75860118
 
-export async function githubAccess(now = Date.now()): Promise<string | null> {
+async function storedAccess() {
   const [token, refresh, expiresAt] = await Promise.all([
     getSetting("githubToken"),
     getSetting("githubRefreshToken"),
     getSetting("githubTokenExpiresAt"),
   ])
-  if (!token || !refresh || !expiresAt) return token
-  if (new Date(expiresAt).getTime() - now > renewEarlyMs) return token
-  const renewed = await signIn("oauth/access_token", {
-    grant_type: "refresh_token",
-    refresh_token: refresh,
-  })
-  if (typeof renewed.access_token !== "string") {
-    await forgetGithub()
-    throw new GitHubError("GitHub's sign-in has run out. Connect GitHub again.")
+  return { token, refresh, expiresAt }
+}
+
+const needsRenewal = (
+  stored: Awaited<ReturnType<typeof storedAccess>>,
+  now: number,
+): stored is { token: string; refresh: string; expiresAt: string } =>
+  Boolean(
+    stored.token &&
+    stored.refresh &&
+    stored.expiresAt &&
+    new Date(stored.expiresAt).getTime() - now <= renewEarlyMs,
+  )
+
+export async function githubAccess(now = Date.now()): Promise<string | null> {
+  const seen = await storedAccess()
+  if (!needsRenewal(seen, now)) return seen.token
+
+  const client = await pool.connect()
+  try {
+    await client.query("select pg_advisory_lock($1)", [renewLock])
+    try {
+      const stored = await storedAccess()
+      if (!needsRenewal(stored, now)) return stored.token
+      const renewed = await signIn("oauth/access_token", {
+        grant_type: "refresh_token",
+        refresh_token: stored.refresh,
+      })
+      if (typeof renewed.access_token !== "string") {
+        await forgetGithub()
+        throw new GitHubError("GitHub's sign-in has run out. Connect GitHub again.")
+      }
+      await saveAccess(renewed, now)
+      return renewed.access_token
+    } finally {
+      await client.query("select pg_advisory_unlock($1)", [renewLock])
+    }
+  } finally {
+    client.release()
   }
-  await saveAccess(renewed, now)
-  return renewed.access_token
 }
 
 export async function forgetGithub() {

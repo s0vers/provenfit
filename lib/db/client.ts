@@ -11,3 +11,12 @@ const storable = (value: unknown) =>
 export async function query<Row extends QueryResultRow>(text: string, values: unknown[] = []) {
   return (await pool.query<Row>(text, values.map(storable))).rows
 }
+
+export async function reachable() {
+  try {
+    await pool.query("select 1")
+    return true
+  } catch {
+    return false
+  }
+}

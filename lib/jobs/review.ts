@@ -21,3 +21,19 @@ export async function currentReview(jobId: string): Promise<Review | null> {
   )
   return row?.review ? review.parse(row.review) : null
 }
+
+export async function staleReviews(limit: number): Promise<string[]> {
+  const rows = await query<{ id: string }>(
+    `select id from jobs where review_stale and review is not null
+     order by rank desc, id limit $1`,
+    [limit],
+  )
+  return rows.map(({ id }) => id)
+}
+
+export async function countStaleReviews(): Promise<number> {
+  const [{ count }] = await query<{ count: number }>(
+    "select count(*)::int as count from jobs where review_stale and review is not null",
+  )
+  return count
+}

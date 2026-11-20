@@ -71,7 +71,7 @@ test("a reply that stopped at paid steps shows each with its cost, and Go and Ca
   page,
 }) => {
   await page.goto(waitingChat)
-  const card = page.getByRole("region", { name: "Needs you" })
+  const card = page.getByRole("region", { name: "Waiting for your Go" })
   await expect(card.getByText("Write a resume")).toBeVisible()
   await expect(card.getByText("about $0.039")).toBeVisible()
   await expect(card.getByText("About $0.067 in all")).toBeVisible()
@@ -784,7 +784,8 @@ test("an ATS check with no resume waits behind the resume on one card, with both
   page,
 }) => {
   await page.goto(behindChat)
-  const card = page.getByRole("region", { name: "Needs you" })
+  const card = page.getByRole("region", { name: "Waiting for your Go" })
+  await expect(page.getByRole("region", { name: "Needs you", exact: true })).toHaveCount(1)
   const rows = card.getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("Write a resume")
@@ -807,7 +808,7 @@ test("ATS check pressed on a job with no resume holds the resume first and says 
   await expect(waiting).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-job-ats-waiting.png` })
   await waiting.click()
-  const rows = page.getByRole("region", { name: "Needs you" }).getByRole("listitem")
+  const rows = page.getByRole("region", { name: "Waiting for your Go" }).getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("Write a resume")
   await expect(rows.nth(1)).toContainText("Run the ATS check")

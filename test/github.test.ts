@@ -451,3 +451,46 @@ test("a resume read after its repository takes the repository's facts into its o
   const [{ count }] = await query<{ count: string }>("select count(*) from entries")
   expect(count).toBe("1")
 })
+
+async function expiringAccess(now: number) {
+  await query("truncate settings")
+  await setSetting("githubToken", "ghu_old")
+  await setSetting("githubLogin", "JordanRivera")
+  await setSetting("githubRefreshToken", "ghr_old")
+  await setSetting("githubTokenExpiresAt", new Date(now + 60_000).toISOString())
+}
+
+test("two reads that need renewed access together renew it once and both use the new token", async () => {
+  const now = 1_800_000_000_000
+  await expiringAccess(now)
+  const spent = new Set<string>()
+  const renewals: string[] = []
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const refresh = new URLSearchParams(String(init?.body)).get("refresh_token") ?? ""
+    renewals.push(refresh)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    if (spent.has(refresh)) return Response.json({ error: "bad_refresh_token" })
+    spent.add(refresh)
+    return Response.json({ access_token: "ghu_new", expires_in: 28_800, refresh_token: "ghr_new" })
+  })
+
+  const tokens = await Promise.all([githubAccess(now), githubAccess(now)])
+
+  expect(tokens).toEqual(["ghu_new", "ghu_new"])
+  expect(renewals).toEqual(["ghr_old"])
+  expect(await getSetting("githubToken")).toBe("ghu_new")
+  expect(await getSetting("githubRefreshToken")).toBe("ghr_new")
+  expect(await getSetting("githubLogin")).toBe("JordanRivera")
+})
+
+test("access GitHub refuses to renew forgets the connection", async () => {
+  const now = 1_800_000_000_000
+  await expiringAccess(now)
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ error: "bad_refresh_token" }),
+  )
+
+  await expect(githubAccess(now)).rejects.toThrow("Connect GitHub again")
+  expect(await getSetting("githubToken")).toBeNull()
+  expect(await getSetting("githubLogin")).toBeNull()
+})

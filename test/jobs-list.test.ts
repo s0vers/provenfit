@@ -35,9 +35,9 @@ const titles = async (filters: Partial<JobFilters>) =>
 beforeEach(async () => {
   await query("truncate searches, jobs, settings, feedback, boards cascade")
   await query(
-    `insert into searches (id, name, criteria, template) values
-       ($1, 'Frontend', '{"titles":["a"],"sources":["remotive"]}', 'classic'),
-       ($2, 'React', '{"titles":["a"],"sources":["remotive"]}', 'classic')`,
+    `insert into searches (id, name, criteria) values
+       ($1, 'Frontend', '{"titles":["a"],"sources":["remotive"]}'),
+       ($2, 'React', '{"titles":["a"],"sources":["remotive"]}')`,
     [frontend, react],
   )
 })

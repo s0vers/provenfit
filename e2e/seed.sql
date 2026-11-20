@@ -52,8 +52,8 @@ update chunks set entry_id = '77777777-7777-4777-8777-777777777702' where collec
 
 insert into map_names (key, hidden) values ('tool:sass', true), ('tool:webpack', true);
 
-insert into searches (id, name, criteria, template) values
-  ('11111111-1111-4111-8111-111111111111', 'Frontend', '{"titles":["Frontend Engineer","React Developer"],"sources":["remotive","himalayas","companies"]}', 'classic');
+insert into searches (id, name, criteria) values
+  ('11111111-1111-4111-8111-111111111111', 'Frontend', '{"titles":["Frontend Engineer","React Developer"],"sources":["remotive","himalayas","companies"]}');
 
 insert into jobs (id, source, external_id, url, title, company, location, posting, embedding)
 select id::uuid, 'remotive', id, 'https://example.com/jobs/' || n, title, company, 'Remote, EU',

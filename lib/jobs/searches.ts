@@ -19,8 +19,6 @@ export type Search = {
   daily: boolean
 }
 
-const firstTemplate = "classic"
-
 type Row = { id: string; name: string; criteria: unknown; daily: boolean }
 
 const fromRow = (row: Row): Search => ({
@@ -47,10 +45,10 @@ export async function listSearches(): Promise<Search[]> {
 
 export async function saveSearch(name: string, wanted: Criteria): Promise<Search> {
   const [row] = await query<Row>(
-    `insert into searches (name, criteria, template) values ($1, $2, $3)
+    `insert into searches (name, criteria) values ($1, $2)
      on conflict (name) do update set criteria = excluded.criteria
      returning id, name, criteria, daily`,
-    [name.trim(), JSON.stringify(criteria.parse(wanted)), firstTemplate],
+    [name.trim(), JSON.stringify(criteria.parse(wanted))],
   )
   return fromRow(row)
 }

@@ -94,6 +94,8 @@ Paste one of these into the conversation and Provenfit works out the rest. It tr
 
 A pasted key is stored in the settings and shortened in the conversation, so it is never part of what a model is sent.
 
+`host.docker.internal` is your computer as seen from inside Docker, on Docker Desktop and on Linux alike. On Linux the model server has to listen on every address, not only `127.0.0.1`, for the app to reach it: for Ollama, set `OLLAMA_HOST=0.0.0.0`.
+
 Some skills are reduced on a small local model, and say so where they run.
 
 ### Private GitHub repositories
