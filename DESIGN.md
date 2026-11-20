@@ -1,8 +1,8 @@
 # Provenfit design
 
-The reference picture is [design/mockup-chat-first.html](design/mockup-chat-first.html), drawn at 1512 × 982. Open it
-before building any screen. The tokens live in [app/globals.css](app/globals.css), and the components in
-`components/ui/`.
+The reference for how a screen looks is the app itself: `pnpm e2e` saves a picture of every screen, in light and in
+dark, to `e2e/shots/`, which git ignores (see Checks). Take and look at them before and after changing a screen. The tokens live in
+[app/globals.css](app/globals.css), and the components in `components/ui/`.
 
 ## The idea
 
@@ -41,7 +41,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - Clicking the name turns it into a field. Enter or leaving the field saves it, and Escape puts it back.
 - On the right: New chat, which opens an empty chat, and Delete, an icon button that asks with an
   `AlertDialog` before the chat goes.
-- A job's chat is headed by the job, as in the mockup: its title, with the company and place under it, then on
+- A job's chat is headed by the job: its title, with the company and place under it, then on
   the right the large proof strip, "Proven 3 of 5" and the stage as a plain tag, before Chats, New chat and
   Delete. It has no name to click, since it is never renamed.
 
@@ -220,7 +220,7 @@ agent message is a separate mark and is not the logo.
 - `pnpm test` includes `test/design.test.ts`: the colour, dark-mode, gap and transition rules above.
 - `pnpm e2e` opens every screen in a browser, in light and in dark, and fails on any WCAG A or AA violation that axe
   can detect, including text contrast. It needs the app running with the rows in `e2e/seed.sql`, and saves a picture
-  of each screen to `e2e/shots/`. Look at those pictures after changing a screen.
+  of each screen to `e2e/shots/`.
 
 ## The public site
 
