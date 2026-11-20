@@ -30,6 +30,8 @@ for (const { path, title, shot } of screens) {
   test(`${title} has no accessibility violations`, async ({ page }, info) => {
     await page.goto(path)
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
+    if (path === "/memory")
+      await expect(page.getByRole("img", { name: "Profile map" })).toBeVisible()
     await page.screenshot({ path: `e2e/shots/${info.project.name}-${shot}.png` })
 
     const { violations } = await new AxeBuilder({ page })
@@ -625,6 +627,28 @@ test("Memory draws the map and lists its nodes, and a node opens with its facts,
   await page.goto("/memory")
   await map.getByText("Mentoring", { exact: true }).click()
   await expect(page.getByRole("region", { name: "Mentoring", exact: true })).toBeVisible()
+})
+
+test("Memory below the narrow breakpoint lists its nodes without the map, and a node opens", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 767, height: 900 })
+  const card = await openNode(page, "Frontend", "React")
+  await expect(card.getByText("Proves 1 requirement across 1 job")).toBeVisible()
+  await expect(card.getByRole("list", { name: "Connected to" })).toContainText("TypeScript")
+  for (const action of ["Rename", "Merge into", "Hide", "Ask in chat"])
+    await expect(card.getByRole("button", { name: action, exact: true })).toBeVisible()
+  await expect(page.locator('svg[aria-label="Profile map"]')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(767)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-narrow.png` })
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze()
+  expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([])
+
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expect(page.getByRole("img", { name: "Profile map" })).toBeVisible()
 })
 
 test("a node renamed, re-spelled, merged and hidden on Memory stays so after a reload", async ({

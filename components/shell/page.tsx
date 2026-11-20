@@ -49,7 +49,7 @@ export function Page({
           children
         ) : (
           <div className="flex-1 overflow-y-auto px-6 py-7">
-            {bleed && <div className="mb-6">{bleed}</div>}
+            {bleed}
             <div className={cn("mx-auto flex flex-col gap-6", wide ? "max-w-160" : "max-w-140")}>
               {children}
             </div>
