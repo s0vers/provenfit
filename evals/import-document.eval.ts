@@ -23,7 +23,8 @@ const stated = [
 const contact = ["jordan.rivera@example.com", "555-0134", "github.com/jordanrivera", "Jordan"]
 
 test("import_document keeps what the resume states, invents no numbers, and leaves contact details out", async () => {
-  const { collection, facts } = await extractFacts(resume, { unattended: false })
+  const { collection, facts: loose, entries } = await extractFacts(resume, { unattended: false })
+  const facts = [...loose, ...entries.flatMap((entry) => entry.facts)]
   const all = facts.join("\n")
 
   const kept = stated.filter((item) => all.toLowerCase().includes(item.toLowerCase()))
