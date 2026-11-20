@@ -4,7 +4,7 @@ import { query } from "@/lib/db/client"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
 import { cached, casesOf, factVectors, limits, readProfiles, writeResult, type Half } from "./cases"
-import { bulk, candidates, rerankOn, reranker, shipped } from "./models"
+import { bulk, candidates, picked, rerankOn, reranker, shipped } from "./models"
 import {
   byId,
   byWords,
@@ -85,8 +85,10 @@ test("needed facts against facts sent, for each profile and model, reranked and 
       console.log(`${profile.name}: ${candidate.name} fused`)
     }
     const text = new Map(profile.facts.map((fact) => [fact.id, fact.text]))
+    const reranking = picked(reranker.name)
     const scores = await cached(`rerank-${profile.name}.json`, async () => {
       const all: Record<string, Record<string, number>> = {}
+      if (!reranking) return all
       for (const [at, item] of cases.entries()) {
         const union = [...new Set([...fusedBy.values()].flatMap((list) => list[at].ids))]
         const values = await rerankOn(bulk)(
@@ -101,13 +103,18 @@ test("needed facts against facts sent, for each profile and model, reranked and 
     })
     for (const candidate of candidates) {
       const fused = fusedBy.get(candidate.name)!
-      const reranked = fused.map((item) => {
-        const scored = item.ids
-          .map((id) => ({ id, score: scores[item.case.key][id] }))
-          .sort((a, b) => b.score - a.score || byId(a.id, b.id))
-        return { ...item, ids: scored.map((one) => one.id), scores: scored.map((one) => one.score) }
-      })
-      const methods: Record<string, Ranked[]> = { fused, reranked }
+      const methods: Record<string, Ranked[]> = { fused }
+      if (reranking)
+        methods.reranked = fused.map((item) => {
+          const scored = item.ids
+            .map((id) => ({ id, score: scores[item.case.key][id] }))
+            .sort((a, b) => b.score - a.score || byId(a.id, b.id))
+          return {
+            ...item,
+            ids: scored.map((one) => one.id),
+            scores: scored.map((one) => one.score),
+          }
+        })
       if (profile.name === "user")
         methods.routed = await Promise.all(
           fused.map(async (item) => ({
@@ -134,6 +141,7 @@ test("needed facts against facts sent, for each profile and model, reranked and 
   const cutoffReport: Record<string, unknown> = {}
   for (const candidate of candidates) {
     const byProfile = ranked[`${candidate.name}/reranked`]
+    if (!byProfile) continue
     for (const kind of ["chat", "requirement"] as const)
       for (const [label, cap] of [
         ["alone", deepest],

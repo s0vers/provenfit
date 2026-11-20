@@ -6,12 +6,19 @@ import { test } from "vitest"
 
 import { casesOf, readProfiles, writeResult } from "./cases"
 import { dataDir } from "./labels"
-import { modelIds, rerankers } from "./models"
+import { modelIds, picked, rerankers } from "./models"
 
 const kinds: Record<string, string> = {
   "nomic-embed-text-v1.5": "pipeline-mean",
   "embeddinggemma-300m": "sentence-embedding",
   "mxbai-embed-large-v1": "pipeline-cls",
+  "qwen3-embedding-0.6b": "pipeline-last",
+  "embeddinggemma-2": "pipeline-mean",
+  "harrier-oss-v1-270m": "sentence-embedding",
+  "harrier-oss-v1-0.6b": "sentence-embedding",
+  "octen-embedding-0.6b": "pipeline-last",
+  "snowflake-arctic-embed-m-v2.0": "pipeline-cls",
+  "gte-modernbert-base": "pipeline-cls",
 }
 
 const sizeOf = (at: string): number =>
@@ -39,7 +46,7 @@ test("each model's first load, memory, time per query and download size, in a pr
   const models = [
     ...Object.entries(kinds).map(([name, kind]) => ({ name, kind, id: modelIds[name] })),
     ...rerankers.map(({ name, id }) => ({ name, kind: "reranker", id })),
-  ]
+  ].filter(({ name }) => picked(name))
   for (const { name, kind, id } of models) {
     const measured = JSON.parse(
       execFileSync(process.execPath, ["evals/retrieval/footprint.mjs", id, kind, questionsFile], {

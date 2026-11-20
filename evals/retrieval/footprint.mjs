@@ -20,9 +20,10 @@ const before = process.memoryUsage().rss
 const loading = performance.now()
 
 let run
-if (kind === "pipeline-mean" || kind === "pipeline-cls") {
+const poolings = { "pipeline-mean": "mean", "pipeline-cls": "cls", "pipeline-last": "last_token" }
+if (kind in poolings) {
   const extractor = await pipeline("feature-extraction", id, quiet)
-  const pooling = kind === "pipeline-mean" ? "mean" : "cls"
+  const pooling = poolings[kind]
   run = (text) => extractor([text], { pooling, normalize: true })
 } else if (kind === "sentence-embedding") {
   const tokenizer = await AutoTokenizer.from_pretrained(id)

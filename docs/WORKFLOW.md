@@ -108,8 +108,14 @@ facts each turn and requirement needs. It runs against `provenfit_99`, a databas
 backups, never the user's own, and its guard refuses any other. The user's labels, made by a subagent that saw no
 model output and checked by the user on a sample, live in the git-ignored `.retrieval/`; the made-up profiles in
 `evals/retrieval/profiles/` are committed. It never calls a paid model. It downloads the candidate models from
-Hugging Face and runs them on the CPU at four threads, since a GPU run disagreed with the CPU q8 users get (lowest
-cosine 0.958 to 0.982); start it at low priority, one run at a time, as it can run for most of an hour.
+Hugging Face and runs them on the CPU at four threads with q8, as users run them. `RETRIEVAL_MODELS`, a comma-separated
+list of the names in `evals/retrieval/models.ts`, picks the models a run measures; the reranker runs only when it is
+named. `RETRIEVAL_DEVICE=dml` with `RETRIEVAL_DTYPE` (`q8`, `fp16` or `fp32`) runs the bulk of the work on the GPU
+through DirectML, keeping its caches and results in a folder named for the device and dtype. The GPU is only for
+screening many models at once: it disagrees with the CPU q8 users get, with a lowest cosine as low as 0.67 at q8 for
+the models tried, and fp16 overflowed for two of them, so a model that leads on the GPU is decided by the CPU q8 run.
+Start every run at idle priority with `OMP_NUM_THREADS=4`, one at a time, as a CPU run over several models can take
+most of an hour.
 
 The ATS check's facts check, `evals/ats-facts/`, runs the same way against `provenfit_101`, a copy of the user's
 database restored from a backup, never the user's own. It reads the hand-labelled missed keywords from
