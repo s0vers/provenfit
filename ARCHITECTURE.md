@@ -520,9 +520,10 @@ changes the order of every list, and ranking is free.
   with its Tailwind class sorting. `site/` has its own of each.
 - Docker Compose, local only. Services: `db`, `app`, `worker` and `renderer`.
 - No comments in code. The reason for anything that is not obvious is written here or in DESIGN.md. Three checks
-  hold it, all skipping the vendored `components/ui/` and `components/assistant-ui/` and allowing directives: the
-  oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`, which sees only JavaScript comments;
-  `test/no-comments.test.ts`, which reads every tracked source file, CSS, `.sql` files, Dockerfile and Compose and
+  hold it, all allowing directives and leaving out the vendored `components/ui/` and `components/assistant-ui/`:
+  the oxlint rule `provenfit/no-comments` from `lint/no-comments.mjs`, which sees only JavaScript comments, and
+  which `.oxlintrc.json` turns off for `components/ui/` and does not run on `components/assistant-ui/`, a folder
+  it ignores entirely; `test/no-comments.test.ts`, which skips both folders and reads every tracked source file, CSS, `.sql` files, Dockerfile and Compose and
   workflow YAML too, and the `--` and `/* */` comments inside a template that starts with a SQL keyword, outside
   `lib/db/migrations/`, whose SQL already ran on the user's database and never changes; and a CI step of its own
   that runs both.
