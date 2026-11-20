@@ -1,8 +1,16 @@
 import { beforeEach, expect, test } from "vitest"
 
+import { isNewSince } from "@/components/results/job-path"
 import { query } from "@/lib/db/client"
 import { pinJob } from "@/lib/jobs/job"
-import { listJobs, type JobCursor, type JobFilters, type JobListRow } from "@/lib/jobs/list"
+import {
+  jobsSeenAt,
+  listJobs,
+  markJobsSeen,
+  type JobCursor,
+  type JobFilters,
+  type JobListRow,
+} from "@/lib/jobs/list"
 import { topMatches } from "@/lib/jobs/matches"
 import { deleteSearch } from "@/lib/jobs/searches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
@@ -221,4 +229,38 @@ test("Move back takes a job off the Not a fit shelf, and a pinned job stays list
   expect(await titles({})).toEqual([])
   await pinJob(id, true)
   expect(await titles({})).toEqual(["Turned down"])
+})
+
+async function openJobsPage() {
+  const seenAt = await jobsSeenAt()
+  const loadedAt = new Date().toISOString()
+  const rows = await everyPage({}, 1)
+  await markJobsSeen(loadedAt)
+  return rows.filter((row) => isNewSince(row.firstSeenAt, seenAt)).map((row) => row.title)
+}
+
+const aMoment = () => new Promise((done) => setTimeout(done, 5))
+
+test("a job first seen since the Jobs page was last opened is New on the next load only, on every page", async () => {
+  await job("Found before the first visit", { firstSeen: daysAgo(1) })
+  expect(await openJobsPage()).toEqual([])
+
+  await aMoment()
+  await job("Found since", { rank: 0.9 })
+  await job("Also found since", { rank: 0.1 })
+  expect((await openJobsPage()).sort()).toEqual(["Also found since", "Found since"])
+  expect(await openJobsPage()).toEqual([])
+})
+
+test("a load that started earlier never moves the time the jobs were seen back", async () => {
+  const earlier = daysAgo(1)
+  await markJobsSeen(new Date().toISOString())
+  const seen = await jobsSeenAt()
+  await markJobsSeen(earlier)
+  expect(await jobsSeenAt()).toBe(seen)
+})
+
+test("a time from the future is stored as now, so jobs found later are still New", async () => {
+  await markJobsSeen(new Date(Date.now() + 86_400_000).toISOString())
+  expect(Date.parse((await jobsSeenAt())!)).toBeLessThanOrEqual(Date.now())
 })

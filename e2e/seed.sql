@@ -76,6 +76,12 @@ from (values
   ('22222222-2222-4222-8222-222222222206', 6, 'Staff Frontend Engineer', 'Kestrel', now())
 ) as job(id, n, title, company, closed);
 
+update jobs set first_seen_at = now() - interval '2 hours'
+where id in ('22222222-2222-4222-8222-222222222202', '22222222-2222-4222-8222-222222222204');
+
+insert into settings (key, value)
+values ('jobsSeenAt', to_jsonb(to_char((now() - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
+
 update jobs set rank = seeded.rank, review = seeded.review::jsonb, reviewed_at = seeded.reviewed_at, note = seeded.note
 from (values
   ('22222222-2222-4222-8222-222222222201'::uuid, 0.91,

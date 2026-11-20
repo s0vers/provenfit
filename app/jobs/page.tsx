@@ -3,10 +3,10 @@ import { connection } from "next/server"
 import { lastAddedJob } from "@/app/actions"
 import { AddJob } from "@/components/jobs/add-job"
 import { JobFilters } from "@/components/jobs/filters"
-import { JobList } from "@/components/jobs/job-list"
+import { JobList, NewSince } from "@/components/jobs/job-list"
 import { Page } from "@/components/shell/page"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { jobFilters, listJobs, sourceOptions, type Shelf } from "@/lib/jobs/list"
+import { jobFilters, jobsSeenAt, listJobs, sourceOptions, type Shelf } from "@/lib/jobs/list"
 import { listSearches } from "@/lib/jobs/searches"
 
 export const metadata = { title: "Jobs · Provenfit" }
@@ -50,11 +50,13 @@ const empty: Record<Shelf, string> = {
 export default async function Jobs({ searchParams }: { searchParams: Promise<Params> }) {
   await connection()
   const filters = filtersFrom(await searchParams)
-  const [first, searches, sources, added] = await Promise.all([
+  const loadedAt = new Date().toISOString()
+  const [first, searches, sources, added, seenAt] = await Promise.all([
     listJobs(filters, null, firstPage),
     listSearches(),
     sourceOptions(),
     lastAddedJob(),
+    jobsSeenAt(),
   ])
   const { shelf } = filters
   const filtered = Object.entries(filters).some(
@@ -68,18 +70,20 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
         searches={searches.map((search) => ({ value: search.id, label: search.name }))}
         sources={sources}
       />
-      {first.rows.length ? (
-        <JobList key={JSON.stringify(filters)} filters={filters} first={first} />
-      ) : (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No jobs here</EmptyTitle>
-            <EmptyDescription>
-              {filtered ? "No job matches these filters." : empty[shelf]}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
+      <NewSince seenAt={seenAt} loadedAt={loadedAt}>
+        {first.rows.length ? (
+          <JobList key={JSON.stringify(filters)} filters={filters} first={first} />
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No jobs here</EmptyTitle>
+              <EmptyDescription>
+                {filtered ? "No job matches these filters." : empty[shelf]}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </NewSince>
     </Page>
   )
 }

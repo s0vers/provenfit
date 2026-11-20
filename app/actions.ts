@@ -26,7 +26,14 @@ import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { jobById, pinJob } from "@/lib/jobs/job"
-import { jobCursor, jobFilters, jobRow, listJobs, type JobListRow } from "@/lib/jobs/list"
+import {
+  jobCursor,
+  jobFilters,
+  jobRow,
+  listJobs,
+  markJobsSeen,
+  type JobListRow,
+} from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, type ReadDocument } from "@/lib/knowledge/document"
@@ -263,6 +270,11 @@ export async function loadJobs(filters: unknown, after: unknown) {
   const from = jobCursor.nullable().safeParse(after)
   if (!wanted.success || !from.success) return { rows: [], next: null }
   return listJobs(wanted.data, from.data, jobsPage)
+}
+
+export async function sawJobs(loadedAt: string) {
+  const at = z.iso.datetime().safeParse(loadedAt)
+  if (at.success) await markJobsSeen(at.data)
 }
 
 export async function loadJobRow(jobId: string) {

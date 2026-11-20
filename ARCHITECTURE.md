@@ -151,7 +151,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or with an application at any stage but rejected; Closed when its board closed it;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
-  otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A day a job row
+  otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A job first seen since
+  the user last opened the Jobs page is marked New. The page reads that time as it is drawn and writes the time it
+  was drawn once it is on screen, never while drawing, so the mark shows on that load and is gone on the next, and
+  a job found while the page was drawn is New the next time. More and a change of filter keep the time the visit
+  started with, so the marks stay right on every page of it. Before the first visit nothing is New, or every job
+  would be. A time is only ever moved forward, so a slow load cannot bring old jobs back as New. A day a job row
   shows is written in UTC, so the page drawn on the server and in the browser agree.
   The list pages by keyset, with a date cursor kept as Postgres writes the time, since a JavaScript date drops
   its microseconds, and "More" leaves out a job already shown, since a rank can change between two loads. A job
@@ -575,6 +580,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
+|                  | and when the Jobs page was last opened                                                                                      |
 | `documents`      | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
 | `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
 | `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |

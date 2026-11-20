@@ -29,6 +29,7 @@ const definitions = {
   },
   dailyBudgetUsd: { schema: z.number().positive(), secret: false },
   jobAgeLimitDays: { schema: z.number().int().min(1).max(365), secret: false },
+  jobsSeenAt: { schema: z.iso.datetime(), secret: false },
   timeZone: { schema: z.string().refine(isTimeZone), secret: false },
   pushUrl: { schema: z.url({ protocol: /^https?$/ }), secret: false },
   githubToken: { schema: z.string().min(1), secret: true },

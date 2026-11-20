@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { stages, type Stage } from "@/lib/applications/stages"
 import { query } from "@/lib/db/client"
-import { getSetting } from "@/lib/settings"
+import { getSetting, setSetting } from "@/lib/settings"
 
 import { systemApis, type System } from "./boards/systems"
 import type { Status } from "./requirement"
@@ -15,6 +15,16 @@ const ageLimitWhenUnset = 21
 
 export async function ageLimitDays() {
   return (await getSetting("jobAgeLimitDays")) ?? ageLimitWhenUnset
+}
+
+export async function jobsSeenAt() {
+  return getSetting("jobsSeenAt")
+}
+
+export async function markJobsSeen(loadedAt: string) {
+  const at = Math.min(Date.parse(loadedAt), Date.now())
+  const before = await jobsSeenAt()
+  if (!before || at > Date.parse(before)) await setSetting("jobsSeenAt", new Date(at).toISOString())
 }
 
 export const shelfOf = (age: string) => `case
