@@ -8,6 +8,7 @@ import { findSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
 import * as robots from "@/lib/web/robots"
+import { runPageCheckIfDue } from "@/lib/worker/page-check"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
@@ -65,7 +66,7 @@ beforeEach(async () => {
   vi.restoreAllMocks()
   vi.spyOn(provider, "modelFor").mockRejectedValue(new Error("No model may be asked."))
   vi.spyOn(robots, "siteRules").mockResolvedValue(robots.parseRobots(""))
-  await query("truncate searches, jobs, settings cascade")
+  await query("truncate searches, jobs, settings, tasks cascade")
 })
 
 test("a feed read whole closes a job it no longer lists, and keeps one it lists under another title", async () => {
@@ -206,4 +207,16 @@ test("a page robots.txt forbids is never asked for", async () => {
 
   expect(asked).not.toHaveBeenCalled()
   expect(await closedJobs()).toEqual([])
+})
+
+test("the page check runs once a day, however often the worker restarts", async () => {
+  await storeJob("arbeitnow", "gone", { url: "https://www.arbeitnow.com/jobs/companies/co/410" })
+  const asked = answerStatuses({ "410": 410 })
+
+  expect(await runPageCheckIfDue()).toEqual({ checked: 1, closed: 1, failed: 0 })
+  expect(await runPageCheckIfDue()).toBeNull()
+  expect(asked).toHaveBeenCalledTimes(1)
+
+  await query("update tasks set created_at = now() - interval '25 hours' where kind = 'page_check'")
+  expect(await runPageCheckIfDue()).toEqual({ checked: 0, closed: 0, failed: 0 })
 })

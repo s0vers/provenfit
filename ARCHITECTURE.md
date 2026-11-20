@@ -69,8 +69,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   due when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
-  never holds the daily search back; nor is the page check. Each kind of work runs one at a time, and a failure
-  is logged and waits for its next turn, so one bad run never stops the schedule.
+  never holds the daily search back; nor is the page check, whose last run is read from the tasks like the daily
+  search's, so a restart does not run it again that day. Each kind of work runs one at a time, and a failure is
+  logged and waits for its next turn, so one bad run never stops the schedule.
 - **Push notifications:** a notification opens a page of Provenfit at its address on this machine, the only place
   it listens. ntfy takes the title as a header, which must be plain ASCII, so a title with an accent or a dash is
   sent encoded for ntfy to decode, and a company named Zoë keeps its name. Saving a notification address sends one

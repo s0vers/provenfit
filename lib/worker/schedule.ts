@@ -1,19 +1,17 @@
 import { refreshBoards } from "@/lib/jobs/boards/refresh"
-import { checkFeedPages } from "@/lib/jobs/feed-pages"
 
 import { runDailyIfDue } from "./daily"
+import { runPageCheckIfDue } from "./page-check"
 
 const minute = 60_000
 const boardsEvery = 6 * 60 * minute
 const boardsBudget = 20 * minute
-const pagesEvery = 24 * 60 * minute
 
 export function startSchedule() {
   let dailyRunning = false
   let boardsRunning = false
   let boardsNext = Date.now()
   let pagesRunning = false
-  let pagesNext = Date.now()
 
   const tick = async () => {
     if (!dailyRunning) {
@@ -35,12 +33,12 @@ export function startSchedule() {
         )
         .finally(() => (boardsRunning = false))
     }
-    if (!pagesRunning && Date.now() >= pagesNext) {
+    if (!pagesRunning) {
       pagesRunning = true
-      pagesNext = Date.now() + pagesEvery
-      void checkFeedPages()
+      void runPageCheckIfDue()
         .then(
           (read) =>
+            read &&
             console.log(
               `Feed postings: ${read.checked} checked, ${read.closed} closed, ${read.failed} failed`,
             ),
