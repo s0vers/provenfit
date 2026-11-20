@@ -465,6 +465,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   (mxbai-rerank-base at q8 and fp32, MiniLM-L6, bge-reranker-base) each lowered the needed facts sent on at least
   one profile, so none runs; their scores also gave no cutoff that told "nothing matches" from "a few facts are
   enough". The fused list is hard to beat because the facts a turn needs usually share its words.
+  A second round tried Qwen3-Embedding-0.6B, EmbeddingGemma 2, the MTEB leaders a CPU can run (harrier-oss-v1
+  270m and 0.6b, Octen-Embedding-0.6B), arctic-embed-m-v2.0 and gte-modernbert-base, screened on the GPU and
+  decided on the CPU at q8. Qwen3, EmbeddingGemma 2 and Harrier 0.6b led nomic on the GPU by about a point, and
+  the rest were already behind there. On the CPU, which users run, each of the three lost on at least one
+  profile: Qwen3 11 points on the nurse's chat, EmbeddingGemma 2 the requirements of four profiles, Harrier 5.4
+  on the nurse's requirements. Jina's v5 nano is licensed for non-commercial use only and Jasper needs code of its
+  own to run, so neither was measured.
 - **Reading a resume's structure:** a PDF's links are kept beside its text, since a resume that prints "GitHub"
   holds the address only in the link. A file with pages but no text, such as a scan, is refused, and so is one
   over 10 MB; a server action takes up to 11 MB to reach that check, since a resume is often over Next's 1 MB
