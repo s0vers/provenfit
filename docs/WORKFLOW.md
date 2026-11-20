@@ -98,35 +98,6 @@ Each skill has an eval in `evals/`. Two ways to run one:
 The private eval reads the user's own resume from `evals/private/`. That folder and `evals/replay/runs/` hold the
 user's data and are git-ignored; a worktree copies `evals/private/` from the main checkout when it needs it.
 
-The profile map's token check, `evals/profile-map/`, runs against `provenfit_prototype_86`, a copy of #85's
-prototype database migrated for #86, never the user's, and without the test setup, which would empty it. It reads the
-prototype's eval set and stored runs from the folder `PROTOTYPE_DIR` names, the `.prototype` folder of #85's
-prototype worktree: `pnpm vitest run -c evals/profile-map/vitest.config.ts`.
-
-The retrieval measure, `pnpm eval:retrieval` (`evals/retrieval/`), compares embedding models and rerankers on the
-facts each turn and requirement needs. It runs against `provenfit_99`, a database restored from one of the user's
-backups, never the user's own, and its guard refuses any other. The user's labels, made by a subagent that saw no
-model output and checked by the user on a sample, live in the git-ignored `.retrieval/`; the made-up profiles in
-`evals/retrieval/profiles/` are committed. It never calls a paid model. It downloads the candidate models from
-Hugging Face and runs them on the CPU at four threads with q8, as users run them. `RETRIEVAL_MODELS`, a comma-separated
-list of the names in `evals/retrieval/models.ts`, picks the models a run measures; the reranker runs only when it is
-named. `RETRIEVAL_DEVICE=dml` with `RETRIEVAL_DTYPE` (`q8`, `fp16` or `fp32`) runs the bulk of the work on the GPU
-through DirectML, keeping its caches and results in a folder named for the device and dtype. The GPU is only for
-screening many models at once: it disagrees with the CPU q8 users get, with a lowest cosine as low as 0.67 at q8 for
-the models tried, and fp16 overflowed for two of them, so a model that leads on the GPU is decided by the CPU q8 run.
-Start every run at idle priority with `OMP_NUM_THREADS=4`, one at a time, as a CPU run over several models can take
-most of an hour.
-
-The ATS check's facts check, `evals/ats-facts/`, runs the same way against `provenfit_101`, a copy of the user's
-database restored from a backup, never the user's own. It reads the hand-labelled missed keywords from
-`evals/private/ats-labels.json` and reports how many supported terms the check finds and how many it names
-wrongly: `pnpm vitest run -c evals/ats-facts/vitest.config.ts`.
-
-The ranking and ATS check across kinds of user, `evals/ranking/`, loads each made-up profile in
-`evals/ranking/profiles/` (its facts, postings marked fit or not, and each posting's keywords marked supported or
-not) into `provenfit_profiles`, a database it makes afresh, and reports per profile how often a fit job ranks above
-a not-fit one and how the ATS check's facts check does: `pnpm vitest run -c evals/ranking/vitest.config.ts`.
-
 ## Rolling out
 
 Only on the user's word, from the main checkout on `master`:
