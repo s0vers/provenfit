@@ -80,8 +80,8 @@ const needs = [
 
 const faq: { q: string; a: React.ReactNode }[] = [
   {
-    q: "Settings says the provider did not accept my key",
-    a: "Provenfit sends one small request to check a key before saving it, and the provider turned it down. Check that the whole key was copied and that it belongs to the provider you chose. Nothing is saved until the check passes.",
+    q: "Provenfit says the provider did not accept my key",
+    a: "Provenfit sends one small request to try a key before saving it, and the provider turned it down. Check that the whole key was copied, and send it again. Nothing is saved until the provider answers.",
   },
   {
     q: "A search found only a few jobs",
@@ -93,7 +93,7 @@ const faq: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I use OpenAI, Gemini or a local model?",
-    a: "Yes. Choose the provider in Settings. For a model on your own computer, give its server address and model name. The prompts were written with Claude in mind, so results on other providers may differ.",
+    a: "Yes. Paste an OpenAI or Google key into the chat as you would an Anthropic one. For a model on your own computer, send its server address and model name. The prompts were written with Claude in mind, so results on other providers may differ.",
   },
   {
     q: "What does it learn about me?",
@@ -321,8 +321,7 @@ export default function Home() {
                 <a href="http://localhost:7586" className={`font-mono ${link}`}>
                   localhost:7586
                 </a>
-                . It opens in Settings, where you choose a provider and paste your key. After that,
-                follow the{" "}
+                . It opens on a chat that asks for your key. After that, follow the{" "}
                 <a href="#guide" className={link}>
                   steps above
                 </a>
