@@ -451,10 +451,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
   itself.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
-  with whatever else is in its batch, and with the document or query prefix its model was trained with. `embed`
-  takes the model, so another is a parameter, and one wider than the 768-wide column is cut to 768 and made unit
-  length again. Embedding takes seconds, so it runs before a transaction opens. The model is loaded once per
-  process, and a failed download is not remembered, or every later call would fail too.
+  with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
+  seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
+  remembered, or every later call would fail too.
 - **Why nomic, and no reranker:** measured in #99 on the user's hand labels and four made-up profiles (a nurse, a
   designer, a principal engineer with 329 facts, a graduate with 18). A change is taken only if it helps or holds on
   every profile. EmbeddingGemma and mxbai-embed-large each won on some profiles and lost on others by a fact or two,
