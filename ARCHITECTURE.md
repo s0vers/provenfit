@@ -563,7 +563,8 @@ lib/
   worker/       scheduler and task runner
 data/           the company boards known from the start
 test/           unit and database tests, one file per subject
-evals/          the skills that call a model, measured with `pnpm eval`
+evals/          the skills that call a model, measured with `pnpm eval`, and retrieval, measured with
+                `pnpm eval:retrieval`
 e2e/            the browser tests and the pictures they save
 lint/           the oxlint plugin that keeps comments out of code
 docs/           how work is run

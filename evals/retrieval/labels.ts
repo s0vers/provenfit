@@ -1,14 +1,12 @@
-import { readFileSync } from "node:fs"
 import path from "node:path"
 
 import { z } from "zod"
 
-import { query } from "@/lib/db/client"
 import { statuses } from "@/lib/jobs/requirement"
 
 export const dataDir = path.join(import.meta.dirname, "..", "..", ".retrieval")
 
-const id = z.uuid()
+const id = z.string().min(1)
 
 export const script = z.object({
   id: z.string().regex(/^c\d{2}$/),
@@ -54,19 +52,8 @@ export type Script = z.infer<typeof script>
 export type Labels = z.infer<typeof labels>
 export type EvalSet = z.infer<typeof evalSet>
 
-const read = <S extends z.ZodType>(file: string, schema: S): z.infer<S> =>
-  schema.parse(JSON.parse(readFileSync(path.join(dataDir, file), "utf8")))
-
-export const readEvalSet = () => read("eval-set.json", evalSet)
-export const readLabels = () => read("labels.json", labels)
-
-export async function labelProblems(set: EvalSet, given: Labels): Promise<string[]> {
+export function labelProblems(set: EvalSet, given: Labels, facts: Set<string>): string[] {
   const problems: string[] = []
-  const facts = new Set(
-    (await query<{ id: string }>("select id from chunks where retired_at is null")).map(
-      (row) => row.id,
-    ),
-  )
   const cited = [
     ...given.turns.flatMap((one) => one.factIds),
     ...given.requirements.flatMap((one) => one.factIds),
