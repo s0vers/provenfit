@@ -164,28 +164,26 @@ It is built for any job seeker, and first for tech workers. It works in English.
   their reviews, applications and chats, and only the record that it found them goes. A job's old address, under
   a search, leads to the job's own page through a redirect in `next.config.ts`, so a link in a chat or a bookmark
   still works; the old route is gone, since two dynamic segments with different names cannot share a level.
-- **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role
-  outweighs a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a
-  rejection at another company counts, since one company's postings share its boilerplate whatever the role.
-  Measured on real postings, a likeness below 0.80 says nothing, since 99% of postings from different companies
-  sit below it, and from 0.95 a posting is a repost of the same job; at full strength a rejection halves the
-  rank. When a learning and a rejection both move a job, the learning is the reason shown, since it is the
-  user's own rule. A job whose rank and note are unchanged is not written, since rewriting its row rewrites the
-  vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
-  Likeness is then weighed by how much of what a posting asks for the user has: of the skills and tools from
-  `lib/jobs/technologies.ts` it names, the share that are nodes on the user's map, so a third of the rank rides
-  on it. The list's practices, such as "stakeholders" or "mentoring", are left out on both sides, since they name
-  no skill a posting can check and a sales posting that says "stakeholders" took the user's whole share. A user
-  with no skill or tool node left, such as a nurse, whose field the list does not cover, keeps the rank of
-  likeness alone, even when a fact of theirs mentions stakeholders. A posting that names none of the counted
-  terms has a share of none; counting it as neutral instead lost on the held-out set below, from 55% to 47%.
-  Measured by how often a fit job ranks above a not-fit one: the user's own 50 marks rose from 72% to 77%, the
-  30 of them it was chosen on from 79% to 85%, and the 20 held out from choosing it, with three fits, stayed at
-  55%. Five made-up users in `evals/ranking/profiles/` went from 87% to 92% (a designer) and 68% to 93% (a
-  senior engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions
-  stakeholders) and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share,
-  ranked worse than likeness. The user's marks are kept in `evals/private/`, apart from feedback, which would
-  move the very ranks they judge.
+- **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role outweighs
+  a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a rejection at
+  another company counts, since one company's postings share its boilerplate whatever the role. Measured on real
+  postings, a likeness below 0.80 says nothing, since 99% of postings from different companies sit below it, and from
+  0.95 a posting is a repost of the same job; at full strength a rejection halves the rank. When a learning and a
+  rejection both move a job, the learning is the reason shown, since it is the user's own rule. A job whose rank and
+  note are unchanged is not written, since rewriting its row rewrites the vector index too. "Not a fit", and taking
+  it back, rank again only the jobs alike enough to it to move. Likeness is then weighed by how much of what a
+  posting asks for the user has: of the skills and tools from `lib/jobs/technologies.ts` it names, the share that are
+  nodes on the user's map, so a third of the rank rides on it. The list's practices, such as "stakeholders" or
+  "mentoring", are left out on both sides, since they name no skill a posting can check and a sales posting that says
+  "stakeholders" took the user's whole share. A user with no skill or tool node left, such as a nurse, whose field
+  the list does not cover, keeps the rank of likeness alone, even when a fact of theirs mentions stakeholders. A
+  posting that names none of the counted terms has a share of none; counting it as neutral instead lost on the
+  held-out set below, from 55% to 47%. Measured by how often a fit job ranks above a not-fit one: the user's own 50
+  marks rose from 72% to 77%, the 30 of them it was chosen on from 79% to 85%, and the 20 held out from choosing it,
+  with three fits, stayed at 55%. Five made-up users went from 87% to 92% (a designer) and 68% to 93% (a senior
+  engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions stakeholders)
+  and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share, ranked worse than
+  likeness.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -453,24 +451,24 @@ It is built for any job seeker, and first for tech workers. It works in English.
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
   itself.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
-  with whatever else is in its batch, and with the document or query prefix its model was trained with. `embed`
-  takes the model, so another is a parameter, and one wider than the 768-wide column is cut to 768 and made unit
-  length again. Embedding takes seconds, so it runs before a transaction opens. The model is loaded once per
-  process, and a failed download is not remembered, or every later call would fail too.
-- **Why nomic, and no reranker:** measured in #99 on the user's hand labels and four made-up profiles (a nurse,
-  a designer, a principal engineer with 329 facts, a graduate with 18), with `pnpm eval:retrieval`. A change is
-  taken only if it helps or holds on every profile. EmbeddingGemma and mxbai-embed-large each won on some profiles
-  and lost on others by a fact or two, took twice as long per job and ranked jobs differently (Spearman 0.73 and
-  0.71 against nomic), so a switch would reorder every list for no steady gain. Four rerankers over the fused list
-  (mxbai-rerank-base at q8 and fp32, MiniLM-L6, bge-reranker-base) each lowered the needed facts sent on at least
-  one profile, so none runs; their scores also gave no cutoff that told "nothing matches" from "a few facts are
-  enough". The fused list is hard to beat because the facts a turn needs usually share its words.
-  A second round tried Qwen3-Embedding-0.6B, EmbeddingGemma 2, the MTEB leaders a CPU can run (harrier-oss-v1
-  270m and 0.6b, Octen-Embedding-0.6B), arctic-embed-m-v2.0 and gte-modernbert-base, screened on the GPU and
-  decided on the CPU at q8. Qwen3, EmbeddingGemma 2 and Harrier 0.6b led nomic on the GPU by about a point, and
-  the rest were already behind there. On the CPU, which users run, each of the three lost on at least one
-  profile: Qwen3 11 points on the nurse's chat, EmbeddingGemma 2 the requirements of four profiles, Harrier 5.4
-  on the nurse's requirements. Jina's v5 nano is licensed for non-commercial use only and Jasper needs code of its
+  with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
+  seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
+  remembered, or every later call would fail too.
+- **Why nomic, and no reranker:** measured in #99 on the user's hand labels and four made-up profiles (a nurse, a
+  designer, a principal engineer with 329 facts, a graduate with 18). A change is taken only if it helps or holds on
+  every profile. EmbeddingGemma and mxbai-embed-large each won on some profiles and lost on others by a fact or two,
+  took twice as long per job and ranked jobs differently (Spearman 0.73 and 0.71 against nomic), so a switch would
+  reorder every list for no steady gain. Four rerankers over the fused list (mxbai-rerank-base at q8 and fp32,
+  MiniLM-L6, bge-reranker-base) each lowered the needed facts sent on at least one profile, so none runs; their
+  scores also gave no cutoff that told "nothing matches" from "a few facts are enough". The fused list is hard to
+  beat because the facts a turn needs usually share its words. A second round tried Qwen3-Embedding-0.6B,
+  EmbeddingGemma 2, the MTEB leaders a CPU can run (harrier-oss-v1 270m and 0.6b, Octen-Embedding-0.6B),
+  arctic-embed-m-v2.0 and gte-modernbert-base, screened on the GPU and decided on the CPU at q8. Qwen3,
+  EmbeddingGemma 2 and Harrier 0.6b led nomic on the GPU by about a point, and the rest were already behind there. On
+  the CPU, which users run, each of the three lost on at least one profile: Qwen3 11 points on the nurse's chat,
+  EmbeddingGemma 2 the requirements of four profiles, Harrier 5.4 on the nurse's requirements. Harrier 0.6b was then
+  dropped as well: it is about four times nomic's size, so it would make every user's embedding about four times
+  slower for a gain within noise. Jina's v5 nano is licensed for non-commercial use only and Jasper needs code of its
   own to run, so neither was measured.
 - **Reading a resume's structure:** a PDF's links are kept beside its text, since a resume that prints "GitHub"
   holds the address only in the link. A file with pages but no text, such as a scan, is refused, and so is one
@@ -598,8 +596,7 @@ lib/
   worker/       scheduler and task runner
 data/           the company boards known from the start
 test/           unit and database tests, one file per subject
-evals/          the skills that call a model, measured with `pnpm eval`, and retrieval, measured with
-                `pnpm eval:retrieval`
+evals/          the skills that call a model, measured with `pnpm eval`
 e2e/            the browser tests and the pictures they save
 lint/           the oxlint plugin that keeps comments out of code
 docs/           how work is run
@@ -863,6 +860,3 @@ Not built. Each is added to the tables above when its turn comes.
   answers), `research_company`.
 - A sample profile in onboarding, export and import of all data, other languages.
 - A published image, and the tool registry exposed over MCP.
-- Switching the embedding model. `lib/knowledge/embed.ts` names the model. A row records which model wrote the
-  vector columns; a switch re-embeds every fact and job as a task and moves the row only when that finishes, so
-  two models never share a column and a search never compares across them.

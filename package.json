@@ -20,7 +20,6 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "eval": "vitest run --mode eval",
     "eval:replay": "vitest run --mode replay",
-    "eval:retrieval": "vitest run --mode retrieval",
     "e2e": "playwright test"
   },
   "dependencies": {
