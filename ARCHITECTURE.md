@@ -552,7 +552,6 @@ test/           unit and database tests, one file per subject
 evals/          the skills that call a model, measured with `pnpm eval`
 e2e/            the browser tests and the pictures they save
 lint/           the oxlint plugin that keeps comments out of code
-design/         mockups
 docs/           how work is run
 site/           the public homepage, a separate Next.js project
 ```
