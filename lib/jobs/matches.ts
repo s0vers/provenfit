@@ -1,5 +1,5 @@
 import { query } from "@/lib/db/client"
-import { refreshMap } from "@/lib/knowledge/map"
+import { refreshMap, skillCover } from "@/lib/knowledge/map"
 import { activeLearnings } from "@/lib/learning/learnings"
 
 import { ageLimitDays, shelfOf } from "./list"
@@ -20,6 +20,7 @@ type Match = {
 }
 
 const factsCompared = 3
+const coverWeight = 1 / 3
 
 const rejectedFloor = 0.8
 const rejectedFull = 0.95
@@ -44,7 +45,7 @@ export async function jobsFoundBy(searchId: string) {
 }
 
 export async function rankJobs(jobIds?: string[]) {
-  if (!jobIds) await refreshMap()
+  await refreshMap()
   const rows = await query<{
     id: string
     text: string
@@ -79,10 +80,10 @@ export async function rankJobs(jobIds?: string[]) {
     [jobIds ?? null, factsCompared],
   )
   if (!rows.length) return
-  const learnings = await activeLearnings()
+  const [learnings, cover] = await Promise.all([activeLearnings(), skillCover()])
 
   const ranked = rows.map((row) => {
-    let rank = row.likeness
+    let rank = row.likeness * (1 - coverWeight + coverWeight * cover(row.text))
     let note: string | null = null
     const pull = Math.min(
       Math.max(((row.rejected_likeness ?? 0) - rejectedFloor) / (rejectedFull - rejectedFloor), 0),

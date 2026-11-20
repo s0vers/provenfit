@@ -97,6 +97,55 @@ test("matches are ranked by how close each posting is to the user's facts", asyn
   expect(companies).toEqual(["Quillstack", "Legacy Shop"])
 })
 
+test("a posting that names the user's own skills and tools ranks above one that names others", async () => {
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    if (!url.startsWith("https://remotive.com")) throw new Error("HTTP 503")
+    return {
+      jobs: [
+        job(
+          3,
+          "Gridwell",
+          "Built interfaces at Ledgerly scale with Angular, Vue, Svelte and Ember.",
+        ),
+        job(4, "Quillstack", "Ship React and TypeScript."),
+      ],
+    } as never
+  })
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.txt",
+    content: "resume",
+    facts: ["Built React interfaces with TypeScript at Ledgerly"],
+  })
+  await find({ search: "Frontend", titles: ["Frontend Engineer"] })
+
+  const result = await pick()
+
+  const companies = result.kind === "pick_jobs" && result.matches.map((match) => match.company)
+  expect(companies).toEqual(["Quillstack", "Gridwell"])
+})
+
+test("a user with no skill or tool on the profile map keeps the rank of likeness alone", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.txt",
+    content: "resume",
+    facts: ["Cared for ICU patients on night shifts at Mercy General"],
+  })
+  await find({ search: "Frontend", titles: ["Frontend Engineer"] })
+  await pick()
+
+  const rows = await query<{ rank: number; likeness: number }>(
+    `select j.rank::float8 as rank, (select avg(1 - (c.embedding <=> j.embedding))
+              from chunks c where c.retired_at is null)::real::float8 as likeness
+     from jobs j`,
+  )
+  expect(rows).toHaveLength(2)
+  for (const row of rows) expect(row.rank).toBeCloseTo(row.likeness, 5)
+})
+
 test("with no facts yet the matches are listed but not ranked", async () => {
   await find({ search: "Frontend", titles: ["Frontend Engineer"] })
   const result = await pick()

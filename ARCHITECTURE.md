@@ -172,12 +172,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   rank. When a learning and a rejection both move a job, the learning is the reason shown, since it is the
   user's own rule. A job whose rank and note are unchanged is not written, since rewriting its row rewrites the
   vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
-  The profile map does not move the rank. A score for the share of a posting's named skills and tools that are
-  nodes on the user's map was measured against the user's own fit or not-fit marks: on the 30 jobs it was tuned
-  on it put a fit job above a not-fit one 92% of the time against likeness's 79%, but on 20 jobs held out it fell
-  from 55% to 47%. A soft skill such as "stakeholders" gave a sales posting full marks, and counting tools alone
-  helped on neither set. The marks are kept in `evals/private/`, apart from feedback, which would move the very
-  ranks they judge.
+  Likeness is then weighed by how much of what a posting asks for the user has: of the skills and tools from
+  `lib/jobs/technologies.ts` it names, the share that are nodes on the user's map, so a third of the rank rides
+  on it. A user with no skill or tool node, such as a nurse, whose field the list does not cover, keeps the rank
+  of likeness alone. Measured by how often a fit job ranks above a not-fit one: the user's own 50 marks rose from
+  72% to 80%, and four made-up users in `evals/ranking/profiles/` went from 87% to 92% (a designer), 68% to 96%
+  (a senior engineer with a long CV), and stayed at 94% (a nurse) and 90% (a graduate with eight facts). The one
+  set it lost on was 20 of the user's jobs held out from choosing it, with three fits, from 55% to 47%: a soft
+  skill such as "stakeholders" gives a sales posting the user's whole share. Counting the nodes a posting names,
+  without the share, ranked worse than likeness. The user's marks are kept in `evals/private/`, apart from
+  feedback, which would move the very ranks they judge.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -408,7 +412,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word,
   such as Go, names its node only as the list writes it, with its capital, and not as a sentence's first word;
   so do its other spellings made only of letters, such as "golang". The map is built again when what it is built
-  from has changed since the last build, checked where every job is ranked and when the app starts; everything
+  from has changed since the last build, checked whenever jobs are ranked and when the app starts; everything
   else reads what was stored. A build that fails keeps the last map.
   Its terms are written by hand from common job-posting vocabulary, not from any user's facts, so the map finds
   the same nodes for everyone, and a change to the list counts as a change to what every map is built from. The

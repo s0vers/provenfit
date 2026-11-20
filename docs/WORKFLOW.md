@@ -108,6 +108,11 @@ database restored from a backup, never the user's own. It reads the hand-labelle
 `evals/private/ats-labels.json` and reports how many supported terms the check finds and how many it names
 wrongly: `pnpm vitest run -c evals/ats-facts/vitest.config.ts`.
 
+The ranking and ATS check across kinds of user, `evals/ranking/`, loads each made-up profile in
+`evals/ranking/profiles/` (its facts, postings marked fit or not, and each posting's keywords marked supported or
+not) into `provenfit_profiles`, a database it makes afresh, and reports per profile how often a fit job ranks above
+a not-fit one and how the ATS check's facts check does: `pnpm vitest run -c evals/ranking/vitest.config.ts`.
+
 ## Rolling out
 
 Only on the user's word, from the main checkout on `master`:

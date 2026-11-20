@@ -1,0 +1,1114 @@
+{
+  "name": "nurse",
+  "about": "A registered nurse with six years in hospital care, moving from med-surg to the ICU, who wants ICU or step-down roles and is not looking at tech.",
+  "facts": [
+    "Registered Nurse, Intensive Care Unit, Cedar Ridge Medical Center, Harlow Falls, OR, Mar 2022 - present",
+    "Staff RN in an 18-bed medical ICU caring for ventilated, septic and post-arrest patients at a 1:2 ratio",
+    "Registered Nurse, Medical-Surgical Unit, Birchwood General Hospital, Tamsin Bay, WA, Jun 2019 - Feb 2022",
+    "Cared for 5-6 patients per shift on a 32-bed med-surg floor with post-op, cardiac and diabetic patients",
+    "Charge nurse on nights in the ICU, 2-3 shifts a week, since Jan 2023",
+    "Precepted 9 new graduate and travel nurses across ICU and med-surg",
+    "Managed patients on vents, including SAT/SBT daily weaning trials with respiratory therapy",
+    "Titrated norepinephrine, vasopressin, propofol and insulin drips per unit protocol",
+    "Cared for patients on CRRT and continuous hemodialysis alongside nephrology",
+    "Assisted physicians with central line, art line and chest tube insertion at the bedside",
+    "Zero CLABSI on the unit for 14 months after leading daily line-necessity review",
+    "Unit sepsis committee member; led roll-out of I-PASS handoff in the ICU",
+    "Rapid response team member, responded to about 40 calls on med-surg and step-down",
+    "Charting, orders and MAR in Epic",
+    "Medication dispensing and barcode administration with Pyxis",
+    "BLS and ACLS, AHA, current through 2027",
+    "CCRN, AACN, earned Sept 2024",
+    "NIHSS certified, recertified annually",
+    "BSN, Alder Valley University, 2019",
+    "RN license, State of Oregon, active; Washington license by endorsement",
+    "Continuous telemetry monitoring and 12-lead EKG interpretation",
+    "Cut hospital-acquired pressure injuries 30% on med-surg with q2h turning and skin-assessment audits",
+    "Floated to the step-down unit for 10 shifts, caring for tele and drip-titration patients",
+    "Targeted temperature management after cardiac arrest, including cooling-device setup and rewarming",
+    "Hemodynamic monitoring with arterial lines and Swan-Ganz catheters",
+    "Patient and family teaching, discharge planning and end-of-life support in the ICU",
+    "Unit practice council member, 2021 - present",
+    "Conversational Spanish; interpreter services used for clinical teaching"
+  ],
+  "postings": [
+    {
+      "id": "nurse-1",
+      "title": "ICU Registered Nurse, Medical Intensive Care Unit",
+      "company": "Northgate Regional Health",
+      "description": "About us: Northgate Regional Health is a 412-bed nonprofit hospital system serving the Tessaly Valley, with a Level II trauma center and a 20-bed Medical Intensive Care Unit. Intensivists are on site around the clock and nurses work as part of a team that rounds together every morning.\n\nWhat you will do: Provide direct care to critically ill adults at a 1:2 nurse-to-patient ratio. Manage mechanical ventilation, titrate vasoactive and sedative infusions, and monitor invasive hemodynamics including arterial lines. Assist with bedside procedures such as central line placement, intubation and chest tube insertion. Join rapid response events and daily multidisciplinary rounds. Document in Epic EHR and give medications with barcode scanning.\n\nRequirements: Active RN license. BSN preferred; ADN accepted with a BSN within three years. At least 2 years of ICU experience. BLS and ACLS required at hire. CCRN preferred. CRRT experience is a plus. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "ICU",
+          "supported": true
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "CCRN",
+          "supported": true
+        },
+        {
+          "term": "Epic EHR",
+          "supported": true
+        },
+        {
+          "term": "mechanical ventilation",
+          "supported": true
+        },
+        {
+          "term": "vasoactive infusions",
+          "supported": true
+        },
+        {
+          "term": "arterial lines",
+          "supported": true
+        },
+        {
+          "term": "CRRT",
+          "supported": true
+        },
+        {
+          "term": "central line",
+          "supported": true
+        },
+        {
+          "term": "intubation",
+          "supported": false
+        },
+        {
+          "term": "rapid response",
+          "supported": true
+        },
+        {
+          "term": "chest tube",
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "nurse-2",
+      "title": "Progressive Care (Step-Down) Registered Nurse",
+      "company": "Lakemont Community Hospital",
+      "description": "About us: Lakemont Community Hospital is a 260-bed hospital known for its cardiac and stroke programs. Our 24-bed Progressive Care Unit cares for patients who are too sick for a general floor but do not need the ICU.\n\nWhat you will do: Care for 3 to 4 patients per shift who need frequent monitoring, including patients stepping down from critical care. Interpret cardiac rhythms from continuous telemetry, manage titratable drips such as diltiazem and heparin, and perform neuro checks with the NIH Stroke Scale. Respond quickly to changes in condition, coordinate with the rapid response team, and educate patients and families before discharge. Chart in Epic.\n\nRequirements: Current RN license. One year of telemetry, ICU or step-down experience preferred. BLS and ACLS must be current within 90 days of hire. Cardiac rhythm interpretation and 12-lead EKG skills are expected. PCCN certification is encouraged. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "Progressive Care",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "telemetry",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "NIH Stroke Scale",
+          "supported": true
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "12-lead EKG",
+          "supported": true
+        },
+        {
+          "term": "titratable drips",
+          "supported": true
+        },
+        {
+          "term": "PCCN",
+          "supported": false
+        },
+        {
+          "term": "heparin",
+          "supported": false
+        },
+        {
+          "term": "rapid response",
+          "supported": true
+        },
+        {
+          "term": "step-down",
+          "supported": true
+        },
+        {
+          "term": "cardiac rhythm interpretation",
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "nurse-3",
+      "title": "Cardiovascular ICU Nurse, Nights",
+      "company": "Summit Heart Institute",
+      "description": "About us: Summit Heart Institute is a 150-bed specialty cardiac hospital and a regional referral center for open-heart surgery. Our 16-bed Cardiovascular ICU receives patients straight from the operating room.\n\nWhat you will do: Recover post-cardiac surgery patients, manage ventilators and early extubation, and monitor hemodynamics with arterial lines and Swan-Ganz catheters. Titrate vasoactive drips, manage chest tubes and temporary pacing wires, and care for patients on CRRT. Assist with targeted temperature management after cardiac arrest. Orient to IABP and ECMO care with our clinical educators.\n\nRequirements: RN license, BSN, and 2 or more years of ICU experience. ACLS and BLS required. CCRN or CSC preferred. Epic experience is helpful. Willingness to work three 12-hour night shifts per week. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "CVICU",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "CCRN",
+          "supported": true
+        },
+        {
+          "term": "Swan-Ganz",
+          "supported": true
+        },
+        {
+          "term": "arterial lines",
+          "supported": true
+        },
+        {
+          "term": "vasoactive drips",
+          "supported": true
+        },
+        {
+          "term": "chest tubes",
+          "supported": true
+        },
+        {
+          "term": "CRRT",
+          "supported": true
+        },
+        {
+          "term": "targeted temperature management",
+          "supported": true
+        },
+        {
+          "term": "IABP",
+          "supported": false
+        },
+        {
+          "term": "ECMO",
+          "supported": false
+        },
+        {
+          "term": "temporary pacing",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-4",
+      "title": "Neuro ICU Registered Nurse",
+      "company": "Fernhollow University Hospital",
+      "description": "About us: Fernhollow University Hospital is an academic medical center with a comprehensive stroke center. The Neuroscience ICU is a 14-bed unit caring for stroke, brain injury and post-craniotomy patients.\n\nWhat you will do: Perform hourly neuro assessments, apply the NIH Stroke Scale and Glasgow Coma Scale, and manage external ventricular drains and intracranial pressure monitoring after training. Care for ventilated patients, titrate sedation and vasoactive drips, and support families through difficult decisions. Collaborate with neurosurgery, neurology and rehabilitation. Participate in unit councils and nursing research.\n\nRequirements: Current RN license, BSN, 1 year of ICU experience (neuro experience welcome but not required). NIHSS certification within 6 months. BLS and ACLS. Preceptor experience a plus. Epic charting. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "NIH Stroke Scale",
+          "supported": true
+        },
+        {
+          "term": "Glasgow Coma Scale",
+          "supported": false
+        },
+        {
+          "term": "external ventricular drains",
+          "supported": false
+        },
+        {
+          "term": "intracranial pressure monitoring",
+          "supported": false
+        },
+        {
+          "term": "ICU",
+          "supported": true
+        },
+        {
+          "term": "NIHSS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "preceptor",
+          "supported": true
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "vasoactive drips",
+          "supported": true
+        },
+        {
+          "term": "neuro assessments",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-5",
+      "title": "Night Charge Nurse, Intensive Care Unit",
+      "company": "Redwater Medical Center",
+      "description": "About us: Redwater Medical Center is a 340-bed community teaching hospital. The Intensive Care Unit is a 22-bed combined medical and surgical unit and the hospital's largest nursing department.\n\nWhat you will do: Lead the night shift as charge nurse while keeping a reduced patient assignment. Make assignments, manage admissions and transfers with the bed management office, support the rapid response team, and coach newer nurses. Troubleshoot ventilators, CRRT and invasive monitoring alongside staff. Report unit status each morning to the nursing supervisor.\n\nRequirements: RN license; BSN preferred. Three years of ICU experience, including at least 1 year with charge or preceptor responsibilities. ACLS and BLS. CCRN strongly preferred. Proficiency with Epic and Pyxis. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "charge nurse",
+          "supported": true
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "ICU",
+          "supported": true
+        },
+        {
+          "term": "preceptor",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "CCRN",
+          "supported": true
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "Pyxis",
+          "supported": true
+        },
+        {
+          "term": "rapid response",
+          "supported": true
+        },
+        {
+          "term": "CRRT",
+          "supported": true
+        },
+        {
+          "term": "ventilators",
+          "supported": true
+        },
+        {
+          "term": "bed management",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-6",
+      "title": "Surgical ICU Nurse (Evening Shift)",
+      "company": "Harborview Surgical Hospital",
+      "description": "About us: Harborview Surgical Hospital is a 190-bed surgical hospital specializing in trauma, transplant and general surgery. Our 12-bed Surgical ICU cares for the most complex post-operative patients in the region.\n\nWhat you will do: Care for post-op patients on ventilators, vasopressors and continuous renal replacement therapy. Manage arterial lines, central lines, chest tubes and surgical drains. Monitor for bleeding, sepsis and organ dysfunction and escalate early. Teach patients and families, and coordinate with anesthesia, surgeons and pharmacy. Use Epic and Pyxis daily.\n\nRequirements: RN license and BSN. ICU or high-acuity experience of 2 years. ACLS and BLS required; CCRN preferred. Transplant experience welcome but not required. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "CCRN",
+          "supported": true
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "Pyxis",
+          "supported": true
+        },
+        {
+          "term": "ventilators",
+          "supported": true
+        },
+        {
+          "term": "vasopressors",
+          "supported": true
+        },
+        {
+          "term": "continuous renal replacement therapy",
+          "supported": true
+        },
+        {
+          "term": "arterial lines",
+          "supported": true
+        },
+        {
+          "term": "central lines",
+          "supported": true
+        },
+        {
+          "term": "chest tubes",
+          "supported": true
+        },
+        {
+          "term": "surgical drains",
+          "supported": false
+        },
+        {
+          "term": "Surgical ICU",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-7",
+      "title": "Telemetry Cardiac Step-Down Nurse",
+      "company": "Pinecrest Health",
+      "description": "About us: Pinecrest Health operates three hospitals in the Silver Basin. The 28-bed Cardiac Step-Down Unit at Pinecrest Memorial cares for patients with heart failure, arrhythmias and acute coronary syndromes.\n\nWhat you will do: Monitor telemetry, recognize arrhythmias early and carry out standing orders for rate and rhythm control. Titrate drips under protocol, draw on 12-lead EKG skills, care for patients after cardiac catheterization, and coordinate with cardiology. Teach heart-failure self-care and medication changes before discharge. Chart in Epic.\n\nRequirements: Active RN license, BLS and ACLS. One year of acute care experience; med-surg, telemetry or ICU background welcome. BSN preferred. Experience with rapid response and sepsis protocols is a plus. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": true,
+      "keywords": [
+        {
+          "term": "telemetry",
+          "supported": true
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "12-lead EKG",
+          "supported": true
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "rapid response",
+          "supported": true
+        },
+        {
+          "term": "cardiac catheterization",
+          "supported": false
+        },
+        {
+          "term": "step-down",
+          "supported": true
+        },
+        {
+          "term": "drip titration",
+          "supported": true
+        },
+        {
+          "term": "sepsis protocols",
+          "supported": false
+        },
+        {
+          "term": "heart failure",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-8",
+      "title": "Nurse Manager, Intensive Care Unit",
+      "company": "Eastvale Health System",
+      "description": "About us: Eastvale Health System is a 500-bed academic health system with a 36-bed combined ICU. We are seeking an experienced Nurse Manager to lead our critical care nursing team.\n\nWhat you will do: Own the unit's budget, staffing plan, quality metrics and patient experience scores. Hire, coach and evaluate 85 nurses and support staff. Lead performance improvement projects, manage schedules and payroll, and serve as the unit's voice in hospital leadership meetings. Partner with the medical director to meet CLABSI, CAUTI and ventilator-associated pneumonia targets.\n\nRequirements: Active RN license. MSN in nursing or healthcare administration required. A minimum of 10 years of nursing experience, including 5 years of progressive leadership as a manager or director. CCRN or NE-BC certification. Proficiency with Epic and staffing software. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "Nurse Manager",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "MSN",
+          "supported": false
+        },
+        {
+          "term": "CCRN",
+          "supported": true
+        },
+        {
+          "term": "NE-BC",
+          "supported": false
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "staffing software",
+          "supported": false
+        },
+        {
+          "term": "budget management",
+          "supported": false
+        },
+        {
+          "term": "performance improvement",
+          "supported": false
+        },
+        {
+          "term": "CLABSI",
+          "supported": true
+        },
+        {
+          "term": "CAUTI",
+          "supported": false
+        },
+        {
+          "term": "ICU",
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "nurse-9",
+      "title": "NICU Registered Nurse",
+      "company": "Willowmere Children's Hospital",
+      "description": "About us: Willowmere Children's Hospital has a 48-bed Level IV Neonatal Intensive Care Unit caring for premature and critically ill newborns, many of them transferred from across the state.\n\nWhat you will do: Provide bedside care for infants as small as 500 grams. Manage ventilators and CPAP, administer parenteral nutrition, perform umbilical line care, and attend high-risk deliveries as part of the resuscitation team. Support parents with kangaroo care, feeding and discharge teaching.\n\nRequirements: RN license. NRP certification required before the start date and maintained thereafter. One year of NICU experience or completion of our NICU residency. BLS required, ACLS not required. S.T.A.B.L.E. training is a plus. Experience with neonatal feeding and developmental care preferred. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "NICU",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "NRP",
+          "supported": false
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "S.T.A.B.L.E.",
+          "supported": false
+        },
+        {
+          "term": "umbilical line care",
+          "supported": false
+        },
+        {
+          "term": "parenteral nutrition",
+          "supported": false
+        },
+        {
+          "term": "CPAP",
+          "supported": false
+        },
+        {
+          "term": "neonatal resuscitation",
+          "supported": false
+        },
+        {
+          "term": "developmental care",
+          "supported": false
+        },
+        {
+          "term": "ventilators",
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "nurse-10",
+      "title": "Travel Operating Room Nurse, 13-Week Contract",
+      "company": "Meridian Staffing Partners",
+      "description": "About us: Meridian Staffing Partners places clinicians at hospitals across the country. We are hiring travel OR nurses for 13-week contracts starting this quarter.\n\nWhat you will do: Work as a circulating nurse in general, orthopedic and robotic surgery. Prepare the room, count instruments and sponges, position patients, document the surgical timeout and manage specimens. Scrub when required. Adapt quickly to new hospitals and surgeons' preferences.\n\nRequirements: Active RN license and compact license preferred. At least 2 years of recent operating room experience as a circulator. CNOR certification preferred. BLS and ACLS. Experience with Epic OpTime, Cerner or Meditech. Ability to float between specialties.\n\nPerks: weekly pay, housing stipend, travel reimbursement and health insurance from day one. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "circulating nurse",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "CNOR",
+          "supported": false
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "Epic OpTime",
+          "supported": false
+        },
+        {
+          "term": "Cerner",
+          "supported": false
+        },
+        {
+          "term": "Meditech",
+          "supported": false
+        },
+        {
+          "term": "operating room",
+          "supported": false
+        },
+        {
+          "term": "robotic surgery",
+          "supported": false
+        },
+        {
+          "term": "surgical timeout",
+          "supported": false
+        },
+        {
+          "term": "scrub nurse",
+          "supported": false
+        },
+        {
+          "term": "compact license",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-11",
+      "title": "Clinical Informatics Analyst, Nursing",
+      "company": "Brightpath Health",
+      "description": "About us: Brightpath Health is a seven-hospital system in the Cascade region. Our Clinical Informatics team builds and supports the electronic health record used by 9,000 clinicians.\n\nWhat you will do: Configure and test Epic Inpatient workflows with nurses, physicians and pharmacists. Gather requirements, build order sets and flowsheets, write test scripts and train super users. Analyze incident tickets, resolve build defects and support go-lives. Use SQL and Clarity reports to measure adoption.\n\nRequirements: Bachelor's degree in nursing or a related field. Active RN license preferred. Epic certification in ClinDoc, Willow or Orders within 6 months of hire. 2 years of clinical experience and strong skills in Excel and SQL. Familiarity with HL7 and FHIR helpful. Project management experience is a plus. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "Epic ClinDoc",
+          "supported": false
+        },
+        {
+          "term": "Epic Willow",
+          "supported": false
+        },
+        {
+          "term": "order sets",
+          "supported": false
+        },
+        {
+          "term": "flowsheets",
+          "supported": false
+        },
+        {
+          "term": "SQL",
+          "supported": false
+        },
+        {
+          "term": "Clarity",
+          "supported": false
+        },
+        {
+          "term": "HL7",
+          "supported": false
+        },
+        {
+          "term": "FHIR",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "Excel",
+          "supported": false
+        },
+        {
+          "term": "clinical informatics",
+          "supported": false
+        },
+        {
+          "term": "test scripts",
+          "supported": false
+        },
+        {
+          "term": "project management",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-12",
+      "title": "Medical Sales Representative, Orthopedic Implants",
+      "company": "Apexlight Medical Devices",
+      "description": "About us: Apexlight Medical Devices develops spinal and joint implants used in more than 600 hospitals. We are growing our field team in the Pacific Northwest.\n\nWhat you will do: Build relationships with orthopedic surgeons, operating room staff and purchasing departments. Attend surgeries to provide technical support on implants and instruments, manage consigned inventory and meet quarterly quota. Deliver in-service training to OR nurses and surgical technologists. Use Salesforce to log calls and forecast.\n\nRequirements: Bachelor's degree. 2 years of B2B or medical device sales experience; clinical background in nursing is valued. Knowledge of orthopedic anatomy and surgical procedures. Valid driver's license, willingness to be on call and travel up to 60 percent. Compensation is base plus uncapped commission, car allowance and benefits. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "medical device sales",
+          "supported": false
+        },
+        {
+          "term": "Salesforce",
+          "supported": false
+        },
+        {
+          "term": "quota",
+          "supported": false
+        },
+        {
+          "term": "orthopedic implants",
+          "supported": false
+        },
+        {
+          "term": "inventory management",
+          "supported": false
+        },
+        {
+          "term": "B2B sales",
+          "supported": false
+        },
+        {
+          "term": "surgical technologist",
+          "supported": false
+        },
+        {
+          "term": "territory management",
+          "supported": false
+        },
+        {
+          "term": "in-service training",
+          "supported": false
+        },
+        {
+          "term": "CRM",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-13",
+      "title": "Pharmacy Technician, Inpatient",
+      "company": "Clearbrook Hospital Pharmacy",
+      "description": "About us: Clearbrook Hospital is a 300-bed regional hospital. The inpatient pharmacy prepares and dispenses medications for every unit around the clock.\n\nWhat you will do: Fill unit-dose carts, restock automated dispensing cabinets, compound sterile IV admixtures under USP 797 standards and process medication orders under pharmacist supervision. Track inventory, rotate stock and handle controlled substance documentation. Deliver medications to nursing units and answer calls from nurses.\n\nRequirements: High school diploma or equivalent. Active state pharmacy technician registration and PTCB certification (CPhT). One year of hospital or retail pharmacy experience. Sterile compounding experience preferred. Familiarity with Pyxis, Omnicell and Epic Willow is helpful. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "CPhT",
+          "supported": false
+        },
+        {
+          "term": "PTCB",
+          "supported": false
+        },
+        {
+          "term": "pharmacy technician registration",
+          "supported": false
+        },
+        {
+          "term": "sterile compounding",
+          "supported": false
+        },
+        {
+          "term": "IV admixtures",
+          "supported": false
+        },
+        {
+          "term": "USP 797",
+          "supported": false
+        },
+        {
+          "term": "Pyxis",
+          "supported": true
+        },
+        {
+          "term": "Omnicell",
+          "supported": false
+        },
+        {
+          "term": "Epic Willow",
+          "supported": false
+        },
+        {
+          "term": "unit-dose",
+          "supported": false
+        },
+        {
+          "term": "controlled substances",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-14",
+      "title": "Home Health Aide",
+      "company": "Gentle Harbor Home Care",
+      "description": "About us: Gentle Harbor Home Care helps older adults and people with disabilities stay in their own homes. We employ over 200 caregivers across three counties.\n\nWhat you will do: Assist clients with bathing, dressing, grooming, toileting and mobility. Prepare meals, do light housekeeping and laundry, remind clients about medications and record vital signs. Observe changes in condition and report them to the supervising nurse. Provide companionship and drive clients to appointments when needed.\n\nRequirements: Home health aide certificate or CNA license. Current CPR certification. Reliable transportation and a clean driving record. Ability to lift 50 pounds with assistance. TB test and background check. Experience with dementia care is welcome. Flexible schedules from part-time to full-time, paid mileage and training. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "home health aide",
+          "supported": false
+        },
+        {
+          "term": "CNA",
+          "supported": false
+        },
+        {
+          "term": "CPR",
+          "supported": false
+        },
+        {
+          "term": "dementia care",
+          "supported": false
+        },
+        {
+          "term": "activities of daily living",
+          "supported": false
+        },
+        {
+          "term": "vital signs",
+          "supported": false
+        },
+        {
+          "term": "medication reminders",
+          "supported": false
+        },
+        {
+          "term": "TB test",
+          "supported": false
+        },
+        {
+          "term": "personal care",
+          "supported": false
+        },
+        {
+          "term": "mobility assistance",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-15",
+      "title": "Senior Software Engineer, Clinical Platform",
+      "company": "Carelyn Digital Health",
+      "description": "About us: Carelyn Digital Health builds software that helps hospitals coordinate patient care. Our platform connects with electronic health records and is used by thousands of nurses and doctors every day. We are a remote-first company of 180 people.\n\nWhat you will do: Design and build services in TypeScript and Python, deploy on AWS with Kubernetes and Terraform, and own features from design to production. Build integrations using HL7 and FHIR, improve reliability and observability, and mentor engineers. Work with nurses on our clinical advisory board to understand real workflows.\n\nRequirements: 5 or more years of professional software engineering. Strong skills in TypeScript, React, Node.js and PostgreSQL. Experience with CI/CD and cloud infrastructure. Prior health-tech or EHR integration experience is a plus. A nursing background is valued but not required. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "TypeScript",
+          "supported": false
+        },
+        {
+          "term": "Python",
+          "supported": false
+        },
+        {
+          "term": "AWS",
+          "supported": false
+        },
+        {
+          "term": "Kubernetes",
+          "supported": false
+        },
+        {
+          "term": "Terraform",
+          "supported": false
+        },
+        {
+          "term": "HL7",
+          "supported": false
+        },
+        {
+          "term": "FHIR",
+          "supported": false
+        },
+        {
+          "term": "React",
+          "supported": false
+        },
+        {
+          "term": "Node.js",
+          "supported": false
+        },
+        {
+          "term": "PostgreSQL",
+          "supported": false
+        },
+        {
+          "term": "CI/CD",
+          "supported": false
+        },
+        {
+          "term": "EHR integration",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-16",
+      "title": "Pediatric ICU Registered Nurse",
+      "company": "Willowmere Children's Hospital",
+      "description": "About us: Willowmere Children's Hospital is a free-standing pediatric hospital with a 24-bed Pediatric Intensive Care Unit caring for critically ill infants, children and teens, including cardiac, trauma and oncology patients.\n\nWhat you will do: Provide bedside care for pediatric patients on ventilators, high-flow oxygen and continuous infusions. Calculate weight-based doses, support family-centered rounds, assist with line and chest tube placement, and respond to pediatric code events. Partner with child life specialists and parents.\n\nRequirements: RN license, BSN. PALS certification required. 1 year of pediatric critical care experience or completion of the PICU residency. BLS required. TNCC or ENPC preferred. Epic charting. Compassion for children and families is essential. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "PICU",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "BSN",
+          "supported": true
+        },
+        {
+          "term": "PALS",
+          "supported": false
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "TNCC",
+          "supported": false
+        },
+        {
+          "term": "ENPC",
+          "supported": false
+        },
+        {
+          "term": "Epic",
+          "supported": true
+        },
+        {
+          "term": "pediatric critical care",
+          "supported": false
+        },
+        {
+          "term": "weight-based dosing",
+          "supported": false
+        },
+        {
+          "term": "high-flow oxygen",
+          "supported": false
+        },
+        {
+          "term": "child life",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-17",
+      "title": "Acute Care Nurse Practitioner, Intensive Care",
+      "company": "Eastvale Health System",
+      "description": "About us: Eastvale Health System is hiring Acute Care Nurse Practitioners to join the critical care team covering our 36-bed ICU alongside intensivists.\n\nWhat you will do: Admit, assess and manage critically ill adults, write orders, perform procedures including central lines, arterial lines and intubation, and lead family meetings. Round with the intensivist, prescribe medications and manage ventilator settings. Take part in call and cross-cover on a rotating schedule.\n\nRequirements: MSN or DNP from an accredited program. Active RN license and APRN license with prescriptive authority. ACNP-BC or AG-ACNP certification. DEA registration. ACLS and BLS. Two years of ICU nursing experience; prior NP critical care preferred. Procedural credentialing completed within 90 days. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "Nurse Practitioner",
+          "supported": false
+        },
+        {
+          "term": "MSN",
+          "supported": false
+        },
+        {
+          "term": "DNP",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "APRN license",
+          "supported": false
+        },
+        {
+          "term": "ACNP-BC",
+          "supported": false
+        },
+        {
+          "term": "AG-ACNP",
+          "supported": false
+        },
+        {
+          "term": "DEA registration",
+          "supported": false
+        },
+        {
+          "term": "ACLS",
+          "supported": true
+        },
+        {
+          "term": "BLS",
+          "supported": true
+        },
+        {
+          "term": "central lines",
+          "supported": true
+        },
+        {
+          "term": "arterial lines",
+          "supported": true
+        },
+        {
+          "term": "intubation",
+          "supported": false
+        },
+        {
+          "term": "prescriptive authority",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "nurse-18",
+      "title": "Utilization Review Nurse (Remote)",
+      "company": "Calloway Health Plan",
+      "description": "About us: Calloway Health Plan is a regional insurer covering 400,000 members. Our Utilization Management department decides whether requested hospital stays and procedures meet medical necessity.\n\nWhat you will do: Review inpatient admissions and prior authorization requests against InterQual and MCG criteria. Document determinations, speak with providers by phone and refer complex cases to physician advisors. Meet daily productivity targets and turnaround times. This is a remote, Monday to Friday office-hours role with no patient care.\n\nRequirements: Active RN license. At least 3 years of clinical experience, with acute care preferred. Experience with InterQual or MCG. Strong typing speed and proficiency with Microsoft Office and case management software. Utilization review or managed care experience is a plus; CCM certification preferred. Benefits include medical, dental and vision from day one, a 403(b) with employer match, paid time off, tuition reimbursement and shift differentials. We are an equal opportunity employer and welcome applicants of every background.",
+      "fit": false,
+      "keywords": [
+        {
+          "term": "utilization review",
+          "supported": false
+        },
+        {
+          "term": "InterQual",
+          "supported": false
+        },
+        {
+          "term": "MCG",
+          "supported": false
+        },
+        {
+          "term": "prior authorization",
+          "supported": false
+        },
+        {
+          "term": "RN license",
+          "supported": true
+        },
+        {
+          "term": "CCM",
+          "supported": false
+        },
+        {
+          "term": "medical necessity",
+          "supported": false
+        },
+        {
+          "term": "case management software",
+          "supported": false
+        },
+        {
+          "term": "managed care",
+          "supported": false
+        },
+        {
+          "term": "Microsoft Office",
+          "supported": false
+        }
+      ]
+    }
+  ]
+}
