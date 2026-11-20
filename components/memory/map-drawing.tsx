@@ -11,6 +11,7 @@ import {
 } from "d3-force"
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 
+import { useWide } from "@/hooks/use-wide"
 import type { Connection, ShownNode } from "@/lib/knowledge/map"
 import { cn } from "@/lib/utils"
 
@@ -92,13 +93,18 @@ function layout(nodes: Drawable[], connections: Connection[]) {
   return { placed, lines, labels, box: fit([...ends, ...labels], 24) }
 }
 
-export function MapDrawing({
-  nodes,
-  connections,
-}: {
-  nodes: Drawable[]
-  connections: Connection[]
-}) {
+type Drawn = { nodes: Drawable[]; connections: Connection[] }
+
+export function MapDrawing({ nodes, connections }: Drawn) {
+  const wide = useWide()
+  return (
+    <div className="mb-6 hidden h-155 md:block">
+      {wide && <Drawing nodes={nodes} connections={connections} />}
+    </div>
+  )
+}
+
+function Drawing({ nodes, connections }: Drawn) {
   const drawn = useMemo(() => layout(nodes, connections), [nodes, connections])
   const [view, setView] = useState<Box>(drawn.box)
   const svg = useRef<SVGSVGElement>(null)
@@ -164,7 +170,7 @@ export function MapDrawing({
       role="img"
       aria-label="Profile map"
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-      className="h-155 w-full cursor-grab touch-none select-none active:cursor-grabbing"
+      className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

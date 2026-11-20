@@ -25,7 +25,10 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its
   profile map takes the pane's full width above the column, in `Page`'s `bleed` slot.
 - The Today panel shows from 1280px up. Below that, a Chats button in the chat header opens the list of chats
-  as a side sheet (`Sheet`). A phone layout is not built yet.
+  as a side sheet (`Sheet`).
+- The shell's narrow breakpoint is Tailwind's `md`, 768px, and `useWide` in `hooks/use-wide.ts` tells a
+  component which side of it the window is on. Below it Memory shows its list alone, since the map is too small
+  to read there. Nothing else changes below it yet.
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
   something was said in it, newest first, so a rename never moves a chat. A spinner in the muted text colour
   shows while a reply runs in it, and the open chat's row is marked.
@@ -112,7 +115,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
 - **Profile map.** On Memory, the user's nodes drawn once by a force layout, each cluster pulled to a place of
   its own with its name over its nodes, labels flat, nothing animated. Wheel zooms and a drag pans. A proven node
   is evergreen and every other node is in the text colour; amber and grey are left off the map. Under it the
-  same nodes as a list, one collapsed group per cluster, the hidden ones last. A hidden node has no Ask in chat.
+  same nodes as a list, one collapsed group per cluster, the hidden ones last. The map is drawn only from the
+  narrow breakpoint up, once the browser knows the width, into a space the page keeps for it, so the list never
+  moves; below it the map is never drawn, and the list opens each node with all the map's card can do. A hidden node has no Ask in chat.
   Projects and roles sit in the middle, since they join tools in every other cluster. A click that does not drag opens that node in the
   list, which is how a keyboard reaches each node too.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
