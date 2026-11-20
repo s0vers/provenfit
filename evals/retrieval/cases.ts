@@ -6,7 +6,7 @@ import { z } from "zod"
 import { query } from "@/lib/db/client"
 
 import { dataDir, evalSet, labels, sameFact, type EvalSet, type Labels } from "./labels"
-import { bulk, type Candidate } from "./models"
+import { bulk, shipped, type Candidate } from "./models"
 
 export type Kind = "chat" | "requirement" | "writer"
 export type Half = "fit" | "held"
@@ -135,8 +135,13 @@ export function casesOf(profile: Profile) {
   return { cases, one }
 }
 
+const runtimeDir =
+  bulk.device === shipped.device && bulk.dtype === shipped.dtype
+    ? ""
+    : `${bulk.device}-${bulk.dtype}`
+
 export function cached<T>(file: string, make: () => Promise<T>): Promise<T> {
-  const at = path.join(dataDir, "cache", file)
+  const at = path.join(dataDir, "cache", runtimeDir, file)
   if (existsSync(at)) return Promise.resolve(readJson(at) as T)
   return make().then((value) => {
     mkdirSync(path.dirname(at), { recursive: true })
@@ -146,7 +151,7 @@ export function cached<T>(file: string, make: () => Promise<T>): Promise<T> {
 }
 
 export function writeResult(file: string, value: unknown) {
-  const dir = path.join(dataDir, "results")
+  const dir = path.join(dataDir, "results", runtimeDir)
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, file), JSON.stringify(value, null, 2))
 }
