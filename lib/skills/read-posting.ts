@@ -6,14 +6,13 @@ import { PlainError } from "@/lib/ai/plain"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
-import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { samePage } from "@/lib/jobs/boards/site"
 import { findJobByLink, findPastedJob, pinJob, storedPosting } from "@/lib/jobs/job"
 import { rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
+import { readPostingPage } from "@/lib/jobs/posting-page"
 import { markClosed, savePostings } from "@/lib/jobs/save"
 import { pageText } from "@/lib/web/html"
-import { readPage } from "@/lib/web/read"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { readPostingResult } from "./results"
@@ -60,14 +59,8 @@ class UnreadablePosting extends PlainError {}
 type Read = { fields: PostingFields; url: string; externalId: string; closed: boolean }
 
 async function fromLink(link: string, context: SkillContext): Promise<Read> {
-  const page = await readPage(link, {
-    enough: (html, at) => {
-      const stated = jobPostingFromJsonLd(html, at)
-      return Boolean(stated && isComplete(stated.posting)) || pageText(html, 400).length >= 300
-    },
-  })
+  const { page, declared } = await readPostingPage(link)
   const url = samePage(page.url)
-  const declared = jobPostingFromJsonLd(page.html, page.url)
   if (declared && isComplete(declared.posting))
     return { fields: declared.posting, url, externalId: url, closed: declared.closed }
 

@@ -64,13 +64,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Whether a run is due is read from the tasks, and the run's task is never linked to its report chat, so
   deleting the chat never starts a second run that day.
 - **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
-  check half a minute later, and then checks once a minute. The daily search runs once a day, and the company
-  boards are read every six hours. A board is due
-  when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
+  check half a minute later, and then checks once a minute. The daily search runs once a day, the company
+  boards are read every six hours, and the pages of the feed jobs that matter are checked once a day. A board is
+  due when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
-  never holds the daily search back. Each kind of work runs one at a time, and a failure is logged and waits for
-  its next turn, so one bad run never stops the schedule.
+  never holds the daily search back; nor is the page check. Each kind of work runs one at a time, and a failure
+  is logged and waits for its next turn, so one bad run never stops the schedule.
 - **Push notifications:** a notification opens a page of Provenfit at its address on this machine, the only place
   it listens. ntfy takes the title as a header, which must be plain ASCII, so a title with an accent or a dash is
   sent encoded for ntfy to decode, and a company named Zoë keeps its name. Saving a notification address sends one
@@ -149,7 +149,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
-  so; listed when pinned or with an application at any stage but rejected; Closed when its board or feed closed it;
+  so; listed when pinned or with an application at any stage but rejected; Closed when its board, feed or own page closed it;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
   otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A job first seen since
   the user last opened the Jobs page is marked New. The page reads that time as it is drawn and writes the time it
@@ -334,8 +334,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   lists something closes its stored jobs it no longer lists, whichever search found them, and opens again those
   it lists, matching or not. The others are queried: Remote OK and Jobicy by tag, Himalayas by title, and
   Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
-  older, or belong to a search that is paused, changed or deleted, or to days the machine was off, so none is
-  closed for being missing. The company boards' source closes nothing itself, since its boards close their jobs.
+  older, or belong to a search that is paused, changed or deleted, or to days the machine was off. Their jobs
+  that matter, listed, pinned or with an application, have their pages read once a day, four at a time, where
+  `robots.txt` allows, and a job closes when its page states as `JobPosting` data that it has, the reading
+  `read_posting` makes with no model. A page that would need a model to read, or that cannot be read, leaves the
+  job open. The company boards' source closes nothing itself, since its boards close their jobs.
   The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
   they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
   A board the user connected before it was listed is stored with its slug as its name, and takes the list's name.
