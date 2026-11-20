@@ -1,12 +1,9 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
 import { converse, type Callable } from "@/lib/ai/generate"
-import { pool } from "@/lib/db/client"
 import { skills } from "@/lib/skills"
 import { chatCall, chatTools } from "@/lib/threads/reply"
 import { tools } from "@/lib/tools"
-
-afterAll(() => pool.end())
 
 const jobId = "22222222-2222-4222-8222-222222222201"
 

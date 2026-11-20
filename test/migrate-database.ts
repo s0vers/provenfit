@@ -1,6 +1,6 @@
-import { afterAll, beforeAll } from "vitest"
+import { beforeAll } from "vitest"
 
-import { pool, query } from "@/lib/db/client"
+import { query } from "@/lib/db/client"
 import { migrate } from "@/lib/db/migrate"
 
 beforeAll(async () => {
@@ -10,4 +10,3 @@ beforeAll(async () => {
   )
   await query(`truncate ${tables.map((table) => table.name).join(", ")} cascade`)
 })
-afterAll(() => pool.end())

@@ -1,6 +1,5 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import type { Review } from "@/lib/jobs/requirement"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { prepareInterview } from "@/lib/skills/interview-prep"
@@ -44,8 +43,6 @@ const reviewed: Review = {
     requirement("Running Kubernetes", "open"),
   ],
 }
-
-afterAll(() => pool.end())
 
 test("interview_prep asks about what the job requires and answers only from the facts", async () => {
   const questions = await prepareInterview(posting, reviewed, facts, { unattended: false })

@@ -27,7 +27,8 @@ const months = new Set(
 
 const notNames = new Set(["i", "i'm", "i've", "i'd", "i'll"])
 
-const wordPattern = /[\p{L}\p{N}](?:[\p{L}\p{N}+#.'’/&-]*[\p{L}\p{N}+#])?/gu
+const wordPattern =
+  /[\p{L}\p{N}](?:(?:(?<=\d),(?=\d{3}(?!\d))|[\p{L}\p{N}+#.'’/&-])*[\p{L}\p{N}+#])?/gu
 const amount = /^[$€£]?\d[\d,.]*(?:[kKmM]|%|\+|x)?$/
 
 function digits(token: string) {

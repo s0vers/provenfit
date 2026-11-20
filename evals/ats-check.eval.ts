@@ -1,6 +1,5 @@
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { mentions } from "@/lib/jobs/terms"
 import { readKeywords } from "@/lib/skills/ats-check"
 
@@ -13,8 +12,6 @@ You will lead our design system on React and TypeScript and drive WCAG complianc
 Requirements: 5+ years of frontend experience, GraphQL, Playwright for end-to-end tests, and experience running
 Kubernetes. Strong communication skills. Nice to have: Vue.js and Figma.`,
 }
-
-afterAll(() => pool.end())
 
 test("ats_check reads the terms an ATS would match, in the posting's words, and no soft traits", async () => {
   const terms = await readKeywords(posting, { unattended: false })

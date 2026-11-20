@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 
-import { afterAll, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { pool } from "@/lib/db/client"
 import { documentLines, type WrittenDocument } from "@/lib/applications/document"
 import { fitOnePage } from "@/lib/applications/fit"
 import { technologies } from "@/lib/jobs/technologies"
@@ -66,8 +65,6 @@ const base: Entry[] = [
 ]
 const allFacts = facts.map((fact) => fact.text).join("\n")
 const context = { unattended: false }
-
-afterAll(() => pool.end())
 
 const inventedNumbers = (text: string) =>
   [...new Set(text.match(/\d[\d,.]*%?/g) ?? [])]
