@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 
 import { dot, readProfiles, writeResult } from "./cases"
-import { bulk, candidates, rerankOn, reranker, shipped } from "./models"
+import { bulk, candidates, picked, rerankOn, reranker, shipped } from "./models"
 
 const floor = 0.99
 
@@ -47,22 +47,21 @@ test("the bulk runtime embeds and reranks as the shipped CPU runtime does", asyn
     lowest = Math.min(lowest, least)
     report[candidate.name] = { pairs: cosines.length, lowestCosine: least }
   }
-  const pairs = queries
-    .slice(0, 2)
-    .flatMap((question) => documents.map((text) => ({ question, text })))
   const cpuScores: number[] = []
   const gpuScores: number[] = []
-  for (const question of queries.slice(0, 2)) {
-    cpuScores.push(...(await rerankOn(shipped)(question, documents)))
-    gpuScores.push(...(await rerankOn(bulk)(question, documents)))
-  }
-  report[reranker.name] = {
-    pairs: pairs.length,
-    largestScoreGap: Math.max(...cpuScores.map((score, at) => Math.abs(score - gpuScores[at]))),
-    spearman: spearman(cpuScores, gpuScores),
+  if (picked(reranker.name)) {
+    for (const question of queries.slice(0, 2)) {
+      cpuScores.push(...(await rerankOn(shipped)(question, documents)))
+      gpuScores.push(...(await rerankOn(bulk)(question, documents)))
+    }
+    report[reranker.name] = {
+      pairs: cpuScores.length,
+      largestScoreGap: Math.max(...cpuScores.map((score, at) => Math.abs(score - gpuScores[at]))),
+      spearman: spearman(cpuScores, gpuScores),
+    }
   }
   writeResult(`agreement-${bulk.device}-${bulk.dtype}.json`, report)
   console.log(JSON.stringify(report, null, 1))
   expect(lowest).toBeGreaterThanOrEqual(floor)
-  expect(spearman(cpuScores, gpuScores)).toBeGreaterThanOrEqual(floor)
+  if (cpuScores.length) expect(spearman(cpuScores, gpuScores)).toBeGreaterThanOrEqual(floor)
 })
