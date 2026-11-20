@@ -6,6 +6,7 @@ import { findDocument, saveAtsResult } from "@/lib/applications"
 import { documentLines } from "@/lib/applications/document"
 import { findJob } from "@/lib/jobs/job"
 import { mentions } from "@/lib/jobs/terms"
+import { spelledOnMap } from "@/lib/knowledge/map"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
 import { defineSkill, NotReady, type SkillContext } from "./define"
@@ -43,6 +44,12 @@ export async function readKeywords(
   return [...distinct.values()].slice(0, maxKeywords)
 }
 
+export async function factsBacking() {
+  const onMap = await spelledOnMap()
+  return async (term: string) =>
+    onMap(term) || (await retrieve(term, { limit: 3 })).some((fact) => mentions(fact.text, term))
+}
+
 const notWritten = (kind: "resume" | "cv", jobId: string) =>
   new NotReady(`No ${kind} has been written for that posting yet.`, {
     name: kind === "resume" ? "build_resume" : "build_cv",
@@ -68,12 +75,11 @@ export const atsCheck = defineSkill({
       ...written.sections.map((section) => section.heading),
       ...documentLines(written).map((one) => one.text),
     ].join("\n")
-    const terms = await readKeywords(job, context)
+    const [terms, backed] = await Promise.all([readKeywords(job, context), factsBacking()])
     const keywords = await Promise.all(
       terms.map(async (term) => {
         const found = mentions(text, term)
-        const inFacts =
-          !found && (await retrieve(term, { limit: 3 })).some((fact) => mentions(fact.text, term))
+        const inFacts = !found && (await backed(term))
         return { term, found, inFacts }
       }),
     )

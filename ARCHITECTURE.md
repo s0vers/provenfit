@@ -336,7 +336,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
   but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
   a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
-  adding it would be a lie. Interview prep puts its points through the same claim check; a question left with no
+  adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
+  node on the profile map, so a fact about Postgres backs "PostgreSQL"; whether the document already holds the
+  term is still matched only in the posting's words, since a tracking system does not know the spellings are
+  one thing. A term counts only as a whole spelling of a node, so React does not back "React Native". On 177
+  terms from 15 of the user's postings, labelled by hand, the map's spellings raised the share of supported
+  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check; a question left with no
   points is kept, to show the user where they have nothing proven to say.
   A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
   and never by meaning.

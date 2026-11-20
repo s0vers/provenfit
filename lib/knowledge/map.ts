@@ -351,6 +351,16 @@ export async function refreshMap() {
   await build().catch((error) => console.error("The profile map was not built:", error))
 }
 
+export async function spelledOnMap() {
+  const nodes = await query<{ spellings: string[] }>(
+    "select spellings from map_nodes where not hidden",
+  )
+  return (term: string) =>
+    nodes.some((node) =>
+      node.spellings.some((spelling) => mentions(spelling, term) && mentions(term, spelling)),
+    )
+}
+
 export async function routableNodes() {
   return query<{ spellings: string[]; factIds: string[] }>(
     `select n.spellings, array_agg(f.fact_id::text order by f.fact_id) as "factIds"

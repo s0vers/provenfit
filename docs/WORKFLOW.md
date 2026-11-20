@@ -103,6 +103,11 @@ prototype database migrated for #86, never the user's, and without the test setu
 prototype's eval set and stored runs from the folder `PROTOTYPE_DIR` names, the `.prototype` folder of #85's
 prototype worktree: `pnpm vitest run -c evals/profile-map/vitest.config.ts`.
 
+The ATS check's facts check, `evals/ats-facts/`, runs the same way against `provenfit_101`, a copy of the user's
+database restored from a backup, never the user's own. It reads the hand-labelled missed keywords from
+`evals/private/ats-labels.json` and reports how many supported terms the check finds and how many it names
+wrongly: `pnpm vitest run -c evals/ats-facts/vitest.config.ts`.
+
 ## Rolling out
 
 Only on the user's word, from the main checkout on `master`:

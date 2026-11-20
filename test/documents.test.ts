@@ -13,6 +13,7 @@ import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
 import { documentText, withLinks } from "@/lib/knowledge/document"
 import { ingest } from "@/lib/knowledge/ingest"
+import { refreshMap } from "@/lib/knowledge/map"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import { ownLinks } from "@/lib/skills/import-document"
@@ -134,6 +135,30 @@ test("the ATS check finds a posting's terms in the resume and says which missing
     "select (ats_result->'resume'->>'found')::int as stored from applications",
   )
   expect(stored).toBe(1)
+})
+
+test("a fact that names a missing term by another spelling backs it, but the resume's own spelling is not a match", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "notes.txt",
+    content: "notes",
+    facts: ["Tuned Postgres queries for the Ledgerly ledger"],
+  })
+  await refreshMap()
+  answerWith(
+    { ...written, summary: [{ text: "Tuned Postgres queries at Ledgerly.", facts: ["F1"] }] },
+    supported,
+    { keywords: ["PostgreSQL", "React Native"] },
+  )
+  await runSkill("build_resume", { jobId }, context)
+
+  const result = await runSkill("ats_check", { jobId }, context)
+
+  expect(result.kind === "ats_check" && result.keywords).toEqual([
+    { term: "PostgreSQL", found: false, inFacts: true },
+    { term: "React Native", found: false, inFacts: false },
+  ])
 })
 
 test("a document's header lists only the links on the resume, as a resume writes them", async () => {
