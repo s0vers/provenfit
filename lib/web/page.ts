@@ -77,6 +77,16 @@ export async function pageHtml(bytes: Uint8Array, contentType: string | null) {
 export const withScheme = (link: string) =>
   /^[a-z][a-z\d+.-]*:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`
 
+export async function pageStatus(url: URL) {
+  const response = await publicFetch(url, {
+    headers: browserHeaders,
+    redirect: "manual",
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  await response.body?.cancel()
+  return response.status
+}
+
 export async function fetchHtml(written: string): Promise<{ url: URL; html: string }> {
   const link = withScheme(written)
   if (!URL.canParse(link)) throw new PageError("That is not a link.")

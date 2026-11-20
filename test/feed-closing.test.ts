@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs"
-
 import { beforeEach, expect, test, vi } from "vitest"
 
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
-import { checkPostingPages } from "@/lib/jobs/posting-page"
+import { checkFeedPages } from "@/lib/jobs/feed-pages"
 import { findSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
@@ -144,60 +142,68 @@ async function storeJob(
     [
       source,
       externalId,
-      extra.url ?? `https://${source}.example/jobs/${externalId}`,
+      extra.url ?? `https://www.arbeitnow.com/jobs/companies/co/${externalId}`,
       extra.firstSeen ?? new Date().toISOString(),
       extra.pinned ?? false,
     ],
   )
 }
 
-const posting = readFileSync("test/fixtures/graph-page.html", "utf8")
-const closedPosting = posting.replace(
-  '"title":"Platform Engineer",',
-  '"title":"Platform Engineer","validThrough":"2020-01-01",',
-)
 const longAgo = new Date(Date.now() - 60 * 86_400_000).toISOString()
 
-test("the daily page check closes the queried feed jobs that matter whose page says they are closed", async () => {
-  await storeJob("remoteok", "closed")
-  await storeJob("jobicy", "open")
-  await storeJob("himalayas", "pinned", { firstSeen: longAgo, pinned: true })
-  await storeJob("arbeitnow", "older", { firstSeen: longAgo })
-  await storeJob("remotive", "whole")
-  const read = vi.spyOn(page, "fetchHtml").mockImplementation(async (link: string) => ({
-    url: new URL(link),
-    html: /\/(open)$/.test(link) ? posting : closedPosting,
-  }))
+function answerStatuses(statuses: Record<string, number>) {
+  return vi.spyOn(page, "pageStatus").mockImplementation(async (url: URL) => {
+    const status = statuses[url.pathname.split("/").pop()!]
+    if (status === undefined) throw new Error(`No page for ${url.href}`)
+    return status
+  })
+}
 
-  const summary = await checkPostingPages()
+test("a feed job closes only when its page answers that it is gone", async () => {
+  for (const [id, status] of Object.entries({ "410": 410, "404": 404, "200": 200, "403": 403 }))
+    await storeJob("arbeitnow", `job-${status}`, {
+      url: `https://www.arbeitnow.com/jobs/companies/co/${id}`,
+    })
+  await storeJob("arbeitnow", "moved", { url: "https://www.arbeitnow.com/jobs/companies/co/301" })
+  await storeJob("arbeitnow", "timeout", {
+    url: "https://www.arbeitnow.com/jobs/companies/co/late",
+  })
+  answerStatuses({ "410": 410, "404": 404, "200": 200, "403": 403, "301": 301 })
 
-  expect(await closedJobs()).toEqual(["closed", "pinned"])
-  expect(read.mock.calls.map(([link]) => new URL(link).pathname.split("/").pop()).sort()).toEqual([
-    "closed",
-    "open",
-    "pinned",
-  ])
-  expect(summary).toEqual({ checked: 3, closed: 2, failed: 0 })
+  const summary = await checkFeedPages()
+
+  expect(await closedJobs()).toEqual(["job-404", "job-410"])
+  expect(summary).toEqual({ checked: 5, closed: 2, failed: 1 })
 })
 
-test("the page check leaves a job open when its page cannot be read, says nothing of closing, or robots.txt forbids it", async () => {
-  await storeJob("remoteok", "gone")
-  await storeJob("remoteok", "prose")
-  await storeJob("jobicy", "forbidden", { url: "https://forbidden.example/jobs/1" })
-  vi.spyOn(robots, "siteRules").mockImplementation(async (origin) =>
-    robots.parseRobots(origin.includes("forbidden") ? "User-agent: *\nDisallow: /" : ""),
-  )
-  const read = vi.spyOn(page, "fetchHtml").mockImplementation(async (link: string) => {
-    if (link.endsWith("gone")) throw Object.assign(new page.PageError("Gone."), { status: 404 })
-    return {
-      url: new URL(link),
-      html: `<p>${"A posting with no structured data. ".repeat(20)}</p>`,
-    }
+test("Remote OK jobs are checked at their bare id, and only the feeds that can be read are checked", async () => {
+  await storeJob("remoteok", "1130000", {
+    url: "https://remoteOK.com/remote-jobs/remote-designer-1130000",
   })
+  await storeJob("remoteok", "1137805", { firstSeen: longAgo, pinned: true })
+  await storeJob("remoteok", "1137806", { firstSeen: longAgo })
+  await storeJob("jobicy", "31", { url: "https://jobicy.com/jobs/31" })
+  await storeJob("himalayas", "7", { url: "https://himalayas.app/jobs/7" })
+  const asked = answerStatuses({ "1130000": 404, "1137805": 301 })
 
-  const summary = await checkPostingPages()
+  await checkFeedPages()
 
+  expect(await closedJobs()).toEqual(["1130000"])
+  expect(asked.mock.calls.map(([url]) => url.href).sort()).toEqual([
+    "https://remoteok.com/remote-jobs/1130000",
+    "https://remoteok.com/remote-jobs/1137805",
+  ])
+})
+
+test("a page robots.txt forbids is never asked for", async () => {
+  await storeJob("arbeitnow", "forbidden", {
+    url: "https://www.arbeitnow.com/jobs/companies/co/410",
+  })
+  vi.spyOn(robots, "siteRules").mockResolvedValue(robots.parseRobots("User-agent: *\nDisallow: /"))
+  const asked = answerStatuses({ "410": 410 })
+
+  await checkFeedPages()
+
+  expect(asked).not.toHaveBeenCalled()
   expect(await closedJobs()).toEqual([])
-  expect(read.mock.calls.some(([link]) => link.includes("forbidden"))).toBe(false)
-  expect(summary).toEqual({ checked: 1, closed: 0, failed: 1 })
 })

@@ -29,7 +29,10 @@ const reasonFor = (error: unknown) => {
     : message.slice(0, 160)
 }
 
-export const pageCheckedSources = sourceIds.filter((id) => sources[id].listing === "queried")
+export const pageCheckedSources = sourceIds.flatMap((id) => {
+  const source = sources[id]
+  return "pageOf" in source && source.pageOf ? [{ id, pageOf: source.pageOf }] : []
+})
 
 async function readSource(source: JobSource, query: JobQuery) {
   if (source.listing !== "whole") return { postings: await source.search(query), listed: null }

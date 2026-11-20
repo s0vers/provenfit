@@ -22,6 +22,7 @@ const pages = 3
 
 export const arbeitnow: JobSource = {
   listing: "queried",
+  pageOf: (job) => job.url,
   async search({ titles }) {
     const jobs = await readPages(
       async (next) => {

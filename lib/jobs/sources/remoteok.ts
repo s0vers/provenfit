@@ -22,6 +22,7 @@ const fixMojibake = (text: string) =>
 
 export const remoteok: JobSource = {
   listing: "queried",
+  pageOf: (job) => `https://remoteok.com/remote-jobs/${encodeURIComponent(job.externalId)}`,
   search: ({ titles }) =>
     perTitle(titles, async (title) => {
       let jobs: RemoteOkJob[] = []

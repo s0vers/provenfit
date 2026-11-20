@@ -1,5 +1,5 @@
 import { refreshBoards } from "@/lib/jobs/boards/refresh"
-import { checkPostingPages } from "@/lib/jobs/posting-page"
+import { checkFeedPages } from "@/lib/jobs/feed-pages"
 
 import { runDailyIfDue } from "./daily"
 
@@ -38,11 +38,11 @@ export function startSchedule() {
     if (!pagesRunning && Date.now() >= pagesNext) {
       pagesRunning = true
       pagesNext = Date.now() + pagesEvery
-      void checkPostingPages()
+      void checkFeedPages()
         .then(
           (read) =>
             console.log(
-              `Feed postings: ${read.checked} read, ${read.closed} closed, ${read.failed} failed`,
+              `Feed postings: ${read.checked} checked, ${read.closed} closed, ${read.failed} failed`,
             ),
           (error) => console.error("Feed postings:", error),
         )

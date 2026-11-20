@@ -65,7 +65,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   deleting the chat never starts a second run that day.
 - **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
   check half a minute later, and then checks once a minute. The daily search runs once a day, the company
-  boards are read every six hours, and the pages of the feed jobs that matter are checked once a day. A board is
+  boards are read every six hours, and the feed jobs that matter are checked once a day. A board is
   due when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
@@ -334,11 +334,18 @@ It is built for any job seeker, and first for tech workers. It works in English.
   lists something closes its stored jobs it no longer lists, whichever search found them, and opens again those
   it lists, matching or not. The others are queried: Remote OK and Jobicy by tag, Himalayas by title, and
   Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
-  older, or belong to a search that is paused, changed or deleted, or to days the machine was off. Their jobs
-  that matter, listed, pinned or with an application, have their pages read once a day, four at a time, where
-  `robots.txt` allows, and a job closes when its page states as `JobPosting` data that it has, the reading
-  `read_posting` makes with no model. A page that would need a model to read, or that cannot be read, leaves the
-  job open. The company boards' source closes nothing itself, since its boards close their jobs.
+  older, or belong to a search that is paused, changed or deleted, or to days the machine was off. So a queried
+  feed's job closes only when its page is gone: a source that names `pageOf` has the pages of its jobs that
+  matter, listed, pinned or with an application, asked for once a day, two at a time per site, where
+  `robots.txt` allows, and a job whose page answers 404 or 410 itself, before any redirect, is closed. Any other
+  answer, a redirect, a refusal, a page without its posting data or no answer, leaves it open, since a challenge
+  page, a new layout or a bad moment look the same. Measured on five stored jobs of each feed and older closed
+  ones: no feed says a job closed in its `JobPosting` data, whose `validThrough` is a date the board sets weeks
+  ahead. A closed Arbeitnow job answers 410, so its stored address is asked. A closed Remote OK job answers 200
+  at its stored address, with its data gone and a line saying so, but 404 at `remoteok.com/remote-jobs/<id>`,
+  which redirects while the job is open, so that address is asked. Jobicy and Himalayas put a Cloudflare
+  challenge in front of every page, a browser's user agent too, so their jobs are not asked for, and no feed's
+  page goes to the renderer. The company boards' source closes nothing itself, since its boards close their jobs.
   The company boards known from the start are committed files, `data/boards/<system>.csv`, one per system, so
   they ship with the app and each change shows as a diff; the ones the database lacks are added once per process.
   A board the user connected before it was listed is stored with its slug as its name, and takes the list's name.
