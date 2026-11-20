@@ -180,6 +180,31 @@ test("Needs you has its own place above Jobs, short enough to leave both lists r
   expect(needsBox!.height).toBeLessThanOrEqual(panelBox!.height * 0.34)
 })
 
+test("the cost meter sits wholly inside the Today panel, nothing in it cut off", async ({
+  page,
+}) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333301")
+  const panel = page.getByRole("complementary", { name: "Today" })
+  const meter = panel.locator("[data-slot=cost-meter]")
+  await expect(meter.getByRole("meter").first()).toBeVisible()
+  const [meterBox, panelBox] = await Promise.all([meter.boundingBox(), panel.boundingBox()])
+  expect(meterBox!.x).toBeGreaterThanOrEqual(panelBox!.x)
+  expect(meterBox!.x + meterBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width)
+  expect(meterBox!.y + meterBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height)
+  const overflow = await meter.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    return [element, ...element.querySelectorAll("*")]
+      .filter((inner) => {
+        const edge = inner.getBoundingClientRect()
+        return (
+          edge.left < box.left || edge.right > box.right || inner.scrollWidth > inner.clientWidth
+        )
+      })
+      .map((inner) => inner.textContent)
+  })
+  expect(overflow).toEqual([])
+})
+
 test("the Today panel lists the chats, each a way back to it", async ({ page }) => {
   await page.goto("/")
   const chats = page
