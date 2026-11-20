@@ -172,6 +172,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   rank. When a learning and a rejection both move a job, the learning is the reason shown, since it is the
   user's own rule. A job whose rank and note are unchanged is not written, since rewriting its row rewrites the
   vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
+  The profile map does not move the rank. A score for the share of a posting's named skills and tools that are
+  nodes on the user's map was measured against the user's own fit or not-fit marks: on the 30 jobs it was tuned
+  on it put a fit job above a not-fit one 92% of the time against likeness's 79%, but on 20 jobs held out it fell
+  from 55% to 47%. A soft skill such as "stakeholders" gave a sales posting full marks, and counting tools alone
+  helped on neither set. The marks are kept in `evals/private/`, apart from feedback, which would move the very
+  ranks they judge.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
