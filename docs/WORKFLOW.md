@@ -111,6 +111,16 @@ model output and checked by the user on a sample, live in the git-ignored `.retr
 Hugging Face and runs them on the CPU at four threads, since a GPU run disagreed with the CPU q8 users get (lowest
 cosine 0.958 to 0.982); start it at low priority, one run at a time, as it can run for most of an hour.
 
+The ATS check's facts check, `evals/ats-facts/`, runs the same way against `provenfit_101`, a copy of the user's
+database restored from a backup, never the user's own. It reads the hand-labelled missed keywords from
+`evals/private/ats-labels.json` and reports how many supported terms the check finds and how many it names
+wrongly: `pnpm vitest run -c evals/ats-facts/vitest.config.ts`.
+
+The ranking and ATS check across kinds of user, `evals/ranking/`, loads each made-up profile in
+`evals/ranking/profiles/` (its facts, postings marked fit or not, and each posting's keywords marked supported or
+not) into `provenfit_profiles`, a database it makes afresh, and reports per profile how often a fit job ranks above
+a not-fit one and how the ATS check's facts check does: `pnpm vitest run -c evals/ranking/vitest.config.ts`.
+
 ## Rolling out
 
 Only on the user's word, from the main checkout on `master`:

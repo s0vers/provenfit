@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
 
 import { pool, query } from "@/lib/db/client"
-import { mentions } from "@/lib/jobs/terms"
+import { mentioner, mentions } from "@/lib/jobs/terms"
 import { technologies } from "@/lib/jobs/technologies"
 
 type NodeKind = "skill" | "tool" | "project" | "role" | "certification" | "personal"
@@ -56,17 +56,22 @@ const commonSpellings = new Set(
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const isWord = (spelling: string) => /^[A-Za-z]+$/.test(spelling)
 
-export function names(text: string, spelling: string) {
-  const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
-  if (/js$/i.test(spelling)) return new RegExp(literal, "i").test(text)
-  if (!commonSpellings.has(spelling.toLowerCase())) return mentions(text, spelling)
-  if (!isWord(spelling)) return new RegExp(literal, "i").test(text)
-  for (const match of text.matchAll(new RegExp(literal, "g"))) {
-    const before = text.slice(0, match.index).trimEnd()
-    if (before && !/[.!?:;•\n-]$/.test(before)) return true
+export function namer(text: string) {
+  const mentioned = mentioner(text)
+  return (spelling: string) => {
+    const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
+    if (/js$/i.test(spelling)) return new RegExp(literal, "i").test(text)
+    if (!commonSpellings.has(spelling.toLowerCase())) return mentioned(spelling)
+    if (!isWord(spelling)) return new RegExp(literal, "i").test(text)
+    for (const match of text.matchAll(new RegExp(literal, "g"))) {
+      const before = text.slice(0, match.index).trimEnd()
+      if (before && !/[.!?:;•\n-]$/.test(before)) return true
+    }
+    return false
   }
-  return false
 }
+
+export const names = (text: string, spelling: string) => namer(text)(spelling)
 
 const personalPatterns: { name: (match: RegExpMatchArray) => string; pattern: RegExp }[] = [
   { name: (m) => `${m[1]} years of experience`, pattern: /(\d+\+?) years of experience/i },
@@ -349,6 +354,34 @@ async function build() {
 
 export async function refreshMap() {
   await build().catch((error) => console.error("The profile map was not built:", error))
+}
+
+export async function spelledOnMap() {
+  const nodes = await query<{ spellings: string[] }>(
+    "select spellings from map_nodes where not hidden",
+  )
+  return (term: string) =>
+    nodes.some((node) =>
+      node.spellings.some((spelling) => mentions(spelling, term) && mentions(term, spelling)),
+    )
+}
+
+const askable = technologies
+  .filter((tech) => tech.kind !== "certification" && tech.category !== "Practices")
+  .map((tech) => [tech.name, ...tech.spellings])
+
+export async function skillCover() {
+  const own = await query<{ spellings: string[] }>(
+    `select spellings from map_nodes
+     where not hidden and kind in ('skill', 'tool') and cluster <> 'Practices'`,
+  )
+  if (!own.length) return () => 1
+  return (text: string) => {
+    const named = namer(text)
+    const isNamed = (spellings: string[]) => spellings.some(named)
+    const have = own.filter((node) => isNamed(node.spellings)).length
+    return have && have / Math.max(askable.filter(isNamed).length, have)
+  }
 }
 
 export async function routableNodes() {

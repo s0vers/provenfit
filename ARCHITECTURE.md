@@ -172,6 +172,20 @@ It is built for any job seeker, and first for tech workers. It works in English.
   rank. When a learning and a rejection both move a job, the learning is the reason shown, since it is the
   user's own rule. A job whose rank and note are unchanged is not written, since rewriting its row rewrites the
   vector index too. "Not a fit", and taking it back, rank again only the jobs alike enough to it to move.
+  Likeness is then weighed by how much of what a posting asks for the user has: of the skills and tools from
+  `lib/jobs/technologies.ts` it names, the share that are nodes on the user's map, so a third of the rank rides
+  on it. The list's practices, such as "stakeholders" or "mentoring", are left out on both sides, since they name
+  no skill a posting can check and a sales posting that says "stakeholders" took the user's whole share. A user
+  with no skill or tool node left, such as a nurse, whose field the list does not cover, keeps the rank of
+  likeness alone, even when a fact of theirs mentions stakeholders. A posting that names none of the counted
+  terms has a share of none; counting it as neutral instead lost on the held-out set below, from 55% to 47%.
+  Measured by how often a fit job ranks above a not-fit one: the user's own 50 marks rose from 72% to 77%, the
+  30 of them it was chosen on from 79% to 85%, and the 20 held out from choosing it, with three fits, stayed at
+  55%. Five made-up users in `evals/ranking/profiles/` went from 87% to 92% (a designer) and 68% to 93% (a
+  senior engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions
+  stakeholders) and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share,
+  ranked worse than likeness. The user's marks are kept in `evals/private/`, apart from feedback, which would
+  move the very ranks they judge.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -336,7 +350,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
   but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
   a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
-  adding it would be a lie. Interview prep puts its points through the same claim check; a question left with no
+  adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
+  node on the profile map, so a fact about Postgres backs "PostgreSQL"; whether the document already holds the
+  term is still matched only in the posting's words, since a tracking system does not know the spellings are
+  one thing. A term counts only as a whole spelling of a node, so React does not back "React Native". On 177
+  terms from 15 of the user's postings, labelled by hand, the map's spellings raised the share of supported
+  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check; a question left with no
   points is kept, to show the user where they have nothing proven to say.
   A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
   and never by meaning.
@@ -397,7 +416,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   on the resume are nodes too, and each personal detail fixed patterns find. A term that is also a common word,
   such as Go, names its node only as the list writes it, with its capital, and not as a sentence's first word;
   so do its other spellings made only of letters, such as "golang". The map is built again when what it is built
-  from has changed since the last build, checked where every job is ranked and when the app starts; everything
+  from has changed since the last build, checked whenever jobs are ranked and when the app starts; everything
   else reads what was stored. A build that fails keeps the last map.
   Its terms are written by hand from common job-posting vocabulary, not from any user's facts, so the map finds
   the same nodes for everyone, and a change to the list counts as a change to what every map is built from. The
