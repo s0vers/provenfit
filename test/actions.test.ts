@@ -555,7 +555,7 @@ test("deleting a chat stops its reply, and what the reply cost and what was stor
   await query("truncate documents, searches, jobs cascade")
   await addFact("Builds design systems.")
   const [search] = await query<{ id: string }>(
-    `insert into searches (name, criteria, template) values ('Frontend', '{"titles":["Frontend"],"sources":[]}', 'classic')
+    `insert into searches (name, criteria) values ('Frontend', '{"titles":["Frontend"],"sources":[]}')
      returning id`,
   )
   const [job] = await query<{ id: string }>(
@@ -626,8 +626,8 @@ test("a turn a job's button starts is named too", async () => {
   await query("truncate searches, jobs cascade")
   await query(
     `with search as (
-       insert into searches (name, criteria, template)
-       values ('Frontend', '{"titles":["Frontend"],"sources":[]}', 'classic') returning id
+       insert into searches (name, criteria)
+       values ('Frontend', '{"titles":["Frontend"],"sources":[]}') returning id
      ), job as (
        insert into jobs (source, external_id, url, title, company, posting, embedding)
        values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',

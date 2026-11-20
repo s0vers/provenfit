@@ -576,7 +576,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
 | `map_node_facts` | Which facts each node is about                                                                                              |
 | `map_build`      | The hash of what the map was last built from, and when                                                                      |
-| `searches`       | Named searches: criteria, whether the daily run takes it, and a template name nothing reads                                 |
+| `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |

@@ -23,6 +23,7 @@ import { questionFacts } from "./0021-question-facts"
 import { entries } from "./0022-entries"
 import { repositoryEntries } from "./0023-repository-entries"
 import { noTaskProgress } from "./0024-no-task-progress"
+import { noSearchTemplate } from "./0025-no-search-template"
 
 export const migrations: Migration[] = [
   initial,
@@ -49,4 +50,5 @@ export const migrations: Migration[] = [
   entries,
   repositoryEntries,
   noTaskProgress,
+  noSearchTemplate,
 ]
