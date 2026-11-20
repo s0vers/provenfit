@@ -130,9 +130,9 @@ export async function listApplications(): Promise<Application[]> {
 
 export async function responseRate(): Promise<{ responded: number; sent: number } | null> {
   const [row] = await query<{ sent: number; responded: number }>(
-    `select count(*) filter (where stage = any($1))::int as sent,
-            count(*) filter (where stage = any($2))::int as responded
-     from applications`,
+    `select count(*) filter (where reached && $1)::int as sent,
+            count(*) filter (where reached && $2)::int as responded
+     from (select array_agg(stage) as reached from stage_changes group by application_id) history`,
     [sent, responded],
   )
   return row.sent ? row : null
