@@ -845,6 +845,15 @@ test("a gateway's notice in the gateway's own language is not taken for the agen
   expect(call.error).toContain(said)
 })
 
+test("the budget step tells the model the daily run still finds and ranks with no budget", async () => {
+  await query("truncate settings")
+  await setSetting("setupSkipped", ["background", "search"])
+  const { note, raising } = await setupNote()
+  expect(raising).toBe("budget")
+  expect(note).not.toContain("nothing runs on its own")
+  expect(note).toContain("you find and rank new jobs every morning but review none")
+})
+
 test("each getting-started step is brought up in one reply and then left alone", async () => {
   await query("truncate documents, chunks, searches cascade")
   const raise = async () => {
