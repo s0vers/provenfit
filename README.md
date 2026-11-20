@@ -55,7 +55,7 @@ It runs entirely on your machine. There is no account and no hosted service.
 - **Applications that stay honest.** Resume, CV and cover letter as PDFs, each line checked against your facts, followed by an ATS check against the posting.
 - **Tracking through to the interview.** Applications move through reviewed, written, applied, interview, offer and rejected, and interview prep pairs likely questions with the evidence to answer them.
 - **Learning you approve.** Tell it why a job is not a fit and it proposes a rule such as "avoid on-call roles". Nothing is used until you approve it, and every rule can be switched off, edited or deleted.
-- **A conversation first.** Everything is done by talking to the agent or clicking a button in its reply. The pages (Profile, Searches, Applications, Memory, Settings) are a second way in, never the only one.
+- **A conversation first.** Everything is done by talking to the agent or clicking a button in its reply. The pages (Jobs, Profile, Searches, Applications, Memory, Settings) are a second way in, never the only one.
 - **Phone notifications**, if you want them, through [ntfy](https://ntfy.sh).
 
 Job sources: [Remotive](https://remotive.com), [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com) and [Arbeitnow](https://www.arbeitnow.com), plus company boards on Greenhouse, Lever and Ashby. Give it any address of a company (its website, its careers page or one posting) and it finds the board. You can also paste a link or the text of any posting.
@@ -94,17 +94,17 @@ Paste one of these into the conversation and Provenfit works out the rest. It tr
 
 A pasted key is stored in the settings and shortened in the conversation, so it is never part of what a model is sent.
 
+Some skills are reduced on a small local model, and say so where they run.
+
 ### Private GitHub repositories
 
 Public repositories are read from your username alone. For private ones, say "connect GitHub" or use the button in Settings: Provenfit shows a code, you enter it on GitHub's own site and pick the repositories it may read. There is no token to create. Access is read-only and limited to the repositories you picked, and you can change them or disconnect at any time.
-
-Some skills are reduced on a small local model, and say so where they run.
 
 ## Your data
 
 - Everything is stored in a Postgres database in a Docker volume on your machine.
 - The app listens on `127.0.0.1` only. It has no accounts, so it is not meant to be exposed to a network.
-- The only outbound calls are to the AI provider you connected, the job sources you chose, GitHub if you connect it, and ntfy if you set up notifications.
+- The only outbound calls are to the AI provider you connected, the job sources and company sites you chose, the pages you ask it to read, GitHub if you connect it, ntfy if you set up notifications, and Hugging Face once, to download the embedding model.
 - Your name, email, phone, address and links are replaced with placeholders before every model call and put back when a document is rendered.
 - Every model call is recorded with its cost. The Today panel shows what was spent today, per model.
 
@@ -116,8 +116,7 @@ Update to the latest version:
 git pull && docker compose up -d --build
 ```
 
-An update can move your data into a new shape as it starts, as the one that gave each job one review, one
-application and one chat did. Back up first, as below, so you can go back.
+An update can change how your data is stored as it starts. Back up first, as below, so you can go back.
 
 Back up the database to a file:
 
@@ -148,9 +147,7 @@ Four containers, started by one Compose file:
 | `db`       | Postgres with pgvector: relational data, vectors and full-text search in one database                                  |
 | `renderer` | [Lightpanda](https://github.com/lightpanda-io/browser), a headless browser for pages that a plain download cannot read |
 
-Inside the app, capabilities are **tools** (fetch a page, search the job sources, retrieve facts, make a PDF) and workflows are **skills** (review a job, build a resume, check claims). The conversation, the worker and the tests all reach them through one registry. Embeddings are computed locally, so no provider needs an embeddings API and switching provider never forces a re-embed.
-
-[ARCHITECTURE.md](ARCHITECTURE.md) is the full design: the rules, the data model, every tool and skill, and the build order. [DESIGN.md](DESIGN.md) describes the interface.
+[ARCHITECTURE.md](ARCHITECTURE.md) is the full design: the rules, the code's layout, the data model, and every tool and skill. [DESIGN.md](DESIGN.md) describes the interface.
 
 ## Development
 
@@ -172,14 +169,16 @@ pnpm dev
 
 ### Checks
 
-| Command          | What it runs                                                                    |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `pnpm check`     | Types, lint, formatting and the unit tests. Run this before every commit.       |
-| `pnpm test`      | The unit tests alone. They create and use their own `provenfit_test` database.  |
-| `pnpm e2e`       | Every screen in a real browser, in light and in dark, with accessibility checks |
-| `pnpm eval`      | Each skill against the real provider saved in your settings. This costs money.  |
-| `pnpm build`     | The production build                                                            |
-| `docker build .` | The image. CI fails if it grows past 400 MB.                                    |
+| Command            | What it runs                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `pnpm check`       | Types, lint (oxlint), the format check (oxfmt) and the unit tests. Run this before every commit. |
+| `pnpm format`      | Formats the code and the Markdown with oxfmt                                                     |
+| `pnpm test`        | The unit tests alone. They create and use their own `provenfit_test` database.                   |
+| `pnpm e2e`         | Every screen in a real browser, in light and in dark, with accessibility checks                  |
+| `pnpm eval`        | Each skill against the real provider saved in your settings. This costs money.                   |
+| `pnpm eval:replay` | The same evals with saved answers in place of a provider, for free                               |
+| `pnpm build`       | The production build                                                                             |
+| `docker build .`   | The image. CI fails if it grows past 400 MB.                                                     |
 
 The browser checks need an app that holds the rows in `e2e/seed.sql`. Those rows must never go into a database with real data, so give them one of their own:
 
@@ -203,53 +202,19 @@ E2E_URL=http://localhost:7590 pnpm e2e
 
 The seeded provider is a server that does not exist, so nothing in these checks leaves your machine or costs anything. Screenshots of every screen are saved to `e2e/shots/`.
 
-### Project layout
-
-```
-app/            routes and route handlers, no logic
-components/     UI, including the one renderer per skill result
-lib/
-  ai/           provider, model tiers, budget, contact-detail placeholders
-  knowledge/    facts: ingest, chunk, embed, retrieve
-  jobs/         sources, postings, searches, matches
-  applications/ documents, claim checks, ATS results, stages
-  learning/     feedback, learnings, questions
-  threads/      the conversation
-  tools/        one file per tool, plus the registry
-  skills/       one file per skill, plus the registry
-  worker/       scheduler and task runner
-test/           unit tests, mirroring lib/
-e2e/            browser checks and their seed data
-evals/          one file per skill, run against the real provider
-site/           the public homepage, a separate Next.js project
-```
-
 ### Built with
 
 [Next.js](https://nextjs.org) and React, [Postgres](https://www.postgresql.org) with [pgvector](https://github.com/pgvector/pgvector), the [AI SDK](https://ai-sdk.dev), [assistant-ui](https://www.assistant-ui.com), [shadcn/ui](https://ui.shadcn.com) with Tailwind CSS, [Transformers.js](https://huggingface.co/docs/transformers.js) for local embeddings, [React-pdf](https://react-pdf.org), and [Vitest](https://vitest.dev) and [Playwright](https://playwright.dev) for tests.
 
 ## Roadmap
 
-Provenfit is in alpha. The core loop works end to end: import, search, rank, review, write, check, track and learn. Planned next, in no fixed order:
-
-- A browser extension that sends the posting on screen to Provenfit
-- A report of the requirements you miss most often across reviewed jobs
-- Answers for application form questions, and company research
-- A sample profile to try the app with, and export and import of all data
-- A published Docker image, so there is nothing to build
-- The tool registry exposed over MCP
-- Languages other than English
+Provenfit is in alpha. The core loop works end to end: import, search, rank, review, write, check, track and learn. What is planned next is under [Later](ARCHITECTURE.md#later) in ARCHITECTURE.md.
 
 ## Contributing
 
 Issues and pull requests are welcome. For anything larger than a bug fix, open an issue first so the approach can be agreed before you write it.
 
-[AGENTS.md](AGENTS.md) holds the rules for changes, for people and coding agents alike. The short version:
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) binds every change. If a change needs something the design lacks, change the design in the same commit.
-- Fix a bug with a test that fails before the fix.
-- One change per commit, with a short imperative subject in sentence case.
-- `pnpm check` and `pnpm e2e` pass before you open the pull request.
+[AGENTS.md](AGENTS.md) holds the rules for changes, for people and coding agents alike, and [ARCHITECTURE.md](ARCHITECTURE.md) binds every change. `pnpm check` and `pnpm e2e` pass before you open the pull request.
 
 ## Security
 

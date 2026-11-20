@@ -1,8 +1,8 @@
 # Provenfit design
 
-The reference picture is [design/mockup-chat-first.html](design/mockup-chat-first.html), drawn at 1512 × 982. Open it
-before building any screen. The tokens live in [app/globals.css](app/globals.css), and the components in
-`components/ui/`.
+The reference for how a screen looks is the app itself: `pnpm e2e` saves a picture of every screen, in light and in
+dark, to `e2e/shots/`, which git ignores (see Checks). Take and look at them before and after changing a screen. The tokens live in
+[app/globals.css](app/globals.css), and the components in `components/ui/`.
 
 ## The idea
 
@@ -15,11 +15,11 @@ same components the conversation does.
 Three zones on a tinted canvas with a 10px gutter. Every screen is built with `Page` from
 `components/shell/page.tsx`, which draws the rail, the pane and its title bar.
 
-| Zone        | Width | Holds                                                                                                                                                                                                                                                                                                                             |
-| ----------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                                                                                            |
-| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                                                                                                     |
-| Today panel | 392px | Kept rate, responses and spend, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the five best listed jobs of each search, the rest on the Jobs page; the open job's card outlined once, under the first search that lists it) and Chats, three parts to two, each scrolling on its own |
+| Zone        | Width | Holds                                                                                                                                                                                                                                                                                                                                                             |
+| ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                                                                                                                            |
+| Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                                                                                                                                     |
+| Today panel | 392px | Kept rate, responses and spend, and what each model cost today, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the five best listed jobs of each search, the rest on the Jobs page; the open job's card outlined once, under the first search that lists it) and Chats, three parts to two, each scrolling on its own |
 
 - The conversation reads in a 760px column with the composer aligned under it.
 - A page's content sits in a centred column: 560px, or 640px with `wide`. Memory is the one exception: its
@@ -27,7 +27,8 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - The Today panel shows from 1280px up. Below that, a Chats button in the chat header opens the list of chats
   as a side sheet (`Sheet`). A phone layout is not built yet.
 - A row in Chats is the chat's name, or the start of its first message until it is named, then how long ago
-  something was said in it. A spinner shows while a reply runs in it, and the open chat's row is marked.
+  something was said in it, newest first, so a rename never moves a chat. A spinner in the muted text colour
+  shows while a reply runs in it, and the open chat's row is marked.
 - A part that scrolls is padded inside its scrolling, so the cards' shadows are not clipped at its edges. The main
   pane clips to its corners, so a scroll bar or a pinned composer at an edge does not square them off.
 - The budget goes in Spent's label ("Spent of $2"), since beside the amount it was
@@ -41,7 +42,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 - Clicking the name turns it into a field. Enter or leaving the field saves it, and Escape puts it back.
 - On the right: New chat, which opens an empty chat, and Delete, an icon button that asks with an
   `AlertDialog` before the chat goes.
-- A job's chat is headed by the job, as in the mockup: its title, with the company and place under it, then on
+- A job's chat is headed by the job: its title, with the company and place under it, then on
   the right the large proof strip, "Proven 3 of 5" and the stage as a plain tag, before Chats, New chat and
   Delete. It has no name to click, since it is never renamed.
 
@@ -67,7 +68,10 @@ Colour carries meaning, and only two colours carry it. Each token is set once fo
 Rules, checked by `test/design.test.ts`:
 
 - Use the classes above. No hex value, no Tailwind palette class (`bg-red-700`), no `bg-white` or `text-black`.
-- No `dark:` class in `app/` or `components/` outside `components/ui/`. Dark mode flips the tokens.
+  An SVG takes them too (`fill-proof`, `fill-foreground`): the test does not catch a `fill="#…"` attribute.
+- No `dark:` class in `app/` or `components/` outside the vendored `components/ui/` and `components/assistant-ui/`.
+  Dark mode flips the tokens.
+- Gaps come from flex or grid and `gap`, never from `space-x-` or `space-y-`.
 - Grey marks a missing requirement. Amber is never decoration.
 - The focus ring is the text colour, so it never competes with the two colours that carry meaning.
 
@@ -85,7 +89,7 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | A form's save button            | `Submit` from `components/submit.tsx`, which shows that it is saving            |
 | A panel that slides in          | `Sheet`, from the right, holding what a hidden panel would show                 |
 | A destructive action            | `AlertDialog` to confirm, with a `destructive` button                           |
-| A form                          | `FieldGroup`, `Field`, `FieldLabel` with `Input`, `Textarea`, `NativeSelect`    |
+| A form                          | `FieldGroup`, `Field`, `FieldLabel` with `Input`, `Textarea`, `Select`          |
 | A group of settings or a form   | `Card` with `CardHeader`, `CardTitle`, `CardContent`                            |
 | A tag or a count                | `Badge`. A requirement's status uses `StatusTag` from `components/proof.tsx`    |
 | Nothing to show yet             | `Empty` with a title and one line saying what will appear and how               |
@@ -93,7 +97,7 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | The conversation                | assistant-ui's `Thread` and elements in `components/assistant-ui/`              |
 | What the agent is doing         | assistant-ui's `RunActivity` with `ThinkingIndicator`, one row per step         |
 | A tool the agent called         | assistant-ui's `ToolCall`: what it did, to what, and on opening the exchange    |
-| What was spent                  | assistant-ui's `CostMeter`: tokens in and out and cost for each model           |
+| What was spent today            | assistant-ui's `CostMeter`: tokens in and out and cost for each model           |
 | Icons                           | `lucide-react`. The rail's own icons and the logo are in `components/icons.tsx` |
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
@@ -108,9 +112,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
 - **Profile map.** On Memory, the user's nodes drawn once by a force layout, each cluster pulled to a place of
   its own with its name over its nodes, labels flat, nothing animated. Wheel zooms and a drag pans. A proven node
   is evergreen and every other node is in the text colour; amber and grey are left off the map. Under it the
-  same nodes as a list, one collapsed group per cluster, the hidden ones last.
-  The layout's tuning was chosen by looking at pictures of a profile shaped like a real one. Projects and roles sit
-  in the middle, since they join tools in every other cluster. A click that does not drag opens that node in the
+  same nodes as a list, one collapsed group per cluster, the hidden ones last. A hidden node has no Ask in chat.
+  Projects and roles sit in the middle, since they join tools in every other cluster. A click that does not drag opens that node in the
   list, which is how a keyboard reaches each node too.
 - **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
 - **Agent message.** Plain text with no bubble, drawn as markdown, with copy and retry under it. One reply holds
@@ -136,8 +139,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   it runs, and its failure there.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
   the title shares the first line with the proof count, or with the source before a review, and where the job
-  is goes on the second.
-- **Jobs page.** One bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
+  is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored
+  before reports kept each job's id shows its jobs as plain rows that do not open.
+- **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.
   A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
@@ -179,7 +183,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   one page" when the fit took any. The cover letter shares the header.
 - **A resume read.** The import card lists what was read as the resume reads: each part with its dates on the
   right, its organisation and place under it, and its facts as bullets. Under it, when older facts say the same,
-  "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, then
+  "Already known: 8 older facts say what this resume says" with Retire them and one ticked row per fact, the
+  older resume's facts this one does not say again as "No longer on your resume", with the same button, then
   each date an older fact gives that the resume does not, as "Disagrees: …". Nothing is retired until the
   button is pressed.
   Any other import card shows the first few facts it saved, to show what was understood, and the rest are one
@@ -205,8 +210,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
 
 ## Words
 
-"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines or
-secondary labels. An empty screen says in one line what will appear there and what makes it appear.
+"Proven", "open" and "missing" for requirements. "Needs you" for anything waiting on the user. No taglines,
+helper text or secondary labels: if a screen needs them to make sense, fix the layout. An empty screen says in one line what will appear there and what makes it appear.
 
 ## Logo
 
@@ -216,15 +221,10 @@ agent message is a separate mark and is not the logo.
 
 ## Checks
 
-- `pnpm test` includes `test/design.test.ts`: the colour, dark-mode and transition rules above.
+- `pnpm test` includes `test/design.test.ts`: the colour, dark-mode, gap and transition rules above.
 - `pnpm e2e` opens every screen in a browser, in light and in dark, and fails on any WCAG A or AA violation that axe
   can detect, including text contrast. It needs the app running with the rows in `e2e/seed.sql`, and saves a picture
-  of each screen to `e2e/shots/`. Look at those pictures after changing a screen.
-
-## Where the look comes from
-
-The pane structure, raised shadow, nested corners and compact density follow `adventist-inbox-webapp`. The colours,
-proof strip, agent message and wording are Provenfit's own. Do not borrow palettes from other projects.
+  of each screen to `e2e/shots/`.
 
 ## The public site
 
@@ -239,4 +239,3 @@ proof strip, agent message and wording are Provenfit's own. Do not borrow palett
   their layout and paint until they near the viewport.
 - Copying a file hands the clipboard a pending blob, which Safari needs to keep the click's permission while the
   file downloads.
-- Screenshots are served only at the widths they are shown at, 1x to 3x, so each `srcset` stays short.
