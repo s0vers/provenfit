@@ -51,3 +51,19 @@ test("a short field is stated when the source holds it as written", () => {
   expect(stated("Lumen Ledger", posting)).toBe(false)
   expect(stated("", posting)).toBe(false)
 })
+
+test("a number with a thousands comma is one amount", () => {
+  expect(ungrounded("Cut load time for 40,000 users", ["Cut load time for 40,000 users."])).toEqual(
+    [],
+  )
+  expect(ungrounded("Served 10,000 users.", [resume])).toEqual([])
+  expect(ungrounded("Served 10k users.", ["Served 10,000 users."])).toEqual([])
+  expect(ungrounded("Served 10,000 users.", ["Served 10k users."])).toEqual([])
+  expect(ungrounded("Served 12,000 users.", [resume])).toEqual(["12,000"])
+  expect(
+    ungrounded("Raised $1,250,000 and grew revenue 2.5x.", ["Raised $1.25M, grew revenue 2.5x"]),
+  ).toEqual([])
+  expect(ungrounded("Grew from 10,000 to 25,000 users.", [resume])).toEqual(["25,000"])
+  expect(ungrounded("Served 10,000-20,000 users, up 40%.", [resume])).toEqual(["20,000"])
+  expect(ungrounded("Used React, TypeScript, Node.js 3.5 times a week.", [resume])).toEqual(["3.5"])
+})
