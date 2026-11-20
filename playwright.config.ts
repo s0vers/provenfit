@@ -10,7 +10,18 @@ export default defineConfig({
     viewport: { width: 1512, height: 982 },
   },
   projects: [
-    { name: "light", use: { colorScheme: "light" } },
-    { name: "dark", use: { colorScheme: "dark" } },
+    { name: "first-visit", testMatch: "new-jobs.spec.ts" },
+    {
+      name: "light",
+      use: { colorScheme: "light" },
+      testIgnore: "new-jobs.spec.ts",
+      dependencies: ["first-visit"],
+    },
+    {
+      name: "dark",
+      use: { colorScheme: "dark" },
+      testIgnore: "new-jobs.spec.ts",
+      dependencies: ["first-visit"],
+    },
   ],
 })

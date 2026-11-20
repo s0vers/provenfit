@@ -1,17 +1,30 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { createContext, use, useEffect, useState, useTransition, type ReactNode } from "react"
 
-import { loadJobs } from "@/app/actions"
-import type { JobRowData } from "@/components/results/job-path"
+import { loadJobs, sawJobs } from "@/app/actions"
+import { isNewSince } from "@/components/results/job-path"
 import { JobRow } from "@/components/results/job-row"
 import { Button } from "@/components/ui/button"
 import type { JobCursor, JobFilters, JobListRow } from "@/lib/jobs/list"
 
-const rowOf = (row: JobListRow): JobRowData => ({
-  ...row,
-  unfit: row.shelf === "unfit",
-})
+const SeenAt = createContext<string | null>(null)
+
+export function NewSince({
+  seenAt,
+  loadedAt,
+  children,
+}: {
+  seenAt: string | null
+  loadedAt: string
+  children: ReactNode
+}) {
+  const [since] = useState(seenAt)
+  useEffect(() => {
+    void sawJobs(loadedAt)
+  }, [loadedAt])
+  return <SeenAt value={since}>{children}</SeenAt>
+}
 
 export function JobList({
   filters,
@@ -20,6 +33,7 @@ export function JobList({
   filters: JobFilters
   first: { rows: JobListRow[]; next: JobCursor | null }
 }) {
+  const since = use(SeenAt)
   const [rows, setRows] = useState(first.rows)
   const [next, setNext] = useState(first.next)
   const [loading, load] = useTransition()
@@ -37,7 +51,14 @@ export function JobList({
     <>
       <section aria-label="Job list" className="rounded-card px-4 py-1 shadow-card">
         {rows.map((row) => (
-          <JobRow key={row.jobId} job={rowOf(row)} />
+          <JobRow
+            key={row.jobId}
+            job={{
+              ...row,
+              unfit: row.shelf === "unfit",
+              fresh: isNewSince(row.firstSeenAt, since),
+            }}
+          />
         ))}
       </section>
       {next && (

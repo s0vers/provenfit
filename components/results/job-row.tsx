@@ -153,6 +153,7 @@ export function JobRow({
     .join(" · ")
   const marks = (
     <>
+      {job.fresh && <Badge variant="secondary">New</Badge>}
       {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
       {job.closed && <Badge variant="secondary">Closed</Badge>}
       {job.stage && <Badge variant="outline">{stageNames[job.stage]}</Badge>}

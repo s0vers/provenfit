@@ -10,6 +10,9 @@ const utcDayFormat = new Intl.DateTimeFormat("en-GB", {
 })
 export const dayOf = (iso: string) => utcDayFormat.format(new Date(iso))
 
+export const isNewSince = (firstSeenAt: string, seenAt: string | null) =>
+  seenAt !== null && Date.parse(firstSeenAt) > Date.parse(seenAt)
+
 export type JobRowData = {
   jobId: string
   title: string
@@ -24,6 +27,7 @@ export type JobRowData = {
   closed?: boolean
   pinned?: boolean
   unfit?: boolean
+  fresh?: boolean
 }
 
 export const fromMatch = (match: {

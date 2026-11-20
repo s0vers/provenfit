@@ -134,8 +134,10 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
-  beside it; a Not a fit row offers Move back instead of the job's buttons. Discuss is among the buttons
-  everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
+  beside it; a Not a fit row offers Move back instead of the job's buttons. A job first seen since the user last
+  opened the Jobs page says New, a plain badge before the others, in words and not a colour, since evergreen and
+  amber mean proven and open. It shows only there, since only that page knows when the user last looked.
+  Discuss is among the buttons everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
   it runs, and its failure there.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
   the title shares the first line with the proof count, or with the source before a review, and where the job
