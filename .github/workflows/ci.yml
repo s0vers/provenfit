@@ -44,10 +44,11 @@ jobs:
       - name: Start the app and give it something to show
         run: |
           pnpm start > app.log 2>&1 &
-          for attempt in $(seq 1 60); do
-            curl -fs http://127.0.0.1:7586/api/health > /dev/null && break
+          for attempt in $(seq 1 300); do
+            health=$(curl -fs http://127.0.0.1:7586/api/health) && grep -Eq '"embedder":"(ready|failed)"' <<< "$health" && break
             sleep 1
           done
+          echo "$health"
           PGPASSWORD=provenfit psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 7587 -U provenfit -d provenfit -f e2e/seed.sql
       - run: pnpm e2e
       - run: cat app.log

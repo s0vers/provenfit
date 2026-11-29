@@ -475,7 +475,14 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
   seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
-  remembered, or every later call would fail too.
+  remembered, or every later call would fail too. Loading it holds the process's event loop, 3 seconds on two idle
+  cores and 9 with a browser beside it, and every request waits that long, so the app and the worker start loading
+  it once the profile map is built, not awaited, and never inside a user's first request. A load that fails is
+  logged and never stops the process starting; the next use tries again. On two cores this made the first reply's
+  task take 1.8 seconds instead of 5.1, and the longest wait for any other request 0.6 seconds instead of 3.4. It
+  costs the model's memory from the start, about 180 MB, which the first use took anyway. `/api/health` says
+  whether the model is loading, ready or failed, so CI starts its checks once it is ready; its status still says
+  only whether the database answers, which is all Docker's healthcheck reads.
 - **Why nomic, and no reranker:** measured in #99 on the user's hand labels and four made-up profiles (a nurse, a
   designer, a principal engineer with 329 facts, a graduate with 18). A change is taken only if it helps or holds on
   every profile. EmbeddingGemma and mxbai-embed-large each won on some profiles and lost on others by a fact or two,

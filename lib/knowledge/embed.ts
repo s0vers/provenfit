@@ -8,19 +8,40 @@ const prefix = { document: "search_document: ", query: "search_query: " }
 
 env.cacheDir = path.join(process.cwd(), ".cache", "models")
 
-const held = globalThis as { provenfitEmbedder?: Promise<FeatureExtractionPipeline> }
+type EmbedderState = "idle" | "loading" | "ready" | "failed"
+
+const held = globalThis as {
+  provenfitEmbedder?: Promise<FeatureExtractionPipeline>
+  provenfitEmbedderState?: EmbedderState
+}
 
 function embedder() {
-  held.provenfitEmbedder ??= (
-    pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
-      dtype: "q8",
-    }) as Promise<FeatureExtractionPipeline>
-  ).catch((error) => {
-    held.provenfitEmbedder = undefined
-    throw error
-  })
+  if (!held.provenfitEmbedder) {
+    held.provenfitEmbedderState = "loading"
+    held.provenfitEmbedder = (
+      pipeline("feature-extraction", "nomic-ai/nomic-embed-text-v1.5", {
+        dtype: "q8",
+      }) as Promise<FeatureExtractionPipeline>
+    ).then(
+      (model) => {
+        held.provenfitEmbedderState = "ready"
+        return model
+      },
+      (error) => {
+        held.provenfitEmbedder = undefined
+        held.provenfitEmbedderState = "failed"
+        throw error
+      },
+    )
+  }
   return held.provenfitEmbedder
 }
+
+export async function loadEmbedder() {
+  await embedder()
+}
+
+export const embedderState = (): EmbedderState => held.provenfitEmbedderState ?? "idle"
 
 export async function embed(texts: string[], as: "document" | "query"): Promise<number[][]> {
   const model = await embedder()
