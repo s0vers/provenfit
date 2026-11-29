@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { simulateReadableStream } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
@@ -18,6 +20,7 @@ import {
   messagesIn,
   renameThread,
   rewindTo,
+  toolOutput,
 } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import {
@@ -37,6 +40,7 @@ import { addFact } from "@/lib/knowledge/facts"
 import { callTool } from "@/lib/tools"
 import { saveDocument } from "@/lib/applications"
 import * as skillsModule from "@/lib/skills"
+import { turnsSpent } from "@/lib/worker/tasks"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
@@ -1012,4 +1016,123 @@ test("a morning report stored before reports named their jobs still shows its ca
     kind: "daily_search",
     searches: [{ reviewed: [reviewed] }],
   })
+})
+
+const texts = (messages: { text: string }[]) => messages.map((message) => message.text)
+
+test("a long chat opens on its last twenty turns, and each earlier page ends where the next begins, at a user's message", async () => {
+  const thread = await newThread("general", "")
+  await addMessage(thread, "agent", "Good morning")
+  for (let turn = 0; turn < 45; turn++) {
+    await addMessage(thread, "user", `ask ${turn}`)
+    await addMessage(thread, "agent", `answer ${turn}`)
+  }
+
+  const newest = await messagesIn(thread, { before: null })
+  const middle = await messagesIn(thread, { before: newest.earlier })
+  const first = await messagesIn(thread, { before: middle.earlier })
+
+  expect(newest.messages).toHaveLength(40)
+  expect(newest.messages[0].text).toBe("ask 25")
+  expect(middle.messages[0].text).toBe("ask 5")
+  expect(middle.messages.at(-1)?.text).toBe("answer 24")
+  expect(texts(first.messages)).toEqual([
+    "Good morning",
+    "ask 0",
+    "answer 0",
+    "ask 1",
+    "answer 1",
+    "ask 2",
+    "answer 2",
+    "ask 3",
+    "answer 3",
+    "ask 4",
+    "answer 4",
+  ])
+  expect(first.earlier).toBeNull()
+  expect(texts([...first.messages, ...middle.messages, ...newest.messages])).toEqual(
+    texts(await messagesIn(thread)),
+  )
+})
+
+test("a chat shorter than a page opens whole, with nothing earlier", async () => {
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "hi")
+  await addMessage(thread, "agent", "Hello")
+
+  const page = await messagesIn(thread, { before: null })
+
+  expect(texts(page.messages)).toEqual(["hi", "Hello"])
+  expect(page.earlier).toBeNull()
+})
+
+test("a page leaves a tool row's output to be read when the row is opened, and keeps its input", async () => {
+  const thread = await newThread("general", "")
+  const other = await newThread("general", "")
+  const input = { url: "https://example.com/quillstack" }
+  await addMessage(thread, "user", "What does Quillstack do?")
+  const row = await addMessage(thread, "agent", "", undefined, {
+    tool: { name: "fetch_page", input, output: "Quillstack builds invoicing tools." },
+  })
+  const report = { kind: "daily_search" as const, searches: [], stopped: null }
+  await addCard(thread, "daily_search", { day: "today" }, report)
+
+  const {
+    messages: [, fetched, card],
+  } = await messagesIn(thread, { before: null })
+
+  expect(fetched.tool).toEqual({ name: "fetch_page", input, outputLater: true })
+  expect(card.tool).toEqual({ name: "daily_search", input: { day: "today" } })
+  expect(await toolOutput(thread, row)).toBe("Quillstack builds invoicing tools.")
+  expect(await toolOutput(other, row)).toBeUndefined()
+  expect((await messagesIn(thread))[1].tool?.output).toBe("Quillstack builds invoicing tools.")
+})
+
+test("the spend shown under a page counts only the turns of that page", async () => {
+  const thread = await newThread("general", "")
+  const turn = async (asked: string, at: string) => {
+    const [task] = await query<{ id: string }>(
+      `insert into tasks (kind, thread_id, state, started_at, finished_at)
+       values ('reply', $1, 'done', $2::timestamptz, $2::timestamptz + interval '20 seconds') returning id`,
+      [thread, at],
+    )
+    await query(
+      `insert into model_calls (name, tier, model, task_id, unattended, input_tokens, output_tokens)
+       values ('reply', 'mid', 'claude-sonnet-5-5', $1, false, 100, 10)`,
+      [task.id],
+    )
+    await query(
+      `insert into messages (thread_id, role, text, created_at)
+       values ($1, 'user', $2, $3::timestamptz + interval '1 second'),
+              ($1, 'agent', 'Done', $3::timestamptz + interval '10 seconds')`,
+      [thread, asked, at],
+    )
+  }
+  for (let minute = 0; minute < 21; minute++)
+    await turn(`ask ${minute}`, `2026-11-01T08:${String(minute).padStart(2, "0")}:00Z`)
+
+  const newest = await messagesIn(thread, { before: null })
+  const first = await messagesIn(thread, { before: newest.earlier })
+
+  expect(await turnsSpent(thread, { from: newest.earlier?.at ?? null, until: null })).toHaveLength(
+    20,
+  )
+  expect(await turnsSpent(thread, { from: null, until: newest.earlier?.at ?? null })).toEqual([
+    expect.objectContaining({ from: "2026-11-01T08:00:00.000Z" }),
+  ])
+  expect(texts(first.messages)).toEqual(["ask 0", "Done"])
+  expect(await turnsSpent(thread)).toHaveLength(21)
+})
+
+test("the 2,000-message chat of the fixture opens on a page small enough to send", async () => {
+  await query(readFileSync("test/fixtures/long-chat.sql", "utf8"))
+  const chat = "90909090-9090-4090-8090-909090909090"
+
+  const page = await messagesIn(chat, { before: null })
+
+  expect(await messagesIn(chat)).toHaveLength(2000)
+  expect(page.messages.filter((message) => message.role === "user")).toHaveLength(20)
+  expect(page.messages.at(-1)?.text).toMatch(/^Here is where turn 666 stands/)
+  expect(page.earlier).not.toBeNull()
+  expect(JSON.stringify(page).length).toBeLessThan(150_000)
 })

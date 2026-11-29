@@ -25,6 +25,7 @@ import { repositoryEntries } from "./0023-repository-entries"
 import { noTaskProgress } from "./0024-no-task-progress"
 import { noSearchTemplate } from "./0025-no-search-template"
 import { stageChanges } from "./0026-stage-changes"
+import { messagePages } from "./0027-message-pages"
 
 export const migrations: Migration[] = [
   initial,
@@ -53,4 +54,5 @@ export const migrations: Migration[] = [
   noTaskProgress,
   noSearchTemplate,
   stageChanges,
+  messagePages,
 ]

@@ -151,7 +151,10 @@ export type TurnSpent = {
   seconds: number
 }
 
-export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
+export async function turnsSpent(
+  threadId: string,
+  { from, until }: { from: string | null; until: string | null } = { from: null, until: null },
+): Promise<TurnSpent[]> {
   const rows = await query<{
     started_at: Date
     finished_at: Date
@@ -164,8 +167,10 @@ export async function turnsSpent(threadId: string): Promise<TurnSpent[]> {
             sum(output_tokens)::int as output, sum(cost_usd)::float8 as usd
      from tasks join model_calls on model_calls.task_id = tasks.id
      where tasks.thread_id = $1 and tasks.finished_at is not null
+       and ($2::timestamptz is null or tasks.finished_at >= $2::timestamptz)
+       and ($3::timestamptz is null or tasks.finished_at < $3::timestamptz)
      group by tasks.id order by tasks.started_at`,
-    [threadId],
+    [threadId, from, until],
   )
   return rows.map((row) => ({
     from: row.started_at.toISOString(),
