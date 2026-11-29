@@ -33,18 +33,31 @@ for (const { path, title, shot } of screens) {
     if (path === "/memory")
       await expect(page.getByRole("img", { name: "Profile map" })).toBeVisible()
     await page.screenshot({ path: `e2e/shots/${info.project.name}-${shot}.png` })
-
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze()
-    expect(
-      violations.map(({ id, help, nodes }) => ({
-        id,
-        help,
-        where: nodes.map((node) => node.target.join(" ")),
-      })),
-    ).toEqual([])
+    await expectNoViolations(page)
   })
+}
+
+test.describe("before the page's scripts run", () => {
+  for (const { path, title } of screens)
+    test(`${title} has no accessibility violations`, async ({ page }) => {
+      await page.route(/\/_next\/.*\.js(\?|$)/, (route) => route.abort())
+      await page.goto(path)
+      await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
+      await expectNoViolations(page)
+    })
+})
+
+async function expectNoViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze()
+  expect(
+    violations.map(({ id, help, nodes }) => ({
+      id,
+      help,
+      where: nodes.map((node) => node.target.join(" ")),
+    })),
+  ).toEqual([])
 }
 
 test("the theme follows the choice in Settings and is remembered", async ({ page }) => {

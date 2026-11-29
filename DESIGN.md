@@ -232,7 +232,9 @@ agent message is a separate mark and is not the logo.
 - `pnpm test` includes `test/design.test.ts`: the colour, dark-mode, gap and transition rules above.
 - `pnpm e2e` opens every screen in a browser, in light and in dark, and fails on any WCAG A or AA violation that axe
   can detect, including text contrast. It needs the app running with the rows in `e2e/seed.sql`, and saves a picture
-  of each screen to `e2e/shots/`.
+  of each screen to `e2e/shots/`. It checks every screen again with the app's scripts blocked, as a slow machine
+  shows it before the page comes to life. A checkbox names its label with `aria-labelledby`, since Base UI finds a
+  label beside or around it only once its script has run, and until then the box has no name.
 
 ## The public site
 

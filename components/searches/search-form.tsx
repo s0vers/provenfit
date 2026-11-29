@@ -57,8 +57,13 @@ export function SearchForm({
                   name="sources"
                   value={board.id}
                   defaultChecked={chosen.includes(board.id)}
+                  aria-labelledby={`${board.id}-${key}-label`}
                 />
-                <FieldLabel htmlFor={`${board.id}-${key}`} className="font-normal">
+                <FieldLabel
+                  id={`${board.id}-${key}-label`}
+                  htmlFor={`${board.id}-${key}`}
+                  className="font-normal"
+                >
                   {board.name}
                 </FieldLabel>
               </Field>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useId, useState, useTransition } from "react"
 
 import { retireFacts } from "@/app/actions"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ function Retirable({ heading, facts }: { heading: string; facts: Known[] }) {
   const [ticked, setTicked] = useState(() => new Set(facts.map((fact) => fact.id)))
   const [retired, setRetired] = useState<number | null>(null)
   const [retiring, startRetiring] = useTransition()
+  const labels = useId()
   if (!facts.length) return null
   const tick = (id: string, on: boolean) =>
     setTicked((was) => {
@@ -49,8 +50,9 @@ function Retirable({ heading, facts }: { heading: string; facts: Known[] }) {
                 checked={ticked.has(fact.id)}
                 disabled={retired !== null}
                 onCheckedChange={(on) => tick(fact.id, on === true)}
+                aria-labelledby={`${labels}-${fact.id}`}
               />
-              <span>
+              <span id={`${labels}-${fact.id}`}>
                 {fact.text} <span className="text-muted-foreground">({fact.source})</span>
               </span>
             </label>
