@@ -2,7 +2,12 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { gapOf } from "@/lib/learning/gaps"
-import { answerQuestion, openQuestions, undoAnswer } from "@/lib/learning/questions"
+import {
+  answerQuestion,
+  openQuestions,
+  refreshQuestions,
+  undoAnswer,
+} from "@/lib/learning/questions"
 import { setSetting } from "@/lib/settings"
 
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -17,7 +22,7 @@ const asked = (...rows: [string, number][]) =>
   )
 
 beforeEach(async () => {
-  await query("truncate documents, questions, settings cascade")
+  await query("truncate documents, questions, settings, jobs, searches cascade")
 })
 
 test("a gap question asks about the user in plain words, not in the posting's", async () => {
@@ -181,4 +186,34 @@ test("a no says nothing was saved", async () => {
   await asked(["Kubernetes", 1])
   const [kubernetes] = await openQuestions(1)
   expect(await answerQuestion(kubernetes.id, false)).toBeNull()
+})
+
+const vector = `[${new Array(768).fill(0.03).join(",")}]`
+const reviewed = async (company: string, open: string[], searches: string[]) => {
+  const [job] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, location, posting, embedding, review)
+     values ('remotive', $1, $2, 'Engineer', $1, 'Remote', '{"description":"Build things."}', $3, $4)
+     returning id`,
+    [
+      company,
+      `https://example.com/${company}`,
+      vector,
+      { requirements: open.map((text) => ({ text, status: "open", evidence: [] })) },
+    ],
+  )
+  for (const name of searches)
+    await query(
+      `with search as (
+         insert into searches (name, criteria) values ($1, '{"titles":["Engineer"]}')
+         on conflict (name) do update set name = excluded.name returning id)
+       insert into matches (search_id, job_id) select id, $2 from search`,
+      [name, job.id],
+    )
+}
+
+test("a requirement counts the jobs that leave it open, once each, however many searches found them", async () => {
+  await reviewed("Quillstack", ["Kubernetes"], ["Frontend", "Platform", "Remote"])
+  await reviewed("Lumen", ["Kubernetes"], ["Frontend"])
+  await refreshQuestions()
+  expect(await openQuestions(3)).toMatchObject([{ requirement: "Kubernetes", askedBy: 2 }])
 })
