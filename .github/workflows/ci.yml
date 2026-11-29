@@ -43,7 +43,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Start the app and give it something to show
         run: |
-          pnpm dev > app.log 2>&1 &
+          pnpm start > app.log 2>&1 &
           for attempt in $(seq 1 60); do
             curl -fs http://127.0.0.1:7586/api/health > /dev/null && break
             sleep 1

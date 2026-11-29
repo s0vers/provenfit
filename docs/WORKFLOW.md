@@ -60,7 +60,10 @@ of the open issues is kept in `HANDOFF.md`.
   rollout or on the user's request, and only after a backup.
 - **Test databases.** `pnpm test` and `pnpm eval:replay` use `provenfit_test`, created fresh on every run. The app
   for e2e runs on `provenfit_e2e`: start the `provenfit-e2e` configuration in `.claude/launch.json` (dev server on
-  port 7590), seed it from `e2e/seed.sql`, and run `E2E_URL=http://localhost:7590 pnpm e2e`.
+  port 7590), seed it from `e2e/seed.sql`, and run `E2E_URL=http://localhost:7590 pnpm e2e`. CI runs the same checks
+  against the production build it has just made (`pnpm start`), which is what the image runs and is lighter on its
+  two CPUs than the development server; to check as CI does, build and start `next start --port 7590` on
+  `provenfit_e2e` instead.
 - **The e2e seed** goes into an empty database only: CI's, or a throwaway local one, never one holding real data.
   The checks run a browser for every two CPUs, as Playwright does by default, and never more than four: at its
   default count on a 20-core machine, server actions and redirects on the development server time out under load,
