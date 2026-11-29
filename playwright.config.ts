@@ -1,9 +1,11 @@
+import { availableParallelism } from "node:os"
+
 import { defineConfig } from "@playwright/test"
 
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 4,
+  workers: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
   reporter: [["list"]],
   use: {
     baseURL: process.env.E2E_URL ?? "http://localhost:7586",
