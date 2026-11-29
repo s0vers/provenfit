@@ -330,6 +330,17 @@ It is built for any job seeker, and first for tech workers. It works in English.
   found, and nothing is read or spent. A new one is stored pinned, filed under no search, and ranked at once.
   The Add card's task reads the posting and then reviews it. One runs at a time; Add pressed while one runs
   says so and starts nothing.
+  The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two
+  lines that are one posting without their tracking are read once. Text where any line is not a link is a pasted
+  posting. Before anything is read, the links already stored are found and shown, and the rest wait for Go with
+  their estimate, as a paid step on the user's say does: per link, the median of the last five adds divided by
+  the links each read, or the usual size before any, priced at the models each tier uses now, or "Cost not
+  known". Cancel reads nothing, and links that are all stored need no Go. One task of the same kind runs the
+  batch, so one add at a time still holds: the stored links first, pinned and costing nothing, then the rest
+  three at a time, each read and reviewed and kept in `tasks.result` as it finishes, so a page opened in the
+  middle shows how far it got. A link that fails keeps its reason on the card and the others carry on. Stop
+  ends the task as cancelled: what finished stays, a link cut off reads "Stopped.", and one never started reads
+  "Not read". The single link's task is told apart from a batch by its result, a job or a list of links.
   Pasted text is kept as the description, up to twenty thousand characters as a page is, and the model returns
   only a few short header fields, so it cannot shorten or rewrite what the posting asks for. A page that states
   its posting as `JobPosting` data is read without a model, which cannot misread it.

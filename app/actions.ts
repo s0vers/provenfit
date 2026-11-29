@@ -26,14 +26,7 @@ import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
 import { jobById, pinJob } from "@/lib/jobs/job"
-import {
-  jobCursor,
-  jobFilters,
-  jobRow,
-  listJobs,
-  markJobsSeen,
-  type JobListRow,
-} from "@/lib/jobs/list"
+import { jobCursor, jobFilters, jobRow, listJobs, markJobsSeen } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
 import { sourceIds } from "@/lib/jobs/sources"
 import { documentText, type ReadDocument } from "@/lib/knowledge/document"
@@ -103,14 +96,13 @@ import { connectFromMessage, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
   lastEnd,
-  lastTaskOfKind,
   runningTask,
-  runningTaskOfKind,
   startTask,
   stopTask,
   turnsSpent,
   type TaskHandle,
 } from "@/lib/worker/tasks"
+import { addJobs, linksIn, stopAdding as stopJobs, type Estimate } from "@/lib/worker/add-jobs"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -285,56 +277,25 @@ export async function loadJobRow(jobId: string) {
   return named.success ? jobRow(named.data) : null
 }
 
-export type AddedJob = {
-  taskId: string
-  running: boolean
-  row: JobListRow | null
-  error: string | null
-  calls: number
-  usd: number | null
-}
-
-export async function lastAddedJob(): Promise<AddedJob | null> {
-  const last = await lastTaskOfKind("add_job")
-  if (!last) return null
-  return {
-    taskId: last.id,
-    running: last.state === "running",
-    row: last.jobId ? await jobRow(last.jobId) : null,
-    error: last.state === "failed" ? last.error : null,
-    calls: last.calls,
-    usd: last.usd,
-  }
-}
-
-const addingAlready = "Provenfit is still adding the last job."
-const notAPosting = "Paste a link to the posting, or its whole text."
-
-export async function addJob(said: string): Promise<{ taskId?: string; error?: string }> {
-  const given = z.string().trim().max(50_000).safeParse(said)
-  if (!given.success || !given.data) return { error: notAPosting }
-  const value = given.data
-  const link = /^https?:\/\/\S+$/i.test(value) ? value : null
-  if (!link && value.length < 200) return { error: notAPosting }
+export async function addJob(
+  said: string,
+  agreed = false,
+): Promise<{ taskId?: string; error?: string; estimate?: Estimate }> {
+  const asked = z.object({ said: z.string().max(50_000), agreed: z.boolean() }).safeParse({
+    said,
+    agreed,
+  })
+  if (!asked.success) return { error: "Paste a link to the posting, or its whole text." }
+  const given = linksIn(asked.data.said)
+  if (given.kind === "refused") return { error: given.error }
   if (!(await getSetting("provider"))) return { error: connectFirst }
-  if (await runningTaskOfKind("add_job")) return { error: addingAlready }
-  const taskId = await startTask(
-    "add_job",
-    null,
-    async (task) => {
-      const context = { unattended: false, taskId: task.id, signal: task.signal }
-      task.step("read_posting", link ?? "the pasted posting")
-      const read = await runSkill("read_posting", link ? { link } : { text: value }, context)
-      if (read.kind !== "read_posting") return
-      await task.result(read.jobId)
-      if (read.found) return
-      task.step("review_job", read.title)
-      await runSkill("review_job", { jobId: read.jobId }, context)
-    },
-    reasonFor,
-  )
-  revalidatePath("/jobs")
-  return { taskId }
+  const answer = await addJobs(given, asked.data.agreed)
+  if (answer.taskId) revalidatePath("/jobs")
+  return answer
+}
+
+export async function stopAdding() {
+  await stopJobs()
 }
 
 export async function setPinned(jobId: string, pinned: boolean) {

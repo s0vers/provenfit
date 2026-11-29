@@ -70,7 +70,7 @@ export async function estimateRun(
      from model_calls join runs using (task_id) where skill = $1 group by task_id, tier`,
     [skill, runsCounted],
   )
-  const runs = new Map<string, Partial<Record<Tier, Usage>>>()
+  const runs = new Map<string, RunUsage>()
   for (const row of rows)
     runs.set(row.task_id, {
       ...runs.get(row.task_id),
@@ -81,18 +81,27 @@ export async function estimateRun(
         cacheWriteTokens: row.cache_write,
       },
     })
-  if (!runs.size)
-    runs.set("typical", {
-      ...Object.fromEntries(
+  return medianPrice([...runs.values()], typical)
+}
+
+export type RunUsage = Partial<Record<Tier, Usage>>
+
+export async function medianPrice(
+  runs: RunUsage[],
+  typical: Partial<Record<Tier, { input: number; output: number }>>,
+): Promise<number | null> {
+  if (!runs.length)
+    runs = [
+      Object.fromEntries(
         Object.entries(typical).map(([tier, { input, output }]) => [
           tier,
           { inputTokens: input, outputTokens: output, cacheReadTokens: 0, cacheWriteTokens: 0 },
         ]),
       ),
-    })
+    ]
   const models = new Map<Tier, string>()
   const priced: (number | null)[] = []
-  for (const run of runs.values()) {
+  for (const run of runs) {
     let usd: number | null = 0
     for (const [tier, usage] of Object.entries(run) as [Tier, Usage][]) {
       if (!models.has(tier)) models.set(tier, (await modelFor(tier)).id)

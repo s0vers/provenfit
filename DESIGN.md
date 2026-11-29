@@ -152,6 +152,10 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.
   A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
+  Several links in the Add a job card show the stored ones as job rows under "Already found", then the Waiting
+  for Go card with one "Read and review" row per new link. While the batch runs, a status line counts the links
+  done beside Stop, and each link is its job row once read, or its address with Waiting, Reading or why it
+  failed. When it ends, one quiet line says how many were read, found and not added, and what was spent.
 - **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
   interview needs attention before a draft does.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the

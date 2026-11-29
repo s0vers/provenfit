@@ -11,6 +11,7 @@ export type HeldStep = { name: string; held: Held }
 export const HeldActions = createContext<{ go: () => void; cancel: () => void } | null>(null)
 
 const asked: Record<string, string> = {
+  add_job: "Read and review",
   ats_check: "Run the ATS check",
   build_cv: "Write a CV",
   build_resume: "Write a resume",

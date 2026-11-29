@@ -12,8 +12,17 @@ export type TaskEvent =
       done: DoneStep[]
     }
   | { type: "saved" }
-  | { type: "result"; jobId: string }
+  | { type: "result"; result: TaskResult }
   | { type: "end"; state: "done" | "failed" | "cancelled"; error?: string }
+
+export type AddedLink = {
+  link: string
+  state: "waiting" | "reading" | "found" | "added" | "failed"
+  jobId?: string
+  error?: string
+}
+
+export type TaskResult = { jobId: string } | { links: AddedLink[] }
 
 export type DoneStep = { name: string; detail?: string; seconds: number }
 
@@ -24,7 +33,7 @@ export type TaskHandle = {
   reasoning: (text: string) => void
   step: (name: string | null, detail?: string) => void
   saved: () => void
-  result: (jobId: string) => Promise<void>
+  result: (result: TaskResult) => Promise<void>
 }
 
 type Live = {
@@ -36,7 +45,7 @@ type Live = {
   since: number
   started: number
   done: DoneStep[]
-  jobId?: string
+  result?: TaskResult
   listeners: Set<(event: TaskEvent) => void>
 }
 
@@ -89,12 +98,12 @@ export async function lastTaskOfKind(kind: string) {
   const [row] = await query<{
     id: string
     state: "running" | "done" | "failed" | "cancelled"
-    job_id: string | null
+    result: TaskResult | null
     error: string | null
     calls: number
     usd: number | null
   }>(
-    `select id, state, result->>'jobId' as job_id, error,
+    `select id, state, result, error,
             (select count(*)::int from model_calls where task_id = tasks.id) as calls,
             (select sum(cost_usd)::float8 from model_calls where task_id = tasks.id) as usd
      from tasks where kind = $1 and thread_id is null order by created_at desc limit 1`,
@@ -104,7 +113,7 @@ export async function lastTaskOfKind(kind: string) {
     ? {
         id: row.id,
         state: row.state,
-        jobId: row.job_id,
+        result: row.result,
         error: row.error,
         calls: row.calls,
         usd: row.usd,
@@ -280,10 +289,10 @@ export async function startTask(
       tell(stepOf(task))
     },
     saved: () => tell({ type: "saved" }),
-    result: async (jobId) => {
-      await query("update tasks set result = $2 where id = $1", [id, JSON.stringify({ jobId })])
-      task.jobId = jobId
-      tell({ type: "result", jobId })
+    result: async (result) => {
+      await query("update tasks set result = $2 where id = $1", [id, JSON.stringify(result)])
+      task.result = result
+      tell({ type: "result", result })
     },
   })
     .then(
@@ -308,7 +317,7 @@ export async function watchTask(id: string, listener: (event: TaskEvent) => void
     listener({ type: "text", text: task.text })
     listener({ type: "reasoning", text: task.reasoning })
     listener(stepOf(task))
-    if (task.jobId) listener({ type: "result", jobId: task.jobId })
+    if (task.result) listener({ type: "result", result: task.result })
     task.listeners.add(listener)
     return () => void task.listeners.delete(listener)
   }

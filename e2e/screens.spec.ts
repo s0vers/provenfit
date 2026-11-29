@@ -534,21 +534,74 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-closed-open.png` })
 })
 
-test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name === "dark", "one add runs at a time")
+test.describe.serial("adding on the Jobs page", () => {
+  test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "dark", "one add runs at a time")
+    await page.goto("/jobs")
+    const card = page.getByRole("region", { name: "Add a job" })
+    await card
+      .getByRole("textbox", { name: "A link to a job, or its posting" })
+      .fill("https://example.com/jobs/2?utm_source=newsletter")
+    await card.getByRole("button", { name: "Add" }).click()
+    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(card.getByText("Already found, so nothing was spent")).toBeVisible()
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
+  })
+
+  test("several links show what is found and the cost of the rest first, and a link that fails says why", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "dark", "one add runs at a time")
+    await page.goto("/jobs")
+    const card = page.getByRole("region", { name: "Add a job" })
+    await card
+      .getByRole("textbox", { name: "A link to a job, or its posting" })
+      .fill("https://example.com/jobs/2?utm_source=friend\nhttps://localhost/jobs/77")
+    await card.getByRole("button", { name: "Add" }).click()
+    const waiting = card.getByRole("region", { name: "Waiting for your Go" })
+    await expect(waiting.getByText("localhost/jobs/77")).toBeVisible({ timeout: 30_000 })
+    await expect(waiting.getByText("Cost not known")).toBeVisible()
+    await expect(card.getByRole("heading", { name: "Already found" })).toBeVisible()
+    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible()
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-add-several.png` })
+    await expectNoViolations(page)
+
+    await waiting.getByRole("button", { name: "Go" }).click()
+    const added = card.getByRole("list", { name: "Links added" })
+    await expect(added.getByRole("alert")).toBeVisible({ timeout: 30_000 })
+    await expect(card.getByText("1 already found, 1 not added. Nothing was spent")).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(added.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible()
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added-several.png` })
+    await expectNoViolations(page)
+  })
+})
+
+test("several links wait for Go, and Cancel reads nothing", async ({ page }, info) => {
   await page.goto("/jobs")
   const card = page.getByRole("region", { name: "Add a job" })
-  await card
-    .getByRole("textbox", { name: "A link to a job, or its posting" })
-    .fill("https://example.com/jobs/2?utm_source=newsletter")
-  await card.getByRole("button", { name: "Add" }).click()
-  await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible({
-    timeout: 30_000,
-  })
-  await expect(card.getByText("Already found, so nothing was spent")).toBeVisible()
-  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
+  const field = card.getByRole("textbox", { name: "A link to a job, or its posting" })
+  const waiting = card.getByRole("region", { name: "Waiting for your Go" })
+  const links = `https://localhost/${info.project.name}/1\nhttps://localhost/${info.project.name}/2`
+  await expect(async () => {
+    await field.fill(links)
+    await card.getByRole("button", { name: "Add" }).click()
+    await expect(waiting).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 60_000 })
+  await expect(waiting.getByRole("listitem")).toHaveCount(2)
+  await expect(waiting.getByText("Total not known")).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-add-go.png` })
+  await waiting.getByRole("button", { name: "Cancel" }).click()
+  await expect(waiting).toHaveCount(0)
+  await expect(
+    card.getByRole("list", { name: "Links added" }).getByText(`localhost/${info.project.name}/1`),
+  ).toHaveCount(0)
+  await expect(field).toHaveValue(links)
 })
 
 test("a morning report's job opens in place, and one from an older report is a plain row", async ({

@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 
-import { lastAddedJob } from "@/app/actions"
+import { lastAddedJob } from "@/lib/worker/add-jobs"
 import { AddJob } from "@/components/jobs/add-job"
 import { JobFilters } from "@/components/jobs/filters"
 import { JobList, NewSince } from "@/components/jobs/job-list"

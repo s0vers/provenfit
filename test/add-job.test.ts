@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, expect, test, vi } from "vitest"
 
-import { addJob, lastAddedJob } from "@/app/actions"
+import { addJob, stopAdding } from "@/app/actions"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
+import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
 import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
@@ -70,7 +71,7 @@ test("a link added on the Jobs page is read, kept as the task's result, and revi
   const events = await eventsOf(taskId!)
 
   const [stored] = await query<{ id: string }>("select id from jobs")
-  expect(events).toContainEqual({ type: "result", jobId: stored.id })
+  expect(events).toContainEqual({ type: "result", result: { jobId: stored.id } })
   expect(events.at(-1)).toEqual({ type: "end", state: "done" })
   expect(model.doGenerateCalls).toHaveLength(2)
   expect(await query("select count(*)::int as threads from threads")).toEqual([{ threads: 0 }])
@@ -147,4 +148,207 @@ test("an add a restart cut off is closed as failed, and says so", async () => {
     running: false,
     error: "Provenfit restarted before this finished.",
   })
+})
+
+const servePerLink = (held?: { link: string; until: Promise<void> }) =>
+  vi.spyOn(page, "fetchHtml").mockImplementation(async (link) => {
+    if (link.includes("broken")) throw new page.PageError("The page could not be reached.")
+    if (held && link === held.link) await held.until
+    return { url: new URL(link), html: readFileSync("test/fixtures/graph-page.html", "utf8") }
+  })
+
+const reviewingEach = () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt, abortSignal }) => {
+      if (abortSignal?.aborted) throw new DOMException("Stopped", "AbortError")
+      return JSON.stringify(prompt).includes("Requirement 1")
+        ? says({
+            summary: "Checked.",
+            verdicts: [{ requirement: 1, status: "open", evidence: [], reason: "No fact." }],
+          })
+        : says({ requirements: [{ text: "Platform", must: true }] })
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+  return model
+}
+
+const linkStates = async (taskId: string) => {
+  const [{ result }] = await query<{ result: { links: { link: string; state: string }[] } }>(
+    "select result from tasks where id = $1",
+    [taskId],
+  )
+  return Object.fromEntries(result.links.map(({ link, state }) => [link, state]))
+}
+
+const held = () => {
+  let release = () => {}
+  const until = new Promise<void>((done) => (release = done))
+  return { until, release: () => release() }
+}
+
+test("up to ten links, one per line, are one batch, the same posting once, and an eleventh is refused", () => {
+  const ten = Array.from({ length: 10 }, (_, index) => `https://example.com/jobs/${index}`)
+  expect(linksIn(ten.join("\n"))).toEqual({ kind: "links", links: ten })
+  expect(
+    linksIn(
+      "  https://example.com/a \r\n\nhttps://example.com/a?utm_source=x\nhttps://example.com/b",
+    ),
+  ).toEqual({ kind: "links", links: ["https://example.com/a", "https://example.com/b"] })
+  expect(linksIn([...ten, "https://example.com/jobs/10"].join("\n"))).toEqual({
+    kind: "refused",
+    error: "Add up to ten links at a time.",
+  })
+  expect(linksIn("https://example.com/jobs/1")).toEqual({
+    kind: "one",
+    link: "https://example.com/jobs/1",
+  })
+  const posting = `Senior engineer\n${"We build things. ".repeat(20)}\nhttps://example.com/apply`
+  expect(linksIn(posting)).toEqual({ kind: "text", text: posting })
+  expect(linksIn("hello")).toEqual({
+    kind: "refused",
+    error: "Paste a link to the posting, or its whole text.",
+  })
+})
+
+test("several new links show their estimate before anything is read, and nothing runs until Go", async () => {
+  const fetched = servePerLink()
+  const model = reviewingEach()
+
+  const asked = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2")
+
+  expect(asked).toEqual({
+    estimate: {
+      found: [],
+      reading: ["https://example.com/jobs/1", "https://example.com/jobs/2"],
+      each: expect.closeTo(0.068, 6),
+    },
+  })
+  expect(fetched).not.toHaveBeenCalled()
+  expect(model.doGenerateCalls).toHaveLength(0)
+  expect(await query("select count(*)::int as tasks from tasks")).toEqual([{ tasks: 0 }])
+})
+
+test("an estimate is the median of recent adds per link read, priced at today's models", async () => {
+  serve()
+  reviewing()
+  const first = await addJob("https://example.com/jobs/1")
+  await eventsOf(first.taskId!)
+  const [{ usd }] = await query<{ usd: number }>(
+    "select sum(cost_usd)::float8 as usd from model_calls",
+  )
+
+  const asked = await addJob("https://example.com/jobs/7\nhttps://example.com/jobs/8")
+
+  expect(asked.estimate?.each).toBeCloseTo(usd, 9)
+})
+
+test("links already stored cost nothing: they are shown and pinned with no estimate and no model", async () => {
+  servePerLink()
+  reviewingEach()
+  const first = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/3", true)
+  await eventsOf(first.taskId!)
+  await query("update jobs set pinned_at = null")
+  const model = reviewingEach()
+
+  const mixed = await addJob(
+    "https://example.com/jobs/1?utm_source=newsletter\nhttps://example.com/jobs/4",
+  )
+  expect(mixed.estimate).toMatchObject({
+    found: [expect.objectContaining({ title: "Platform Engineer" })],
+    reading: ["https://example.com/jobs/4"],
+  })
+  expect(await query("select bool_or(pinned_at is not null) as pinned from jobs")).toEqual([
+    { pinned: false },
+  ])
+
+  const stored = await addJob(
+    "https://example.com/jobs/1?utm_source=newsletter\nhttps://example.com/jobs/3#apply",
+  )
+  expect(stored).toEqual({ taskId: expect.any(String) })
+  const events = await eventsOf(stored.taskId!)
+
+  expect(events.at(-1)).toEqual({ type: "end", state: "done" })
+  expect(model.doGenerateCalls).toHaveLength(0)
+  expect(await query("select bool_and(pinned_at is not null) as pinned from jobs")).toEqual([
+    { pinned: true },
+  ])
+  expect(await lastAddedJob()).toMatchObject({
+    calls: 0,
+    links: [
+      expect.objectContaining({ state: "found", row: expect.anything() }),
+      expect.objectContaining({ state: "found", row: expect.anything() }),
+    ],
+  })
+})
+
+test("a link that fails is named with its reason, and the others carry on and are reviewed", async () => {
+  servePerLink()
+  const model = reviewingEach()
+
+  const { taskId } = await addJob(
+    "https://example.com/jobs/1\nhttps://broken.example.com/jobs/2\nhttps://example.com/jobs/3",
+    true,
+  )
+  const events = await eventsOf(taskId!)
+
+  expect(events.at(-1)).toEqual({ type: "end", state: "done" })
+  expect(await linkStates(taskId!)).toEqual({
+    "https://example.com/jobs/1": "added",
+    "https://broken.example.com/jobs/2": "failed",
+    "https://example.com/jobs/3": "added",
+  })
+  expect(model.doGenerateCalls).toHaveLength(4)
+  const last = await lastAddedJob()
+  expect(last?.links).toContainEqual(
+    expect.objectContaining({
+      link: "https://broken.example.com/jobs/2",
+      error: "The page could not be reached.",
+      row: null,
+    }),
+  )
+  expect(last?.links?.filter((one) => one.row?.pinned)).toHaveLength(2)
+})
+
+test("Stop ends the batch and keeps what finished before it", async () => {
+  const second = held()
+  servePerLink({ link: "https://example.com/jobs/2", until: second.until })
+  reviewingEach()
+
+  const { taskId } = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2", true)
+  const ended = eventsOf(taskId!)
+  await vi.waitFor(async () =>
+    expect((await linkStates(taskId!))["https://example.com/jobs/1"]).toBe("added"),
+  )
+  await stopAdding()
+  second.release()
+  const events = await ended
+
+  expect(events.at(-1)).toEqual({ type: "end", state: "cancelled" })
+  expect(await linkStates(taskId!)).toEqual({
+    "https://example.com/jobs/1": "added",
+    "https://example.com/jobs/2": "failed",
+  })
+  expect(
+    await query(
+      "select url, review is not null as reviewed from jobs where url = 'https://example.com/jobs/1'",
+    ),
+  ).toEqual([{ url: "https://example.com/jobs/1", reviewed: true }])
+  expect((await lastAddedJob())?.links).toContainEqual(
+    expect.objectContaining({ link: "https://example.com/jobs/2", error: "Stopped." }),
+  )
+})
+
+test("a batch is one Add task, so a second Add waits for it", async () => {
+  const first = held()
+  servePerLink({ link: "https://example.com/jobs/1", until: first.until })
+  reviewingEach()
+
+  const { taskId } = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2", true)
+  expect(await addJob("https://example.com/jobs/5")).toEqual({
+    error: "Provenfit is still adding the last job.",
+  })
+  expect((await lastAddedJob())?.running).toBe(true)
+  first.release()
+  await eventsOf(taskId!)
 })
