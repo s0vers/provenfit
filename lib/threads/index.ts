@@ -17,13 +17,21 @@ export type Message = {
 }
 
 export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
-type ToolUse = { name: string; input: unknown; output?: unknown; failed?: boolean; held?: Held }
+type ToolUse = {
+  name: string
+  input: unknown
+  output?: unknown
+  outputLater?: boolean
+  failed?: boolean
+  held?: Held
+}
 type AttachedFile = { name: string; type: string }
 
 const toolUse = z.object({
   name: z.string(),
   input: z.unknown(),
   output: z.unknown().optional(),
+  outputLater: z.boolean().optional(),
   failed: z.boolean().optional(),
   held: z
     .object({
@@ -173,29 +181,87 @@ export const shortened = (value: unknown): unknown => {
 export const addCard = (threadId: string, name: string, input: unknown, result: SkillResult) =>
   addMessage(threadId, "agent", "", result, { tool: { name, input: shortened(input) } })
 
-export async function messagesIn(threadId: string, limit?: number): Promise<Message[]> {
-  const rows = await query<{
-    id: string
-    role: Message["role"]
-    text: string
-    result: unknown
-    tool: unknown
-    reasoning: string | null
-    file: unknown
-    created_at: Date
-  }>(
-    `select id, role, text, result, tool, reasoning, file, created_at from (
-       select *, ctid from messages where thread_id = $1 order by created_at desc, ctid desc limit $2
-     ) recent order by created_at, ctid`,
-    [threadId, limit ?? null],
+type Row = {
+  id: string
+  role: Message["role"]
+  text: string
+  result: unknown
+  tool: unknown
+  reasoning: string | null
+  file: unknown
+  created_at: Date
+  at?: string
+}
+
+const asMessage = (row: Row): Message => ({
+  id: row.id,
+  role: row.role,
+  text: row.text,
+  reasoning: row.reasoning,
+  tool: toolUse.safeParse(row.tool).data ?? null,
+  file: attachedFile.safeParse(row.file).data ?? null,
+  result: skillResult.safeParse(row.result).data ?? null,
+  createdAt: row.created_at.toISOString(),
+})
+
+export const cursor = z.object({ at: z.string().max(40), id: z.uuid() })
+export type Cursor = z.infer<typeof cursor>
+export type Page = { messages: Message[]; earlier: Cursor | null }
+
+const pageTurns = 20
+
+export async function messagesIn(threadId: string, limit?: number): Promise<Message[]>
+export async function messagesIn(threadId: string, page: { before: Cursor | null }): Promise<Page>
+export async function messagesIn(
+  threadId: string,
+  shape?: number | { before: Cursor | null },
+): Promise<Message[] | Page> {
+  if (typeof shape !== "object") {
+    const rows = await query<Row>(
+      `select id, role, text, result, tool, reasoning, file, created_at from (
+         select *, ctid from messages where thread_id = $1 order by created_at desc, ctid desc limit $2
+       ) recent order by created_at, ctid`,
+      [threadId, shape ?? null],
+    )
+    return rows.map(asMessage)
+  }
+  const { before } = shape
+  const rows = await query<Row & { at: string }>(
+    `with start as (
+       select created_at, id from messages
+       where thread_id = $1 and role = 'user'
+         and ($2::timestamptz is null or (created_at, id) < ($2::timestamptz, $3::uuid))
+       order by created_at desc, id desc offset $4 limit 1
+     )
+     select id, role, text, result, reasoning, file, created_at, created_at::text as at,
+            case when result is null and tool ? 'output'
+                 then (tool - 'output') || '{"outputLater": true}' else tool end as tool
+     from messages
+     where thread_id = $1
+       and ($2::timestamptz is null or (created_at, id) < ($2::timestamptz, $3::uuid))
+       and (not exists (select 1 from start) or (created_at, id) >= (select created_at, id from start))
+     order by created_at, id`,
+    [threadId, before?.at ?? null, before?.id ?? null, pageTurns - 1],
   )
-  return rows.map(({ created_at, result, tool, file, ...message }) => ({
-    ...message,
-    tool: toolUse.safeParse(tool).data ?? null,
-    file: attachedFile.safeParse(file).data ?? null,
-    result: skillResult.safeParse(result).data ?? null,
-    createdAt: created_at.toISOString(),
-  }))
+  const [first] = rows
+  const [older] = first
+    ? await query(
+        "select 1 from messages where thread_id = $1 and (created_at, id) < ($2::timestamptz, $3::uuid) limit 1",
+        [threadId, first.at, first.id],
+      )
+    : []
+  return {
+    messages: rows.map(asMessage),
+    earlier: first && older ? { at: first.at, id: first.id } : null,
+  }
+}
+
+export async function toolOutput(threadId: string, messageId: string): Promise<unknown> {
+  const [row] = await query<{ output: unknown }>(
+    "select tool->'output' as output from messages where id = $1 and thread_id = $2",
+    [messageId, threadId],
+  )
+  return row?.output ?? undefined
 }
 
 export async function rewindTo(threadId: string, messageId: string) {

@@ -148,6 +148,18 @@ It is built for any job seeker, and first for tech workers. It works in English.
   The morning report stays when an answer is taken again: the daily search put it there, not in answer to
   anything.
   A failed turn taken again from here first finishes a Go the failure cut off, so the user is not asked for it twice.
+- **Long chats, a page at a time:** a chat opens on its last twenty turns, and Load earlier messages adds the
+  twenty before them. A page starts at one of the user's messages, so a turn is never split. Its cursor is a
+  message's time, kept as Postgres writes it, and its id, with an index on the three, since `ctid` changes when a
+  row is rewritten. A page leaves out a tool row's output, which is read when the row is opened: a fetched page
+  is most of a row's size, and the row's label is built from its input, which stays. The spend under each answer
+  counts only the turns of the pages shown. A save refreshes only the newest page. The earlier pages the user
+  loaded stay while the newest one starts where it did; a turn that moves its start drops them, since keeping
+  them would leave a gap or show messages an edit removed. The model's history reads the newest messages whole,
+  as before. Measured in #90 on `test/fixtures/long-chat.sql`, 2,000 messages, on a production build: the whole
+  chat took 1.5 s on the server, sent 7.4 MB (414 KB compressed) and painted its last message after 2.2 s; its
+  first page takes 79 ms, sends 289 KB (29 KB compressed) and paints in 0.2 s, against budgets of 300 ms and
+  500 KB. `test/threads.test.ts` holds that page under 150,000 characters.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or with an application at any stage but rejected; Closed when its board, feed or own page closed it;

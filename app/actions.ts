@@ -84,6 +84,7 @@ import type { SkillResult } from "@/lib/skills/results"
 import {
   addCard,
   addMessage,
+  cursor,
   deleteThread,
   documentUnread,
   dropLastReply,
@@ -95,6 +96,7 @@ import {
   newThread,
   renameThread,
   rewindTo,
+  toolOutput,
 } from "@/lib/threads"
 import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
 import { connectFromMessage, openSetup } from "@/lib/threads/setup"
@@ -106,6 +108,7 @@ import {
   runningTaskOfKind,
   startTask,
   stopTask,
+  turnsSpent,
   type TaskHandle,
 } from "@/lib/worker/tasks"
 
@@ -531,6 +534,20 @@ export async function importMyGithub(chat: string | null): Promise<Sent> {
       runPressed(thread, task, "import_github", { username }, `github.com/${username}`),
     reasonFor,
   )
+}
+
+export async function earlierMessages(chat: string, before: unknown) {
+  const id = z.uuid().safeParse(chat)
+  const from = cursor.safeParse(before)
+  if (!id.success || !from.success) return null
+  const page = await messagesIn(id.data, { before: from.data })
+  const spent = await turnsSpent(id.data, { from: page.earlier?.at ?? null, until: from.data.at })
+  return { ...page, spent }
+}
+
+export async function toolOutputOf(chat: string, message: string) {
+  const ids = z.tuple([z.uuid(), z.uuid()]).safeParse([chat, message])
+  return ids.success ? toolOutput(...ids.data) : undefined
 }
 
 export async function editMessage(chat: string, id: string, form: FormData): Promise<Sent> {

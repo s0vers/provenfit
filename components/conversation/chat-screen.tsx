@@ -18,15 +18,17 @@ import { lastEnd, runningTask, turnsSpent } from "@/lib/worker/tasks"
 
 export async function ChatScreen({ chat }: { chat: Chat | null }) {
   const id = chat?.id ?? null
-  const [messages, running, spent, opening, provider, github] = await Promise.all([
-    id ? messagesIn(id) : [],
+  const [page, running, opening, provider, github] = await Promise.all([
+    id ? messagesIn(id, { before: null }) : { messages: [], earlier: null },
     id ? runningTask(id) : null,
-    id ? turnsSpent(id) : [],
     id ? null : greeting(),
     getSetting("provider"),
     getSetting("githubLogin"),
   ])
-  const unfinished = id && !running ? await lastEnd(id) : null
+  const [spent, unfinished] = await Promise.all([
+    id ? turnsSpent(id, { from: page.earlier?.at ?? null, until: null }) : [],
+    id && !running ? lastEnd(id) : null,
+  ])
   const job = chat?.jobId ? await jobById(chat.jobId) : null
 
   const asked = await headers()
@@ -75,7 +77,8 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
         chat={id}
         jobId={chat?.jobId ?? null}
         greeting={opening}
-        messages={messages}
+        messages={page.messages}
+        earlier={page.earlier}
         running={running}
         unfinished={unfinished}
         spent={spent}

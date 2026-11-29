@@ -10,17 +10,19 @@ import {
 } from "@assistant-ui/react"
 import { CheckIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   connectGithubInChat,
   editMessage,
   declineHeld,
+  earlierMessages,
   goAhead,
   retryFromHere,
   retryReply,
   sendMessage,
   stopWork,
+  toolOutputOf,
   uploadDocument,
   type Sent,
 } from "@/app/actions"
@@ -36,7 +38,7 @@ import { hideKeys } from "@/lib/ai/connect"
 import { dollars } from "@/lib/ai/prices"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
-import type { Message as Stored } from "@/lib/threads"
+import type { Cursor, Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
 import type { DoneStep, Ended, TaskEvent, TurnSpent } from "@/lib/worker/tasks"
 
@@ -114,23 +116,36 @@ const ToolPart: ToolCallMessagePartComponent = (part) => {
   return <ToolRow {...part} />
 }
 
+const outputLater = { outputLater: true }
+const isLater = (value: unknown) =>
+  typeof value === "object" && value !== null && "outputLater" in value
+
 const asText = (value: unknown) =>
   value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2)
 
 const ToolRow: ToolCallMessagePartComponent = (part) => {
   const [open, setOpen] = useState(false)
+  const [read, setRead] = useState<{ output: unknown } | null>(null)
+  const chat = useContext(ChatJob)?.chat ?? null
+  const later = isLater(part.result)
   const active = stepLabels[part.toolName] ?? `Using ${part.toolName}`
+  const result = !later ? part.result : read ? read.output : undefined
+  const openChange = (opened: boolean) => {
+    setOpen(opened)
+    if (opened && later && !read && chat)
+      void toolOutputOf(chat, part.toolCallId).then((output) => setRead({ output }))
+  }
   return (
     <ToolCall
       label={toolDone[part.toolName] ?? `Used ${part.toolName}`}
       activeLabel={active}
       query={workingOn(part.args) ?? ""}
       request={asText(part.args)}
-      result={asText(part.result)}
+      result={later && !read ? "Loading…" : asText(result)}
       running={part.result === undefined}
       failed={part.isError}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={openChange}
     />
   )
 }
@@ -338,7 +353,7 @@ function toThread(
         toolCallId: message.id,
         toolName: message.tool.name,
         args: (message.tool.input ?? {}) as never,
-        result: message.tool.output,
+        result: message.tool.outputLater ? outputLater : message.tool.output,
         isError: message.tool.failed ?? false,
       })
     if (message.result) {
@@ -398,6 +413,7 @@ export function Conversation({
   jobId,
   greeting,
   messages,
+  earlier,
   running,
   unfinished,
   spent,
@@ -409,6 +425,7 @@ export function Conversation({
   jobId: string | null
   greeting: string | null
   messages: Stored[]
+  earlier: Cursor | null
   running: string | null
   unfinished: Ended | null
   spent: TurnSpent[]
@@ -425,6 +442,16 @@ export function Conversation({
     unfinished ? noticeOf(unfinished) : undefined,
   )
   const files = useRef(new Map<string, File>())
+  const [older, setOlder] = useState<{
+    after: string
+    messages: Stored[]
+    spent: TurnSpent[]
+    earlier: Cursor | null
+  } | null>(null)
+  const loaded = older && earlier && older.after === earlier.id ? older : null
+  const history = loaded ? [...loaded.messages, ...messages] : messages
+  const allSpent = loaded ? [...loaded.spent, ...spent] : spent
+  const before = loaded ? loaded.earlier : earlier
 
   const task = [started.taskId, running].find((id) => id && !ended.includes(id)) ?? null
   const busy = sending !== null || task !== null
@@ -515,14 +542,26 @@ export function Conversation({
   )
 
   const said: Shown[] =
-    !messages.length && greeting
+    !history.length && greeting
       ? [{ id: "greeting", role: "agent", text: greeting, ...blank }]
-      : messages
+      : history
   const shown: Shown[] = sending?.role === "user" ? [...said, sending] : said
 
   const runtime = useExternalStoreRuntime({
-    messages: toThread(shown, busy ? progress : null, origin, spent),
+    messages: toThread(shown, busy ? progress : null, origin, allSpent),
     isRunning: busy,
+    hasEarlier: before !== null,
+    onLoadEarlier: async () => {
+      if (!chat || !earlier || !before) return
+      const page = await earlierMessages(chat, before)
+      if (!page) return
+      setOlder({
+        after: earlier.id,
+        messages: [...page.messages, ...(loaded?.messages ?? [])],
+        spent: [...page.spent, ...(loaded?.spent ?? [])],
+        earlier: page.earlier,
+      })
+    },
     convertMessage: (message: ThreadMessageLike) => message,
     suggestions:
       !connected || busy
@@ -579,7 +618,7 @@ export function Conversation({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <ChatJob value={{ jobId }}>
+      <ChatJob value={{ jobId, chat }}>
         <SendContext
           value={
             busy

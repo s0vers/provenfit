@@ -11,4 +11,4 @@ export type Chat = {
 
 export const SendContext = createContext<Chat | null>(null)
 
-export const ChatJob = createContext<{ jobId: string | null } | null>(null)
+export const ChatJob = createContext<{ jobId: string | null; chat: string | null } | null>(null)
