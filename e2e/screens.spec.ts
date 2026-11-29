@@ -780,7 +780,10 @@ test("an amber node opens its gap question: Yes says what it saved, Undo takes i
   }
 
   await page.goto("/memory")
-  await expect(pane.getByText(question, { exact: true })).toHaveCount(1)
+  await expect(drawn()).toBeVisible()
+  await expect(
+    pane.getByRole("listitem").filter({ hasText: question }).getByRole("button", { name: "Yes" }),
+  ).toHaveCount(0)
   let node = await opened()
   await node.getByRole("button", { name: "Yes" }).click()
   const saved = node.getByRole("status").filter({ hasText: `Saved to your profile: ${fact}` })
@@ -812,6 +815,7 @@ test("No on an amber node takes it off the map for good, and questions that name
     await expect(
       pane.getByRole("listitem").filter({ hasText: beside }).getByRole("button", { name: "Yes" }),
     ).toBeVisible()
+  await expect(map.getByText(term, { exact: true })).toBeVisible()
   await expect(map.getByText("Elixir", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-gaps.png`, fullPage: true })
 

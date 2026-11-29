@@ -50,7 +50,7 @@ function layout(nodes: Drawable[], connections: Connection[]) {
   const anchor = (node: Drawable) => anchors.get(node.cluster)!
   const placed: Placed[] = nodes.map((node) => ({
     ...node,
-    r: radius(node.facts),
+    r: radius(node.gap ? 1 : node.facts),
     ...anchor(node),
   }))
   forceSimulation(placed)
