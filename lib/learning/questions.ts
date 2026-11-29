@@ -1,6 +1,8 @@
 import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
+import { technologies } from "@/lib/jobs/technologies"
 import { forget, ingest } from "@/lib/knowledge/ingest"
+import { namer, spellingsOnMap } from "@/lib/knowledge/map"
 import { getSetting } from "@/lib/settings"
 import type { LinkKind } from "@/lib/settings/links"
 
@@ -30,11 +32,12 @@ export async function refreshQuestions() {
   )
 }
 
-export async function openQuestions(limit: number): Promise<Question[]> {
+export async function openQuestions(limit: number, leaveOut: string[] = []): Promise<Question[]> {
   const [rows, contact] = await Promise.all([unanswered(), getSetting("contact")])
   const had = new Set<LinkKind>(contact?.links?.map((link) => link.kind))
   const questions: Question[] = []
   for (const row of rows) {
+    if (leaveOut.includes(row.id)) continue
     const gap = gapOf(row.requirement)
     if (gap.kind === "ask") questions.push({ ...row, kind: "ask", question: gap.question })
     else if (gap.kind === "link" && !had.has(gap.link)) {
@@ -43,6 +46,49 @@ export async function openQuestions(limit: number): Promise<Question[]> {
     }
   }
   return questions.slice(0, limit)
+}
+
+export const gapNodeJobs = 2
+
+type Asked = Extract<Question, { kind: "ask" }>
+
+export type GapNode = { key: string; name: string; cluster: string; questions: Asked[] }
+
+const spellingsOf = (tech: (typeof technologies)[number]) => [tech.name, ...tech.spellings]
+
+function missingTerms(requirement: string, onMap: Set<string>) {
+  const named = namer(requirement)
+  const found = technologies.flatMap((tech) => {
+    const spellings = spellingsOf(tech).filter(named)
+    return spellings.length ? [{ tech, spellings: spellings.map((one) => one.toLowerCase()) }] : []
+  })
+  const longer = (spelling: string, tech: unknown) =>
+    found.some(
+      (other) =>
+        other.tech !== tech &&
+        other.spellings.some((one) => one.length > spelling.length && one.includes(spelling)),
+    )
+  return found
+    .filter(({ tech, spellings }) => spellings.some((spelling) => !longer(spelling, tech)))
+    .filter(({ tech }) => !spellingsOf(tech).some((spelling) => onMap.has(spelling.toLowerCase())))
+    .map(({ tech }) => tech)
+}
+
+export async function gapNodes(): Promise<GapNode[]> {
+  const [rows, onMap] = await Promise.all([unanswered(), spellingsOnMap()])
+  const nodes = new Map<string, GapNode>()
+  for (const row of rows) {
+    if (row.askedBy < gapNodeJobs) continue
+    const gap = gapOf(row.requirement)
+    if (gap.kind !== "ask") continue
+    for (const tech of missingTerms(row.requirement, onMap)) {
+      const key = `gap:${tech.name.toLowerCase()}`
+      const node = nodes.get(key) ?? { key, name: tech.name, cluster: tech.category, questions: [] }
+      node.questions.push({ ...row, kind: "ask", question: gap.question })
+      nodes.set(key, node)
+    }
+  }
+  return [...nodes.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 
 export async function afterFactsChanged() {

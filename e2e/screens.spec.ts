@@ -598,6 +598,7 @@ const mapNodes = {
     hide: ["Infrastructure", "GitHub Actions"],
     show: ["Frontend", "Sass"],
     gap: ["Infrastructure", "Kubernetes"],
+    no: "Kafka",
     fact: [
       "Languages",
       "Python",
@@ -613,6 +614,7 @@ const mapNodes = {
     hide: ["Backend", "Node.js"],
     show: ["Frontend", "Webpack"],
     gap: ["Infrastructure", "Terraform"],
+    no: "Rust",
     fact: [
       "Frontend",
       "D3",
@@ -760,33 +762,67 @@ test("a fact edited in a node's card changes on Profile", async ({ page }, info)
   await expect(page.getByText(before, { exact: true })).toHaveCount(0)
 })
 
-test("a gap question answered Yes says what it saved, Undo takes it back, and the map shows it", async ({
+test("an amber node opens its gap question: Yes says what it saved, Undo takes it back, and a yes makes it an ordinary node", async ({
   page,
 }, info) => {
   test.setTimeout(90_000)
-  const [cluster, requirement] = nodesFor(info.project.name).gap
-  const question = `Have you worked with ${requirement}?`
-  const fact = `Has worked with ${requirement}`
-  await page.goto("/memory")
+  const [cluster, term] = nodesFor(info.project.name).gap
+  const question = `Have you worked with ${term}?`
+  const fact = `Has worked with ${term}`
   const pane = page.getByRole("main")
-  const asked = () => pane.getByRole("listitem").filter({ hasText: question })
-  await asked().getByRole("button", { name: "Yes" }).click()
-  const saved = pane.getByRole("status").filter({ hasText: `Saved to your profile: ${fact}` })
+  const map = page.getByRole("img", { name: "Profile map" })
+  const drawn = () => map.getByText(term, { exact: true })
+  const opened = async () => {
+    await page.goto("/memory")
+    await expect(drawn()).toHaveClass(/fill-open-ink/)
+    await drawn().click()
+    return pane.getByRole("region", { name: term, exact: true })
+  }
+
+  await page.goto("/memory")
+  await expect(pane.getByText(question, { exact: true })).toHaveCount(1)
+  let node = await opened()
+  await node.getByRole("button", { name: "Yes" }).click()
+  const saved = node.getByRole("status").filter({ hasText: `Saved to your profile: ${fact}` })
   await expect(saved).toBeVisible({ timeout: 60_000 })
   await page.screenshot({ path: `e2e/shots/${info.project.name}-gap-saved.png` })
 
-  await pane.getByRole("button", { name: "Undo" }).click()
-  await expect(asked()).toBeVisible()
+  await node.getByRole("button", { name: "Undo" }).click()
+  await expect(node.getByText(question, { exact: true })).toBeVisible()
   await page.goto("/profile")
   await expect(page.getByText(fact, { exact: true })).toHaveCount(0)
 
-  await page.goto("/memory")
-  await asked().getByRole("button", { name: "Yes" }).click()
+  node = await opened()
+  await node.getByRole("button", { name: "Yes" }).click()
   await expect(saved).toBeVisible({ timeout: 60_000 })
   await expect(saved).toHaveCount(0, { timeout: 15_000 })
-  await expect(asked()).toHaveCount(0)
-  const card = await openNode(page, cluster, requirement)
+  await expect(drawn()).not.toHaveClass(/fill-open-ink/)
+  const card = await openNode(page, cluster, term)
   await expect(card).toContainText(fact)
+})
+
+test("No on an amber node takes it off the map for good, and questions that name no term stay beside it", async ({
+  page,
+}, info) => {
+  const term = nodesFor(info.project.name).no
+  await page.goto("/memory")
+  const pane = page.getByRole("main")
+  const map = page.getByRole("img", { name: "Profile map" })
+  for (const beside of ["Can you work across time zones?", "Have you worked with Elixir?"])
+    await expect(
+      pane.getByRole("listitem").filter({ hasText: beside }).getByRole("button", { name: "Yes" }),
+    ).toBeVisible()
+  await expect(map.getByText("Elixir", { exact: true })).toHaveCount(0)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-gaps.png`, fullPage: true })
+
+  await map.getByText(term, { exact: true }).click()
+  const node = pane.getByRole("region", { name: term, exact: true })
+  await node.getByRole("button", { name: "No" }).click()
+  await expect(map.getByText(term, { exact: true })).toHaveCount(0)
+  await page.reload()
+  await expect(map.getByText("React", { exact: true })).toBeVisible()
+  await expect(map.getByText(term, { exact: true })).toHaveCount(0)
+  await expect(pane.getByText(`Have you worked with ${term}?`)).toHaveCount(0)
 })
 
 test("a posting that asks for a link the user lacks asks them to add it; instructions are never asked", async ({

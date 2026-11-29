@@ -2,8 +2,12 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { gapOf } from "@/lib/learning/gaps"
+import { ingest } from "@/lib/knowledge/ingest"
+import { refreshMap } from "@/lib/knowledge/map"
 import {
   answerQuestion,
+  gapNodeJobs,
+  gapNodes,
   openQuestions,
   refreshQuestions,
   undoAnswer,
@@ -22,7 +26,9 @@ const asked = (...rows: [string, number][]) =>
   )
 
 beforeEach(async () => {
-  await query("truncate documents, questions, settings, jobs, searches cascade")
+  await query(
+    "truncate documents, questions, settings, jobs, searches, map_names, map_nodes, map_build cascade",
+  )
 })
 
 test("a gap question asks about the user in plain words, not in the posting's", async () => {
@@ -216,4 +222,93 @@ test("a requirement counts the jobs that leave it open, once each, however many 
   await reviewed("Lumen", ["Kubernetes"], ["Frontend"])
   await refreshQuestions()
   expect(await openQuestions(3)).toMatchObject([{ requirement: "Kubernetes", askedBy: 2 }])
+})
+
+const known = async (...facts: string[]) => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: facts.join("\n"),
+    facts,
+  })
+  await refreshMap()
+}
+
+test("an open question that two jobs ask, naming a term no node has, is an amber node in that term's cluster", async () => {
+  await known("Deployed Node.js services with Docker")
+  await asked(
+    ["Production experience with Kubernetes", 3],
+    ["Kubernetes", 2],
+    ["Terraform", 1],
+    ["Experience with Docker", 4],
+    ["Ability to work across time zones", 5],
+  )
+  const nodes = await gapNodes()
+  expect(nodes).toMatchObject([
+    {
+      key: "gap:kubernetes",
+      name: "Kubernetes",
+      cluster: "Infrastructure",
+      questions: [
+        {
+          requirement: "Production experience with Kubernetes",
+          askedBy: 3,
+          question: "Have you used Kubernetes in production?",
+        },
+        { requirement: "Kubernetes", askedBy: 2, question: "Have you worked with Kubernetes?" },
+      ],
+    },
+  ])
+  expect(nodes).toHaveLength(1)
+  expect(gapNodeJobs).toBe(2)
+
+  const besideTheMap = await openQuestions(
+    5,
+    nodes.flatMap((node) => node.questions.map((one) => one.id)),
+  )
+  expect(besideTheMap.map((one) => one.requirement)).toEqual([
+    "Ability to work across time zones",
+    "Experience with Docker",
+    "Terraform",
+  ])
+})
+
+test("a term inside a longer one, a hidden node and a question that is not asked draw no amber node", async () => {
+  await known("Built screens in Figma")
+  await query("insert into map_names (key, hidden) values ('tool:figma', true)")
+  await refreshMap()
+  await asked(
+    ["Experience with React Native", 2],
+    ["Figma", 2],
+    ["Provide GitHub profile", 4],
+    ["Submit a cover letter", 4],
+  )
+  expect(await gapNodes()).toMatchObject([
+    { key: "gap:react native", name: "React Native", cluster: "Mobile" },
+  ])
+})
+
+test("one question naming two missing terms is drawn under each", async () => {
+  await asked(["Experience with Kafka and Terraform", 2])
+  expect((await gapNodes()).map((node) => node.key)).toEqual(["gap:kafka", "gap:terraform"])
+})
+
+test("a yes turns the amber node into an ordinary node on the next read, and a no removes it for good", async () => {
+  await known("Deployed Node.js services with Docker")
+  await asked(["Production experience with Kubernetes", 2], ["Terraform", 2])
+  const [kubernetes, terraform] = await gapNodes()
+
+  await answerQuestion(kubernetes.questions[0].id, true)
+  await refreshMap()
+  const [node] = await query<{ key: string; cluster: string }>(
+    "select key, cluster from map_nodes where key = 'tool:kubernetes'",
+  )
+  expect(node).toEqual({ key: "tool:kubernetes", cluster: "Infrastructure" })
+  expect((await gapNodes()).map((one) => one.key)).toEqual(["gap:terraform"])
+
+  await answerQuestion(terraform.questions[0].id, false)
+  await refreshQuestions()
+  expect(await gapNodes()).toEqual([])
+  expect(await query("select 1 from map_nodes where key = 'tool:terraform'")).toEqual([])
 })
