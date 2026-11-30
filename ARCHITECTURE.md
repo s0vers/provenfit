@@ -692,6 +692,23 @@ It is built for any job seeker, and first for tech workers. It works in English.
    one, and a higher number would draw nothing for most users.
 5. **Refresh.** `reevaluate` ranks every job again and, only when the user asks, runs up to five stale reviews
    again, because a review costs money.
+6. **Use.** Any change to which facts reach a model is a learning like any other: proposed, then accepted or
+   declined, and once accepted switched off, edited or deleted on Memory. A retrieval learning carries a few
+   words and one fact: "Offer 'Ran the ECS and RDS estate' when a message mentions 'cloud infrastructure'". It is
+   proposed with no model from what retrievals recorded, read only from requirements and chat turns, whose
+   texts are short enough for their words to mean something. A phrase is a content word or two side by side,
+   with filler and posting boilerplate such as "experience" and "years" left out. A fact is proposed for a
+   phrase when it was used for that phrase in two different jobs or chats, was used at least two times in three
+   that it was sent for it, and at least once was not sent for it, since a learning for a fact that is always
+   sent would change nothing. A fact gets one learning, with its three best phrases, a longer phrase winning
+   over the words inside it, and a fact with a learning in any state, declined ones too, is not proposed again.
+   It is proposed after a review and after a chat turn's agent fetches facts it was not sent. An accepted,
+   enabled learning whose words a text mentions puts its fact first, before the map's facts, in at most half
+   of the facts sent, so the search and the map always keep the other half. A fact corrected or removed since
+   stops being offered, since only facts in use are read.
+   No cutoff is learned. A cutoff on a score would need a score that tells a needed fact from the rest, and #99
+   found none, in the search's fused score or in any reranker it measured, so no reranker runs. A cutoff on the
+   count was not asked for and would have nothing measured behind it.
 
 A learning acts through words: it carries a few terms, and a posting that mentions one ranks lower or higher.
 That needs no model at ranking time and lets the list say exactly why a posting moved. A learning never hides a
@@ -778,7 +795,8 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
 | `questions`      | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
 | `feedback`       | What it was about, the verdict, the reason, when                                                                            |
-| `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
+| `learnings`      | The proposal, for a job's rank or for retrieval, its direction (avoid or prefer), the words that trigger it, the facts a    |
+|                  | retrieval learning offers and how many jobs or chats support it, its state, on or off                                       |
 | `threads`        | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
 | `tasks`          | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |

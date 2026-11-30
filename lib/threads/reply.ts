@@ -1,6 +1,7 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { lookUp, markLater } from "@/lib/knowledge/use"
+import { learnFromUse } from "@/lib/learning/from-use"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { NotReady } from "@/lib/skills/define"
@@ -239,7 +240,10 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
             }).then(() => run.saved?.())
           try {
             const output = await callTool(name, input)
-            if (name === "retrieve") await markLater(looked?.id ?? null, factIdsOf(output))
+            if (name === "retrieve") {
+              await markLater(looked?.id ?? null, factIdsOf(output))
+              await learnFromUse()
+            }
             await keep({ output })
             return output
           } catch (error) {

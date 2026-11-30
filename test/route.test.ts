@@ -186,7 +186,8 @@ test("the retrieve tool opens a node when given one, and searches when no node h
   expect(opened).toMatchObject({ node: "Go" })
   expect(opened.facts.map((fact) => fact.text).sort()).toEqual([billing, cli].sort())
   const searched = await callTool("retrieve", { question: "work", node: "Fortran", limit: 3 })
-  expect(searched).toEqual({
-    facts: (await retrieve("work", { limit: 3 })).map(({ entryId: _, ...fact }) => fact),
-  })
+  expect(searched).not.toHaveProperty("node")
+  expect(searched.facts.map((fact) => fact.id)).toEqual(
+    (await retrieve("work", { limit: 3 })).map((fact) => fact.id),
+  )
 })

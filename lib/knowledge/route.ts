@@ -1,4 +1,6 @@
 import { query } from "@/lib/db/client"
+import { mentioner } from "@/lib/jobs/terms"
+import { activeBoosts } from "@/lib/learning/learnings"
 
 import { collections as allCollections, type Collection } from "./collections"
 import { keyNamed, namer, routableNodes } from "./map"
@@ -39,20 +41,39 @@ async function mapFacts(text: string, order: Fact[], collections: readonly Colle
     .map((id) => known.get(id)!)
 }
 
+async function boostedFacts(text: string, collections: readonly Collection[], room: number) {
+  const mentioned = mentioner(text)
+  const ids = [
+    ...new Set(
+      (await activeBoosts())
+        .filter((boost) => boost.terms.some(mentioned))
+        .flatMap((boost) => boost.factIds),
+    ),
+  ]
+  const read = new Map((await readFacts(ids, collections)).map((fact) => [fact.id, fact]))
+  return ids.flatMap((id) => read.get(id) ?? []).slice(0, room)
+}
+
 export type RouteOptions = { collections?: readonly Collection[]; limit?: number; depth?: number }
 
 export async function route(text: string, options: RouteOptions = {}): Promise<Fact[]> {
   const collections = options.collections ?? allCollections
+  const limit = options.limit ?? 8
   const order = await retrieve(text.slice(0, 2000), { limit: pool, collections })
-  const first = await mapFacts(text, order, collections).catch((error) => {
-    console.error("The profile map could not be read:", error)
-    return []
-  })
-  const seen = new Set(first.map((fact) => fact.id))
-  return [...first, ...order.filter((fact) => !seen.has(fact.id))].slice(
-    0,
-    options.depth ?? options.limit ?? 8,
-  )
+  const [boosted, named] = await Promise.all([
+    boostedFacts(text, collections, Math.ceil(limit / 2)).catch((error) => {
+      console.error("The retrieval learnings could not be read:", error)
+      return []
+    }),
+    mapFacts(text, order, collections).catch((error) => {
+      console.error("The profile map could not be read:", error)
+      return []
+    }),
+  ])
+  const seen = new Set<string>()
+  return [...boosted, ...named, ...order]
+    .filter((fact) => !seen.has(fact.id) && seen.add(fact.id))
+    .slice(0, options.depth ?? limit)
 }
 
 export async function recall(
@@ -77,7 +98,8 @@ export async function recall(
   ])
   const rank = new Map(order.map((fact, at) => [fact.id, at]))
   const ranked = facts.sort(
-    (a, b) => (rank.get(a.id) ?? unranked) - (rank.get(b.id) ?? unranked) || a.id.localeCompare(b.id),
+    (a, b) =>
+      (rank.get(a.id) ?? unranked) - (rank.get(b.id) ?? unranked) || a.id.localeCompare(b.id),
   )
   return { node: node.name, facts: ranked.slice(0, options.limit ?? 8) }
 }

@@ -138,9 +138,13 @@ test("a review records each requirement's retrieval with the facts it cited as u
       one.text,
     ]),
   )
-  const rows = await query<{ site: string; text: string; sent: number; used: string[]; job: string }>(
-    `select site, text, sent, used::text[] as used, job_id as job from retrievals order by text`,
-  )
+  const rows = await query<{
+    site: string
+    text: string
+    sent: number
+    used: string[]
+    job: string
+  }>(`select site, text, sent, used::text[] as used, job_id as job from retrievals order by text`)
   expect(
     rows.map(({ site, text, sent, used, job }) => ({
       site,
@@ -150,7 +154,13 @@ test("a review records each requirement's retrieval with the facts it cited as u
       job: job === jobId,
     })),
   ).toEqual([
-    { site: "requirement", text: "GraphQL", sent: 2, used: ["Built GraphQL data layers at Ledgerly"], job: true },
+    {
+      site: "requirement",
+      text: "GraphQL",
+      sent: 2,
+      used: ["Built GraphQL data layers at Ledgerly"],
+      job: true,
+    },
     { site: "requirement", text: "Kubernetes", sent: 2, used: [], job: true },
     {
       site: "requirement",

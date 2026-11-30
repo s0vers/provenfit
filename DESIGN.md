@@ -187,6 +187,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   check", each with its estimate and the total under them. Pressed on a page, the row says "Waiting for your
   Go in this job's chat" and links there. Its region is named "Waiting for your Go", since the Today panel's
   Needs you sits on the same page and a screen reader lists regions by name.
+- **Learning card.** On Memory, a learning's statement and a plain badge for what it does: Ranks lower, Ranks
+  higher, or Offered first for a retrieval learning, which also shows its fact in full under its words.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. A yes to a gap question
   turns its row into "Saved to your profile: Has used AWS in a project" with Undo for a few seconds, and then the
   row leaves. A posting's request for a link the user lacks reads "Add your LinkedIn profile", with Add, which
