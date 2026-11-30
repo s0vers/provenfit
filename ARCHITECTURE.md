@@ -727,7 +727,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
    an acronym, "Have you worked with Ruby on Rails?", and any other, in lower case, "Do you have experience with
    time management and meeting project deadlines?", so no question puts a verb after "worked with". A tool's
    name counts only when it is one word or holds a second capital, since "Responsive design" on the term list
-   is a phrase, not a name. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
+   is a phrase, not a name. A term is asked once: while "Ruby on Rails" is unanswered, "Minimum 3 years of Ruby on
+   Rails" waits, and it is asked after a yes and never after a no, since years of a thing the user has not done
+   are not worth asking. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
    again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is never asked. One
    that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
    once for the kind and only while they have none; No stops asking for it.

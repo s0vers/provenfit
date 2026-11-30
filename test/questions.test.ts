@@ -578,3 +578,18 @@ test("every requirement the user's reviews left open is asked and saved as Engli
     "Own features end to end": ["Can you own features end to end?", "Can own features end to end"],
   })
 })
+
+test("a term is asked once: its years only after a yes to the plain question, and never after a no", async () => {
+  await asked(["Minimum 3 years of Ruby on Rails", 2], ["Ruby on Rails", 1], ["Kubernetes", 1])
+  const shown = async () => (await openQuestions(5)).map((one) => one.requirement).sort()
+
+  expect(await shown()).toEqual(["Kubernetes", "Ruby on Rails"])
+
+  const plain = (await openQuestions(5)).find((one) => one.requirement === "Ruby on Rails")!
+  await answerQuestion(plain.id, true)
+  expect(await shown()).toEqual(["Kubernetes", "Minimum 3 years of Ruby on Rails"])
+
+  await undoAnswer(plain.id)
+  await answerQuestion(plain.id, false)
+  expect(await shown()).toEqual(["Kubernetes"])
+})

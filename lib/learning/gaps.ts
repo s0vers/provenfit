@@ -43,12 +43,31 @@ const startsWithName = (text: string) =>
   /^[A-Z0-9]{2,}\b|^\S*[A-Z].*[A-Z]|^\S*[\d.#+]/.test(text.split(" ")[0]) ||
   named.some((name) => text.startsWith(name) && !/[A-Za-z]/.test(text.charAt(name.length)))
 
-export function gapOf(requirement: string): Gap {
-  const text = requirement
+const spoken = (requirement: string) =>
+  requirement
     .trim()
     .replace(/\s+/g, " ")
     .replace(/[.?!]+$/, "")
     .replace(yearsFirst, "")
+
+function yearsIn(text: string) {
+  const found = text.match(
+    /^(\d+(?:\s*(?:-|–|to)\s*\d+)?\+?)\s*(?:\+\s*)?years?(?:\s+of)?(?:\s+(?:professional|hands-on|relevant|commercial|industry))?(?:\s+experience)?(?:\s+(with|in|using|of))?(?:\s+(.+))?$/i,
+  )
+  if (!found) return null
+  const [, count, preposition, said] = found
+  return { count, preposition, what: said?.replace(/\s+experience$/i, "") }
+}
+
+export const sameTerm = (requirement: string) => spoken(requirement).toLowerCase()
+
+export const yearsOf = (requirement: string) => {
+  const what = yearsIn(spoken(requirement))?.what
+  return what ? what.toLowerCase() : null
+}
+
+export function gapOf(requirement: string): Gap {
+  const text = spoken(requirement)
 
   if (/\bportfolio\b/i.test(text)) return { kind: "link", link: "site" }
   const named = text.match(linkNamed)?.[1].toLowerCase()
@@ -63,12 +82,9 @@ export function gapOf(requirement: string): Gap {
   )
     return { kind: "instruction" }
 
-  const years = text.match(
-    /^(\d+(?:\s*(?:-|–|to)\s*\d+)?\+?)\s*(?:\+\s*)?years?(?:\s+of)?(?:\s+(?:professional|hands-on|relevant|commercial|industry))?(?:\s+experience)?(?:\s+(with|in|using|of))?(?:\s+(.+))?$/i,
-  )
+  const years = yearsIn(text)
   if (years) {
-    const [, count, preposition, said] = years
-    const what = said?.replace(/\s+experience$/i, "")
+    const { count, preposition, what } = years
     if (!what)
       return ask(`Do you have ${count} years of experience?`, `Has ${count} years of experience`)
     const joined = `${count} years of experience ${preposition?.toLowerCase() === "in" ? "in" : "with"} ${what}`
