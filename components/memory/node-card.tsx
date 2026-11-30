@@ -3,7 +3,17 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
-import { askAboutNode, mergeNode, renameNode, setHidden, setSpellings } from "@/app/actions"
+import {
+  addSpelling,
+  askAboutNode,
+  decideProposal,
+  dismissSuggestion,
+  mergeNode,
+  renameNode,
+  setHidden,
+  setSpellings,
+  switchLearning,
+} from "@/app/actions"
 import { mergeForm, nodeNameForm, spellingsForm, type FormRules, type FormState } from "@/app/forms"
 import { FormField, FormSubmit, ValidatedForm } from "@/components/form"
 import { FactRow } from "@/components/profile/forms"
@@ -14,6 +24,8 @@ import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import type { MapNodeResult } from "@/lib/skills/results"
 import { cn } from "@/lib/utils"
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 function Edit({
   label,
@@ -104,6 +116,81 @@ function AskInChat({ nodeKey }: { nodeKey: string }) {
   )
 }
 
+function Suggested({
+  nodeKey,
+  phrase,
+  support,
+}: {
+  nodeKey: string
+  phrase: string
+  support: number
+}) {
+  const [error, setError] = useState<string>()
+  const [saving, save] = useTransition()
+  return (
+    <li className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="font-medium">{phrase}</span>
+      <span className="min-w-0 flex-1 text-muted-foreground">
+        proved by its facts in {plural(support, "job", "jobs")}
+      </span>
+      <Button
+        size="sm"
+        disabled={saving}
+        onClick={() => save(async () => setError((await addSpelling(nodeKey, phrase)).error))}
+      >
+        Add
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={saving}
+        onClick={() => save(() => dismissSuggestion(nodeKey, phrase))}
+      >
+        Dismiss
+      </Button>
+      {error && (
+        <p role="alert" className="basis-full text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </li>
+  )
+}
+
+function Boost({ boost }: { boost: MapNodeResult["boosts"][number] }) {
+  const [saving, save] = useTransition()
+  const { id, statement, state, enabled } = boost
+  return (
+    <li className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="min-w-0 flex-1">{statement}</span>
+      {state === "proposed" ? (
+        <>
+          <Button size="sm" disabled={saving} onClick={() => save(() => decideProposal(id, true))}>
+            Accept
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={saving}
+            onClick={() => save(() => decideProposal(id, false))}
+          >
+            Decline
+          </Button>
+        </>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={saving}
+          onClick={() => save(() => switchLearning(id, !enabled))}
+        >
+          {enabled ? "Switch off" : "Switch on"}
+        </Button>
+      )}
+    </li>
+  )
+}
+
 function Edits({ result }: { result: MapNodeResult }) {
   const { key, name, spellings, hidden } = result
   const idSafeKey = key.replace(/[^a-z0-9]+/gi, "-")
@@ -141,8 +228,6 @@ function Edits({ result }: { result: MapNodeResult }) {
     </div>
   )
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 export function NodeCard({ result, framed = true }: { result: MapNodeResult; framed?: boolean }) {
   const { name, spellings, facts, connections, proof } = result
@@ -182,6 +267,26 @@ export function NodeCard({ result, framed = true }: { result: MapNodeResult; fra
             </li>
           ))}
         </ul>
+      )}
+      {result.suggested.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h4 className="text-[13px] font-medium text-muted-foreground">Suggested spellings</h4>
+          <ul className="flex flex-col gap-2">
+            {result.suggested.map((one) => (
+              <Suggested key={one.phrase} nodeKey={result.key} {...one} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {result.boosts.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h4 className="text-[13px] font-medium text-muted-foreground">Retrieval boosts</h4>
+          <ul className="flex flex-col gap-2">
+            {result.boosts.map((boost) => (
+              <Boost key={boost.id} boost={boost} />
+            ))}
+          </ul>
+        </div>
       )}
       <Edits result={result} />
     </section>

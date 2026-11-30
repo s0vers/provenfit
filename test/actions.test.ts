@@ -849,6 +849,8 @@ test("Ask in chat on a node opens a chat named for it, holding the question, the
     ],
     connections: [{ key: "tool:postgresql", name: "PostgreSQL", facts: 1 }],
     proof: { requirements: 0, jobs: 0 },
+    suggested: [],
+    boosts: [],
   })
   expect(JSON.stringify(replies.doStreamCalls[0].prompt)).toContain(
     String.raw`[ran map_node: {\"node\":\"Redis\",\"spellings\":[\"Redis\"],\"facts\":[\"Stored the ledger in PostgreSQL and cached sessions in Redis.\"],\"connections\":[\"PostgreSQL\"],\"proves\":{\"requirements\":0,\"jobs\":0}}]`,

@@ -33,6 +33,8 @@ import { documentText, type ReadDocument } from "@/lib/knowledge/document"
 import { editEntry, moveFact, setEntryHidden } from "@/lib/knowledge/entries"
 import { addFact, changeFact, removeFact } from "@/lib/knowledge/facts"
 import {
+  addSuggestedSpelling,
+  dismissSpelling,
   keyNamed,
   nodeCards,
   mergeNode as mergeOnMap,
@@ -723,6 +725,23 @@ export async function setHidden(key: string, hidden: boolean): Promise<{ error?:
   if (!change.ok) return { error: change.reason }
   revalidatePath("/", "layout")
   return {}
+}
+
+const suggestion = z.object({ key: nodeKey, phrase: z.string().min(1).max(200) })
+
+export async function addSpelling(key: string, phrase: string): Promise<{ error?: string }> {
+  const asked = suggestion.safeParse({ key, phrase })
+  if (!asked.success) return { error: offMap }
+  const change = await addSuggestedSpelling(asked.data.key, asked.data.phrase)
+  if (!change.ok) return { error: change.reason }
+  revalidatePath("/", "layout")
+  return {}
+}
+
+export async function dismissSuggestion(key: string, phrase: string) {
+  const asked = suggestion.parse({ key, phrase })
+  await dismissSpelling(asked.key, asked.phrase)
+  revalidatePath("/", "layout")
 }
 
 export async function askAboutNode(key: string): Promise<Sent> {

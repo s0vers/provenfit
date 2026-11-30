@@ -2,12 +2,14 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { ingest } from "@/lib/knowledge/ingest"
+import { addSuggestedSpelling, dismissSpelling, nodeCards, refreshMap } from "@/lib/knowledge/map"
 import { route } from "@/lib/knowledge/route"
-import { phrasesOf, proposeBoosts } from "@/lib/learning/from-use"
+import { learnFromUse, phrasesOf, proposeBoosts, suggestSpellings } from "@/lib/learning/from-use"
 import {
   activeLearnings,
   decideLearning,
   listLearnings,
+  proposeLearning,
   setLearningEnabled,
 } from "@/lib/learning/learnings"
 
@@ -35,7 +37,7 @@ let ids: Record<string, string>
 
 beforeEach(async () => {
   await query(
-    "truncate documents, learnings, retrievals, threads, map_names, map_nodes, map_build cascade",
+    "truncate documents, learnings, retrievals, threads, map_names, map_nodes, map_build, spelling_suggestions cascade",
   )
   await ingest({
     collection: "resume",
@@ -141,4 +143,95 @@ test("a declined learning never acts and is not proposed again", async () => {
   await decideLearning(id, false)
   expect(await route(text, { limit: 1 })).toEqual(before)
   expect(await proposeBoosts()).toBe(0)
+})
+
+const kube = [
+  "Ran Kubernetes clusters for the payments platform",
+  "Moved the batch jobs onto Kubernetes",
+]
+
+async function withKubernetes() {
+  await ingest({
+    collection: "other",
+    origin: "you",
+    name: "Added by you",
+    content: "kube",
+    facts: kube,
+  })
+  ids = Object.fromEntries(
+    (await query<{ id: string; text: string }>("select id, text from chunks")).map((one) => [
+      one.text,
+      one.id,
+    ]),
+  )
+  await refreshMap()
+}
+
+test("a phrase proved again and again by one node's facts is suggested as its spelling", async () => {
+  await withKubernetes()
+  await subjects("one", "two", "three")
+  await used("Container orchestration", [kube[0], estate], [kube[0]], "one")
+  await used("Container orchestration at scale", [kube[1]], [kube[1]], "two")
+  await used("Production container orchestration", [kube[0], kube[1]], [kube[0], kube[1]], "three")
+
+  expect(await suggestSpellings()).toContainEqual({
+    nodeKey: "tool:kubernetes",
+    phrase: "container orchestration",
+    support: 3,
+  })
+  await learnFromUse()
+  expect(await listLearnings()).toEqual([])
+
+  const [card] = await nodeCards("tool:kubernetes")
+  expect(card.suggested).toContainEqual({ phrase: "container orchestration", support: 3 })
+  expect(await addSuggestedSpelling("tool:kubernetes", "container orchestration")).toEqual({
+    ok: true,
+  })
+  const [added] = await nodeCards("tool:kubernetes")
+  expect(added.spellings).toContain("container orchestration")
+  expect(added.suggested.map((one) => one.phrase)).not.toContain("container orchestration")
+  expect((await suggestSpellings()).map((one) => one.phrase)).not.toContain(
+    "container orchestration",
+  )
+})
+
+test("a phrase proved by facts of different nodes, or by only two jobs, is not suggested", async () => {
+  await withKubernetes()
+  await subjects("one", "two", "three")
+  await used("Platform reliability", [kube[0]], [kube[0]], "one")
+  await used("Platform reliability", [estate], [estate], "two")
+  await used("Container orchestration", [kube[0]], [kube[0]], "one")
+  await used("Container orchestration", [kube[1]], [kube[1]], "two")
+  const phrases = (await suggestSpellings()).map((one) => one.phrase)
+  expect(phrases).not.toContain("platform reliability")
+  expect(phrases).not.toContain("container orchestration")
+})
+
+test("a dismissed spelling is not suggested again, and a node shows the boosts of its facts", async () => {
+  await withKubernetes()
+  await subjects("one", "two", "three")
+  for (const subject of ["one", "two", "three"])
+    await used("Container orchestration", [kube[0]], [kube[0]], subject)
+  await suggestSpellings()
+  await dismissSpelling("tool:kubernetes", "container orchestration")
+  await suggestSpellings()
+  expect((await nodeCards("tool:kubernetes"))[0].suggested).toEqual([])
+
+  await proposeLearning(
+    {
+      kind: "retrieval",
+      statement: "Offer the clusters when a message mentions fleet",
+      direction: "prefer",
+      terms: ["fleet"],
+      factIds: [ids[kube[0]]],
+    },
+    null,
+  )
+  expect((await nodeCards("tool:kubernetes"))[0].boosts).toMatchObject([
+    {
+      statement: "Offer the clusters when a message mentions fleet",
+      state: "proposed",
+      enabled: true,
+    },
+  ])
 })

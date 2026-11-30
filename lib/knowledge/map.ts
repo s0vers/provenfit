@@ -480,10 +480,12 @@ export type NodeCard = {
   facts: { id: string; text: string }[]
   connections: { key: string; name: string; facts: number }[]
   proof: { requirements: number; jobs: number }
+  suggested: { phrase: string; support: number }[]
+  boosts: { id: string; statement: string; state: "proposed" | "approved"; enabled: boolean }[]
 }
 
 export async function nodeCards(key: string | null = null, run: Run = query): Promise<NodeCard[]> {
-  const [nodes, facts, connections, proofOf] = await Promise.all([
+  const [nodes, facts, connections, proofOf, suggested, boosts] = await Promise.all([
     run<Pick<NodeCard, "key" | "name" | "spellings" | "hidden">>(
       `select key, name, spellings, hidden from map_nodes where $1::text is null or key = $1
        order by key`,
@@ -507,6 +509,19 @@ export async function nodeCards(key: string | null = null, run: Run = query): Pr
       [key],
     ),
     nodeProof(key, run),
+    run<{ node: string; phrase: string; support: number }>(
+      `select node_key as node, phrase, support from spelling_suggestions
+       where state = 'suggested' and ($1::text is null or node_key = $1)
+       order by support desc, phrase`,
+      [key],
+    ),
+    run<{ node: string } & NodeCard["boosts"][number]>(
+      `select distinct f.node_key as node, l.id, l.statement, l.state, l.enabled, l.created_at
+       from learnings l join map_node_facts f on f.fact_id = any(l.fact_ids)
+       where l.kind = 'retrieval' and l.state <> 'declined' and ($1::text is null or f.node_key = $1)
+       order by l.created_at, l.id`,
+      [key],
+    ),
   ])
   return nodes.map((node) => ({
     ...node,
@@ -515,7 +530,36 @@ export async function nodeCards(key: string | null = null, run: Run = query): Pr
       .filter((one) => one.node === node.key)
       .map(({ key, name, facts }) => ({ key, name, facts })),
     proof: proofOf(node.key),
+    suggested: suggested
+      .filter((one) => one.node === node.key)
+      .map(({ phrase, support }) => ({ phrase, support })),
+    boosts: boosts
+      .filter((one) => one.node === node.key)
+      .map(({ id, statement, state, enabled }) => ({ id, statement, state, enabled })),
   }))
+}
+
+export async function addSuggestedSpelling(key: string, phrase: string): Promise<Change> {
+  const [wanted] = await query<{ phrase: string }>(
+    `select phrase from spelling_suggestions where node_key = $1 and phrase = $2 and state = 'suggested'`,
+    [key, phrase],
+  )
+  const node = wanted && (await nodeOnMap(key))
+  if (!node) return gone
+  const change = await setSpellings(key, [...node.spellings, wanted.phrase])
+  if (change.ok)
+    await query(
+      `update spelling_suggestions set state = 'added' where node_key = $1 and phrase = $2`,
+      [key, phrase],
+    )
+  return change
+}
+
+export async function dismissSpelling(key: string, phrase: string) {
+  await query(
+    `update spelling_suggestions set state = 'dismissed' where node_key = $1 and phrase = $2`,
+    [key, phrase],
+  )
 }
 
 type Change = { ok: true } | { ok: false; reason: string }

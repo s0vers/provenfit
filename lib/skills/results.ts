@@ -217,6 +217,17 @@ export const mapNodeResult = z.object({
   facts: z.array(z.object({ id: z.string(), text: z.string() })),
   connections: z.array(z.object({ key: z.string(), name: z.string(), facts: z.number() })),
   proof: z.object({ requirements: z.number(), jobs: z.number() }),
+  suggested: z.array(z.object({ phrase: z.string(), support: z.number() })).default([]),
+  boosts: z
+    .array(
+      z.object({
+        id: z.string(),
+        statement: z.string(),
+        state: z.enum(["proposed", "approved"]),
+        enabled: z.boolean(),
+      }),
+    )
+    .default([]),
 })
 export type MapNodeResult = z.infer<typeof mapNodeResult>
 

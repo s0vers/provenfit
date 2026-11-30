@@ -706,6 +706,14 @@ It is built for any job seeker, and first for tech workers. It works in English.
    enabled learning whose words a text mentions puts its fact first, before the map's facts, in at most half
    of the facts sent, so the search and the map always keep the other half. A fact corrected or removed since
    stops being offered, since only facts in use are read.
+   A phrase that requirements keep proving with one node's facts is offered as that node's spelling instead,
+   since then the map routes it and no learning is needed: one or two content words, not a spelling of any node
+   or of the term list, proved in three different jobs, each time only by facts that one node holds, the
+   smallest such node when several do. A longer phrase wins over the words inside it, and neither it nor its
+   words are proposed as a retrieval learning. The node's panel on Memory shows it with how many jobs it was
+   proved in: Add makes it a spelling the user gave, which they can remove like any other, and Dismiss keeps it
+   from being offered again. The panel also lists the retrieval learnings whose facts are the node's, with the
+   same answers as on the list. These are what #86's node panel promised.
    No cutoff is learned. A cutoff on a score would need a score that tells a needed fact from the rest, and #99
    found none, in the search's fused score or in any reranker it measured, so no reranker runs. A cutoff on the
    count was not asked for and would have nothing measured behind it.
@@ -771,37 +779,38 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 
 ## Data
 
-| Table            | Holds                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
-|                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
-|                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-|                  | and when the Jobs page was last opened                                                                                      |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
-| `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
-|                  | the document it was read from, hidden                                                                                       |
-| `map_names`      | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
-| `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
-| `map_node_facts` | Which facts each node is about                                                                                              |
-| `map_build`      | The hash of what the map was last built from, and when                                                                      |
-| `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
-| `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
-| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
-|                  | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
-| `matches`        | Which search found which posting                                                                                            |
-| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
-| `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
-| `questions`      | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
-| `feedback`       | What it was about, the verdict, the reason, when                                                                            |
-| `learnings`      | The proposal, for a job's rank or for retrieval, its direction (avoid or prefer), the words that trigger it, the facts a    |
-|                  | retrieval learning offers and how many jobs or chats support it, its state, on or off                                       |
-| `threads`        | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
-| `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
-| `tasks`          | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
-| `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
-| `retrievals`     | Each lookup of facts: where, its text, the facts found and how many were sent, which were used, its job or chat             |
+| Table                  | Holds                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `settings`             | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
+|                        | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
+|                        | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
+|                        | and when the Jobs page was last opened                                                                                      |
+| `documents`            | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
+| `chunks`               | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
+| `entries`              | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
+|                        | the document it was read from, hidden                                                                                       |
+| `map_names`            | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
+| `map_nodes`            | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
+| `map_node_facts`       | Which facts each node is about                                                                                              |
+| `spelling_suggestions` | A phrase offered as a node's spelling, how many jobs proved it, and whether it was added or dismissed                       |
+| `map_build`            | The hash of what the map was last built from, and when                                                                      |
+| `searches`             | Named searches: criteria, and whether the daily run takes it                                                                |
+| `boards`               | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
+| `board_postings`       | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
+| `jobs`                 | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
+|                        | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
+| `matches`              | Which search found which posting                                                                                            |
+| `applications`         | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
+| `stage_changes`        | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
+| `questions`            | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
+| `feedback`             | What it was about, the verdict, the reason, when                                                                            |
+| `learnings`            | The proposal, for a job's rank or for retrieval, its direction (avoid or prefer), the words that trigger it, the facts a    |
+|                        | retrieval learning offers and how many jobs or chats support it, its state, on or off                                       |
+| `threads`              | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
+| `messages`             | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
+| `tasks`                | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
+| `model_calls`          | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
+| `retrievals`           | Each lookup of facts: where, its text, the facts found and how many were sent, which were used, its job or chat             |
 
 Collections are a fixed, typed list, checked by the database too, so adding one needs a migration. Every fact
 belongs to exactly one, and retrieval can filter by any set of them.

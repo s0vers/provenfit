@@ -1,4 +1,5 @@
 import { query } from "@/lib/db/client"
+import { technologies } from "@/lib/jobs/technologies"
 import { prepare } from "@/lib/jobs/terms"
 
 import { proposeLearning } from "./learnings"
@@ -175,8 +176,82 @@ export async function proposeBoosts(leaveOut: Set<string> = new Set()) {
   return proposed
 }
 
+export const spellingRule = { subjects: 3 }
+
+type MapNode = { key: string; factIds: string[]; spellings: string[] }
+
+const known = new Set(
+  technologies
+    .flatMap((tech) => [tech.name, ...tech.spellings])
+    .map((one) => prepare(one).spaced.trim()),
+)
+
+export type Spelling = { nodeKey: string; phrase: string; support: number }
+
+export function spellingsFrom(rows: Used[], nodes: MapNode[]): Spelling[] {
+  const spelled = new Set(
+    nodes.flatMap((node) => node.spellings.map((one) => prepare(one).spaced.trim())),
+  )
+  const words = new Set([...spelled, ...known].flatMap((one) => one.split(" ")))
+  const holding = (facts: string[]) =>
+    nodes
+      .filter((node) => facts.every((fact) => node.factIds.includes(fact)))
+      .map((node) => node.key)
+  const seen = new Map<string, { subjects: Set<string>; nodes: Set<string> | null }>()
+  for (const row of rows) {
+    if (!row.helped.length) continue
+    const covering = holding(row.helped)
+    for (const phrase of phrasesOf(row.text)) {
+      if (phrase.split(" ").some((word) => words.has(word))) continue
+      const one = seen.get(phrase) ?? { subjects: new Set<string>(), nodes: null }
+      one.subjects.add(row.subject)
+      one.nodes = new Set(one.nodes ? covering.filter((key) => one.nodes!.has(key)) : covering)
+      seen.set(phrase, one)
+    }
+  }
+  const size = new Map(nodes.map((node) => [node.key, node.factIds.length]))
+  const kept = [...seen].filter(
+    ([, one]) => one.subjects.size >= spellingRule.subjects && one.nodes?.size,
+  )
+  const within = (phrase: string, support: number) =>
+    kept.some(
+      ([other, one]) =>
+        other !== phrase && other.split(" ").includes(phrase) && one.subjects.size >= support,
+    )
+  return kept
+    .filter(([phrase, one]) => !within(phrase, one.subjects.size))
+    .map(([phrase, one]) => ({
+      phrase,
+      support: one.subjects.size,
+      nodeKey: [...one.nodes!].sort((a, b) => size.get(a)! - size.get(b)! || a.localeCompare(b))[0],
+    }))
+}
+
+export async function suggestSpellings() {
+  const [rows, nodes] = await Promise.all([
+    readUse(["requirement"]),
+    query<MapNode>(
+      `select n.key, n.spellings, array_agg(f.fact_id::text) as "factIds"
+       from map_nodes n join map_node_facts f on f.node_key = n.key
+       where not n.hidden group by n.key`,
+    ),
+  ])
+  const found = spellingsFrom(rows, nodes)
+  for (const one of found)
+    await query(
+      `insert into spelling_suggestions (node_key, phrase, support) values ($1, $2, $3)
+       on conflict (node_key, phrase) do update set support = excluded.support
+       where spelling_suggestions.state = 'suggested'`,
+      [one.nodeKey, one.phrase, one.support],
+    )
+  return found
+}
+
 export async function learnFromUse() {
-  await proposeBoosts().catch((error) => {
+  try {
+    const spellings = await suggestSpellings()
+    await proposeBoosts(new Set(spellings.flatMap((one) => [one.phrase, ...one.phrase.split(" ")])))
+  } catch (error) {
     console.error("Nothing could be learned from use:", error)
-  })
+  }
 }
