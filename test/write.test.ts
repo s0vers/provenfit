@@ -1047,3 +1047,33 @@ test("the job's company is exempt only as a whole word, so a name it is part of 
     "It states Metabase, which the facts it cites do not.",
   ])
 })
+
+test("the job's title is exempt only as the job applied for, so a claim to have held it is checked", async () => {
+  checkerSays([
+    { line: 1, verdict: "no_claim", reason: "It names the job." },
+    { line: 2, verdict: "no_claim", reason: "It names the job." },
+    { line: 3, verdict: "no_claim", reason: "It names the job." },
+  ])
+  const { document, removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "",
+          lines: [
+            { text: "I am applying for the Senior Engineer role at Acme.", facts: [] },
+            { text: "I would bring this to your Senior Engineer position.", facts: [] },
+            { text: "I held the Senior Engineer role at Acme.", facts: [] },
+          ],
+        },
+      ],
+    }),
+    new Map([["F1", graphql]]),
+    context,
+    { job: { title: "Senior Engineer", company: "Acme" } },
+  )
+  expect(document.sections[0].lines.map((one) => one.text)).toEqual([
+    "I am applying for the Senior Engineer role at Acme.",
+    "I would bring this to your Senior Engineer position.",
+  ])
+  expect(removed.map((one) => one.text)).toEqual(["I held the Senior Engineer role at Acme."])
+})

@@ -74,15 +74,17 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const wholeWord = (text: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${escaped(text)}(?![\\p{L}\\p{N}])`, "giu")
 
+const applyingFor =
+  /\b(?:apply|applying|applied|application|candidacy|interest in|interested in|excited about|join|joining)\b/i
+
 function withoutJob(text: string, job?: Job) {
   const title = job?.title.trim()
   const company = job?.company.trim()
-  const asTheJob = [
-    /\s+(?:role|position|job|opening|vacancy)\b/.source,
-    ...(company ? [`${/,?\s+at\s+/.source}${escaped(company)}`] : []),
-  ].join("|")
   const named = title
-    ? text.replace(new RegExp(`${wholeWord(title).source}(?=${asTheJob})`, "giu"), " ")
+    ? text.replace(wholeWord(title), (found: string, at: number) => {
+        const before = text.slice(0, at).split(/[.!?]/).at(-1) ?? ""
+        return applyingFor.test(before) || /\byour\s+$/i.test(before) ? " " : found
+      })
     : text
   return company ? named.replace(wholeWord(company), " ") : named
 }

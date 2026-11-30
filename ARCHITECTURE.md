@@ -471,7 +471,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   of the kinds of skill `lib/jobs/technologies.ts` sorts its terms into, such as "Frontend" or "Data and
   Tools", which say nothing about the user.
   Only a user with no groups of their own has the writer name them. A line may name the job's company, and its title as the
-  job ("the Senior Engineer role", "Senior Engineer at Acme"), without a fact behind them. The checker is told the
+  job applied for ("applying for the Senior Engineer role", "your Senior Engineer position"), without a fact
+  behind them; each is matched as a whole word, and "I held the Senior Engineer role" is checked. The checker is told the
   job, and every line, one it says claims nothing too, is still checked for any other name or number, so "As a
   Senior Engineer at heart" is removed. The ATS check suggests adding a missing term only when a fact states it, since otherwise
   adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
