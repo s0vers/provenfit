@@ -54,7 +54,7 @@ async function boostedFacts(text: string, collections: readonly Collection[], ro
   return ids.flatMap((id) => read.get(id) ?? []).slice(0, room)
 }
 
-export type RouteOptions = { collections?: readonly Collection[]; limit?: number; depth?: number }
+type RouteOptions = { collections?: readonly Collection[]; limit?: number; depth?: number }
 
 export async function route(text: string, options: RouteOptions = {}): Promise<Fact[]> {
   const collections = options.collections ?? allCollections

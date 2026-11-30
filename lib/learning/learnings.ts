@@ -30,7 +30,7 @@ export async function activeLearnings(): Promise<Learning[]> {
   )
 }
 
-export type Boosting = { id: string; terms: string[]; factIds: string[] }
+type Boosting = { id: string; terms: string[]; factIds: string[] }
 
 export async function activeBoosts(): Promise<Boosting[]> {
   return query<Boosting>(

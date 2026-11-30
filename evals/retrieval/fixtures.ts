@@ -4,10 +4,10 @@ import path from "node:path"
 import { z } from "zod"
 
 export type Kind = "chat" | "requirement" | "writer"
-export type Half = "learn" | "held"
+type Half = "learn" | "held"
 
 export const limits: Record<Kind, number> = { chat: 6, requirement: 4, writer: 40 }
-export const learnShare = 0.6
+const learnShare = 0.6
 
 const id = z.string().min(1)
 
@@ -56,7 +56,7 @@ export type Profile = {
   same: (fact: string) => string
 }
 
-export const profilesDir = path.join(import.meta.dirname, "profiles")
+const profilesDir = path.join(import.meta.dirname, "profiles")
 
 const read = (name: string, file: string) =>
   JSON.parse(readFileSync(path.join(profilesDir, name, file), "utf8"))

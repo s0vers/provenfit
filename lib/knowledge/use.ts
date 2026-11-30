@@ -4,14 +4,14 @@ import type { Collection } from "./collections"
 import type { Fact } from "./retrieve"
 import { route } from "./route"
 
-export type Site = "chat" | "requirement"
+type Site = "chat" | "requirement"
 
 export const retrievalsKept = 2000
 const foundBeyondSent = 16
 const textChars = 1000
 
 type Subject = { jobId?: string | null; threadId?: string | null }
-export type Looked = { id: string | null; facts: Fact[] }
+type Looked = { id: string | null; facts: Fact[] }
 
 async function record(site: Site, text: string, found: Fact[], sent: number, subject: Subject) {
   const [row] = await query<{ id: string }>(

@@ -128,7 +128,7 @@ export async function reviewPosting(
   return { summary: judged.summary, requirements }
 }
 
-export const citedFor = (review: Review) =>
+const citedFor = (review: Review) =>
   review.requirements.map((one) => ({
     text: one.text,
     factIds: one.evidence.map((cited) => cited.factId),
