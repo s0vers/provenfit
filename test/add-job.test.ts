@@ -99,10 +99,11 @@ test("a link already stored opens its chat at once, spends nothing, and moves to
   reviewing()
   const first = await addJob("https://example.com/jobs/1")
   await eventsOf(first.taskId!)
+  await query("update jobs set added_at = now() - interval '1 hour'")
   const [{ id: other }] = await query<{ id: string }>(
     `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
      values ('pasted', 'x2', 'https://example.com/other', 'Data Engineer', 'Lumen', '{}',
-             array_fill(0.1::float8, array[768])::vector, now() + interval '1 minute')
+             array_fill(0.1::float8, array[768])::vector, now() - interval '1 minute')
      returning id`,
   )
   expect((await addedJobs(0)).rows[0].jobId).toBe(other)
@@ -174,7 +175,7 @@ test("a hosted board's posting a search found is known from its link before any 
   ])
 })
 
-test("what is not a link or a whole posting is refused, and one add runs at a time", async () => {
+test("what is not a link or a whole posting is refused, and each single add runs in a chat of its own", async () => {
   expect(await addJob("hello")).toEqual({
     error: "Paste a link to the posting, or its whole text.",
   })
@@ -182,10 +183,10 @@ test("what is not a link or a whole posting is refused, and one add runs at a ti
   serve()
   reviewing()
   const first = await addJob("https://example.com/jobs/1")
-  expect(await addJob("https://example.com/jobs/2")).toEqual({
-    error: "Provenfit is still adding the last job.",
-  })
-  await eventsOf(first.taskId!)
+  const second = await addJob("https://example.com/jobs/2")
+  expect(second).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  expect(second.chat).not.toBe(first.chat)
+  await Promise.all([eventsOf(first.taskId!), eventsOf(second.taskId!)])
 })
 
 test("an add a restart cut off is closed as failed, and says so", async () => {
@@ -396,13 +397,13 @@ test("Stop ends the batch and keeps what finished before it", async () => {
   )
 })
 
-test("a batch is one Add task, so a second Add waits for it", async () => {
+test("a batch is one Add task, so a second batch waits for it", async () => {
   const first = held()
   servePerLink({ link: "https://example.com/jobs/1", until: first.until })
   reviewingEach()
 
   const { taskId } = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2", true)
-  expect(await addJob("https://example.com/jobs/5")).toEqual({
+  expect(await addJob("https://example.com/jobs/5\nhttps://example.com/jobs/6", true)).toEqual({
     error: "Provenfit is still adding the last job.",
   })
   expect((await lastAddedJob())?.running).toBe(true)
