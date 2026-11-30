@@ -890,8 +890,9 @@ test("Not proof beside a cited fact leaves the requirement open, saying why", as
     requirement.getByText("Deployed Node.js services with Docker and GitHub Actions."),
   ).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-not-proof.png` })
-  await requirement.getByRole("button", { name: "Not proof of Container deployments" }).click()
-  await expect(requirement.getByText("Not proof", { exact: true })).toBeVisible()
+  const button = requirement.getByRole("button", { name: "Not proof of Container deployments" })
+  await button.click()
+  await expect(requirement.getByText("You said the facts shown do not prove it.")).toBeVisible()
   await page.reload()
   const corrected = page.getByRole("listitem").filter({ hasText: "Container deployments" })
   await expect(corrected.getByText("You said the facts shown do not prove it.")).toBeVisible()
