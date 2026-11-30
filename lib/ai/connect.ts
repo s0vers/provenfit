@@ -13,6 +13,7 @@ const named: [Hosted, RegExp][] = [
   ["google", /\b(?:google|gemini)\b/i],
 ]
 const secret = /(?<![\w/.-])(?=[\w-]*\d)[\w-]{24,}(?![\w/.-])/
+const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const address = /\bhttps?:\/\/[^\s"'<>]+/i
 
 export const providerLabels: Record<NonNullable<ProviderChoice["provider"]>, string> = {
@@ -31,16 +32,29 @@ const keyIn = (text: string) =>
 
 const every = (shape: RegExp, text: string) => text.match(new RegExp(shape.source, "g")) ?? []
 
+const shortened = (key: string) => `${key.slice(0, 7)}…${key.slice(-4)}`
+
+const shorten = (text: string, keys: string[]) =>
+  [...new Set(keys)]
+    .sort((a, b) => b.length - a.length)
+    .reduce((hidden, key) => hidden.replaceAll(key, shortened(key)), text)
+
+const shapedKeys = (text: string) => [
+  ...every(githubToken, text),
+  ...keyShapes.flatMap(([, shape]) => every(shape, text)),
+]
+
 export function hideKeys(text: string) {
   const outside = text.replace(new RegExp(address.source, "gi"), " ")
-  const keys = new Set([
-    ...every(githubToken, text),
-    ...keyShapes.flatMap(([, shape]) => every(shape, text)),
-    ...every(secret, outside),
-  ])
-  return [...keys]
-    .sort((a, b) => b.length - a.length)
-    .reduce((hidden, key) => hidden.replaceAll(key, `${key.slice(0, 7)}…${key.slice(-4)}`), text)
+  const unshaped = every(secret, outside).filter((word) => !uuid.test(word))
+  return shorten(text, [...shapedKeys(text), ...unshaped])
+}
+
+const savedKeyLength = 12
+
+export function hideKeysFromModel(text: string, saved: (string | null)[]) {
+  const known = saved.filter((key): key is string => (key?.length ?? 0) >= savedKeyLength)
+  return shorten(text, [...shapedKeys(text), ...known])
 }
 
 function modelIn(rest: string) {

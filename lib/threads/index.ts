@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { hideKeys } from "@/lib/ai/connect"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
@@ -161,7 +162,7 @@ export async function addMessage(
     [
       threadId,
       role,
-      text,
+      role === "user" ? hideKeys(text) : text,
       json(result),
       json(parts.tool),
       parts.reasoning ?? null,

@@ -873,7 +873,14 @@ is never asked for.
 An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
 shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
 other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
-one. The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
+one. Every user message is stored that way, whichever path stores it, a reply, an edit, an upload's words or
+onboarding, since a message about something else can still carry a key; a UUID, such as the job's id in a
+button's message, is an id and not a secret. And before any model call, `lib/ai` shortens
+every key of a known shape and the saved key and GitHub tokens whatever their shape, so a key in a document, a page
+or a message stored whole before this rule never reaches a model; any long word with a digit is not hidden
+there, since ids and links in a prompt are such words.
+
+The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
 it tried and what came back, and so is a gateway's model list, never the key. A model on the user's computer
 serves one model, which stands in for all three tiers.
 

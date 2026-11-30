@@ -620,6 +620,74 @@ test("a key pasted as a new chat's first message is stored shortened, once", asy
   ])
 })
 
+const pastedKey = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+
+function keyChecks() {
+  const tried = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new Error("refused")
+    },
+  })
+  vi.spyOn(provider, "buildModel").mockReturnValue({ model: tried, id: "claude-haiku-5-5" })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("no", { status: 404 }))
+  return tried
+}
+
+const sentToModels = (...models: MockLanguageModelV4[]) =>
+  JSON.stringify(models.map((model) => model.doStreamCalls.map((call) => call.prompt)))
+
+const storedText = async () =>
+  JSON.stringify(await query("select text, tool, result from messages"))
+
+for (const message of [
+  `My old key expired, here is a new one: ${pastedKey} https://api.gateway.example/`,
+  pastedKey,
+])
+  test(`a key pasted with a model already set is stored shortened and sent to no model: ${message.slice(0, 20)}`, async () => {
+    await setSetting("provider", "anthropic")
+    await setSetting("apiKey", "sk-ant-api03-old0key0that0expired0long")
+    const { replies } = answering("Noted.")
+    const tried = keyChecks()
+
+    const sent = await sendMessage(null, words(message))
+    await ended(sent)
+
+    expect(await storedText()).not.toContain(pastedKey)
+    expect(await storedText()).toContain("sk-a1B2…5P6q")
+    expect(sentToModels(replies, tried, ...namers)).not.toContain(pastedKey.slice(7))
+  })
+
+test("an edited message holding a key is stored shortened and sent to no model", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Noted.")
+  const chat = await newThread("general", "Keys")
+  await addMessage(chat, "user", "First question")
+  await addMessage(chat, "agent", "First answer")
+  const [asked] = await messagesIn(chat)
+
+  await ended(await editMessage(chat, asked.id, words(`Is this key right? ${pastedKey}`)))
+
+  expect(await storedText()).not.toContain(pastedKey)
+  expect((await said(chat))[0]).toEqual(["user", "Is this key right? sk-a1B2…5P6q"])
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(sentToModels(replies)).not.toContain(pastedKey.slice(7))
+})
+
+test("a turn taken again over a key stored whole sends the model no key", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", pastedKey)
+  const { replies } = answering("Again.")
+  const chat = await newThread("general", "Keys")
+  await addMessage(chat, "user", `my key is ${pastedKey} and my token is ghp_${"a1".repeat(18)}`)
+  await addMessage(chat, "agent", "First answer")
+
+  await ended(await retryReply(chat))
+
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(sentToModels(replies)).not.toContain(pastedKey.slice(7))
+  expect(sentToModels(replies)).not.toContain("a1".repeat(18))
+})
+
 test("a turn a job's button starts is named too", async () => {
   await setSetting("provider", "anthropic")
   answering("", async () => "Applied to Quillstack")
