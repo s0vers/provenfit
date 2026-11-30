@@ -71,6 +71,9 @@ type Job = { title: string; company: string }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+const wholeWord = (text: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escaped(text)}(?![\\p{L}\\p{N}])`, "giu")
+
 function withoutJob(text: string, job?: Job) {
   const title = job?.title.trim()
   const company = job?.company.trim()
@@ -79,9 +82,9 @@ function withoutJob(text: string, job?: Job) {
     ...(company ? [`${/,?\s+at\s+/.source}${escaped(company)}`] : []),
   ].join("|")
   const named = title
-    ? text.replace(new RegExp(`${escaped(title)}(?=${asTheJob})`, "gi"), " ")
+    ? text.replace(new RegExp(`${wholeWord(title).source}(?=${asTheJob})`, "giu"), " ")
     : text
-  return company ? named.replace(new RegExp(escaped(company), "gi"), " ") : named
+  return company ? named.replace(wholeWord(company), " ") : named
 }
 
 const nameOf = (entry: { title: string; organisation: string }, kind: Section["kind"]) =>

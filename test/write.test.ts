@@ -1027,3 +1027,23 @@ test("a fact the floor adds goes through the claim check, and a line the check r
     { text: "Ran a bakery on weekends", reason: "Filed under the wrong role." },
   ])
 })
+
+test("the job's company is exempt only as a whole word, so a name it is part of is still checked", async () => {
+  checkerSays([{ line: 1, verdict: "supported", reason: "GraphQL is stated." }])
+  const { removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "",
+          lines: [{ text: "At Ledgerly I built GraphQL dashboards in Metabase.", facts: ["F1"] }],
+        },
+      ],
+    }),
+    new Map([["F1", graphql]]),
+    context,
+    { job: { title: "Analyst", company: "Meta" } },
+  )
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states Metabase, which the facts it cites do not.",
+  ])
+})
