@@ -1,4 +1,3 @@
-import { SettingsIcon } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 
@@ -10,6 +9,7 @@ import {
   MemoryIcon,
   ProfileIcon,
   SearchesIcon,
+  SettingsIcon,
 } from "@/components/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -36,7 +36,7 @@ const destinations: Entry[] = [
     id: "settings",
     href: "/settings",
     label: "Settings",
-    icon: <SettingsIcon className="size-5" strokeWidth={1.5} aria-hidden />,
+    icon: <SettingsIcon />,
   },
 ]
 

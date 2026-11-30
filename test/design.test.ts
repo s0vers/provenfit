@@ -52,3 +52,7 @@ test("a transition names what moves", () => {
 test("gaps come from flex and gap, not from margins between siblings", () => {
   expect(offences(ours, /\bspace-[xy]-/)).toEqual([])
 })
+
+test("the rail's icons and the logo are drawn in components/icons.tsx, not taken from lucide", () => {
+  expect(readFileSync("components/shell/rail.tsx", "utf8")).not.toMatch(/from "lucide-react"/)
+})
