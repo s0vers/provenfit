@@ -65,7 +65,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   deleting the chat never starts a second run that day.
 - **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
   check half a minute later, and then checks once a minute. The daily search runs once a day, the company
-  boards are read every six hours, and the feed jobs that matter are checked once a day. A board is
+  boards are read every six hours, and the feed jobs that matter are checked once a day, after which old jobs
+  are trimmed. A board is
   due when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
@@ -177,6 +178,16 @@ It is built for any job seeker, and first for tech workers. It works in English.
   their reviews, applications and chats, and only the record that it found them goes. A job's old address, under
   a search, leads to the job's own page through a redirect in `next.config.ts`, so a link in a chat or a bookmark
   still works; the old route is gone, since two dynamic segments with different names cannot share a level.
+- **Trimming old jobs:** a job nobody will look at again is trimmed: it loses its description and its vector,
+  which are most of its size, and keeps its row, so a source that lists it again finds it and it never comes back
+  as New. It stays trimmed when it is listed again. A job is trimmed once it has sat under Older or Closed for 90
+  days, counted from whichever came first, and has no application, no chat and no pin and is not Not a fit, since a
+  rejected job's vector is what makes postings like it rank lower. The page check trims once a day after it reads
+  the feeds' pages. Ranking and likeness skip a trimmed job, which keeps the rank it had. Measured in #94 on a copy
+  of the user's database: a job takes 12.3 KB with its indexes, 4.1 KB of it the vector index and about 7 KB its
+  posting and vector, so 50,000 jobs made a database of 723 MB. The user's install found 3,073 jobs in its first 17
+  days, 66,000 a year at that rate and twice that on a machine that never sleeps, so without trimming a year
+  passes 1 GB. With it, the jobs of the last four months stay whole and the rest keep about 1.5 KB each.
 - **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role outweighs
   a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a rejection at
   another company counts, since one company's postings share its boilerplate whatever the role. Measured on real
@@ -709,7 +720,8 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
+| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin; |
+|                  | a trimmed job has no description and no embedding                                                                           |
 | `matches`        | Which search found which posting                                                                                            |
 | `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |

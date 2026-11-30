@@ -58,7 +58,7 @@ export async function rankJobs(jobIds?: string[]) {
     `with rejected as materialized (
        select rj.id, rj.embedding, rj.title, rj.company, lower(rj.company) as lower_company
        from feedback f join jobs rj on rj.id = f.subject_id
-       where f.subject_kind = 'job' and f.verdict = 'unfit'
+       where f.subject_kind = 'job' and f.verdict = 'unfit' and rj.embedding is not null
      )
      select j.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
             coalesce((select avg(one) from (
@@ -78,7 +78,8 @@ export async function rankJobs(jobIds?: string[]) {
        ) pairs
        order by distance limit 1
      ) r on true
-     where ${shelfOf("$3")} = 'listed' and ($1::uuid[] is null or j.id = any($1))`,
+     where j.embedding is not null and ${shelfOf("$3")} = 'listed'
+       and ($1::uuid[] is null or j.id = any($1))`,
     [jobIds ?? null, factsCompared, await ageLimitDays()],
   )
   if (!rows.length) return
