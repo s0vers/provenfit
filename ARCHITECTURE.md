@@ -476,7 +476,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   project per repository, joined to the resume's project that links to it. That is the base, and the newest
   uploaded resume replaces it. A repository's project is placed after the resume's last project, or after its
   last summary, skill group or role when it lists none, whichever was read first: entries were numbered in the
-  order they were stored, and a resume read after the repositories opened every written resume with Projects. Each job's resume shows every role and qualification, the two or three projects
+  order they were stored, and a resume read after the repositories opened every written resume with Projects.
+  Migration 0030-repository-places moved the repositories stored before this. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
   the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
   the claim check asks a model, a line under a role or project may rest only on that entry's own facts; the model
