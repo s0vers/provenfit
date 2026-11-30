@@ -155,7 +155,15 @@ const servePerLink = (held?: { link: string; until: Promise<void> }) =>
   vi.spyOn(page, "fetchHtml").mockImplementation(async (link) => {
     if (link.includes("broken")) throw new page.PageError("The page could not be reached.")
     if (held && link === held.link) await held.until
-    return { url: new URL(link), html: readFileSync("test/fixtures/graph-page.html", "utf8") }
+    const team = new URL(link).pathname.split("/").at(-1)
+    const html = readFileSync("test/fixtures/graph-page.html", "utf8")
+    return {
+      url: new URL(link),
+      html:
+        team === "1"
+          ? html
+          : html.replaceAll("Platform Engineer", `Platform Engineer, team ${team}`),
+    }
   })
 
 const reviewingEach = () => {

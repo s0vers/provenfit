@@ -5,6 +5,7 @@ import { query } from "@/lib/db/client"
 import { getSetting, setSetting } from "@/lib/settings"
 
 import { systemApis, type System } from "./boards/systems"
+import { isOwner, ownerOf } from "./group"
 import type { Status } from "./requirement"
 import { sourceNames, type SourceId } from "./sources"
 
@@ -71,11 +72,14 @@ export type JobListRow = {
   shelf: Shelf
   closed: boolean
   pinned: boolean
+  alsoOn: Credit[]
 }
+
+export type Credit = { label: string; url: string }
 
 export const startsWith = (prefix: string) => `${prefix.replace(/[\\%_]/g, "\\$&")}%`
 
-const sourceLabel = (row: {
+export const sourceLabel = (row: {
   source: string
   company: string
   system: string | null
@@ -88,6 +92,32 @@ const sourceLabel = (row: {
   return `${row.board ?? row.company} (${system})`
 }
 
+type Member = {
+  source: string
+  company: string
+  system: string | null
+  board: string | null
+  url: string
+}
+
+export const membersOf = (alias: string) => `coalesce((
+  select json_agg(json_build_object('source', m.source, 'company', m.company, 'system', mb.system,
+                                    'board', mb.name, 'url', m.url) order by m.first_seen_at, m.id)
+  from jobs m
+  left join boards mb on m.source = 'companies'
+    and mb.system = split_part(m.external_id, ':', 1) and mb.system <> 'site'
+    and mb.slug = split_part(m.external_id, ':', 2)
+  where m.group_key = ${alias}.group_key and m.id <> ${alias}.id), '[]')`
+
+export const creditsOf = (members: Member[], shown: string): Credit[] => {
+  const credits = new Map<string, string>()
+  for (const member of members) {
+    const label = sourceLabel(member)
+    if (label !== shown && !credits.has(label)) credits.set(label, member.url)
+  }
+  return [...credits].map(([label, url]) => ({ label, url }))
+}
+
 const proofOf = `(select array_agg(one->>'status' order by position)
   from jsonb_array_elements(j.review->'requirements') with ordinality as each(one, position))`
 
@@ -98,7 +128,7 @@ export async function listJobs(
 ): Promise<{ rows: JobListRow[]; next: JobCursor | null }> {
   const values: unknown[] = [await ageLimitDays(), filters.shelf]
   const param = (value: unknown) => `$${values.push(value)}`
-  const where = [`${shelfOf("$1")} = $2`]
+  const where = [`${shelfOf("$1")} = $2`, isOwner("j")]
   if (filters.searchId)
     where.push(
       `exists (select 1 from matches m where m.job_id = j.id and m.search_id = ${param(filters.searchId)})`,
@@ -113,11 +143,15 @@ export async function listJobs(
       `j.review is not null and jsonb_array_length(j.review->'requirements') > 0 and not ${unproven}`,
     )
   else if (filters.proof === "some_open") where.push(`j.review is not null and ${unproven}`)
+  const fromSource = (matched: string) =>
+    `exists (select 1 from jobs g where (g.id = j.id or g.group_key = j.group_key) and ${matched})`
   if (filters.source?.startsWith("board:"))
     where.push(
-      `j.source = 'companies' and j.external_id like ${param(startsWith(`${filters.source.slice(6)}:`))}`,
+      fromSource(
+        `g.source = 'companies' and g.external_id like ${param(startsWith(`${filters.source.slice(6)}:`))}`,
+      ),
     )
-  else if (filters.source) where.push(`j.source = ${param(filters.source)}`)
+  else if (filters.source) where.push(fromSource(`g.source = ${param(filters.source)}`))
   if (filters.remote) where.push("j.posting->>'remote' = 'true'")
   if (filters.salaryStated) where.push("coalesce(j.posting->>'salary', '') <> ''")
   if (filters.postedWithinDays)
@@ -147,7 +181,9 @@ export async function listJobs(
 }
 
 export async function jobRow(jobId: string): Promise<JobListRow | null> {
-  const [row] = await selectRows("j.id = $2", [await ageLimitDays(), jobId])
+  const owner = await ownerOf(jobId)
+  if (!owner) return null
+  const [row] = await selectRows("j.id = $2", [await ageLimitDays(), owner])
   return row?.shown ?? null
 }
 
@@ -172,13 +208,15 @@ async function selectRows(rest: string, values: unknown[]) {
     shelf: Shelf
     closed: boolean
     pinned: boolean
+    members: Member[]
   }>(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
             b.system, b.name as board, j.rank::float8 as rank, j.note, ${proofOf} as proof, a.stage,
             coalesce((select array_agg(s.name order by m.created_at) from matches m
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             j.posted_at, j.posted_at::text as posted_key, j.first_seen_at, ${shelfOf("$1")} as shelf,
-            j.closed_at is not null as closed, j.pinned_at is not null as pinned
+            j.closed_at is not null as closed, j.pinned_at is not null as pinned,
+            ${membersOf("j")} as members
      from jobs j
      left join applications a on a.job_id = j.id
      left join boards b on j.source = 'companies'
@@ -206,6 +244,7 @@ async function selectRows(rest: string, values: unknown[]) {
       shelf: row.shelf,
       closed: row.closed,
       pinned: row.pinned,
+      alsoOn: creditsOf(row.members, sourceLabel(row)),
     } satisfies JobListRow,
   }))
 }

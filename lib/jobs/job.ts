@@ -6,7 +6,8 @@ import { query } from "@/lib/db/client"
 
 import { postingKeyFromLink } from "./boards/find"
 import { samePage } from "./boards/site"
-import { ageLimitDays, shelfOf, type Shelf } from "./list"
+import { ownerOf } from "./group"
+import { ageLimitDays, creditsOf, membersOf, shelfOf, sourceLabel, type Shelf } from "./list"
 import { review } from "./requirement"
 
 type StoredJob = {
@@ -19,11 +20,13 @@ type StoredJob = {
 }
 
 export async function findJob(jobId: string): Promise<StoredJob | null> {
+  const owner = await ownerOf(jobId)
+  if (!owner) return null
   const [job] = await query<StoredJob>(
     `select id, title, company, coalesce(location, '') as location, url,
             coalesce(posting->>'description', '') as description
      from jobs where id = $1`,
-    [jobId],
+    [owner],
   )
   return job ?? null
 }
@@ -43,7 +46,7 @@ export async function findJobByLink(link: string) {
      order by first_seen_at limit 1`,
     [links, postingKeyFromLink(link)],
   )
-  return row?.id ?? null
+  return row ? ownerOf(row.id) : null
 }
 
 export async function findPastedJob(externalId: string) {
@@ -51,10 +54,12 @@ export async function findPastedJob(externalId: string) {
     "select id from jobs where source = 'pasted' and external_id = $1",
     [externalId],
   )
-  return row?.id ?? null
+  return row ? ownerOf(row.id) : null
 }
 
 export async function storedPosting(jobId: string) {
+  const owner = await ownerOf(jobId)
+  if (!owner) return null
   const [row] = await query<{
     title: string
     company: string
@@ -73,7 +78,7 @@ export async function storedPosting(jobId: string) {
             coalesce((select array_agg(s.name order by m.created_at) from matches m
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches
      from jobs j where j.id = $1`,
-    [jobId],
+    [owner],
   )
   if (!row) return null
   const { first_seen_at, searches, ...posting } = row
@@ -83,11 +88,13 @@ export async function storedPosting(jobId: string) {
 export async function pinJob(jobId: string, pinned: boolean) {
   await query(
     "update jobs set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id = $1",
-    [jobId, pinned],
+    [await ownerOf(jobId), pinned],
   )
 }
 
 export async function jobById(jobId: string) {
+  const owner = await ownerOf(jobId)
+  if (!owner) return null
   const [row] = await query<
     StoredJob & {
       rank: number
@@ -104,6 +111,10 @@ export async function jobById(jobId: string) {
       pinned: boolean
       closed: boolean
       shelf: Shelf
+      source: string
+      company_board: string | null
+      system: string | null
+      members: Parameters<typeof creditsOf>[0]
     }
   >(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url,
@@ -116,10 +127,14 @@ export async function jobById(jobId: string) {
             coalesce(a.interview_prep is not null, false) as has_prep,
             coalesce(a.stale, false) as application_stale,
             j.pinned_at is not null as pinned, j.closed_at is not null as closed,
-            ${shelfOf("$2")} as shelf
+            ${shelfOf("$2")} as shelf, j.source, b.name as company_board, b.system,
+            ${membersOf("j")} as members
      from jobs j left join applications a on a.job_id = j.id
+     left join boards b on j.source = 'companies'
+       and b.system = split_part(j.external_id, ':', 1) and b.system <> 'site'
+       and b.slug = split_part(j.external_id, ':', 2)
      where j.id = $1`,
-    [jobId, await ageLimitDays()],
+    [owner, await ageLimitDays()],
   )
   if (!row) return null
   const { id, title, company, location, url, description } = row
@@ -137,6 +152,10 @@ export async function jobById(jobId: string) {
     pinned: row.pinned,
     closed: row.closed,
     shelf: row.shelf,
+    alsoOn: creditsOf(
+      row.members,
+      sourceLabel({ source: row.source, company, system: row.system, board: row.company_board }),
+    ),
   }
 }
 export type JobDetail = NonNullable<Awaited<ReturnType<typeof jobById>>>

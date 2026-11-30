@@ -122,7 +122,7 @@ export const readPosting = defineSkill({
     if (!fields.title)
       throw new UnreadablePosting("No job title could be read from that. Is it a job posting?")
 
-    const { jobIds } = await savePostings([
+    const { saved, jobIds } = await savePostings([
       {
         ...fields,
         remote: fields.remote || mentionsRemote(fields.location),
@@ -133,6 +133,10 @@ export const readPosting = defineSkill({
       },
     ])
     await pinJob(jobIds[0], true)
+    if (!saved) {
+      const found = await storedPosting(jobIds[0])
+      if (found) return { kind: "read_posting", jobId: jobIds[0], ...found }
+    }
     if (closed) await markClosed(jobIds[0])
     await rankJobs(jobIds)
     const { title, company, location, remote, salary } = fields

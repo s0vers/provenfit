@@ -477,7 +477,7 @@ test("choosing a stage moves the application there, with no second button", asyn
 
 test("a job opens in place with what matches and what can be done, and has a page of its own", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/")
   const panel = page.getByRole("complementary", { name: "Today" })
   const row = panel.getByRole("button", { name: /Senior Frontend Engineer/ }).first()
@@ -493,11 +493,19 @@ test("a job opens in place with what matches and what can be done, and has a pag
     "Not a fit",
   ])
     await expect(panel.getByRole("button", { name, exact: true }).first()).toBeVisible()
+  await expect(panel.getByRole("link", { name: "Also on Arbeitnow" }).first()).toHaveAttribute(
+    "href",
+    "https://example.com/arbeitnow/1",
+  )
   await panel.getByRole("link", { name: "Open as a page" }).first().click()
   await expect(page).toHaveURL(/\/jobs\/22222222-2222-4222-8222-222222222201$/)
   await expect(
     page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer" }),
   ).toBeVisible()
+  await expect(page.getByRole("link", { name: "Also on Arbeitnow" })).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-page.png` })
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222221")
+  await expect(page).toHaveURL(/\/jobs\/22222222-2222-4222-8222-222222222201$/)
   await expect(page.getByText("What matches and what does not")).toBeVisible()
 
   const { violations } = await new AxeBuilder({ page })

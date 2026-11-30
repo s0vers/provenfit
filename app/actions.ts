@@ -244,7 +244,7 @@ export async function loadJob(jobId: string) {
   if (!named.success) return null
   const found = await jobById(named.data)
   if (!found) return null
-  const { job, review, written, stage, pinned, shelf } = found
+  const { job, review, written, stage, pinned, shelf, alsoOn } = found
   return {
     title: job.title,
     company: job.company,
@@ -255,6 +255,7 @@ export async function loadJob(jobId: string) {
     stage,
     pinned,
     shelf,
+    alsoOn,
   }
 }
 
@@ -340,6 +341,7 @@ export async function doWithJob(
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const found = await jobById(jobId)
   if (!found) return { error: "That job could not be found." }
+  jobId = found.job.id
   const { title, company } = found.job
   const into = asked.data.chat ?? (await jobThread(jobId))
   if (!into) return { error: "That job could not be found." }

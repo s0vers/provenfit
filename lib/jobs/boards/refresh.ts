@@ -1,6 +1,7 @@
 import { pool, query } from "@/lib/db/client"
 
 import { startsWith } from "../list"
+import { settleChanged } from "../save"
 
 import { readBoardList } from "./list"
 import { hosted, systemApis, type Listing, type System } from "./systems"
@@ -32,6 +33,7 @@ const listsEverything = (system: System) => (hosted as readonly System[]).includ
 export async function saveBoard(board: Board, listings: Listing[]) {
   const unique = [...new Map(listings.map((listing) => [listing.jobId, listing])).values()]
   const client = await pool.connect()
+  const changed: string[] = []
   try {
     await client.query("begin")
     const { rows } = await client.query<{ job_id: string; description: string | null }>(
@@ -60,12 +62,14 @@ export async function saveBoard(board: Board, listings: Listing[]) {
     )
     if (unique.length && listsEverything(board.system)) {
       const listed = unique.map((listing) => `${board.system}:${board.slug}:${listing.jobId}`)
-      await client.query(
+      const closing = await client.query<{ id: string }>(
         `update jobs set closed_at = case when external_id = any($2) then null else now() end
          where source = 'companies' and external_id like $1
-           and (closed_at is null) = not (external_id = any($2))`,
+           and (closed_at is null) = not (external_id = any($2))
+         returning id`,
         [startsWith(`${board.system}:${board.slug}:`), listed],
       )
+      changed.push(...closing.rows.map((row) => row.id))
     }
     await client.query("commit")
   } catch (error) {
@@ -74,6 +78,7 @@ export async function saveBoard(board: Board, listings: Listing[]) {
   } finally {
     client.release()
   }
+  await settleChanged(changed)
 }
 
 async function failBoard(board: Board, error: unknown) {

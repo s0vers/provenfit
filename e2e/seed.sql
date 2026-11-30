@@ -79,6 +79,15 @@ from (values
 update jobs set first_seen_at = now() - interval '2 hours'
 where id in ('22222222-2222-4222-8222-222222222202', '22222222-2222-4222-8222-222222222204');
 
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, first_seen_at)
+values ('22222222-2222-4222-8222-222222222221', 'arbeitnow', 'quillstack-1', 'https://example.com/arbeitnow/1',
+        'Senior Frontend Engineer', 'Quillstack', 'Remote, EU',
+        jsonb_build_object('description', 'Own our design system.'),
+        ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector,
+        now() + interval '1 minute');
+update jobs set group_key = concat_ws(E'\n', 'quillstack', 'senior frontend engineer', 'eu', '1')
+where id in ('22222222-2222-4222-8222-222222222201', '22222222-2222-4222-8222-222222222221');
+
 insert into settings (key, value)
 values ('jobsSeenAt', to_jsonb(to_char((now() - interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
 

@@ -115,6 +115,27 @@ test("pasted text is stored once however often it is pasted, and read once", asy
   expect(second).toMatchObject({ found: { by: [] } })
 })
 
+test("pasted text that is nearly a stored posting is shown as that posting, found earlier", async () => {
+  answerWith(header)
+  const first = await runSkill("read_posting", { text: pasted }, context)
+  answerWith(header)
+  const second = await runSkill(
+    "read_posting",
+    { text: `${pasted}\nApply by Friday with your resume.` },
+    context,
+  )
+
+  expect(second).toMatchObject({
+    kind: "read_posting",
+    jobId: first.kind === "read_posting" ? first.jobId : "",
+    found: { by: [] },
+  })
+  const [{ jobs, groups }] = await query<{ jobs: string; groups: string }>(
+    "select count(*) as jobs, count(distinct group_key) as groups from jobs",
+  )
+  expect([jobs, groups]).toEqual(["2", "1"])
+})
+
 test("what cannot be a posting is refused with what to do", async () => {
   await expect(runSkill("read_posting", {}, context)).rejects.toThrow()
   await expect(

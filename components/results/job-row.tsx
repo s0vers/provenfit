@@ -82,6 +82,11 @@ function JobDetails({
             Open the posting
           </ButtonLink>
         )}
+        {job.alsoOn.map((credit) => (
+          <ButtonLink key={credit.label} size="xs" variant="outline" href={credit.url} external>
+            Also on {credit.label}
+          </ButtonLink>
+        ))}
         <ButtonLink size="xs" variant="outline" href={jobPath(jobId)}>
           Open as a page
         </ButtonLink>
@@ -148,6 +153,7 @@ export function JobRow({
   const about = [
     job.postedAt && `Posted ${dayOf(job.postedAt)}`,
     job.searches?.length ? job.searches.join(", ") : job.sourceLabel,
+    job.alsoOn?.length && `Also on ${job.alsoOn.map((credit) => credit.label).join(", ")}`,
   ]
     .filter(Boolean)
     .join(" · ")

@@ -11,6 +11,8 @@ export async function register() {
     process.exit(1)
     return
   }
+  const { groupJobs } = await import("@/lib/jobs/group")
+  await groupJobs()
   const { refreshMap } = await import("@/lib/knowledge/map")
   await refreshMap()
   const { loadEmbedder } = await import("@/lib/knowledge/embed")

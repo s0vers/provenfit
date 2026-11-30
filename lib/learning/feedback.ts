@@ -1,6 +1,8 @@
 import { query } from "@/lib/db/client"
+import { ownerOf } from "@/lib/jobs/group"
 
-export async function rejectJob(jobId: string, reason: string | null) {
+export async function rejectJob(given: string, reason: string | null) {
+  const jobId = await ownerOf(given)
   const [existing] = await query<{ id: string }>(
     `update feedback set reason = coalesce($2, reason), created_at = now()
      where subject_kind = 'job' and subject_id = $1 and verdict = 'unfit' returning id`,
@@ -15,7 +17,8 @@ export async function rejectJob(jobId: string, reason: string | null) {
   return created.id
 }
 
-export async function withdrawRejection(jobId: string) {
+export async function withdrawRejection(given: string) {
+  const jobId = await ownerOf(given)
   await query(
     "delete from feedback where subject_kind = 'job' and subject_id = $1 and verdict = 'unfit'",
     [jobId],

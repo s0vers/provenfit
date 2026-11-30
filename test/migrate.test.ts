@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
 import { migrate, migrateWhenReady } from "@/lib/db/migrate"
+import { groupJobs } from "@/lib/jobs/group"
 import { gapOf } from "@/lib/learning/gaps"
 
 test("the schema has every table in ARCHITECTURE.md", async () => {
@@ -39,7 +40,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("27")
+  expect(count).toBe("28")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -488,4 +489,107 @@ test("migrating gives up once its waits run out, and never waits on any other er
     warned.mockRestore()
     await pool.end()
   }
+})
+
+const posted = (team: string) =>
+  JSON.stringify({
+    description: [
+      `Ottervale makes scheduling software for clinics, and the ${team} team owns what patients see.`,
+      "You will build pages in React and TypeScript, review code with the other engineers, and ship often.",
+      "We ask for five years of frontend work and a habit of writing tests before the code they check.",
+    ].join(" "),
+  })
+
+test("grouping the jobs stored before groups moves a member's review, application and chats to the oldest", async () => {
+  await query(`
+    insert into jobs (id, source, external_id, url, title, company, location, posting, embedding,
+                      first_seen_at, review, reviewed_at, pinned_at) values
+      ('66666666-6666-4666-8666-666666666601', 'companies', 'c1', 'https://board/1', 'Frontend Engineer',
+       'Ottervale', 'Porto', '${posted("booking")}', ${vector}, '2026-11-01', null, null, null),
+      ('66666666-6666-4666-8666-666666666602', 'jobicy', 'j1', 'https://jobicy/1', 'Frontend Engineer',
+       'Ottervale Ltd', 'Porto, Portugal', '${posted("booking")}', ${vector}, '2026-11-02',
+       '${reviewed("member review")}', '2026-11-03', '2026-11-03'),
+      ('66666666-6666-4666-8666-666666666603', 'remotive', 'r1', 'https://remotive/1', 'Frontend Engineer',
+       'Ottervale', 'Porto', '${posted("booking")}', ${vector}, '2026-11-04', null, null, null),
+      ('66666666-6666-4666-8666-666666666604', 'companies', 'c2', 'https://board/2', 'Backend Engineer',
+       'Ottervale', 'Porto', '${posted("billing")}', ${vector}, '2026-11-01', null, null, null),
+      ('66666666-6666-4666-8666-666666666605', 'himalayas', 'h2', 'https://himalayas/2', 'Backend Engineer',
+       'Ottervale', 'Porto', '${posted("billing")}', ${vector}, '2026-11-02', null, null, null);
+    insert into applications (job_id, stage) values
+      ('66666666-6666-4666-8666-666666666602', 'interview'),
+      ('66666666-6666-4666-8666-666666666604', 'applied'),
+      ('66666666-6666-4666-8666-666666666605', 'written');
+    insert into threads (kind, subject_id, title, created_at) values
+      ('job', '66666666-6666-4666-8666-666666666601', 'Frontend Engineer at Ottervale', '2026-11-05'),
+      ('job', '66666666-6666-4666-8666-666666666603', 'Frontend Engineer at Ottervale (Remotive)', '2026-11-06');
+    insert into feedback (subject_kind, subject_id, verdict, reason) values
+      ('job', '66666666-6666-4666-8666-666666666603', 'unfit', 'too far');
+  `)
+
+  await groupJobs()
+
+  const jobs = await query(
+    `select j.id, j.review->>'summary' as review, j.pinned_at is not null as pinned, a.stage,
+            (select array_agg(s.stage order by s.stage) from stage_changes s
+             where s.application_id = a.id) as history
+     from jobs j left join applications a on a.job_id = j.id
+     where j.id::text like '66666666%' order by j.id`,
+  )
+  expect(jobs).toEqual([
+    {
+      id: "66666666-6666-4666-8666-666666666601",
+      review: "member review",
+      pinned: true,
+      stage: "interview",
+      history: ["interview"],
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666602",
+      review: null,
+      pinned: false,
+      stage: null,
+      history: null,
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666603",
+      review: null,
+      pinned: false,
+      stage: null,
+      history: null,
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666604",
+      review: null,
+      pinned: false,
+      stage: "applied",
+      history: ["applied"],
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666605",
+      review: null,
+      pinned: false,
+      stage: "written",
+      history: ["written"],
+    },
+  ])
+  expect(
+    await query(
+      `select kind, subject_id, title from threads where title like 'Frontend Engineer at Ottervale%' order by title`,
+    ),
+  ).toEqual([
+    {
+      kind: "job",
+      subject_id: "66666666-6666-4666-8666-666666666601",
+      title: "Frontend Engineer at Ottervale",
+    },
+    { kind: "general", subject_id: null, title: "Frontend Engineer at Ottervale (Remotive)" },
+  ])
+  expect(await query("select subject_id, reason from feedback where reason = 'too far'")).toEqual([
+    { subject_id: "66666666-6666-4666-8666-666666666601", reason: "too far" },
+  ])
+  const keys = await query<{ id: string; group_key: string }>(
+    "select id, group_key from jobs where id::text like '66666666%' order by id",
+  )
+  expect(new Set(keys.slice(0, 3).map((row) => row.group_key)).size).toBe(1)
+  expect(keys[3].group_key).not.toBe(keys[4].group_key)
 })

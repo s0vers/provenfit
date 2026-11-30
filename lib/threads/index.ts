@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
+import { ownerOf } from "@/lib/jobs/group"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 
 export type Message = {
@@ -58,7 +59,7 @@ export async function jobThread(jobId: string) {
      from jobs where id = $1
      on conflict (kind, subject_id) do update set kind = excluded.kind
      returning id`,
-    [jobId],
+    [await ownerOf(jobId)],
   )
   return thread?.id ?? null
 }

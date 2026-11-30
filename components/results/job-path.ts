@@ -21,6 +21,7 @@ export type JobRowData = {
   proof: Status[] | null
   note: string | null
   sourceLabel?: string
+  alsoOn?: { label: string; url: string }[]
   stage?: Stage | null
   searches?: string[]
   postedAt?: string

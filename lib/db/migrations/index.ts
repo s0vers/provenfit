@@ -26,6 +26,7 @@ import { noTaskProgress } from "./0024-no-task-progress"
 import { noSearchTemplate } from "./0025-no-search-template"
 import { stageChanges } from "./0026-stage-changes"
 import { messagePages } from "./0027-message-pages"
+import { jobGroups } from "./0028-job-groups"
 
 export const migrations: Migration[] = [
   initial,
@@ -55,4 +56,5 @@ export const migrations: Migration[] = [
   noSearchTemplate,
   stageChanges,
   messagePages,
+  jobGroups,
 ]

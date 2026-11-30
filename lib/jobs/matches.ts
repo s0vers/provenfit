@@ -2,6 +2,7 @@ import { query } from "@/lib/db/client"
 import { refreshMap, skillCover } from "@/lib/knowledge/map"
 import { activeLearnings } from "@/lib/learning/learnings"
 
+import { isOwner, ownerOf, ownersOf } from "./group"
 import { ageLimitDays, shelfOf } from "./list"
 
 import type { Status } from "./requirement"
@@ -33,7 +34,7 @@ export async function addMatches(searchId: string, jobIds: string[]) {
   await query(
     `insert into matches (search_id, job_id)
      select $1, * from unnest($2::uuid[]) on conflict (search_id, job_id) do nothing`,
-    [searchId, jobIds],
+    [searchId, [...new Set((await ownersOf(jobIds)).values())]],
   )
 }
 
@@ -76,7 +77,7 @@ export async function rankJobs(jobIds?: string[]) {
        ) pairs
        order by distance limit 1
      ) r on true
-     where $1::uuid[] is null or j.id = any($1)`,
+     where ($1::uuid[] is null or j.id = any($1)) and ${isOwner("j")}`,
     [jobIds ?? null, factsCompared],
   )
   if (!rows.length) return
@@ -112,8 +113,9 @@ export async function rankJobs(jobIds?: string[]) {
 export async function rankAround(jobId: string) {
   const near = await query<{ id: string }>(
     `select j.id from jobs j, jobs r
-     where r.id = $1 and j.id <> r.id and 1 - (j.embedding <=> r.embedding) > $2`,
-    [jobId, rejectedFloor],
+     where r.id = $1 and j.id <> r.id and 1 - (j.embedding <=> r.embedding) > $2
+       and ${isOwner("j")}`,
+    [await ownerOf(jobId), rejectedFloor],
   )
   await rankJobs(near.map((one) => one.id))
 }

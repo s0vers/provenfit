@@ -177,6 +177,35 @@ It is built for any job seeker, and first for tech workers. It works in English.
   their reviews, applications and chats, and only the record that it found them goes. A job's old address, under
   a search, leads to the job's own page through a redirect in `next.config.ts`, so a link in a chat or a bookmark
   still works; the old route is gone, since two dynamic segments with different names cannot share a level.
+- **One role, one row:** a role posted on a company board and on a feed is one row, with one review, application
+  and chat. Two jobs are one role when their company, title and place are equal once spelling is set aside, and
+  nine tenths of the shorter description's runs of five words are in the other. Company drops case, accents,
+  punctuation and suffixes such as GmbH; title keeps its qualifiers, such as "(Kansas)" or "(Fleet)", and drops
+  only gender marks and "remote"; place is the location's first part, without "remote" or "hybrid", with USA and
+  United States as one, and a location that names no place matches only another that names none. Each job
+  stores its role's key, `group_key` (company, title, place and a number for roles at one company, title and place
+  whose text differs), not a pointer to another job, so no chain forms; a new job joins a group only by matching
+  the text of the group's first job. The oldest open job in a group owns it, or the oldest when all are closed, read
+  in SQL by `isOwner` and never stored, so a role closes only when every source has closed it. Lists, ranks, New
+  and the Older shelf are the owner's, a source filter finds a role any of its jobs came from, and the owner's row
+  and page credit each other source with a link, "Also on Remotive". Every path that takes a job id reads and
+  writes the owner's, through `ownerOf` in `lib/jobs/group.ts`; `/jobs/<id>` of another job in the group
+  redirects to the owner's page, so a link in an older chat still lands on the row.
+  Measured in #93 on 3,073 stored jobs: within one company, embedding likeness is 0.94 to 1 for nearly every pair,
+  so it tells nothing apart. One title in another place, such as one role in forty countries, would merge 2,208
+  of 2,215 pairs at the 0.95 `matches.ts` uses, and Senior and Staff at one place 118 of 139. Of 129 pairs labelled by
+  reading, the rule merges 108 and none of the eleven that are different roles, whose overlap reaches 0.82; it
+  misses eight copies at 0.87, since hiding a role costs more than showing one twice. It folds 84 rows into 68.
+  Places a source writes differently, "Taipei, Taiwan" against "Taiwan", or a feed that drops the place, stay
+  apart, since an empty place matching any would join one copy to each of a company's per-country posts.
+- **Grouping later:** jobs are grouped as `savePostings` stores them, and at start for the jobs stored before
+  groups. When a job joins a group, or the owner closes while another job is open, `settleGroupsOf` moves everything
+  to the owner in one transaction: the best review (not stale, then newest), so none is paid for twice; the
+  application with its stage history; the chat; the Not a fit verdict, one per role, keeping the later reason or
+  the earlier when the later has none, with its learning; the pin; and which searches found it. Two jobs that
+  both have an application are never grouped, so no written document or stage is merged away; when both have a
+  chat, the owner's stays the job's chat and the other becomes a general chat with its title and messages. Moving
+  again what is already moved changes nothing, so a role whose owner closes and reopens moves there and back.
 - **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role outweighs
   a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a rejection at
   another company counts, since one company's postings share its boilerplate whatever the role. Measured on real
@@ -327,7 +356,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Such a link or text, in a chat or with the Add a job card on the Jobs page, is first looked for among
   the stored jobs: a link as given, without its tracking, and for a hosted board's posting by the key its board
   stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
-  found, and nothing is read or spent. A new one is stored pinned, filed under no search, and ranked at once.
+  found, and nothing is read or spent. Pasted text that is nearly, not exactly, a stored posting is read for its
+  header and then found by the rule of One role, one row, and shown the same way. A new one is stored pinned,
+  filed under no search, and ranked at once.
   The Add card's task reads the posting and then reviews it. One runs at a time; Add pressed while one runs
   says so and starts nothing.
   The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two
@@ -352,7 +383,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
-  Every posting shows a link to the board it came from, as the boards ask.
+  Every posting shows a link to the board it came from, as the boards ask, and a role on several shows each.
   A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
   closes the board's stored jobs it no longer lists, so one dropped while the board was failing still closes,
   and opens again those it lists once more; a failed or empty read closes nothing. A careers page's read stops at
@@ -692,7 +723,8 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin  |
+| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
+|                  | and the key of the role it is one source of                                                                                 |
 | `matches`        | Which search found which posting                                                                                            |
 | `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |

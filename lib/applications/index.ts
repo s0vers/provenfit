@@ -1,4 +1,5 @@
 import { query } from "@/lib/db/client"
+import { ownerOf } from "@/lib/jobs/group"
 import type { Status } from "@/lib/jobs/requirement"
 
 import { responded, sent, type Stage } from "./stages"
@@ -11,12 +12,13 @@ import {
 } from "./document"
 
 export async function saveDocument(
-  jobId: string,
+  given: string,
   kind: DocumentKind,
   document: WrittenDocument,
   removed: RemovedLine[],
   fit: { trimmed: string[]; pages: number } = { trimmed: [], pages: 1 },
 ) {
+  const jobId = await ownerOf(given)
   await query(
     `insert into applications (job_id, stage, ${kind}, claim_check)
      values ($1, 'written', $2, jsonb_build_object($3::text, $4::jsonb))
@@ -33,9 +35,10 @@ export async function saveDocument(
 type Fit = { removed: RemovedLine[]; trimmed: string[]; pages: number }
 
 export async function findDocument(
-  jobId: string,
+  given: string,
   kind: DocumentKind,
 ): Promise<WrittenDocument | null> {
+  const jobId = await ownerOf(given)
   const [row] = await query<{ document: unknown }>(
     `select ${kind} as document from applications where job_id = $1`,
     [jobId],
@@ -44,7 +47,7 @@ export async function findDocument(
 }
 
 export async function currentDocument(
-  jobId: string,
+  given: string,
   kind: DocumentKind,
 ): Promise<{
   document: WrittenDocument
@@ -52,6 +55,7 @@ export async function currentDocument(
   trimmed: string[]
   pages: number
 } | null> {
+  const jobId = await ownerOf(given)
   const [row] = await query<{ document: unknown; check: Partial<Fit> | null }>(
     `select ${kind} as document, claim_check->$2 as check
      from applications where job_id = $1 and not stale`,
@@ -66,7 +70,8 @@ export async function currentDocument(
   }
 }
 
-export async function saveAtsResult(jobId: string, kind: DocumentKind, result: unknown) {
+export async function saveAtsResult(given: string, kind: DocumentKind, result: unknown) {
+  const jobId = await ownerOf(given)
   await query(
     `update applications set
        ats_result = coalesce(ats_result, '{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb),
@@ -88,7 +93,8 @@ export type Application = {
   stale: boolean
 }
 
-export async function setStage(jobId: string, stage: Stage) {
+export async function setStage(given: string, stage: Stage) {
+  const jobId = await ownerOf(given)
   await query(
     `insert into applications (job_id, stage) values ($1, $2)
      on conflict (job_id) do update set stage = excluded.stage, updated_at = now()`,
@@ -138,7 +144,8 @@ export async function responseRate(): Promise<{ responded: number; sent: number 
   return row.sent ? row : null
 }
 
-export async function savePrep(jobId: string, prep: unknown) {
+export async function savePrep(given: string, prep: unknown) {
+  const jobId = await ownerOf(given)
   const rows = await query(
     "update applications set interview_prep = $2, updated_at = now() where job_id = $1 returning id",
     [jobId, JSON.stringify(prep)],

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { connection } from "next/server"
 import { z } from "zod"
 
@@ -13,6 +13,7 @@ import { documentNames, pdfPath } from "@/lib/applications/document"
 import { stageNames, stages } from "@/lib/applications/stages"
 import { jobById } from "@/lib/jobs/job"
 import { ButtonLink } from "@/components/button-link"
+import { jobPath } from "@/components/results/job-path"
 
 export const metadata = { title: "Job · Provenfit" }
 
@@ -24,7 +25,8 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
   if (!z.uuid().safeParse(jobId).success) notFound()
   const found = await jobById(jobId)
   if (!found) notFound()
-  const { job, review, reviewStale, stage, written, hasPrep, note, searches } = found
+  if (found.job.id !== jobId) redirect(jobPath(found.job.id))
+  const { job, review, reviewStale, stage, written, hasPrep, note, searches, alsoOn } = found
 
   return (
     <Page
@@ -33,10 +35,19 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
       detail={[job.company, job.location].filter(Boolean).join(" · ")}
       wide
       actions={
-        job.url && (
-          <ButtonLink variant="secondary" href={job.url} external>
-            Open the posting
-          </ButtonLink>
+        (job.url || alsoOn.length > 0) && (
+          <div className="flex flex-wrap gap-2">
+            {job.url && (
+              <ButtonLink variant="secondary" href={job.url} external>
+                Open the posting
+              </ButtonLink>
+            )}
+            {alsoOn.map((credit) => (
+              <ButtonLink key={credit.label} variant="secondary" href={credit.url} external>
+                Also on {credit.label}
+              </ButtonLink>
+            ))}
+          </div>
         )
       }
     >
