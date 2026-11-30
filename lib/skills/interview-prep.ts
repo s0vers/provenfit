@@ -8,7 +8,7 @@ import { findReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
 
-import { checkClaims, placed } from "./check-claims"
+import { checkClaims } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
 import type { interviewPrepResult } from "./results"
 import { jobWithPosting } from "./review-job"
@@ -27,7 +27,9 @@ person. Build points only from the facts given, which carry labels such as F3, a
 point rests on. You may reword and connect the facts. You may not add a number, tool, employer, length of time
 or outcome that a fact does not state.
 
-When no fact covers a question, give no points for it. Do not suggest what the candidate could claim. A question
+Each point answers its own question. A fact that is true but answers something else is not a point: translating
+an interface into a language does not show that the candidate speaks it. When no fact answers a question, give
+no points for it. Do not suggest what the candidate could claim. A question
 with no points tells the candidate where they need a real answer of their own.`
 
 const prepared = z.object({
@@ -75,9 +77,15 @@ export async function prepareInterview(
 
   const asked = written.questions.filter((one) => one.question.trim())
   const { document } = await checkClaims(
-    placed({
-      sections: asked.map((one, index) => ({ heading: String(index), lines: one.points })),
-    }),
+    {
+      sections: asked.map((one, index) => ({
+        heading: String(index),
+        kind: "plain",
+        lines: one.points,
+        question: one.question.trim(),
+        entries: [],
+      })),
+    },
     labelled,
     context,
   )

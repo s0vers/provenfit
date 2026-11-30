@@ -457,16 +457,33 @@ It is built for any job seeker, and first for tech workers. It works in English.
   machine. A board that fails is reported beside what the others found, so one board down never empties a search.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed, and the document's card lists it with the reason.
+  So is every other line the writer wrote that is not drawn: a line past an entry's limit, a project past the
+  number shown, a line under education, a skill no cited fact states or none of the resume's groups holds, and a
+  line under an entry the resume lacks. The writer may give an entry by its label or by the name the prompt
+  printed for it, a name only when no other entry shares it: from 30 Nov the real model named entries, and every role and project line went with no word.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
-  but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
-  a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
+  but each skill in it must be stated by a fact it cites. A written resume's groups are the resume's own: a
+  group the writer names that the resume lacks is not drawn, and each of its skills joins the resume's group
+  holding the most skills of its category in `lib/jobs/technologies.ts`, or is left out when none holds one.
+  A label copied from the resume's own groups is left out when a skill line is checked for names its facts do
+  not state, since a label such as "Data and APIs" names words no skill in it claims; a label the writer names,
+  for a user with no groups of their own, is checked like the rest of the line, unless every word of it is one
+  of the kinds of skill `lib/jobs/technologies.ts` sorts its terms into, such as "Frontend" or "Data and
+  Tools", which say nothing about the user, and it holds no number.
+  Only a user with no groups of their own has the writer name them. A line may name the job's company, and its title as the
+  job applied for ("applying for the Senior Engineer role", "your Senior Engineer position", "bring this to
+  the Senior Engineer role"), without a fact behind them; each is matched as a whole word, and a title in a
+  sentence that says the user held it ("I held the Senior Engineer role", "worked as") is checked. The checker is told the
+  job, and every line, one it says claims nothing too, is still checked for any other name or number, so "As a
+  Senior Engineer at heart" is removed. The ATS check suggests adding a missing term only when a fact states it, since otherwise
   adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
   node on the profile map, so a fact about Postgres backs "PostgreSQL"; whether the document already holds the
   term is still matched only in the posting's words, since a tracking system does not know the spellings are
   one thing. A term counts only as a whole spelling of a node, so React does not back "React Native". On 177
   terms from 15 of the user's postings, labelled by hand, the map's spellings raised the share of supported
-  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check; a question left with no
-  points is kept, to show the user where they have nothing proven to say.
+  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check, each with the question it answers, and a
+  point that is true but answers something else is unsupported: translating an interface into Spanish says nothing
+  of speaking it. A question left with no points is kept, to show the user where they have nothing proven to say.
   A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
   and never by meaning.
 - **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
@@ -474,12 +491,28 @@ It is built for any job seeker, and first for tech workers. It works in English.
   fact per role giving its title, company, place and dates, so a review can prove years of experience, and each
   skill group read as one fact. GitHub adds a
   project per repository, joined to the resume's project that links to it. That is the base, and the newest
-  uploaded resume replaces it. Each job's resume shows every role and qualification, the two or three projects
+  uploaded resume replaces it. A repository's project is placed after the resume's last project, or after its
+  last summary, skill group or role when it lists none. Which of the two was read first makes no difference:
+  entries were once numbered in the order they were stored, and a resume read after the repositories opened
+  every written resume with Projects.
+  Migration 0031-repository-places moved the repositories stored before this. Each store of entries places them again under a
+  database lock taken before any entry is touched, so stores run one at a time: two that each renumber every
+  entry, such as a GitHub import and a resume upload, could otherwise deadlock. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
-  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
+  the lines; titles, employers, places and dates are copied from the entries and never written by a model. A resume is
+  never thinner than the user's own, however little a job matches: every role keeps as many lines as the
+  uploaded resume gives it, up to its limit, at least two projects show, every skill group and the summary are
+  there, and where the writer wrote less the entry's own facts fill in as they were read. They are added
+  before the claim check, which judges them like any line, so a fact it finds under the wrong entry is listed
+  as removed and never printed. It is tailored only where the job matches,
+  so a weak match never makes a weak resume. Its sections follow the uploaded resume's own
+  order, read from the resume's entries and not the repositories', and a section the resume lacks goes where the
+  usual order puts it: summary, skills, experience, projects, education. Before
   the claim check asks a model, a line under a role or project may rest only on that entry's own facts; the model
   is then told where each line sits, and a line about work done elsewhere is unsupported, which catches a fact
-  filed under the wrong entry when it was read. A cover letter is prose, so the rule by entry does not apply to
+  filed under the wrong entry when it was read. The entry's title, employer, place and dates are printed from
+  the resume, so a line need not state them; the checker once removed every line under a role whose facts did not
+  repeat its title and dates. A cover letter is prose, so the rule by entry does not apply to
   it, but its facts are still labelled with their entry, so it knows a project from a role. A resume
   is fitted to one page by leaving lines out in a fixed order, the last project while more than two show, then
   the last line of the longest entry, never a role's only line, then the summary's last line, and says what was

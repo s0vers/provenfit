@@ -496,6 +496,38 @@ test("keys stored whole before they were shortened are shortened in messages, ti
   ).not.toContain("gw7long0unshaped0gateway0secret")
 })
 
+test("repositories placed ahead of the resume move among its projects, and nothing else changes", async () => {
+  await migrate({ pool: old, until: "0029-job-groups" })
+  await old.query(`
+    delete from documents;
+    insert into documents (id, collection, origin, name, content_hash, added_at) values
+      ('33333333-3333-4333-8333-333333333301', 'resume', 'upload', 'resume.pdf', 'p1', now() - interval '1 hour'),
+      ('33333333-3333-4333-8333-333333333302', 'github', 'github', 'rowan-ashby/quill-ui', 'p2', now()),
+      ('33333333-3333-4333-8333-333333333303', 'github', 'github', 'rowan-ashby/tide-tables', 'p3', now());
+    insert into entries (kind, position, title, document_id, hidden) values
+      ('project', 1, 'quill-ui', '33333333-3333-4333-8333-333333333302', false),
+      ('project', 2, 'tide-tables', '33333333-3333-4333-8333-333333333303', true),
+      ('summary', 3, 'Summary', '33333333-3333-4333-8333-333333333301', false),
+      ('skills', 4, 'Frontend', '33333333-3333-4333-8333-333333333301', false),
+      ('role', 5, 'Engineer', '33333333-3333-4333-8333-333333333301', false),
+      ('project', 6, 'Parish Inbox', '33333333-3333-4333-8333-333333333301', false),
+      ('education', 7, 'State University', '33333333-3333-4333-8333-333333333301', false);
+  `)
+
+  await migrate({ pool: old, until: "0031-repository-places" })
+
+  const { rows } = await old.query("select title, hidden from entries order by position")
+  expect(rows).toEqual([
+    { title: "Summary", hidden: false },
+    { title: "Frontend", hidden: false },
+    { title: "Engineer", hidden: false },
+    { title: "Parish Inbox", hidden: false },
+    { title: "quill-ui", hidden: false },
+    { title: "tide-tables", hidden: true },
+    { title: "State University", hidden: false },
+  ])
+})
+
 const failingFirst = (pool: Pool, ...errors: Error[]) =>
   ({
     connect: () => {

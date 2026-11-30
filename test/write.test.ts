@@ -4,9 +4,12 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
+import type { Entry } from "@/lib/knowledge/entries"
 import { ingest } from "@/lib/knowledge/ingest"
+import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
 import { checkClaims, placed } from "@/lib/skills/check-claims"
+import { writeDocument } from "@/lib/skills/write"
 import { writtenDocument } from "@/lib/applications/document"
 import { fitOnePage } from "@/lib/applications/fit"
 import { renderPdf } from "@/lib/applications/pdf"
@@ -445,13 +448,20 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   ])
   expect(sections[1].lines.map((one) => one.text)).toEqual([
     "Languages & Frontend: Next.js, React, TypeScript",
+    "Backend & Data: Node.js, Express, REST APIs, WebSockets, PostgreSQL, MongoDB, Drizzle ORM",
+    "Architecture & Quality: Microservices, Server Components, Internationalization, SEO, JWT",
+    "Delivery & Tools: Bun, Vercel, Git, lint/build automation",
   ])
   const [lead, fullStack] = sections[2].entries
   expect(lead).toMatchObject({
     title: "Team Lead / Software Engineer",
     starts: "January 2026",
-    lines: [],
   })
+  expect(lead.lines.map((one) => one.text)).toEqual([
+    "Leads cross-functional delivery of client web applications and microservices at Brightline Labs using Next.js, React, TypeScript, and Express since January 2026.",
+    "Owns planning, architecture, code and UI reviews, and releases at Brightline Labs while working directly with clients to turn requirements and Figma designs into production features.",
+    "Sets UI/UX standards, mentors and trains developers, and helped publish 2 UI/UX themes on UI8 while preparing an Envato-ready theme pipeline at Brightline Labs.",
+  ])
   expect(fullStack).toMatchObject({
     title: "Full-Stack Developer",
     organisation: "Brightline Labs",
@@ -461,7 +471,7 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   })
   expect(fullStack.lines.length).toBeLessThanOrEqual(3)
   expect(sections[3].entries.length).toBeLessThanOrEqual(3)
-  expect(sections[3].entries.map((one) => one.lines.length)).toEqual([1, 1, 1])
+  expect(sections[3].entries.map((one) => one.lines.length)).toEqual([3, 3, 1])
   expect(sections[4].entries[0]).toMatchObject({ title: "Northgate University", lines: [] })
   const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(asked).toContain(
@@ -590,4 +600,535 @@ test("a fact two lines cite is sent to the checker once, and each line names the
   )
   expect(removed).toEqual([])
   expect(document.sections[0].lines[1].evidence.map((one) => one.factId)).toEqual(["f2", "f1"])
+})
+
+type Given = { kind: Entry["kind"]; title: string; facts: string[]; repository?: boolean }
+function given(entries: Given[], loose: string[] = []) {
+  const base: Entry[] = entries.map(({ facts: texts, repository = false, ...entry }, position) => ({
+    ...entry,
+    id: `entry-${position}`,
+    position,
+    organisation: "",
+    place: "",
+    starts: "",
+    ends: "",
+    link: "",
+    hidden: false,
+    repository,
+    facts: texts.map((text, at) => ({
+      id: `entry-${position}-fact-${at}`,
+      text,
+      collection: repository ? "github" : "resume",
+      source: { name: "resume.pdf", origin: "upload" },
+      entryId: `entry-${position}`,
+      score: 1,
+    })),
+  }))
+  const unfiled: Fact[] = loose.map((text, at) => ({
+    id: `loose-${at}`,
+    text,
+    collection: "other",
+    source: { name: "Answered by you", origin: "question" },
+    entryId: null,
+    score: 1,
+  }))
+  return { base, close: [...base.flatMap((entry) => entry.facts), ...unfiled] }
+}
+
+function cutWith(write: (labels: ReturnType<typeof labelsIn>) => unknown, rejects?: RegExp) {
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      const text = JSON.stringify(prompt)
+      if (!text.includes("Line 1:")) return says(write(labelsIn(text)))
+      return says({
+        verdicts: text
+          .split(/Line \d+:/)
+          .slice(1)
+          .map((line, at) => ({
+            line: at + 1,
+            verdict: rejects?.test(line.split("\\n")[0]) ? "unsupported" : "supported",
+            reason: rejects?.test(line.split("\\n")[0]) ? "Filed under the wrong role." : "",
+          })),
+      })
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+}
+
+const posting = { title: "Engineer", company: "Quillstack", description: "Build things." }
+const everyEntry = ({ entry, fact }: ReturnType<typeof labelsIn>) => ({
+  summary: [{ text: "Builds web products.", facts: [fact("Builds web products")] }],
+  skills: [{ group: "Frontend", items: ["React"], facts: [fact("Frontend: React")] }],
+  entries: [
+    {
+      entry: entry("Engineer"),
+      lines: [{ text: "Built ERP modules.", facts: [fact("Built ERP")] }],
+    },
+    ...["quill-ui", "Parish Inbox"].map((name) => ({
+      entry: entry(name),
+      lines: [{ text: `Built ${name}.`, facts: [fact(`Built ${name}`)] }],
+    })),
+  ],
+})
+
+test("a resume's sections follow the uploaded resume's order, wherever its repositories sit", async () => {
+  cutWith(everyEntry)
+  const { document } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([
+      { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+      { kind: "summary", title: "Summary", facts: ["Builds web products"] },
+      { kind: "skills", title: "Frontend", facts: ["Frontend: React"] },
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+      { kind: "education", title: "State University", facts: [] },
+    ]),
+  )
+  expect(document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "roles",
+    "projects",
+    "education",
+  ])
+})
+
+test("a resume that lists education first keeps it first, and one with no upload takes the usual order", async () => {
+  cutWith(everyEntry)
+  const graduate = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [
+        { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+        { kind: "education", title: "State University", facts: [] },
+        { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+        { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      ],
+      ["Builds web products", "Frontend: React"],
+    ),
+  )
+  expect(graduate.document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "education",
+    "projects",
+    "roles",
+  ])
+
+  const repositoriesOnly = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [{ kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true }],
+      ["Builds web products", "Frontend: React"],
+    ),
+  )
+  expect(repositoriesOnly.document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "projects",
+  ])
+})
+
+test("a skill group the resume does not have is never drawn: its skills join the resume's own groups", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [
+      {
+        group: "Cloud",
+        items: ["AWS", "Firebase"],
+        facts: [fact("Has used AWS"), fact("Has used Firebase")],
+      },
+      {
+        group: "Backend and Data",
+        items: ["Node.js", "PostgreSQL"],
+        facts: [fact("Backend & Data")],
+      },
+      { group: "Ways of working", items: ["Mentoring"], facts: [fact("Mentors")] },
+    ],
+    entries: [],
+  }))
+  const { document } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [
+        {
+          kind: "skills",
+          title: "Backend & Data",
+          facts: ["Backend & Data: Node.js, PostgreSQL, MongoDB"],
+        },
+        {
+          kind: "skills",
+          title: "Delivery & Tools",
+          facts: ["Delivery & Tools: Bun, Vercel, Git"],
+        },
+      ],
+      ["Has used AWS in a project", "Has used Firebase in a project", "Mentors developers"],
+    ),
+  )
+  const skills = document.sections.find((section) => section.kind === "skills")
+  expect(skills?.lines.map((one) => one.text)).toEqual([
+    "Backend & Data: Node.js, PostgreSQL, Firebase",
+    "Delivery & Tools: AWS",
+  ])
+})
+
+const checkerSays = (verdicts: unknown) => {
+  const model = new MockLanguageModelV4({ doGenerate: [says({ verdicts })] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  return model
+}
+const graphql: Fact = {
+  id: "fact-graphql",
+  text: "Built GraphQL data layers for the invoicing products at Ledgerly.",
+  collection: "resume",
+  source: { name: "resume.pdf", origin: "upload" },
+  entryId: null,
+  score: 1,
+}
+
+test("a label from the resume's own groups claims nothing: only the skills after it are checked", async () => {
+  checkerSays([{ line: 1, verdict: "supported", reason: "GraphQL is stated." }])
+  const { document, removed } = await checkClaims(
+    {
+      sections: [
+        {
+          heading: "Technical Skills",
+          kind: "skills",
+          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"], quietLabel: "Data and APIs" }],
+          entries: [],
+        },
+      ],
+    },
+    new Map([["F1", graphql]]),
+    context,
+  )
+  expect(removed).toEqual([])
+  expect(document.sections[0].lines.map((one) => one.text)).toEqual(["Data and APIs: GraphQL"])
+})
+
+test("only the job's own title and company claim nothing; the rest of a line is checked", async () => {
+  checkerSays([
+    { line: 1, verdict: "no_claim", reason: "It names the job." },
+    { line: 2, verdict: "no_claim", reason: "It names the job." },
+    { line: 3, verdict: "supported", reason: "GraphQL is stated." },
+  ])
+  const { document, removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "",
+          lines: [
+            { text: "I am applying for the Senior Engineer role at Acme.", facts: [] },
+            { text: "As a Senior Engineer at heart, I'd love to join Acme.", facts: [] },
+            { text: "At Ledgerly I built GraphQL data layers, as Acme asks.", facts: ["F1"] },
+          ],
+        },
+      ],
+    }),
+    new Map([["F1", graphql]]),
+    context,
+    { job: { title: "Senior Engineer", company: "Acme" } },
+  )
+  expect(document.sections[0].lines.map((one) => one.text)).toEqual([
+    "I am applying for the Senior Engineer role at Acme.",
+    "At Ledgerly I built GraphQL data layers, as Acme asks.",
+  ])
+  expect(removed.map((one) => one.text)).toEqual([
+    "As a Senior Engineer at heart, I'd love to join Acme.",
+  ])
+})
+
+test("a role or project the writer gives by name or by its label line keeps its lines, beside a fact of no entry", async () => {
+  cutWith(({ entry, fact }) => ({
+    summary: [{ text: "Builds web products.", facts: [fact("Builds web products")] }],
+    skills: [],
+    entries: [
+      {
+        entry: "Engineer at Typetech, January 2026 to Present",
+        lines: [{ text: "Built ERP modules.", facts: [fact("Built ERP")] }],
+      },
+      {
+        entry: ` ${entry("Parish Inbox")}: project, Parish Inbox`,
+        lines: [{ text: "Built Parish Inbox.", facts: [fact("Built Parish")] }],
+      },
+    ],
+  }))
+  const { base, close } = given(
+    [
+      { kind: "summary", title: "Summary", facts: ["Builds web products"] },
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+    ],
+    ["Has worked with HTML, CSS, and JavaScript"],
+  )
+  base[1] = { ...base[1], organisation: "Typetech", starts: "January 2026", ends: "Present" }
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const lines = (kind: string) =>
+    document.sections
+      .filter((section) => section.kind === kind)
+      .flatMap((section) => section.entries.flatMap((entry) => entry.lines.map((one) => one.text)))
+  expect(lines("roles")).toEqual(["Built ERP modules."])
+  expect(lines("projects")).toEqual(["Built Parish Inbox."])
+  expect(removed).toEqual([])
+})
+
+test("a line dropped before the claim check is listed with its reason", async () => {
+  cutWith(({ entry, fact }) => ({
+    summary: [],
+    skills: [],
+    entries: [
+      {
+        entry: entry("Engineer"),
+        lines: ["one", "two", "three", "four"].map((at) => ({
+          text: `Built ERP module ${at}.`,
+          facts: [fact("Built ERP")],
+        })),
+      },
+      { entry: "Somewhere else", lines: [{ text: "Ran a bakery.", facts: [] }] },
+      { entry: entry("State University"), lines: [{ text: "Studied hard.", facts: [] }] },
+    ],
+  }))
+  const { removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "education", title: "State University", facts: [] },
+    ]),
+  )
+  expect(removed).toEqual([
+    { text: "Built ERP module four.", reason: "Only 3 lines are kept under one entry." },
+    {
+      text: "Ran a bakery.",
+      reason:
+        'Couldn\'t tell which entry this line belongs to: it was written under "Somewhere else".',
+    },
+    { text: "Studied hard.", reason: "Education shows its school, degree and dates only." },
+  ])
+})
+
+test("a job that matches almost nothing still gets the resume at its best: every role with lines, projects, skills", async () => {
+  cutWith(() => ({ summary: [], skills: [], entries: [] }))
+  const { base, close } = given([
+    { kind: "summary", title: "Summary", facts: ["Builds web products for clients"] },
+    { kind: "skills", title: "Frontend", facts: ["Frontend: React, TypeScript"] },
+    {
+      kind: "role",
+      title: "Engineer",
+      facts: [
+        "Worked as Engineer at Typetech from 2021 to 2024.",
+        "Built ERP modules for retail clients",
+        "Ran the weekly release train",
+      ],
+    },
+    { kind: "role", title: "Developer", facts: ["Built booking flows in React"] },
+    { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+    { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+    { kind: "project", title: "tide-tables", facts: ["Built tide-tables"], repository: true },
+    { kind: "education", title: "State University", facts: [] },
+  ])
+  base[2] = { ...base[2], organisation: "Typetech", starts: "2021", ends: "2024" }
+  const nursing = {
+    title: "Registered Nurse, Intensive Care",
+    company: "St Hild's Hospital",
+    description: "Care for critically ill patients. Requires an RN licence and ACLS.",
+  }
+  const { document } = await writeDocument("resume", nursing, context, { base, close })
+  const section = (kind: string) => document.sections.find((one) => one.kind === kind)
+  expect(document.sections.map((one) => one.kind)).toEqual([
+    "summary",
+    "skills",
+    "roles",
+    "projects",
+    "education",
+  ])
+  expect(section("summary")?.lines.map((one) => one.text)).toEqual([
+    "Builds web products for clients",
+  ])
+  expect(section("skills")?.lines.map((one) => one.text)).toEqual(["Frontend: React, TypeScript"])
+  expect(
+    section("roles")?.entries.map((one) => [one.title, one.lines.map((line) => line.text)]),
+  ).toEqual([
+    ["Engineer", ["Built ERP modules for retail clients", "Ran the weekly release train"]],
+    ["Developer", ["Built booking flows in React"]],
+  ])
+  expect(section("projects")?.entries.length).toBe(2)
+  for (const project of section("projects")?.entries ?? [])
+    expect(project.lines.length).toBeGreaterThan(0)
+  for (const line of document.sections.flatMap((one) => [
+    ...one.lines,
+    ...one.entries.flatMap((entry) => entry.lines),
+  ]))
+    expect(line.evidence.map((one) => one.text)).toEqual([line.text])
+})
+
+test("a skill group the writer names is checked whole, label too", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [
+      { group: "Kubernetes in production", items: ["React"], facts: [fact("Built the booking")] },
+    ],
+    entries: [],
+  }))
+  const { document, removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(document.sections.find((section) => section.kind === "skills")).toBeUndefined()
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states Kubernetes, which the facts it cites do not.",
+  ])
+})
+
+test("a label the writer names that only says a kind of skill claims nothing", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [{ group: "Frontend and Tools", items: ["React"], facts: [fact("Built the booking")] }],
+    entries: [],
+  }))
+  const { document, removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(removed).toEqual([])
+  expect(document.sections.find((section) => section.kind === "skills")?.lines).toMatchObject([
+    { text: "Frontend and Tools: React" },
+  ])
+})
+
+test("a fact the floor adds goes through the claim check, and a line the check removes stays removed", async () => {
+  cutWith(() => ({ summary: [], skills: [], entries: [] }), /bakery/)
+  const { base, close } = given([
+    {
+      kind: "role",
+      title: "Engineer",
+      facts: ["Built ERP modules for retail clients", "Ran a bakery on weekends"],
+    },
+  ])
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const roles = document.sections.find((one) => one.kind === "roles")
+  expect(roles?.entries[0].lines.map((one) => one.text)).toEqual([
+    "Built ERP modules for retail clients",
+  ])
+  expect(removed).toEqual([
+    { text: "Ran a bakery on weekends", reason: "Filed under the wrong role." },
+  ])
+})
+
+test("the job's company is exempt only as a whole word, so a name it is part of is still checked", async () => {
+  checkerSays([{ line: 1, verdict: "supported", reason: "GraphQL is stated." }])
+  const { removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "",
+          lines: [{ text: "At Ledgerly I built GraphQL dashboards in Metabase.", facts: ["F1"] }],
+        },
+      ],
+    }),
+    new Map([["F1", graphql]]),
+    context,
+    { job: { title: "Analyst", company: "Meta" } },
+  )
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states Metabase, which the facts it cites do not.",
+  ])
+})
+
+test("the job's title is exempt only as the job applied for, so a claim to have held it is checked", async () => {
+  checkerSays([
+    { line: 1, verdict: "no_claim", reason: "It names the job." },
+    { line: 2, verdict: "no_claim", reason: "It names the job." },
+    { line: 3, verdict: "no_claim", reason: "It names the job." },
+    { line: 4, verdict: "no_claim", reason: "It names the job." },
+  ])
+  const { document, removed } = await checkClaims(
+    placed({
+      sections: [
+        {
+          heading: "",
+          lines: [
+            { text: "I am applying for the Senior Engineer role at Acme.", facts: [] },
+            { text: "I would bring this to your Senior Engineer position.", facts: [] },
+            { text: "I would bring this to the Senior Engineer role.", facts: [] },
+            { text: "I held the Senior Engineer role at Acme.", facts: [] },
+          ],
+        },
+      ],
+    }),
+    new Map([["F1", graphql]]),
+    context,
+    { job: { title: "Senior Engineer", company: "Acme" } },
+  )
+  expect(document.sections[0].lines.map((one) => one.text)).toEqual([
+    "I am applying for the Senior Engineer role at Acme.",
+    "I would bring this to your Senior Engineer position.",
+    "I would bring this to the Senior Engineer role.",
+  ])
+  expect(removed.map((one) => one.text)).toEqual(["I held the Senior Engineer role at Acme."])
+})
+
+test("a label the writer names with a number in it is checked", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [{ group: "AI (8)", items: ["React"], facts: [fact("Built the booking")] }],
+    entries: [],
+  }))
+  const { removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states AI, 8, which the facts it cites do not.",
+  ])
+})
+
+test("a title two roles share leads to neither, and the lines under it are listed", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [],
+    entries: [
+      {
+        entry: "Engineer",
+        lines: [{ text: "Shipped the payroll app.", facts: [fact("Shipped")] }],
+      },
+      {
+        entry: "Engineer at Northwind",
+        lines: [{ text: "Built the booking flow.", facts: [fact("Built the booking")] }],
+      },
+    ],
+  }))
+  const { base, close } = given([
+    { kind: "role", title: "Engineer", facts: ["Shipped the payroll app"] },
+    { kind: "role", title: "Engineer", facts: ["Built the booking flow"] },
+  ])
+  base[0] = { ...base[0], organisation: "Ledgerly" }
+  base[1] = { ...base[1], organisation: "Northwind" }
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const roles = document.sections.find((one) => one.kind === "roles")?.entries ?? []
+  expect(roles.map((one) => [one.organisation, one.lines.map((line) => line.text)])).toEqual([
+    ["Ledgerly", ["Shipped the payroll app"]],
+    ["Northwind", ["Built the booking flow."]],
+  ])
+  expect(removed).toEqual([
+    {
+      text: "Shipped the payroll app.",
+      reason: `Couldn't tell which entry this line belongs to: it was written under "Engineer".`,
+    },
+  ])
 })

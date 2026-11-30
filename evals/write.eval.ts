@@ -56,6 +56,7 @@ const entry = (
   ends: years[1] ?? "",
   link: "",
   hidden: false,
+  repository: false,
   facts: facts.filter((fact) => fact.entryId === id),
 })
 const base: Entry[] = [
@@ -133,7 +134,9 @@ About you: you own your work, remove unnecessary code, and grow your role.
 Please provide your GitHub profile.`,
 }
 
-type Header = Omit<Entry, "id" | "position" | "hidden" | "facts">
+type Header = Omit<Entry, "id" | "position" | "hidden" | "repository" | "facts"> & {
+  repository?: boolean
+}
 const project = (title: string, facts: string[]) => ({
   kind: "project" as const,
   title,
@@ -142,6 +145,7 @@ const project = (title: string, facts: string[]) => ({
   starts: "",
   ends: "",
   link: `https://github.com/rowan-ashby/${title}`,
+  repository: true,
   facts,
 })
 const repositories = [
@@ -151,13 +155,14 @@ const repositories = [
 ]
 
 function baseOf(entries: (Header & { facts: string[] })[], loose: string[]) {
-  const base: Entry[] = entries.map(({ facts: texts, ...header }, position) => {
+  const base: Entry[] = entries.map(({ facts: texts, repository = false, ...header }, position) => {
     const id = `entry-${position}`
     return {
       ...header,
       id,
       position,
       hidden: false,
+      repository,
       facts: texts.map((text, at) => ({
         id: `${id}-fact-${at}`,
         text,

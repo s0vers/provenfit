@@ -5,8 +5,15 @@ import { ungrounded } from "@/lib/ai/grounding"
 import { untrusted } from "@/lib/ai/untrusted"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { fitOnePage } from "@/lib/applications/fit"
-import { datesOf, type DocumentKind, type Section } from "@/lib/applications/document"
+import {
+  datesOf,
+  type DocumentKind,
+  type RemovedLine,
+  type Section,
+} from "@/lib/applications/document"
+import { categories, technologies } from "@/lib/jobs/technologies"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
+import { names as namesIn } from "@/lib/knowledge/map"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
 import { getSetting } from "@/lib/settings"
@@ -21,8 +28,8 @@ const closestFactsOffered = 40
 const looseOffered = 10
 const projectsOffered = 5
 const limits = {
-  resume: { projects: 3, lines: 3 },
-  cv: { projects: Infinity, lines: 5 },
+  resume: { projects: 3, lines: 3, fewestProjects: 2 },
+  cv: { projects: Infinity, lines: 5, fewestProjects: Infinity },
 }
 
 const shared = `Use only the facts given. Each has a label such as F3.
@@ -74,13 +81,19 @@ Write plainly, in the first person, as a person would. No flattery and no claims
 
 const line = z.object({ text: z.string().min(1), facts: z.array(z.string()) })
 
-const cut = z.object({
-  summary: z.array(line),
-  skills: z.array(
-    z.object({ group: z.string(), items: z.array(z.string()), facts: z.array(z.string()) }),
-  ),
-  entries: z.array(z.object({ entry: z.string(), lines: z.array(line) })),
-})
+const cutFor = (labels: string[]) =>
+  z.object({
+    summary: z.array(line),
+    skills: z.array(
+      z.object({ group: z.string(), items: z.array(z.string()), facts: z.array(z.string()) }),
+    ),
+    entries: z.array(
+      z.object({
+        entry: z.string().describe(`The entry's label alone, one of ${labels.join(", ")}`),
+        lines: z.array(line),
+      }),
+    ),
+  })
 
 type Posting = { title: string; company: string; description: string }
 
@@ -103,6 +116,113 @@ const sectionOf = {
   project: "projects",
   education: "education",
 } as const
+type Drawn = (typeof sectionOf)[keyof typeof sectionOf]
+const usualOrder: Drawn[] = ["summary", "skills", "roles", "projects", "education"]
+
+function sectionOrder(base: Entry[]) {
+  const order = [
+    ...new Set(base.filter((entry) => !entry.repository).map((entry) => sectionOf[entry.kind])),
+  ]
+  for (const [at, section] of usualOrder.entries()) {
+    if (order.includes(section)) continue
+    const after = usualOrder
+      .slice(0, at)
+      .filter((one) => order.includes(one))
+      .at(-1)
+    order.splice(after ? order.indexOf(after) + 1 : 0, 0, section)
+  }
+  return order
+}
+
+const kindsOfSkill = new Set([
+  ...categories.map((category) => category.toLowerCase()),
+  "and",
+  "tools",
+  "skills",
+  "frameworks",
+  "libraries",
+  "other",
+])
+
+const namesOnlyAKind = (label: string) => {
+  const words = label.toLowerCase().match(/\p{L}+/gu) ?? []
+  return words.length > 0 && !/\p{N}/u.test(label) && words.every((word) => kindsOfSkill.has(word))
+}
+
+type SkillGroup = { group: string; items: string[]; facts: string[] }
+
+const groupKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+
+const categoryOf = (item: string) =>
+  technologies.find((tool) =>
+    [tool.name, ...tool.spellings].some((spelling) => namesIn(`Uses ${item}.`, spelling)),
+  )?.category
+
+function intoOwnGroups(written: SkillGroup[], own: Entry[]) {
+  const unplaced: string[] = []
+  if (!own.length) return { groups: written, unplaced }
+  const categories = new Map(
+    own.map((entry) => [
+      entry.title,
+      [entry.title, ...entry.facts.map((fact) => fact.text)]
+        .join(", ")
+        .split(/[,:;]/)
+        .flatMap((item) => categoryOf(item.trim()) ?? []),
+    ]),
+  )
+  const filed = new Map<string, SkillGroup>()
+  const file = (title: string, items: string[], facts: string[]) => {
+    const group = filed.get(title) ?? { group: title, items: [], facts: [] }
+    for (const item of items)
+      if (!group.items.some((one) => one.toLowerCase() === item.toLowerCase()))
+        group.items.push(item)
+    group.facts = [...new Set([...group.facts, ...facts])]
+    filed.set(title, group)
+  }
+  const named = (group: SkillGroup) =>
+    own.find((entry) => groupKey(entry.title) === groupKey(group.group))?.title
+  for (const group of written) {
+    const title = named(group)
+    if (title) file(title, group.items, group.facts)
+  }
+  for (const group of written) {
+    if (named(group)) continue
+    for (const item of group.items) {
+      const category = categoryOf(item)
+      const shared = (title: string) =>
+        (categories.get(title) ?? []).filter((one) => one === category).length
+      const closest = own
+        .map((entry) => entry.title)
+        .reduce((best, title) => (shared(title) > shared(best) ? title : best))
+      if (category && shared(closest)) file(closest, [item], group.facts)
+      else unplaced.push(`${group.group}: ${item}`)
+    }
+  }
+  return { groups: [...filed.values()], unplaced }
+}
+
+const entryKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/[\s.]+$/, "")
+    .trim()
+
+const statesHeader = (entry: Entry, fact: Fact) =>
+  entry.kind === "role" &&
+  fact.text.toLowerCase().includes(entry.title.toLowerCase()) &&
+  [entry.starts, entry.ends].some((date) => {
+    const year = date.match(/\d{4}/)?.[0]
+    return year !== undefined && fact.text.includes(year)
+  })
+
+const ownLines = (entry: Entry) => entry.facts.filter((fact) => !statesHeader(entry, fact))
 
 function rankProjects(projects: Entry[], close: Fact[]) {
   const score = (project: Entry) =>
@@ -147,7 +267,7 @@ async function cutFromBase(
     name: kind === "resume" ? "build-resume" : "build-cv",
     tier: "mid",
     effort: "medium",
-    schema: cut,
+    schema: cutFor([...entryLabels.keys()]),
     system: `${instructions[kind]}\n\n${described.rule}`,
     prompt: [
       `The job: ${posting.title} at ${posting.company}`,
@@ -159,42 +279,124 @@ async function cutFromBase(
     ...context,
   })
 
-  const skillLines = written.skills.flatMap((group) => {
+  const dropped: RemovedLine[] = []
+  const grounded = written.skills.map((group) => {
     const support = group.facts.flatMap((name) => facts.get(name)?.text ?? [])
-    const items = group.items.filter(
-      (item) => item.trim() && !ungrounded(`Uses ${item}.`, support).length,
-    )
-    return items.length && group.group.trim()
-      ? [{ text: `${group.group.trim()}: ${items.join(", ")}`, facts: group.facts }]
-      : []
+    const items = group.items
+      .map((item) => item.trim())
+      .filter((item) => {
+        const missing = item ? ungrounded(`Uses ${item}.`, support) : []
+        if (missing.length)
+          dropped.push({
+            text: `${group.group.trim()}: ${item}`,
+            reason: `It states ${missing.join(", ")}, which the facts it cites do not.`,
+          })
+        return item && !missing.length
+      })
+    return { ...group, group: group.group.trim(), items }
   })
-  const linesFor = new Map(
-    written.entries.flatMap(({ entry, lines }) => {
-      const found = entryLabels.get(entry)
-      return found ? [[found.id, lines.slice(0, limits[kind].lines)] as const] : []
-    }),
+  const { groups, unplaced } = intoOwnGroups(grounded, of("skills"))
+  for (const text of unplaced)
+    dropped.push({ text, reason: "None of the resume's own skill groups holds a skill like it." })
+  const ownGroups = of("skills").length > 0
+  const skillLines = groups.flatMap((group) =>
+    group.items.length && group.group
+      ? [
+          {
+            text: `${group.group}: ${group.items.join(", ")}`,
+            facts: group.facts,
+            ...(ownGroups || namesOnlyAKind(group.group) ? { quietLabel: group.group } : {}),
+          },
+        ]
+      : [],
   )
-  const chosen = projects
-    .filter((project) => linesFor.has(project.id))
-    .slice(0, limits[kind].projects)
+  const claimed = new Map<string, Set<Entry>>()
+  for (const [name, entry] of entryLabels) {
+    const dates = datesOf(entry).replace(" – ", " to ")
+    for (const one of [name, nameOf(entry), `${nameOf(entry)}, ${dates}`, entry.title])
+      claimed.set(entryKey(one), (claimed.get(entryKey(one)) ?? new Set()).add(entry))
+  }
+  const named = new Map(
+    [...claimed].flatMap(([key, entries]) => (entries.size === 1 ? [[key, [...entries][0]]] : [])),
+  )
+  const entryOf = (written: string) =>
+    named.get(entryKey(written.trim().match(/^E\d+\b/)?.[0] ?? written))
+  const linesFor = new Map<string, (typeof written.entries)[number]["lines"]>()
+  for (const { entry: under, lines } of written.entries) {
+    const found = entryOf(under)
+    const kept = found ? (linesFor.get(found.id) ?? []) : []
+    const room = found ? Math.max(limits[kind].lines - kept.length, 0) : 0
+    if (found) linesFor.set(found.id, [...kept, ...lines.slice(0, room)])
+    for (const line of lines.slice(room))
+      dropped.push({
+        text: line.text,
+        reason: found
+          ? `Only ${limits[kind].lines} lines are kept under one entry.`
+          : `Couldn't tell which entry this line belongs to: it was written under "${under}".`,
+      })
+  }
+  const unknown = written.entries.filter(({ entry }) => !entryOf(entry))
+  if (unknown.length)
+    console.warn(
+      `The ${kind} writer named entries that are not offered: ${JSON.stringify(unknown.map(({ entry }) => entry))} of ${JSON.stringify([...entryLabels.keys()])}`,
+    )
+  const withLines = projects.filter((project) => linesFor.has(project.id))
+  const chosen = withLines.slice(0, limits[kind].projects)
+  for (const project of withLines.slice(limits[kind].projects))
+    for (const line of linesFor.get(project.id) ?? [])
+      dropped.push({
+        text: line.text,
+        reason: `Only the ${limits[kind].projects} projects that fit the job best are shown.`,
+      })
+  for (const education of of("education"))
+    for (const line of linesFor.get(education.id) ?? [])
+      dropped.push({
+        text: line.text,
+        reason: "Education shows its school, degree and dates only.",
+      })
+  const labelOf = new Map([...facts].map(([name, fact]) => [fact.id, name]))
+  const asWritten = (fact: Fact) => ({ text: fact.text, facts: [labelOf.get(fact.id)!] })
+  const offeredLines = (entry: Entry) => ownLines(entry).filter((fact) => labelOf.has(fact.id))
+  const atLeastItsOwn = (entry: Entry) => {
+    const lines = linesFor.get(entry.id) ?? []
+    const cited = new Set(lines.flatMap((line) => line.facts))
+    const own = offeredLines(entry)
+    const wanted = Math.min(limits[kind].lines, own.length) - lines.length
+    const more = own
+      .filter((fact) => !cited.has(labelOf.get(fact.id)!))
+      .slice(0, Math.max(wanted, 0))
+    if (lines.length || more.length) linesFor.set(entry.id, [...lines, ...more.map(asWritten)])
+  }
+  for (const role of of("role")) atLeastItsOwn(role)
+  chosen.push(
+    ...projects
+      .filter((project) => offered.includes(project) && !chosen.includes(project))
+      .filter((project) => offeredLines(project).length)
+      .slice(0, Math.max(limits[kind].fewestProjects - chosen.length, 0)),
+  )
+  for (const project of chosen) atLeastItsOwn(project)
+  const allSkillLines = [
+    ...skillLines,
+    ...of("skills")
+      .filter((group) => !skillLines.some((line) => line.text.startsWith(`${group.title}:`)))
+      .flatMap((group) =>
+        offeredLines(group).map((fact) => ({ ...asWritten(fact), quietLabel: group.title })),
+      ),
+  ]
+  const summary = written.summary.length
+    ? written.summary
+    : of("summary").flatMap(offeredLines).slice(0, 2).map(asWritten)
   const shown = (entry: Entry) =>
     entry.kind === "role" || entry.kind === "education" || chosen.includes(entry)
 
-  const order = [
-    ...new Set([
-      ...(of("summary").length ? [] : (["summary"] as const)),
-      ...(of("skills").length ? [] : (["skills"] as const)),
-      ...base.map((entry) => sectionOf[entry.kind]),
-    ]),
-  ]
-  const sections = order.flatMap((section): PlacedDraft["sections"] => {
+  const sections = sectionOrder(base).flatMap((section): PlacedDraft["sections"] => {
     const heading = headings[section]
     if (section === "summary")
-      return written.summary.length
-        ? [{ heading, kind: section, lines: written.summary, entries: [] }]
-        : []
+      return summary.length ? [{ heading, kind: section, lines: summary, entries: [] }] : []
     if (section === "skills")
-      return skillLines.length ? [{ heading, kind: section, lines: skillLines, entries: [] }] : []
+      return allSkillLines.length
+        ? [{ heading, kind: section, lines: allSkillLines, entries: [] }]
+        : []
     const entries = offered
       .filter((entry) => sectionOf[entry.kind] === section && shown(entry))
       .map((entry) => ({
@@ -210,10 +412,14 @@ async function cutFromBase(
     return entries.length ? [{ heading, kind: section, lines: [], entries }] : []
   })
   const names = new Map(base.map((entry) => [entry.id, nameOf(entry)]))
-  return checkClaims({ sections }, facts, context, {
-    alsoKnown: `${posting.title} ${posting.company}`,
+  const checked = await checkClaims({ sections }, facts, context, {
+    job: posting,
     entries: names,
   })
+  return {
+    document: checked.document,
+    removed: [...dropped, ...checked.removed],
+  }
 }
 
 export async function writeDocument(
@@ -250,7 +456,7 @@ export async function writeDocument(
     ...context,
   })
   return checkClaims(placed(written), labelled, context, {
-    alsoKnown: `${posting.title} ${posting.company}`,
+    job: posting,
   })
 }
 

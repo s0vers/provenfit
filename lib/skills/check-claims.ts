@@ -23,10 +23,12 @@ export const draft = z.object({
   ),
 })
 type DraftLine = z.infer<typeof draft>["sections"][number]["lines"][number]
+type PlacedLine = DraftLine & { quietLabel?: string }
 
 export type PlacedDraft = {
   sections: (Omit<Section, "lines" | "entries"> & {
-    lines: DraftLine[]
+    lines: PlacedLine[]
+    question?: string
     entries: (Omit<DocumentEntry, "lines"> & { id: string; lines: DraftLine[] })[]
   })[]
 }
@@ -44,9 +46,14 @@ under a role or project says so. Decide:
 - "unsupported": the line says something its cited facts do not state: a number, a tool, an employer, a title, a
   length of time, an outcome, or a stronger claim than the fact makes. A line that cites no facts and still says
   something about the candidate is unsupported. So is a line that describes work done somewhere other than where
-  it is listed.
-- "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, or a sentence about the
-  company taken from its posting.
+  it is listed. A line listed under a role or project need not state that entry's title, employer, place or
+  dates: they are printed from the resume, and a fact about the work there supports the line.
+- "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
+  company taken from its posting, or one that only names the job applied for.
+A line of skills reads "Label: skill, skill", and each skill must be stated by a cited fact. A label the line says
+claims nothing, a group from the candidate's resume or a kind of skill, is not checked; any other label is checked
+like the rest of the line. A line given with the question it answers must answer that question: a line that is true but answers
+something else, or that read as the answer suggests what no fact states, is unsupported.
 
 When unsure between supported and unsupported, answer unsupported. Give "reason" as one short sentence.`
 
@@ -60,6 +67,33 @@ const verdicts = z.object({
   ),
 })
 
+type Job = { title: string; company: string }
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+const wholeWord = (text: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escaped(text)}(?![\\p{L}\\p{N}])`, "giu")
+
+const applyingFor =
+  /\b(?:apply|applying|applied|application|candidacy|interest in|interested in|excited about|join|joining)\b/i
+
+const heldIt = /\b(?:held|hold|holding|served|serving|worked|working|was|were|been|am|as an?)\b/i
+
+function withoutJob(text: string, job?: Job) {
+  const title = job?.title.trim()
+  const company = job?.company.trim()
+  const named = title
+    ? text.replace(wholeWord(title), (found: string, at: number) => {
+        const before = text.slice(0, at).split(/[.!?]/).at(-1) ?? ""
+        const after = text.slice(at + found.length)
+        const asTheJob = /^\s+(?:role|position|job|opening|vacancy)\b/i.test(after)
+        const offered = asTheJob || /\byour\s+$/i.test(before)
+        return applyingFor.test(before) || (offered && !heldIt.test(before)) ? " " : found
+      })
+    : text
+  return company ? named.replace(wholeWord(company), " ") : named
+}
+
 const nameOf = (entry: { title: string; organisation: string }, kind: Section["kind"]) =>
   kind === "roles" && entry.organisation ? `${entry.title} at ${entry.organisation}` : entry.title
 
@@ -67,15 +101,17 @@ export async function checkClaims(
   written: PlacedDraft,
   facts: Map<string, Fact>,
   context: SkillContext,
-  { alsoKnown = "", entries = new Map<string, string>() } = {},
+  { job, entries = new Map<string, string>() }: { job?: Job; entries?: Map<string, string> } = {},
 ): Promise<{ document: WrittenDocument; removed: RemovedLine[] }> {
   const cited = (labels: string[]) => labels.flatMap((label) => facts.get(label) ?? [])
   const removed: RemovedLine[] = []
 
-  const toCheck: { line: DraftLine; under?: string }[] = []
+  const toCheck: { line: PlacedLine; under?: string; question?: string }[] = []
   const misplaced = new Set<DraftLine>()
+  const skillLines = new Set<DraftLine>()
   for (const section of written.sections) {
-    for (const line of section.lines) toCheck.push({ line })
+    for (const line of section.lines) toCheck.push({ line, question: section.question })
+    if (section.kind === "skills") for (const line of section.lines) skillLines.add(line)
     for (const entry of section.entries) {
       const here = nameOf(entry, section.kind)
       for (const line of entry.lines) {
@@ -101,10 +137,12 @@ export async function checkClaims(
   const listed = [...new Set(toCheck.flatMap(({ line }) => known(line.facts)))].map(
     (label) => `${label}: ${facts.get(label)!.text}`,
   )
-  const listing = toCheck.map(({ line, under }, index) =>
+  const listing = toCheck.map(({ line, under, question }, index) =>
     [
       `Line ${index + 1}: ${line.text}`,
       ...(under ? [`  under: ${under}`] : []),
+      ...(question ? [`  answers: ${question}`] : []),
+      ...(line.quietLabel ? [`  its label claims nothing`] : []),
       known(line.facts).length ? `  cites: ${known(line.facts).join(", ")}` : "  cites nothing",
     ].join("\n"),
   )
@@ -114,7 +152,11 @@ export async function checkClaims(
         tier: "mid",
         schema: verdicts,
         system,
-        prompt: [listed.length ? `Facts:\n${listed.join("\n")}` : "", ...listing]
+        prompt: [
+          job ? `The job applied for: ${job.title} at ${job.company}` : "",
+          listed.length ? `Facts:\n${listed.join("\n")}` : "",
+          ...listing,
+        ]
           .filter(Boolean)
           .join("\n\n"),
         timeoutMs: 90_000,
@@ -123,14 +165,27 @@ export async function checkClaims(
     : { verdicts: [] }
   const numbered = new Map(toCheck.map(({ line }, index) => [line, index + 1]))
 
-  const keep = (one: DraftLine): Line[] => {
+  const keep = (one: PlacedLine): Line[] => {
     if (misplaced.has(one)) return []
     const verdict = checked.verdicts.find((found) => found.line === numbered.get(one))
     const support = cited(one.facts)
-    if (verdict?.verdict === "no_claim") return [{ text: one.text, evidence: [] }]
-    const added =
-      verdict?.verdict === "supported" && support.length
-        ? ungrounded(one.text, [...support.map((fact) => fact.text), alsoKnown])
+    const claimed = withoutJob(
+      one.quietLabel
+        ? one.text.replace(`${one.quietLabel}:`, "")
+        : skillLines.has(one)
+          ? `Uses ${one.text}`
+          : one.text,
+      job,
+    )
+    const named = verdict?.verdict === "no_claim" ? ungrounded(claimed, []) : []
+    if (verdict?.verdict === "no_claim" && !named.length) return [{ text: one.text, evidence: [] }]
+    const added = named.length
+      ? named
+      : verdict?.verdict === "supported" && support.length
+        ? ungrounded(
+            claimed,
+            support.map((fact) => fact.text),
+          )
         : []
     if (verdict?.verdict === "supported" && support.length && !added.length)
       return [

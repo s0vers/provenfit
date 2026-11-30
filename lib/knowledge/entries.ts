@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg"
 
-import { query } from "@/lib/db/client"
+import { pool, query } from "@/lib/db/client"
 import { linkCore } from "@/lib/settings/links"
 
 import type { EntryHeader } from "./entry"
@@ -8,7 +8,33 @@ import type { Fact } from "./retrieve"
 
 export type NewEntry = EntryHeader & { facts: string[] }
 
+export const placementLock = 75860031
+
+const isRepository = "coalesce(d.collection = 'github', false) and e.kind = 'project'"
+
+const placingRepositories = `
+with placed as (
+  select e.id, e.kind, e.position, e.hidden, ${isRepository} as repository
+  from entries e left join documents d on d.id = e.document_id
+),
+anchor as (
+  select coalesce(
+    (select max(position) from placed where not repository and not hidden and kind = 'project'),
+    (select max(position) from placed
+      where not repository and not hidden and kind in ('summary', 'skills', 'role')),
+    -1) as at
+),
+ordered as (
+  select id, (row_number() over (
+    order by case when repository then (select at from anchor) else position end,
+             repository, position, id) - 1)::int as next
+  from placed
+)
+update entries e set position = ordered.next from ordered
+where e.id = ordered.id and e.position <> ordered.next`
+
 export async function insertEntries(client: PoolClient, documentId: string, entries: NewEntry[]) {
+  await client.query("select pg_advisory_xact_lock($1)", [placementLock])
   const ids: string[] = []
   const {
     rows: [{ next }],
@@ -33,6 +59,7 @@ export async function insertEntries(client: PoolClient, documentId: string, entr
     )
     ids.push(rows[0].id)
   }
+  await client.query(placingRepositories)
   return ids
 }
 
@@ -121,7 +148,7 @@ export async function joinRepositories(documentId: string) {
     ),
     query<{ id: string; link: string }>(
       `select e.id, e.link from entries e join documents d on d.id = e.document_id
-       where d.collection = 'github' and e.kind = 'project' and e.link <> ''`,
+       where ${isRepository} and e.link <> ''`,
     ),
   ])
   for (const project of projects)
@@ -136,27 +163,42 @@ export async function joinRepositories(documentId: string) {
 }
 
 export async function replaceBase(documentId: string) {
-  const rows = await query<{ id: string }>(
-    `update entries set hidden = true
-     where not hidden and document_id in (
-       select id from documents where collection = 'resume' and origin = 'upload' and id <> $1)
-     returning id`,
-    [documentId],
-  )
-  return rows.map((row) => row.id)
+  const client = await pool.connect()
+  try {
+    await client.query("begin")
+    await client.query("select pg_advisory_xact_lock($1)", [placementLock])
+    const { rows } = await client.query<{ id: string }>(
+      `update entries set hidden = true
+       where not hidden and document_id in (
+         select id from documents where collection = 'resume' and origin = 'upload' and id <> $1)
+       returning id`,
+      [documentId],
+    )
+    await client.query(placingRepositories)
+    await client.query("commit")
+    return rows.map((row) => row.id)
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 export type Entry = EntryHeader & {
   id: string
   position: number
   hidden: boolean
+  repository: boolean
   facts: Fact[]
 }
 
 export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
   const entries = await query<Omit<Entry, "facts">>(
-    `select id, kind, position, title, organisation, place, starts, ends, link, hidden
-     from entries where $1 or not hidden order by position, id`,
+    `select e.id, e.kind, e.position, e.title, e.organisation, e.place, e.starts, e.ends, e.link,
+            e.hidden, ${isRepository} as repository
+     from entries e left join documents d on d.id = e.document_id
+     where $1 or not e.hidden order by e.position, e.id`,
     [hidden],
   )
   const facts = await query<Omit<Fact, "source"> & { name: string; origin: string }>(

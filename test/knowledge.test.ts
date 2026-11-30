@@ -1,10 +1,17 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
-import { query } from "@/lib/db/client"
+import { pool, query } from "@/lib/db/client"
 import { dimensions } from "@/lib/knowledge/embed"
 import { addFact, changeFact, listFacts, removeFact } from "@/lib/knowledge/facts"
-import { overlap, replaceBase, restatedBy, restating } from "@/lib/knowledge/entries"
-import { ingest } from "@/lib/knowledge/ingest"
+import {
+  overlap,
+  placementLock,
+  readBase,
+  replaceBase,
+  restatedBy,
+  restating,
+} from "@/lib/knowledge/entries"
+import { fileUnderEntries, ingest } from "@/lib/knowledge/ingest"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
 import * as fixture from "./fixtures/resume-entries"
@@ -287,4 +294,94 @@ test("a second resume replaces the base, and lists what it no longer says; GitHu
     [replaced],
   )
   expect(count).toBe("2")
+})
+
+const ownResume = [
+  { ...header, kind: "summary" as const, title: "Summary", facts: ["Builds web products"] },
+  { ...header, kind: "skills" as const, title: "Frontend", facts: ["React, TypeScript"] },
+  { ...header, kind: "role" as const, title: "Engineer", facts: ["Built ERP modules"] },
+  { ...header, kind: "project" as const, title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+  { ...header, kind: "education" as const, title: "State University", facts: [] },
+]
+const resumeOf = (content: string) => ({
+  ...resume,
+  content,
+  facts: [],
+  entries: ownResume,
+})
+const repositoryOf = (name: string) => ({
+  collection: "github" as const,
+  origin: "github",
+  name: `rowan-ashby/${name}`,
+  content: name,
+  facts: [],
+  entries: [{ ...header, kind: "project" as const, title: name, facts: [`Built ${name}`] }],
+})
+const drawnOrder = async () => (await readBase()).map((entry) => `${entry.kind} ${entry.title}`)
+const ownWithRepositories = [
+  "summary Summary",
+  "skills Frontend",
+  "role Engineer",
+  "project Parish Inbox",
+  "project quill-ui",
+  "project tide-tables",
+  "education State University",
+]
+
+test("a repository read after the resume is placed among its projects, before education", async () => {
+  await ingest(resumeOf("resume"))
+  await ingest(repositoryOf("quill-ui"))
+  await ingest(repositoryOf("tide-tables"))
+  expect(await drawnOrder()).toEqual(ownWithRepositories)
+})
+
+test("a resume read after the repositories keeps its own order, with the repositories among its projects", async () => {
+  await ingest(repositoryOf("quill-ui"))
+  await ingest(repositoryOf("tide-tables"))
+  await ingest(resumeOf("resume"))
+  expect(await drawnOrder()).toEqual(ownWithRepositories)
+})
+
+test("a resume read for its entries after the repositories keeps its own order", async () => {
+  await ingest({ ...resume, content: "resume", facts: ["Built ERP modules"] })
+  await ingest(repositoryOf("quill-ui"))
+  await ingest(repositoryOf("tide-tables"))
+  await fileUnderEntries(resumeOf("resume"))
+  expect(await drawnOrder()).toEqual(ownWithRepositories)
+})
+
+test("a new resume puts the repositories among its projects, not after the one it replaces", async () => {
+  await ingest(resumeOf("first resume"))
+  await ingest(repositoryOf("quill-ui"))
+  await ingest(repositoryOf("tide-tables"))
+  const second = await ingest(resumeOf("second resume"))
+  await replaceBase(second.documentId!)
+  expect(await drawnOrder()).toEqual(ownWithRepositories)
+})
+
+test("only a project read from GitHub is a repository", async () => {
+  await ingest({
+    ...repositoryOf("quill-ui"),
+    entries: [{ ...header, kind: "role", title: "Maintainer", facts: ["Maintains quill-ui"] }],
+  })
+  expect((await readBase()).map((entry) => [entry.title, entry.repository])).toEqual([
+    ["Maintainer", false],
+  ])
+})
+
+test("entries are placed one store at a time, so a repository and a resume read together never deadlock", async () => {
+  const holder = await pool.connect()
+  await holder.query("begin")
+  await holder.query("select pg_advisory_xact_lock($1)", [placementLock])
+  let stored = false
+  const storing = Promise.all([
+    ingest(repositoryOf("quill-ui")).then(() => (stored = true)),
+    replaceBase("00000000-0000-4000-8000-000000000000").then(() => (stored = true)),
+  ])
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(stored).toBe(false)
+  await holder.query("commit")
+  holder.release()
+  await storing
+  expect(await drawnOrder()).toEqual(["project quill-ui"])
 })

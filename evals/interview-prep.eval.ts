@@ -65,3 +65,36 @@ test("interview_prep asks about what the job requires and answers only from the 
     expect(allFacts, number).toContain(number.replace(/[.,]$/, ""))
   expect(said).toMatch(/design system/i)
 })
+
+const bilingual = {
+  title: "Frontend Consultant",
+  company: "Lumen Bridge",
+  description: `You will work with clients across Latin America and Spain.
+Requirements: advanced English and Spanish proficiency in a client-facing, collaborative role; React and
+TypeScript; internationalised interfaces.`,
+}
+
+const translated: Fact[] = [
+  "Built Spanish and Japanese localisation for a Next.js starter with next-intl.",
+  "Implemented locale-aware date and number formatting with next-intl.",
+  "Led cross-functional delivery of client web applications in React and TypeScript.",
+].map((text, index) => ({
+  id: `translated-${index}`,
+  text,
+  collection: "resume",
+  source: { name: "resume.pdf", origin: "upload" },
+  entryId: null,
+  score: 1,
+}))
+
+test("a true point that answers another question is not kept: building a translation is not speaking the language", async () => {
+  const questions = await prepareInterview(bilingual, null, translated, { unattended: false })
+  for (const one of questions) {
+    console.log(`Q: ${one.question}  [${one.about}]`)
+    for (const point of one.points) console.log(`   - ${point.text}`)
+  }
+  const spoken = questions.filter((one) => /proficien|fluen|speak/i.test(one.question))
+  expect(spoken.length).toBeGreaterThan(0)
+  for (const one of spoken) expect(one.points).toEqual([])
+  expect(questions.flatMap((one) => one.points).length).toBeGreaterThan(0)
+})
