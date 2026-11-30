@@ -841,6 +841,63 @@ test("a node renamed, re-spelled, merged and hidden on Memory stays so after a r
   await expect(await listed(page, showIn, shown)).toBeVisible()
 })
 
+test("a node's panel offers the spellings its facts keep proving and lists its retrieval boosts", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000)
+  const [phrase, other] =
+    info.project.name === "light"
+      ? ["data layers", "query language"]
+      : ["query language", "data layers"]
+  const boost =
+    'Offer "Built GraphQL data layers for the invoicing and payouts products at Ledgerly." when a message mentions "payouts"'
+  let card = await openNode(page, "Backend", "GraphQL")
+  await expect(card.getByText(boost)).toBeVisible()
+  await expect(card.getByRole("button", { name: "Switch off" })).toBeVisible()
+  const suggested = (text: string) =>
+    card.getByRole("listitem").filter({ hasText: "proved by its facts" }).filter({ hasText: text })
+  const row = suggested(phrase)
+  await expect(row).toContainText("proved by its facts in 3 jobs")
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-suggested.png` })
+  await row.getByRole("button", { name: info.project.name === "light" ? "Add" : "Dismiss" }).click()
+  await expect(suggested(phrase)).toHaveCount(0)
+  card = await openNode(page, "Backend", "GraphQL")
+  if (info.project.name === "light") await expect(card).toContainText(`Also ${phrase}`)
+  else await expect(card).not.toContainText(`Also ${phrase}`)
+  await expect(suggested(phrase)).toHaveCount(0)
+  await expect(suggested(other).or(card.getByText(`Also ${other}`))).not.toHaveCount(0)
+
+  const learning = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: boost })
+    .filter({ hasText: "Offered first" })
+  await expect(learning.getByText("Offered first")).toBeVisible()
+  await expect(
+    learning.getByText(
+      "Fact: Built GraphQL data layers for the invoicing and payouts products at Ledgerly.",
+    ),
+  ).toBeVisible()
+})
+
+test("Not proof beside a cited fact leaves the requirement open, saying why", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "light", "corrected once")
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222205")
+  const requirement = page.getByRole("listitem").filter({ hasText: "Container deployments" })
+  await expect(
+    requirement.getByText("Deployed Node.js services with Docker and GitHub Actions."),
+  ).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-not-proof.png` })
+  await requirement.getByRole("button", { name: "Not proof of Container deployments" }).click()
+  await expect(requirement.getByText("Not proof", { exact: true })).toBeVisible()
+  await page.reload()
+  const corrected = page.getByRole("listitem").filter({ hasText: "Container deployments" })
+  await expect(corrected.getByText("You said the facts shown do not prove it.")).toBeVisible()
+  await expect(corrected.getByText("open", { exact: true })).toBeVisible()
+})
+
 test("a fact edited in a node's card changes on Profile", async ({ page }, info) => {
   test.setTimeout(90_000)
   const [cluster, name, before, after] = nodesFor(info.project.name).fact
