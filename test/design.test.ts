@@ -56,3 +56,12 @@ test("gaps come from flex and gap, not from margins between siblings", () => {
 test("the rail's icons and the logo are drawn in components/icons.tsx, not taken from lucide", () => {
   expect(readFileSync("components/shell/rail.tsx", "utf8")).not.toMatch(/from "lucide-react"/)
 })
+
+test("every card is shown in the reply on its own, never folded into the tool calls", async () => {
+  const { skillResult } = await import("@/lib/skills/results")
+  const { skillSteps } = await import("@/components/conversation/steps")
+  const kinds = skillResult.options.flatMap(({ shape: { kind } }): string[] =>
+    "options" in kind ? kind.options : [...kind.values],
+  )
+  expect(kinds.filter((kind) => !(kind in skillSteps))).toEqual([])
+})
