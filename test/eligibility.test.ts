@@ -1,0 +1,72 @@
+import { expect, test } from "vitest"
+
+import { eligibility } from "@/lib/jobs/eligibility"
+import type { WorkPlace } from "@/lib/settings/work-place"
+
+const dhaka: WorkPlace = {
+  city: "Dhaka",
+  country: "Bangladesh",
+  remoteAnywhere: true,
+  remoteRegions: ["Asia", "APAC"],
+  onsiteHome: true,
+  abroadWithSponsorship: true,
+}
+
+const judge = (location: string, remote: boolean, description = "", place = dhaka) =>
+  eligibility({ location, remote, description }, place)
+
+test("a job open where the user lives, anywhere, or in a region they chose can be applied to", () => {
+  expect(judge("Bangladesh", true).verdict).toBe("can")
+  expect(judge("Dhaka", false).verdict).toBe("can")
+  expect(judge("Worldwide", true).verdict).toBe("can")
+  expect(judge("Remote", true, "Location: This is a globally remote role.").verdict).toBe("can")
+  expect(judge("London", false, "<p>Location: This is a Globally remote role</p>").verdict).toBe(
+    "can",
+  )
+  expect(judge("APAC", true).verdict).toBe("can")
+  expect(judge("Remote - Asia Pacific", true).verdict).toBe("can")
+})
+
+test("a job limited to other places can't be applied to, and says where", () => {
+  expect(judge("United States", true)).toEqual({
+    verdict: "cannot",
+    reason: "Remote, United States only",
+  })
+  expect(judge("LATAM, Canada, USA", true)).toEqual({
+    verdict: "cannot",
+    reason: "Remote, LATAM, Canada, USA only",
+  })
+  expect(judge("Berlin", false, "Join our team in Berlin.")).toEqual({
+    verdict: "cannot",
+    reason: "In Berlin, with no visa sponsorship",
+  })
+  expect(
+    judge("", true, "This is a remote role. Candidates must be located in the United States.")
+      .verdict,
+  ).toBe("cannot")
+})
+
+test("an onsite job abroad that sponsors a visa can be applied to, unless the user said no", () => {
+  const offered = "We offer visa sponsorship and relocation assistance."
+  expect(judge("Berlin", false, offered).verdict).toBe("can")
+  expect(judge("Berlin", false, offered, { ...dhaka, abroadWithSponsorship: false }).verdict).toBe(
+    "cannot",
+  )
+  expect(
+    judge("London", false, "Relocation assistance will not be provided. No visa sponsorship.")
+      .verdict,
+  ).toBe("cannot")
+})
+
+test("a posting that does not say where is unclear, and so is one whose team works from anywhere", () => {
+  expect(judge("", false)).toEqual({ verdict: "unclear", reason: null })
+  expect(judge("Remote", true)).toEqual({ verdict: "unclear", reason: null })
+  expect(
+    judge("Ireland", true, "Our team works remotely from every corner of the world.").verdict,
+  ).toBe("unclear")
+})
+
+test("a remote job only counts as anywhere when the user takes remote work from anywhere", () => {
+  expect(judge("Worldwide", true, "", { ...dhaka, remoteAnywhere: false }).verdict).toBe("unclear")
+  expect(judge("APAC", true, "", { ...dhaka, remoteRegions: [] }).verdict).toBe("cannot")
+})

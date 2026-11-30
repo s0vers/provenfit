@@ -418,6 +418,20 @@ It is built for any job seeker, and first for tech workers. It works in English.
   one company shares. A date a posting states that has not
   come yet is taken as the day it was first seen, so its age and the date sort never run ahead. A description
   shorter than three hundred characters is a teaser or a page shell, not the posting.
+- **Where the user can apply:** every job is judged by rule, with no model, against where the user can work
+  (`lib/jobs/eligibility.ts`): their country and city, whether they take remote work open to anywhere or to the
+  regions they chose, such as Asia or APAC, onsite work at home, and onsite work abroad that sponsors a visa or
+  helps with relocation. A job is Can apply when its location names their home, or is anywhere or one of their
+  regions, or its text says it is globally remote, "remote, any location", open to candidates anywhere and the
+  like, or it is onsite abroad and offers sponsorship or relocation without saying it does not. It is Can't apply,
+  with a reason such as "Remote, United States only" or "In Berlin, with no visa sponsorship", when its location
+  names only other places, or its text limits it, "must be located in", "authorized to work in the US", "US
+  citizen" and the like. It is Unclear when it names no place, such as plain "Remote", and when a remote job's
+  location names other places but its text says the team works from anywhere and nothing limits it: hiding a job
+  the user could apply to costs more than showing one they cannot. Measured in #128 on 100 of the user's stored
+  jobs labelled by hand, three they can apply to, three that do not say and 94 they cannot: the rules got 95
+  right, hid one the user might apply to (a London role whose posting says nothing more), and showed four they
+  cannot. Without the team-works-from-anywhere rule they got 97 right but hid two.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
