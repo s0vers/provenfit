@@ -25,6 +25,7 @@ import {
   showEntry,
   retryReply,
   sendMessage,
+  stopWork,
   setHidden,
   setSpellings,
   type Sent,
@@ -285,6 +286,34 @@ test("a Go cut off before its step ran is finished by Try again from here", asyn
   const { chat, card, ran } = await waitingForGo("approved")
   await ended(await retryFromHere(chat))
   expect(ran).toHaveBeenCalledOnce()
+  const [, written] = await messagesIn(chat)
+  expect(written.result).toEqual(card)
+})
+
+test("a step stopped after Go reads Stopped, and Continue runs it again with no second Go", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Done.")
+  const { chat, card, ran } = await waitingForGo()
+  const { promise: started, resolve: begun } = Promise.withResolvers<void>()
+  ran.mockImplementationOnce(async (_name, _input, context) => {
+    begun()
+    await new Promise((_, refuse) =>
+      context?.signal?.addEventListener("abort", () => refuse(context.signal!.reason)),
+    )
+    throw new Error("unreachable")
+  })
+
+  const sent = await goAhead(chat)
+  await started
+  await stopWork(sent.taskId!)
+  await ended(sent)
+
+  const [, stopped] = await messagesIn(chat)
+  expect(stopped.tool?.held?.state).toBe("stopped")
+  expect(stopped.result).toBeNull()
+
+  await ended(await retryFromHere(chat))
+  expect(ran).toHaveBeenCalledTimes(2)
   const [, written] = await messagesIn(chat)
   expect(written.result).toEqual(card)
 })

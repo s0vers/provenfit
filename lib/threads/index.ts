@@ -21,7 +21,11 @@ export type Message = {
   createdAt: string
 }
 
-export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
+export type Held = {
+  usd: number | null
+  about: string
+  state: "waiting" | "approved" | "declined" | "stopped"
+}
 type ToolUse = {
   name: string
   input: unknown
@@ -42,7 +46,7 @@ const toolUse = z.object({
     .object({
       usd: z.number().nullable(),
       about: z.string(),
-      state: z.enum(["waiting", "approved", "declined"]),
+      state: z.enum(["waiting", "approved", "declined", "stopped"]),
     })
     .optional(),
 })
@@ -304,9 +308,17 @@ export async function approvedHeld(threadId: string) {
   return query<{ id: string; name: string; input: unknown; about: string }>(
     `select id, tool->>'name' as name, tool->'input' as input, tool->'held'->>'about' as about
      from messages
-     where thread_id = $1 and result is null and tool->'held'->>'state' = 'approved' and ${thisTurn}
+     where thread_id = $1 and result is null and tool->'held'->>'state' in ('approved', 'stopped')
+       and ${thisTurn}
      order by created_at, ctid`,
     [threadId],
+  )
+}
+
+export async function stopHeld(messageId: string) {
+  await query(
+    `update messages set tool = jsonb_set(tool, '{held,state}', '"stopped"') where id = $1`,
+    [messageId],
   )
 }
 

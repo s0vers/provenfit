@@ -104,7 +104,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Stop ends it and keeps what was written and stored so far; a skill it cut off is kept as a failed step that
   reads "Stopped". Continue goes on from there as from here does, which runs that skill again with what it
   already stored coming back from storage, since a "carry on" message cost twice as much, read pages again and
-  once wrote a resume for a different job.
+  once wrote a resume for a different job. A step the user said Go to that Stop cuts off keeps its Go and reads
+  "Stopped" on its card, and Continue runs it again without asking for Go a second time, since the user has seen
+  its cost; until then it stayed "Needs you" with no buttons.
   A task that fails says why under the message it was answering and offers to try again from there or whole,
   and a page opened after the failure says the same until something more is said. One task runs per thread at a time, a rule the database holds, since checking for a running task and
   then starting one let two sends that arrived together both pass; tasks in several chats run at once. Each step

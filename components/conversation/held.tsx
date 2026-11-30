@@ -25,6 +25,12 @@ const estimated = (usd: number) => (usd < 0.001 ? dollars(usd) : `about ${dollar
 export function HeldCard({ steps, live }: { steps: HeldStep[]; live: boolean }) {
   const actions = use(HeldActions)
   const declined = steps.every((step) => step.held.state === "declined")
+  if (steps.every((step) => step.held.state === "stopped"))
+    return (
+      <p className="my-1.5 text-[13px] text-muted-foreground">
+        Stopped: {steps.map((step) => named(step.name)).join(", ")}
+      </p>
+    )
   if (!live && steps.every((step) => step.held.state === "approved")) return null
   if (!live || declined)
     return (
