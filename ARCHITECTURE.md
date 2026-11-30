@@ -900,7 +900,7 @@ address, since a long code beside a link is the user's words.
 
 Connected again, the reply asks for the user's background only while that step is open. Once a new key answers, or a pasted GitHub token
 replaces the saved one, the old one is shortened wherever it was stored, in messages, chat titles and facts, since it is no longer a saved key
-the model's calls would hide. A fact's vector is left as it was computed: a key's characters move a search by meaning
+the model's calls would hide. Here and in migration 0030-short-keys, a fact's vector is left as it was computed: a key's characters move a search by meaning
 by nothing a user would see, and a key cannot be read back out of a vector. A message edited into one that holds a
 key is read the same way, in place of the message it replaces. A model on the user's computer, which needs no key, is
 changed on Settings.
