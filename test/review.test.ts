@@ -380,3 +380,26 @@ test("a review does not wait on learning from use", async () => {
   await runSkill("review_job", { jobId }, context)
   expect(learn).not.toHaveBeenCalled()
 })
+
+test("two facts marked not proof at once both leave the evidence", async () => {
+  answerWith({
+    summary: "Proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1", "F2"], reason: "Both." },
+      { requirement: 2, status: "open", evidence: [], reason: "No fact." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact." },
+    ],
+  })
+  const reviewed = await runSkill("review_job", { jobId }, context)
+  if (reviewed.kind !== "review_job") throw new Error("wrong kind")
+  const cited = reviewed.requirements[0].evidence.map((one) => one.factId)
+  expect(cited).toHaveLength(2)
+
+  expect(await Promise.all(cited.map((fact) => markNotProof(jobId, "GraphQL", fact)))).toEqual([
+    true,
+    true,
+  ])
+
+  expect((await findReview(jobId))?.requirements[0]).toMatchObject({ status: "open", evidence: [] })
+  expect(await query("select 1 from retrieval_cases")).toHaveLength(2)
+})

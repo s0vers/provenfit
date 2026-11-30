@@ -671,7 +671,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
    retrieval measure: the requirement's words and the fact that must not prove them, joined by the fact a yes to
    that question saves. The cases hold the user's facts, so they stay in their database, on their machine, and
    the measure reads them from a copy into the git-ignored `.retrieval/`. A retrieval learning that offers the
-   fact for words the requirement mentions is switched off, since it offered a wrong proof.
+   fact for words the requirement mentions is switched off, since it offered a wrong proof. The review is read and
+   written with its job's row locked, in one transaction with the case, since two facts marked at once each
+   wrote back a review that still held the other.
 3. **New input.** Saving a fact marks stale only the reviews that leave something open, since new facts can only
    help a review by proving what was open.
 4. **Questions.** The open requirements the reviews of most jobs share become questions, shown five at a time
