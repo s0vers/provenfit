@@ -169,8 +169,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   interview needs attention before a draft does.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
-- **Settings page.** The budget field is empty until a budget is saved, since a number there would read as one
-  already set. With no zone saved, the time zone shows UTC until the page loads, since only the
+- **Settings page.** A field with nothing saved says so: an empty budget reads "Not set", with a line under it
+  saying that no job is reviewed without one, since a placeholder "2" was taken for a saved budget. An example
+  value starts "For example", so it never reads as a saved one. With no zone saved, the time zone shows UTC until the page loads, since only the
   browser knows its zone.
 - **Model form.** With a key saved, the key field's placeholder says so and that a new one replaces it, since
   a bare "Saved" there was read as the new key saved. While the check runs, the button says Checking and a line

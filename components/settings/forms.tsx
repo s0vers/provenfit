@@ -100,7 +100,7 @@ function ProviderFields({
                 inputMode="url"
                 spellCheck={false}
                 defaultValue={settings.provider === provider ? (settings.baseUrl ?? "") : ""}
-                placeholder={local ? "http://host.docker.internal:11434/v1" : ""}
+                placeholder={local ? "For example, http://host.docker.internal:11434/v1" : ""}
               />
             )}
           </FormField>
@@ -127,7 +127,7 @@ function ProviderFields({
                 {...control}
                 spellCheck={false}
                 defaultValue={settings.models?.smart ?? ""}
-                placeholder="llama3.3"
+                placeholder="For example, llama3.3"
               />
             )}
           </FormField>
@@ -199,13 +199,20 @@ export function BudgetForm({
     <ValidatedForm rules={budgetForm} action={saveBudget}>
       <FieldGroup>
         <div className="flex items-start gap-3">
-          <FormField name="dailyBudgetUsd" label="Daily budget (USD)" className="w-44">
+          <FormField
+            name="dailyBudgetUsd"
+            label="Daily budget (USD)"
+            className="w-44"
+            description={
+              settings.dailyBudgetUsd === null ? "Without a budget, no job is reviewed." : undefined
+            }
+          >
             {(control) => (
               <Input
                 {...control}
                 inputMode="decimal"
                 defaultValue={settings.dailyBudgetUsd ?? ""}
-                placeholder="2"
+                placeholder="Not set"
                 className="tabular-nums"
               />
             )}
@@ -253,7 +260,7 @@ export function NotifyForm({ settings }: { settings: BrowserSettings }) {
               inputMode="url"
               spellCheck={false}
               defaultValue={settings.pushUrl ?? ""}
-              placeholder="https://ntfy.sh/a-name-nobody-would-guess"
+              placeholder="Not set. For example, https://ntfy.sh/a-name-nobody-would-guess"
             />
           )}
         </FormField>
