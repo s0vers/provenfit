@@ -174,13 +174,16 @@ export type Entry = EntryHeader & {
   id: string
   position: number
   hidden: boolean
+  repository: boolean
   facts: Fact[]
 }
 
 export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
   const entries = await query<Omit<Entry, "facts">>(
-    `select id, kind, position, title, organisation, place, starts, ends, link, hidden
-     from entries where $1 or not hidden order by position, id`,
+    `select e.id, e.kind, e.position, e.title, e.organisation, e.place, e.starts, e.ends, e.link,
+            e.hidden, coalesce(d.collection = 'github', false) as repository
+     from entries e left join documents d on d.id = e.document_id
+     where $1 or not e.hidden order by e.position, e.id`,
     [hidden],
   )
   const facts = await query<Omit<Fact, "source"> & { name: string; origin: string }>(

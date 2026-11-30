@@ -103,6 +103,23 @@ const sectionOf = {
   project: "projects",
   education: "education",
 } as const
+type Drawn = (typeof sectionOf)[keyof typeof sectionOf]
+const usualOrder: Drawn[] = ["summary", "skills", "roles", "projects", "education"]
+
+function sectionOrder(base: Entry[]) {
+  const order = [
+    ...new Set(base.filter((entry) => !entry.repository).map((entry) => sectionOf[entry.kind])),
+  ]
+  for (const [at, section] of usualOrder.entries()) {
+    if (order.includes(section)) continue
+    const after = usualOrder
+      .slice(0, at)
+      .filter((one) => order.includes(one))
+      .at(-1)
+    order.splice(after ? order.indexOf(after) + 1 : 0, 0, section)
+  }
+  return order
+}
 
 function rankProjects(projects: Entry[], close: Fact[]) {
   const score = (project: Entry) =>
@@ -180,14 +197,7 @@ async function cutFromBase(
   const shown = (entry: Entry) =>
     entry.kind === "role" || entry.kind === "education" || chosen.includes(entry)
 
-  const order = [
-    ...new Set([
-      ...(of("summary").length ? [] : (["summary"] as const)),
-      ...(of("skills").length ? [] : (["skills"] as const)),
-      ...base.map((entry) => sectionOf[entry.kind]),
-    ]),
-  ]
-  const sections = order.flatMap((section): PlacedDraft["sections"] => {
+  const sections = sectionOrder(base).flatMap((section): PlacedDraft["sections"] => {
     const heading = headings[section]
     if (section === "summary")
       return written.summary.length

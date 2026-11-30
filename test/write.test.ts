@@ -4,9 +4,12 @@ import { beforeEach, expect, test, vi } from "vitest"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
+import type { Entry } from "@/lib/knowledge/entries"
 import { ingest } from "@/lib/knowledge/ingest"
+import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
 import { checkClaims, placed } from "@/lib/skills/check-claims"
+import { writeDocument } from "@/lib/skills/write"
 import { writtenDocument } from "@/lib/applications/document"
 import { fitOnePage } from "@/lib/applications/fit"
 import { renderPdf } from "@/lib/applications/pdf"
@@ -590,4 +593,134 @@ test("a fact two lines cite is sent to the checker once, and each line names the
   )
   expect(removed).toEqual([])
   expect(document.sections[0].lines[1].evidence.map((one) => one.factId)).toEqual(["f2", "f1"])
+})
+
+type Given = { kind: Entry["kind"]; title: string; facts: string[]; repository?: boolean }
+function given(entries: Given[], loose: string[] = []) {
+  const base: Entry[] = entries.map(({ facts: texts, repository = false, ...entry }, position) => ({
+    ...entry,
+    id: `entry-${position}`,
+    position,
+    organisation: "",
+    place: "",
+    starts: "",
+    ends: "",
+    link: "",
+    hidden: false,
+    repository,
+    facts: texts.map((text, at) => ({
+      id: `entry-${position}-fact-${at}`,
+      text,
+      collection: repository ? "github" : "resume",
+      source: { name: "resume.pdf", origin: "upload" },
+      entryId: `entry-${position}`,
+      score: 1,
+    })),
+  }))
+  const unfiled: Fact[] = loose.map((text, at) => ({
+    id: `loose-${at}`,
+    text,
+    collection: "other",
+    source: { name: "Answered by you", origin: "question" },
+    entryId: null,
+    score: 1,
+  }))
+  return { base, close: [...base.flatMap((entry) => entry.facts), ...unfiled] }
+}
+
+function cutWith(write: (labels: ReturnType<typeof labelsIn>) => unknown) {
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      const text = JSON.stringify(prompt)
+      if (!text.includes("Line 1:")) return says(write(labelsIn(text)))
+      return says({
+        verdicts: text.match(/Line \d+:/g)!.map((_, at) => ({
+          line: at + 1,
+          verdict: "supported",
+          reason: "",
+        })),
+      })
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+}
+
+const posting = { title: "Engineer", company: "Quillstack", description: "Build things." }
+const everyEntry = ({ entry, fact }: ReturnType<typeof labelsIn>) => ({
+  summary: [{ text: "Builds web products.", facts: [fact("Builds web products")] }],
+  skills: [{ group: "Frontend", items: ["React"], facts: [fact("Frontend: React")] }],
+  entries: [
+    {
+      entry: entry("Engineer"),
+      lines: [{ text: "Built ERP modules.", facts: [fact("Built ERP")] }],
+    },
+    ...["quill-ui", "Parish Inbox"].map((name) => ({
+      entry: entry(name),
+      lines: [{ text: `Built ${name}.`, facts: [fact(`Built ${name}`)] }],
+    })),
+  ],
+})
+
+test("a resume's sections follow the uploaded resume's order, wherever its repositories sit", async () => {
+  cutWith(everyEntry)
+  const { document } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([
+      { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+      { kind: "summary", title: "Summary", facts: ["Builds web products"] },
+      { kind: "skills", title: "Frontend", facts: ["Frontend: React"] },
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+      { kind: "education", title: "State University", facts: [] },
+    ]),
+  )
+  expect(document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "roles",
+    "projects",
+    "education",
+  ])
+})
+
+test("a resume that lists education first keeps it first, and one with no upload takes the usual order", async () => {
+  cutWith(everyEntry)
+  const graduate = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [
+        { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+        { kind: "education", title: "State University", facts: [] },
+        { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+        { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      ],
+      ["Builds web products", "Frontend: React"],
+    ),
+  )
+  expect(graduate.document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "education",
+    "projects",
+    "roles",
+  ])
+
+  const repositoriesOnly = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [{ kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true }],
+      ["Builds web products", "Frontend: React"],
+    ),
+  )
+  expect(repositoriesOnly.document.sections.map((section) => section.kind)).toEqual([
+    "summary",
+    "skills",
+    "projects",
+  ])
 })

@@ -479,7 +479,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   order they were stored, and a resume read after the repositories opened every written resume with Projects.
   Migration 0030-repository-places moved the repositories stored before this. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
-  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Before
+  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Its sections follow the uploaded resume's own
+  order, read from the resume's entries and not the repositories', and a section the resume lacks goes where the
+  usual order puts it: summary, skills, experience, projects, education. Before
   the claim check asks a model, a line under a role or project may rest only on that entry's own facts; the model
   is then told where each line sits, and a line about work done elsewhere is unsupported, which catches a fact
   filed under the wrong entry when it was read. A cover letter is prose, so the rule by entry does not apply to
