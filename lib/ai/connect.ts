@@ -111,7 +111,7 @@ export function replacesProvider(text: string) {
   if (!found || "missing" in found) return false
   const key = "gateway" in found ? found.gateway.apiKey : found.choice.apiKey
   if (!key || githubToken.test(key)) return false
-  if (shapedKeys(key).length) return true
+  if (!("gateway" in found)) return shapedKeys(key).length > 0
   const rest = text.replace(address, " ").replace(key, " ").split(/\s+/).filter(Boolean)
-  return "gateway" in found && rest.length <= fewWords
+  return rest.length <= fewWords
 }

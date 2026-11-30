@@ -882,13 +882,14 @@ there, since ids and links in a prompt are such words. Migration 0030-short-keys
 already stored in messages.
 
 A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
-with its key, in any chat. A message that holds a key of a known shape, or a gateway's address with any key and at
-most a few other words, is read by the same rule as onboarding even when a model is set, and gets the same replies:
-it is tried with one call and saved only when it answers, so a key mentioned in passing replaces nothing that works
-unless it works too, and a failed try leaves the old setup as it was. A GitHub token is not a model key, and a long
-code in a longer message with a link is the user's words, so both go to the agent. Connected again, the reply asks
-for the user's background only while that step is open. A model on the user's computer, which needs no key, is
-changed on Settings.
+with its key, in any chat. A message that holds a key of a known shape and no address, or an address with a key and
+at most eight other words, is read by the same rule as onboarding even when a model is set, and gets the same
+replies. It is tried with one call and saved only when it answers, so a key mentioned in passing replaces nothing
+that works unless it works too, and a failed try leaves the old setup as it was. The address in such a message is
+taken for a gateway and sent the key to list its models, so a key beside a link in a longer message, such as a job
+the user is reading, goes to the agent with the key shortened, never to that link. A GitHub token is not a model
+key, so it goes to the agent too. Connected again, the reply asks for the user's background only while that step is
+open. A model on the user's computer, which needs no key, is changed on Settings.
 
 The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
 it tried and what came back, and so is a gateway's model list, never the key. A model on the user's computer

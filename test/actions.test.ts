@@ -721,6 +721,30 @@ test("with a model set, a message with a link and a long code but no key is answ
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
 })
 
+test("a key mentioned beside a link in a longer message is never sent to that link, and the agent answers", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("Let me look.")
+  const tried = keyChecks()
+  const fetched = vi.mocked(globalThis.fetch)
+  const mentioned = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
+
+  const sent = await sendMessage(
+    null,
+    words(`my key ${mentioned} broke while I read https://jobs.lever.co/acme/123, why?`),
+  )
+  await ended(sent)
+
+  expect(fetched.mock.calls.map(([address]) => String(address))).not.toContainEqual(
+    expect.stringContaining("lever.co"),
+  )
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect((await said(sent.chat!)).at(-1)).toEqual(["agent", "Let me look."])
+  expect(await storedText()).not.toContain(mentioned)
+  expect(sentToModels(replies)).not.toContain("Zm9v".repeat(8))
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+})
+
 const providerFields = (fields: Record<string, string>) => {
   const form = new FormData()
   for (const [name, value] of Object.entries({ apiKey: "", baseUrl: "", model: "", ...fields }))
