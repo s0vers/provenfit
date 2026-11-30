@@ -740,17 +740,19 @@ It is built for any job seeker, and first for tech workers. It works in English.
    proved in: Add makes it a spelling the user gave, which they can remove like any other, and Dismiss keeps it
    from being offered again. The panel also lists the retrieval learnings whose facts are the node's, with the
    same answers as on the list. These are what #86's node panel promised.
-   A chat message about the user that finds nothing becomes a gap question with no model: a sentence of theirs
-   that speaks of them (I, my, me and the like) and names a term of `lib/jobs/technologies.ts` that no node on
-   the map has, hidden ones included, and no fact in use mentions. "I've used Terraform for years" with nothing
-   about Terraform asks "Have you worked with Terraform?" beside the questions reviews leave open, and through
-   `ask_gaps`, saying the user mentioned it in a chat. Only the sentence that speaks of them counts, so "What is
-   Terraform? I am curious." asks nothing. A message over three lines or 600 characters carries something
-   pasted, and only its first line is read, since a posting pasted under "I found this, is it a fit?" names
-   every term it asks for, and can say "my team" in the employer's voice. `asked_in_chats` holds the chats
-   that mentioned it, apart from the jobs that ask, so rebuilding the questions from the reviews keeps them, a
-   turn taken again counts once, and a chat deleted stops counting. Only jobs draw a gap node on Memory. The
-   reply itself is unchanged.
+   A chat message about the user that finds nothing becomes a gap question with no model: a sentence in which
+   the user states something about themself ("I've used", "I know", "I worked with", "my experience with" and
+   the like) and names a term of `lib/jobs/technologies.ts` that no node on the map has, hidden ones included,
+   and no fact in use mentions. "I've used Terraform for years" with nothing about Terraform asks "Have you
+   worked with Terraform?" beside the questions reviews leave open, and through `ask_gaps`, saying the user
+   mentioned it in a chat. A sentence that only mentions them counts for nothing, so "What is Terraform? I am
+   curious." and "Write my cover letter around my Terraform work" ask nothing, and neither does a posting that
+   says "my team" or "join me" in the employer's voice. A message holding a link asks nothing, since the link is
+   what it is about, and nothing is read from the first line that reads like a posting on: a heading, a bullet,
+   "Requirements", "Responsibilities", "We are" and the like. `asked_in_chats` holds the chats that mentioned
+   it, apart from the jobs that ask, so rebuilding the questions from the reviews keeps them, a turn taken again
+   counts once, and a chat deleted stops counting. Only jobs draw a gap node on Memory. The reply itself is
+   unchanged.
    Measured in #100 by `pnpm eval:retrieval` on the four made-up profiles, on the CPU at q8 with no model:
    each profile's first 60% of conversations and postings is replayed as use, with the labelled facts that were
    sent counted as cited and, in chat, the agent recalling each node that holds a needed fact it was not sent;

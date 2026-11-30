@@ -336,7 +336,7 @@ test("a chat message about the user naming a term nothing mentions becomes a que
   expect(await askFromChat("I've used Terraform for years, and Docker too", one)).toEqual([
     "Terraform",
   ])
-  expect(await askFromChat("Write my cover letter around my Terraform work", await chat())).toEqual(
+  expect(await askFromChat("My experience with Terraform is mostly modules", await chat())).toEqual(
     ["Terraform"],
   )
   await refreshQuestions()
@@ -407,4 +407,42 @@ test("one chat counts once however often its turns are taken again, and a delete
   await query("delete from threads where id = $1", [two])
   await query("delete from threads where id = $1", [one])
   expect(await openQuestions(5)).toEqual([])
+})
+
+test("a request, a short pasted posting in the employer's voice, or a message with a link asks nothing", async () => {
+  const one = await chat()
+  expect(await askFromChat("Write my cover letter around my Terraform work", one)).toEqual([])
+  expect(
+    await askFromChat(
+      "Is this a fit? My team will run Kafka and Kubernetes with you on day one.",
+      one,
+    ),
+  ).toEqual([])
+  expect(
+    await askFromChat("I've used Terraform, see https://jobs.example.com/platform-engineer", one),
+  ).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("a posting pasted as one long line asks nothing, and nothing after a posting's heading or bullet is read", async () => {
+  const one = await chat()
+  const line = [
+    "I found this, is it a fit?",
+    "Join me and my team running Kafka and Kubernetes for a payments platform.",
+    ...Array.from(
+      { length: 12 },
+      (_, at) => `We ship platform work item ${at} with care every week.`,
+    ),
+  ].join(" ")
+  expect(line.length).toBeGreaterThan(600)
+  expect(await askFromChat(line, one)).toEqual([])
+  expect(
+    await askFromChat("I've used Terraform.\nRequirements\n- I have used Kafka daily", one),
+  ).toEqual(["Terraform"])
+  expect(
+    await askFromChat(
+      "I've worked with Rust.\nWe are hiring.\nI have run Kubernetes clusters",
+      one,
+    ),
+  ).toEqual(["Rust"])
 })

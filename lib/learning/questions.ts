@@ -108,19 +108,23 @@ export async function gapNodes(): Promise<GapNode[]> {
   return [...nodes.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 
-const aboutThemself = /\b(i|i'm|i've|i'd|me|my|mine|myself)\b/i
-const pastedOverLines = 3
-const pastedOverChars = 600
+const statesSelf =
+  /\b(?:i|i've|i'm|i'd)\s+(?:have\s+|had\s+|am\s+|was\s+|also\s+|already\s+|been\s+)*(?:used|using|use|know|knew|worked|working|work|built|building|build|wrote|written|write|ran|run|running|led|lead|leading|managed|manage|managing|shipped|ship|deployed|deploy|developed|develop|maintained|maintain|learned|learnt|learning|studied|done|did|have|had)\b|\bmy\s+(?:experience|background|skills?|work|projects?)\s+(?:with|in|on|using|includes?|covers?)\b/i
+const holdsLink = /https?:\/\/|\bwww\.|\b[\w-]+\.[a-z]{2,}\/\S/i
+const postingLine =
+  /^(?:[-*•·]|\d+[.)])\s|^(?:about (?:us|the role|the job|you)|requirements|responsibilities|qualifications|what you(?:'ll| will)|who you are|benefits|our stack|role overview|company overview|job description|the role)\b|^(?:we are|we're|we have|we've|our)\b|:$/i
+const shoutedLine = /^[^a-z]*[A-Z]{3,}[^a-z]*$/
 
 function ownSentences(said: string) {
+  if (holdsLink.test(said)) return []
   const lines = said
     .split(/\n+/)
     .map((line) => line.trim())
     .filter(Boolean)
-  const pasted = lines.length > pastedOverLines || said.length > pastedOverChars
-  return (pasted ? lines.slice(0, 1) : lines)
+  const end = lines.findIndex((line) => postingLine.test(line) || shoutedLine.test(line))
+  return (end < 0 ? lines : lines.slice(0, end))
     .flatMap((line) => line.split(/(?<=[.!?])\s+/))
-    .filter((sentence) => aboutThemself.test(sentence))
+    .filter((sentence) => statesSelf.test(sentence))
 }
 
 export async function askFromChat(said: string, threadId: string): Promise<string[]> {
