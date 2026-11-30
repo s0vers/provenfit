@@ -55,7 +55,7 @@ export async function proposeFrom(
 export const learnFromFeedback = defineSkill({
   name: "learn_from_feedback",
   description:
-    "Record that the user said a posting is not a fit, with their reason in their own words if they gave one. A general reason becomes a learning they can approve.",
+    "Record that the user turned down a posting, with their reason in their own words. A general reason becomes a learning they can approve.",
   input: z.object({ jobId: z.uuid(), reason: z.string().min(1).optional() }),
   run: async ({ jobId, reason }, context): Promise<z.infer<typeof learnFromFeedbackResult>> => {
     const job = await findJob(jobId)
