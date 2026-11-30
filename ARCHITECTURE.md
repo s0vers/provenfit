@@ -570,9 +570,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   interview prep is kept in `retrievals`: its text, cut to 1,000 characters, the facts sent and sixteen more it
   found, so the rank of a fact that just missed is known, and which of them were used. Used is what a review
   cites as evidence, what a written line or a prep point that passed the claim check cites, and in a chat, where a
-  reply cites nothing, what the agent fetched with `retrieve` after the facts it was sent, kept apart as `later`.
+  reply cites nothing, the facts of a node the agent recalled after the facts it was sent, kept apart as
+  `later`. A plain search the agent runs is not counted, since it says only what was looked at, not used.
   Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
-  A node the agent recalls counts as fetched after. Opening a node on Memory is not recorded: its text would be
+  Opening a node on Memory is not recorded: its text would be
   the node's own name, which routing already matches, so nothing could be learned from it.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
@@ -715,7 +716,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
    once, as when three links are added together, each found the fact unproposed and proposed it.
    Deleting one deletes the use it was learned from too, the fact taken out of every retrieval that used it, so
    deleted means gone: it is proposed again only if new turns use the fact the same way.
-   It is proposed after a review and after a chat turn's agent fetches facts it was not sent. An accepted,
+   It is proposed after a review and after a chat turn's agent recalls a node whose facts it was not sent. An accepted,
    enabled learning whose words a text mentions puts its fact right after the facts of the map's nodes the text
    names, before the search's own, in at most half of the facts sent. Put before the map's facts, or with the
    looser rules above, learnings pushed out facts later turns needed: on the measure below, the senior
@@ -739,7 +740,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
    Memory. The reply itself is unchanged.
    Measured in #100 by `pnpm eval:retrieval` on the four made-up profiles, on the CPU at q8 with no model:
    each profile's first 60% of conversations and postings is replayed as use, with the labelled facts that were
-   sent counted as cited and, in chat, the ones not sent as fetched after; every proposal and suggestion is then
+   sent counted as cited and, in chat, the agent recalling each node that holds a needed fact it was not sent; every proposal and suggestion is then
    accepted, and the later 40% it never saw is graded on the needed facts that reach the model. A held-out turn
    is about other nodes when no skill, tool, project or certification its needed facts belong to was needed while
    learning. Needed facts sent, held out, before and after:

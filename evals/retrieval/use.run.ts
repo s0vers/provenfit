@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest"
 import { query } from "@/lib/db/client"
 import { ingest } from "@/lib/knowledge/ingest"
 import { addSuggestedSpelling, refreshMap } from "@/lib/knowledge/map"
-import { route } from "@/lib/knowledge/route"
+import { recall, route } from "@/lib/knowledge/route"
 import { lookUp, markLater, markUsed } from "@/lib/knowledge/use"
 import { learnFromUse } from "@/lib/learning/from-use"
 import { decideLearning, listLearnings } from "@/lib/learning/learnings"
@@ -88,6 +88,15 @@ async function nodesOf(factIds: string[]) {
   return rows.map((row) => row.key)
 }
 
+async function nodesHolding(factIds: string[]) {
+  const rows = await query<{ name: string }>(
+    `select distinct n.name from map_node_facts f join map_nodes n on n.key = f.node_key
+     where f.fact_id = any($1) and not n.hidden order by n.name`,
+    [factIds],
+  )
+  return rows.map((row) => row.name)
+}
+
 type Sent = Map<string, string[]>
 
 const sentFor = async (cases: Case[], toFixture: (ids: string[]) => string[]) => {
@@ -152,7 +161,11 @@ async function measure(profile: Profile) {
     for (const fact of used) cited.set(fact, (cited.get(fact) ?? 0) + 1)
     await markUsed(looked.id, toChunks(used))
     if (one.kind === "chat")
-      await markLater(looked.id, toChunks(one.needed.filter((fact) => !sent.has(fact))))
+      for (const name of await nodesHolding(toChunks(one.needed.filter((fact) => !sent.has(fact)))))
+        await markLater(
+          looked.id,
+          ((await recall(name, one.question)) ?? { facts: [] }).facts.map((fact) => fact.id),
+        )
   }
   await learnFromUse()
   const proposed = (await listLearnings()).filter((one) => one.kind === "retrieval")

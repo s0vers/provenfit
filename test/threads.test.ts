@@ -23,6 +23,7 @@ import {
   toolOutput,
 } from "@/lib/threads"
 import { ingest } from "@/lib/knowledge/ingest"
+import { refreshMap } from "@/lib/knowledge/map"
 import { reply } from "@/lib/threads/reply"
 import {
   connectFromMessage,
@@ -180,15 +181,19 @@ test("a provider choice is checked before saving, and what is wrong is named", a
   })
 })
 
-test("a turn records the facts it was sent, and those the agent fetched after them as later", async () => {
-  await query("truncate documents, chunks, retrievals cascade")
+test("a turn records the facts it was sent, and a node the agent recalled after them as later", async () => {
+  await query("truncate documents, chunks, retrievals, map_names, map_nodes, map_build cascade")
   await ingest({
     collection: "resume",
     origin: "upload",
     name: "resume.pdf",
     content: "resume",
-    facts: Array.from({ length: 10 }, (_, at) => `Designed system number ${at}`),
+    facts: [
+      ...Array.from({ length: 10 }, (_, at) => `Wrote design notes number ${at}`),
+      ...Array.from({ length: 4 }, (_, at) => `Designed screens in Figma for team ${at}`),
+    ],
   })
+  await refreshMap()
   const model = new MockLanguageModelV4({
     doStream: [
       {
@@ -198,7 +203,13 @@ test("a turn records the facts it was sent, and those the agent fetched after th
               type: "tool-call" as const,
               toolCallId: "call-1",
               toolName: "retrieve",
-              input: JSON.stringify({ question: "design systems", limit: 10 }),
+              input: JSON.stringify({ question: "design systems", limit: 14 }),
+            },
+            {
+              type: "tool-call" as const,
+              toolCallId: "call-2",
+              toolName: "retrieve",
+              input: JSON.stringify({ question: "design systems", node: "Figma", limit: 10 }),
             },
             {
               type: "finish" as const,
@@ -217,8 +228,9 @@ test("a turn records the facts it was sent, and those the agent fetched after th
 
   await reply(thread)
 
-  const [used] = (await messagesIn(thread)).filter((message) => message.tool)
-  const fetched = (used.tool!.output as { facts: { id: string }[] }).facts.map((fact) => fact.id)
+  const [, recalled] = (await messagesIn(thread)).filter((message) => message.tool)
+  const idsOf = (output: unknown) =>
+    (output as { facts: { id: string }[] }).facts.map((fact) => fact.id)
   const [row] = await query<{
     site: string
     text: string
@@ -236,12 +248,10 @@ test("a turn records the facts it was sent, and those the agent fetched after th
     sent: 6,
     thread,
   })
-  expect(fetched).toHaveLength(10)
-  expect(row.later.sort()).toEqual(
-    fetched.filter((id) => !row.found.slice(0, 6).includes(id)).sort(),
-  )
-  expect(row.later).toHaveLength(4)
-  await query("truncate documents, chunks, retrievals cascade")
+  const figma = idsOf(recalled.tool!.output)
+  expect(figma).toHaveLength(4)
+  expect(row.later.sort()).toEqual(figma.filter((id) => !row.found.slice(0, 6).includes(id)).sort())
+  await query("truncate documents, chunks, retrievals, map_names, map_nodes, map_build cascade")
 })
 
 test("a tool the agent calls and the reasoning it shows are kept with the reply", async () => {

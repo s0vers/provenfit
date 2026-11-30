@@ -73,8 +73,10 @@ const factsGiven = 6
 
 const isSkill = (name: string) => name in skills
 
-const factIdsOf = (output: unknown) =>
-  tools.retrieve.output.parse(output).facts.map((fact) => fact.id)
+const recalledIn = (output: unknown) => {
+  const { node, facts } = tools.retrieve.output.parse(output)
+  return node ? facts.map((fact) => fact.id) : []
+}
 
 const sorted = (value: unknown): unknown =>
   Array.isArray(value)
@@ -244,8 +246,9 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
             }).then(() => run.saved?.())
           try {
             const output = await callTool(name, input)
-            if (name === "retrieve") {
-              await markLater(looked?.id ?? null, factIdsOf(output))
+            const recalled = name === "retrieve" ? recalledIn(output) : []
+            if (recalled.length) {
+              await markLater(looked?.id ?? null, recalled)
               await learnFromUse()
             }
             await keep({ output })
