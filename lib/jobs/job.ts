@@ -7,6 +7,7 @@ import { query } from "@/lib/db/client"
 import { postingKeyFromLink } from "./boards/find"
 import { samePage } from "./boards/site"
 import { ageLimitDays, shelfOf, type Shelf } from "./list"
+import { rankJobs } from "./matches"
 import { review } from "./requirement"
 
 type StoredJob = {
@@ -18,10 +19,13 @@ type StoredJob = {
   description: string
 }
 
-export async function findJob(jobId: string): Promise<StoredJob | null> {
-  const [job] = await query<StoredJob>(
+export const trimmedPosting =
+  "This job was trimmed: it sat under Older or Closed for 90 days with nothing of yours on it, so its posting is no longer kept. Open the posting to read it."
+
+export async function findJob(jobId: string): Promise<(StoredJob & { trimmed: boolean }) | null> {
+  const [job] = await query<StoredJob & { trimmed: boolean }>(
     `select id, title, company, coalesce(location, '') as location, url,
-            coalesce(posting->>'description', '') as description
+            coalesce(posting->>'description', '') as description, embedding is null as trimmed
      from jobs where id = $1`,
     [jobId],
   )
@@ -85,6 +89,7 @@ export async function pinJob(jobId: string, pinned: boolean) {
     "update jobs set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id = $1",
     [jobId, pinned],
   )
+  if (pinned) await rankJobs([jobId])
 }
 
 export async function jobById(jobId: string) {
@@ -103,6 +108,7 @@ export async function jobById(jobId: string) {
       application_stale: boolean
       pinned: boolean
       closed: boolean
+      trimmed: boolean
       shelf: Shelf
     }
   >(
@@ -116,7 +122,7 @@ export async function jobById(jobId: string) {
             coalesce(a.interview_prep is not null, false) as has_prep,
             coalesce(a.stale, false) as application_stale,
             j.pinned_at is not null as pinned, j.closed_at is not null as closed,
-            ${shelfOf("$2")} as shelf
+            j.embedding is null as trimmed, ${shelfOf("$2")} as shelf
      from jobs j left join applications a on a.job_id = j.id
      where j.id = $1`,
     [jobId, await ageLimitDays()],
@@ -136,6 +142,7 @@ export async function jobById(jobId: string) {
     applicationStale: row.application_stale,
     pinned: row.pinned,
     closed: row.closed,
+    trimmed: row.trimmed,
     shelf: row.shelf,
   }
 }
@@ -146,7 +153,7 @@ const postingChars = 2000
 export async function jobNote(jobId: string) {
   const found = await jobById(jobId)
   if (!found) return null
-  const { job, rank, note, review, written, stage, shelf } = found
+  const { job, rank, note, review, written, stage, shelf, trimmed } = found
   const requirements = (status: string) =>
     review?.requirements.filter((one) => one.status === status).map((one) => one.text) ?? []
   const posting = untrusted("job_posting", job.description.slice(0, postingChars))
@@ -168,8 +175,9 @@ export async function jobNote(jobId: string) {
     shelf === "unfit"
       ? "The user marked this job Not a fit without saying why. If they give a reason, record it with learn_from_feedback."
       : "",
-    `The posting, cut short:\n${posting.block}`,
-    posting.rule,
+    ...(trimmed
+      ? [`${trimmedPosting} Its title and company are all that is stored.`]
+      : [`The posting, cut short:\n${posting.block}`, posting.rule]),
   ]
     .filter(Boolean)
     .join("\n")

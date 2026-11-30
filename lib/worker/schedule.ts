@@ -40,7 +40,7 @@ export function startSchedule() {
           (read) =>
             read &&
             console.log(
-              `Feed postings: ${read.checked} checked, ${read.closed} closed, ${read.failed} failed`,
+              `Feed postings: ${read.checked} checked, ${read.closed} closed, ${read.failed} failed; ${read.trimmed} jobs trimmed`,
             ),
           (error) => console.error("Feed postings:", error),
         )

@@ -539,6 +539,32 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-closed-open.png` })
 })
 
+test("a trimmed job says so on its page and in its row, and links to the posting", async ({
+  page,
+}, info) => {
+  const notice = /Trimmed: this job sat under Older or Closed for 90 days/
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222207")
+  await expect(page.getByRole("heading", { level: 1, name: "Backend Engineer" })).toBeVisible()
+  await expect(page.getByText(notice)).toBeVisible()
+  await expect(page.getByRole("link", { name: "Open the posting" })).toHaveAttribute(
+    "href",
+    "https://example.com/jobs/7",
+  )
+  await expect(page.getByRole("button", { name: "Review", exact: true })).toBeHidden()
+  await expect(page.getByText(/Not reviewed yet/)).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-trimmed.png` })
+  await expectNoViolations(page)
+
+  await page.goto("/jobs?show=older")
+  const list = page.getByRole("region", { name: "Job list" })
+  await list.getByRole("button", { name: /Backend Engineer/ }).click()
+  await expect(list.getByText(notice)).toBeVisible()
+  await expect(list.getByRole("link", { name: "Open the posting" })).toBeVisible()
+  await expect(list.getByRole("button", { name: "Review", exact: true })).toBeHidden()
+  await expect(list.getByText(/Not reviewed yet/)).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-trimmed-open.png` })
+})
+
 test.describe.serial("adding on the Jobs page", () => {
   test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
     page,

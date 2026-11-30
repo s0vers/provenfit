@@ -5,7 +5,7 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { ungrounded } from "@/lib/ai/grounding"
 import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
-import { findJob } from "@/lib/jobs/job"
+import { findJob, trimmedPosting } from "@/lib/jobs/job"
 import { currentReview, saveReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
@@ -130,14 +130,20 @@ export async function reviewPosting(
 
 export class NoSuchJob extends PlainError {}
 
+export async function jobWithPosting(jobId: string) {
+  const job = await findJob(jobId)
+  if (!job) throw new NoSuchJob("That posting is not stored.")
+  if (job.trimmed) throw new NoSuchJob(trimmedPosting)
+  return job
+}
+
 export const reviewJob = defineSkill({
   name: "review_job",
   description:
     "Check one posting against the user's facts, requirement by requirement. It costs money the first time; one already reviewed is shown again for free. Set again only when the user asks for a fresh review. Takes the jobId from pick_jobs or read_posting.",
   input: z.object({ jobId: z.uuid(), again: z.boolean().default(false) }),
   run: async ({ jobId, again }, context): Promise<z.infer<typeof reviewJobResult>> => {
-    const job = await findJob(jobId)
-    if (!job) throw new NoSuchJob("That posting is not stored.")
+    const job = await jobWithPosting(jobId)
 
     const { id, title, company, location, url } = job
     const stored = again ? null : await currentReview(job.id)

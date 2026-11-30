@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { assertWithinBudget, BudgetReached } from "@/lib/ai/budget"
-import { bestUnreviewed } from "@/lib/jobs/matches"
+import { bestUnreviewed, rankJobs } from "@/lib/jobs/matches"
 import { listSearches } from "@/lib/jobs/searches"
 
 import { defineSkill } from "./define"
@@ -17,6 +17,7 @@ export const dailySearch = defineSkill({
     "Run every saved search now and review the best few postings of each, when the user asks to run their searches.",
   input: z.object({}),
   run: async (_, context): Promise<z.infer<typeof dailySearchResult>> => {
+    await rankJobs()
     const searches = []
     let stopped: string | null = null
     const wanted = (await listSearches()).filter(

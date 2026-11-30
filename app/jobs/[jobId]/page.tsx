@@ -5,6 +5,7 @@ import { z } from "zod"
 import { moveApplication } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { JobActions } from "@/components/results/job-actions"
+import { trimmedNotice } from "@/components/results/job-path"
 import { ReviewJobCard } from "@/components/results/review"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
@@ -24,7 +25,7 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
   if (!z.uuid().safeParse(jobId).success) notFound()
   const found = await jobById(jobId)
   if (!found) notFound()
-  const { job, review, reviewStale, stage, written, hasPrep, note, searches } = found
+  const { job, review, reviewStale, stage, written, hasPrep, note, searches, trimmed } = found
 
   return (
     <Page
@@ -60,10 +61,16 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
       </div>
 
       <Group title="Do next">
-        <JobActions
-          job={{ id: job.id, title: job.title, company: job.company }}
-          reviewed={review !== null}
-        />
+        {trimmed ? (
+          <Card>
+            <CardContent className="text-sm text-muted-foreground">{trimmedNotice}</CardContent>
+          </Card>
+        ) : (
+          <JobActions
+            job={{ id: job.id, title: job.title, company: job.company }}
+            reviewed={review !== null}
+          />
+        )}
       </Group>
 
       {written.length > 0 && (
@@ -84,28 +91,30 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
         </Group>
       )}
 
-      <Group title="What matches and what does not">
-        {review ? (
-          <ReviewJobCard
-            result={{
-              kind: "review_job",
-              jobId: job.id,
-              title: job.title,
-              company: job.company,
-              location: job.location,
-              url: job.url,
-              ...review,
-            }}
-          />
-        ) : (
-          <Card>
-            <CardContent className="text-sm text-muted-foreground">
-              Not reviewed yet. A review checks each thing the posting asks for against your facts
-              and shows the proof.
-            </CardContent>
-          </Card>
-        )}
-      </Group>
+      {(review || !trimmed) && (
+        <Group title="What matches and what does not">
+          {review ? (
+            <ReviewJobCard
+              result={{
+                kind: "review_job",
+                jobId: job.id,
+                title: job.title,
+                company: job.company,
+                location: job.location,
+                url: job.url,
+                ...review,
+              }}
+            />
+          ) : (
+            <Card>
+              <CardContent className="text-sm text-muted-foreground">
+                Not reviewed yet. A review checks each thing the posting asks for against your facts
+                and shows the proof.
+              </CardContent>
+            </Card>
+          )}
+        </Group>
+      )}
 
       {job.description && (
         <Group title="The posting">

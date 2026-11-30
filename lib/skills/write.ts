@@ -6,7 +6,6 @@ import { untrusted } from "@/lib/ai/untrusted"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { fitOnePage } from "@/lib/applications/fit"
 import { datesOf, type DocumentKind, type Section } from "@/lib/applications/document"
-import { findJob } from "@/lib/jobs/job"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
@@ -15,7 +14,7 @@ import { getSetting } from "@/lib/settings"
 import { checkClaims, draft, placed, type PlacedDraft } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
 import type { documentResult } from "./results"
-import { NoSuchJob } from "./review-job"
+import { jobWithPosting } from "./review-job"
 
 const descriptionChars = 8000
 const closestFactsOffered = 40
@@ -277,8 +276,7 @@ const writer = (kind: DocumentKind, description: string) =>
       free: async ({ jobId, again }) => !again && (await currentDocument(jobId, kind)) !== null,
     },
     run: async ({ jobId, again }, context): Promise<z.infer<typeof documentResult>> => {
-      const job = await findJob(jobId)
-      if (!job) throw new NoSuchJob("That posting is not stored.")
+      const job = await jobWithPosting(jobId)
 
       const { id, title, company } = job
       const stored = again ? null : await currentDocument(job.id, kind)

@@ -213,10 +213,10 @@ test("the page check runs once a day, however often the worker restarts", async 
   await storeJob("arbeitnow", "gone", { url: "https://www.arbeitnow.com/jobs/companies/co/410" })
   const asked = answerStatuses({ "410": 410 })
 
-  expect(await runPageCheckIfDue()).toEqual({ checked: 1, closed: 1, failed: 0 })
+  expect(await runPageCheckIfDue()).toEqual({ checked: 1, closed: 1, failed: 0, trimmed: 0 })
   expect(await runPageCheckIfDue()).toBeNull()
   expect(asked).toHaveBeenCalledTimes(1)
 
   await query("update tasks set created_at = now() - interval '25 hours' where kind = 'page_check'")
-  expect(await runPageCheckIfDue()).toEqual({ checked: 0, closed: 0, failed: 0 })
+  expect(await runPageCheckIfDue()).toEqual({ checked: 0, closed: 0, failed: 0, trimmed: 0 })
 })
