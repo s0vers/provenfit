@@ -28,6 +28,7 @@ import { stageChanges } from "./0026-stage-changes"
 import { messagePages } from "./0027-message-pages"
 import { trimmedJobs } from "./0028-trimmed-jobs"
 import { jobGroups } from "./0029-job-groups"
+import { shortKeys } from "./0030-short-keys"
 
 export const migrations: Migration[] = [
   initial,
@@ -59,4 +60,5 @@ export const migrations: Migration[] = [
   messagePages,
   trimmedJobs,
   jobGroups,
+  shortKeys,
 ]

@@ -40,7 +40,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("29")
+  expect(count).toBe("30")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -440,6 +440,31 @@ test("applications stored before their history get only the stages their current
     { title: "Offer", stages: ["applied", "interview", "offer"], undated: true },
     { title: "Rejected", stages: ["rejected"], undated: true },
     { title: "Written", stages: ["written"], undated: true },
+  ])
+})
+
+test("keys stored whole in messages before they were shortened are shortened, and nothing else changes", async () => {
+  await migrate({ pool: old, until: "0029-job-groups" })
+  const openai = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+  const anthropic = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
+  const google = `AIza${"x9".repeat(17)}Ab`
+  const github = `ghp_${"a1".repeat(18)}`
+  const fineGrained = `github_pat_${"B2_".repeat(12)}zz`
+  await old.query(`
+    insert into threads (id, kind, title) values ('77777777-7777-4777-8777-777777777701', 'general', 'Keys');
+    insert into messages (thread_id, role, text) values
+      ('77777777-7777-4777-8777-777777777701', 'user', '${openai} and https://api.gateway.example/'),
+      ('77777777-7777-4777-8777-777777777701', 'user', 'keys ${anthropic}, ${google}; ${github} ${fineGrained}'),
+      ('77777777-7777-4777-8777-777777777701', 'agent', 'Paste a token starting github_pat_… or ghp_…, at a task-runner.');
+  `)
+
+  await migrate({ pool: old, until: "0030-short-keys" })
+
+  const { rows } = await old.query("select text from messages order by role, length(text)")
+  expect(rows.map((row) => row.text)).toEqual([
+    "Paste a token starting github_pat_… or ghp_…, at a task-runner.",
+    "sk-a1B2…5P6q and https://api.gateway.example/",
+    "keys sk-ant-…g5MA, AIzax9x…x9Ab; ghp_a1a…a1a1 github_…2_zz",
   ])
 })
 
