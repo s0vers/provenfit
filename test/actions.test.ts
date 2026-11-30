@@ -802,20 +802,28 @@ test("Check and save that fails says why and what it tried, and keeps the setup"
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
 })
 
-test("an edited message holding a key is stored shortened and sent to no model", async () => {
+test("an edited message holding a new key is tried like a sent one, stored shortened and sent to no model", async () => {
   await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
   const { replies } = answering("Noted.")
+  const tried = keyChecks()
   const chat = await newThread("general", "Keys")
   await addMessage(chat, "user", "First question")
   await addMessage(chat, "agent", "First answer")
   const [asked] = await messagesIn(chat)
 
-  await ended(await editMessage(chat, asked.id, words(`Is this key right? ${pastedKey}`)))
+  const sent = await editMessage(chat, asked.id, words(`Here is my new key ${pastedKey}`))
+  await ended(sent)
 
+  expect(sent).toEqual({ chat })
+  expect(await said(chat)).toEqual([
+    ["user", "Here is my new key sk-a1B2…5P6q"],
+    ["agent", expect.stringContaining("Check it and send it again.")],
+  ])
+  expect(tried.doStreamCalls).toHaveLength(1)
+  expect(replies.doStreamCalls).toHaveLength(0)
   expect(await storedText()).not.toContain(pastedKey)
-  expect((await said(chat))[0]).toEqual(["user", "Is this key right? sk-a1B2…5P6q"])
-  expect(replies.doStreamCalls).toHaveLength(1)
-  expect(sentToModels(replies)).not.toContain(pastedKey.slice(7))
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
 })
 
 test("a turn taken again over a key stored whole sends the model no key", async () => {

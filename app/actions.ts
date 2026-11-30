@@ -525,6 +525,14 @@ export async function editMessage(chat: string, id: string, form: FormData): Pro
   if (!message) return {}
   const into = z.uuid().parse(chat)
   const source = z.uuid().parse(id)
+  if (replacesProvider(message)) {
+    if (!(await findThread(into))) return { error: deleted }
+    if (await runningTask(into)) return { error: busy }
+    if (!(await rewindTo(into, source))) return { error: "That message is gone." }
+    await connectFromMessage(into, message)
+    revalidatePath("/", "layout")
+    return { chat: into }
+  }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   return startInChat(
     into,
