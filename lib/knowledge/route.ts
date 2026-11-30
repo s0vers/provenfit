@@ -71,7 +71,7 @@ export async function route(text: string, options: RouteOptions = {}): Promise<F
     }),
   ])
   const seen = new Set<string>()
-  return [...boosted, ...named, ...order]
+  return [...named, ...boosted, ...order]
     .filter((fact) => !seen.has(fact.id) && seen.add(fact.id))
     .slice(0, options.depth ?? limit)
 }

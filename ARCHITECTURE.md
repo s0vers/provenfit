@@ -705,17 +705,22 @@ It is built for any job seeker, and first for tech workers. It works in English.
    proposed with no model from what retrievals recorded, read only from requirements and chat turns, whose
    texts are short enough for their words to mean something. A phrase is a content word or two side by side,
    with filler and posting boilerplate such as "experience" and "years" left out. A fact is proposed for a
-   phrase when it was used for that phrase in two different jobs or chats, was used at least two times in three
-   that it was sent for it, and at least once was not sent for it, since a learning for a fact that is always
-   sent would change nothing. A fact gets one learning, with its three best phrases, a longer phrase winning
+   phrase when it was used for that phrase in two different jobs or chats, and in at least half of those that
+   name the phrase, and at least once was not sent for it, since a learning for a fact that is always sent would
+   change nothing. A phrase is left out when it holds a spelling of a node or of the term list, which the map
+   already routes, or when more than one fact in twenty mentions it, at least three, since a word most of the
+   user's facts share, such as "nurse" for a nurse, says nothing about which fact a text needs. A fact gets one learning, with its three best phrases, a longer phrase winning
    over the words inside it, and a fact with a learning in any state, declined ones too, is not proposed again.
    It is proposed after a review and after a chat turn's agent fetches facts it was not sent. An accepted,
-   enabled learning whose words a text mentions puts its fact first, before the map's facts, in at most half
-   of the facts sent, so the search and the map always keep the other half. A fact corrected or removed since
+   enabled learning whose words a text mentions puts its fact right after the facts of the map's nodes the text
+   names, before the search's own, in at most half of the facts sent. Put before the map's facts, or with the
+   looser rules above, learnings pushed out facts later turns needed: on the measure below, the senior
+   profile's held-out requirements fell from 50% to 47.6% and the nurse's chats from 60% to 57.8%. A fact corrected or removed since
    stops being offered, since only facts in use are read.
    A phrase that requirements keep proving with one node's facts is offered as that node's spelling instead,
    since then the map routes it and no learning is needed: one or two content words, not a spelling of any node
-   or of the term list, proved in three different jobs, each time only by facts that one node holds, the
+   or of the term list, proved in three different jobs and in at least half of those that name it, each time
+   only by facts that one node holds, the
    smallest such node when several do. A longer phrase wins over the words inside it, and neither it nor its
    words are proposed as a retrieval learning. The node's panel on Memory shows it with how many jobs it was
    proved in: Add makes it a spelling the user gave, which they can remove like any other, and Dismiss keeps it
