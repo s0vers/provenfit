@@ -47,6 +47,8 @@ under a role or project says so. Decide:
   it is listed.
 - "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, or a sentence about the
   company taken from its posting.
+A line of skills reads "Label: skill, skill": its label claims nothing, and each skill must be stated by a cited
+fact.
 
 When unsure between supported and unsupported, answer unsupported. Give "reason" as one short sentence.`
 
@@ -73,9 +75,11 @@ export async function checkClaims(
   const removed: RemovedLine[] = []
 
   const toCheck: { line: DraftLine; under?: string }[] = []
+  const skillLines = new Set<DraftLine>()
   const misplaced = new Set<DraftLine>()
   for (const section of written.sections) {
     for (const line of section.lines) toCheck.push({ line })
+    if (section.kind === "skills") for (const line of section.lines) skillLines.add(line)
     for (const entry of section.entries) {
       const here = nameOf(entry, section.kind)
       for (const line of entry.lines) {
@@ -130,7 +134,10 @@ export async function checkClaims(
     if (verdict?.verdict === "no_claim") return [{ text: one.text, evidence: [] }]
     const added =
       verdict?.verdict === "supported" && support.length
-        ? ungrounded(one.text, [...support.map((fact) => fact.text), alsoKnown])
+        ? ungrounded(skillLines.has(one) ? one.text.replace(/^[^:]*:/, "") : one.text, [
+            ...support.map((fact) => fact.text),
+            alsoKnown,
+          ])
         : []
     if (verdict?.verdict === "supported" && support.length && !added.length)
       return [

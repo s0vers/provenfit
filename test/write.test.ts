@@ -769,3 +769,37 @@ test("a skill group the resume does not have is never drawn: its skills join the
     "Delivery & Tools: AWS",
   ])
 })
+
+const checkerSays = (verdicts: unknown) => {
+  const model = new MockLanguageModelV4({ doGenerate: [says({ verdicts })] })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  return model
+}
+const graphql: Fact = {
+  id: "fact-graphql",
+  text: "Built GraphQL data layers for the invoicing products at Ledgerly.",
+  collection: "resume",
+  source: { name: "resume.pdf", origin: "upload" },
+  entryId: null,
+  score: 1,
+}
+
+test("a skill group's label claims nothing: only the skills after it are checked against the facts", async () => {
+  checkerSays([{ line: 1, verdict: "supported", reason: "GraphQL is stated." }])
+  const { document, removed } = await checkClaims(
+    {
+      sections: [
+        {
+          heading: "Technical Skills",
+          kind: "skills",
+          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"] }],
+          entries: [],
+        },
+      ],
+    },
+    new Map([["F1", graphql]]),
+    context,
+  )
+  expect(removed).toEqual([])
+  expect(document.sections[0].lines.map((one) => one.text)).toEqual(["Data and APIs: GraphQL"])
+})
