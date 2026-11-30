@@ -45,8 +45,8 @@ under a role or project says so. Decide:
   length of time, an outcome, or a stronger claim than the fact makes. A line that cites no facts and still says
   something about the candidate is unsupported. So is a line that describes work done somewhere other than where
   it is listed.
-- "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, or a sentence about the
-  company taken from its posting.
+- "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
+  company taken from its posting, or one that only names the job applied for.
 A line of skills reads "Label: skill, skill": its label claims nothing, and each skill must be stated by a cited
 fact.
 
@@ -118,7 +118,11 @@ export async function checkClaims(
         tier: "mid",
         schema: verdicts,
         system,
-        prompt: [listed.length ? `Facts:\n${listed.join("\n")}` : "", ...listing]
+        prompt: [
+          alsoKnown ? `The job applied for: ${alsoKnown}` : "",
+          listed.length ? `Facts:\n${listed.join("\n")}` : "",
+          ...listing,
+        ]
           .filter(Boolean)
           .join("\n\n"),
         timeoutMs: 90_000,
