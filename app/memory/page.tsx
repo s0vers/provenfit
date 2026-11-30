@@ -21,14 +21,21 @@ export const metadata = { title: "Memory · Provenfit" }
 const directions = { avoid: "Ranks lower", prefer: "Ranks higher" }
 
 function LearningCard({ learning }: { learning: Learning }) {
-  const { id, statement, direction, terms, state, enabled, reason } = learning
+  const { id, kind, statement, direction, terms, facts, state, enabled, reason } = learning
   return (
     <li className="rounded-card bg-card p-5 shadow-card">
       <div className="flex items-center gap-2.5">
         <h3 className="min-w-0 flex-1 text-sm font-medium">{statement}</h3>
-        <Badge variant="secondary">{directions[direction]}</Badge>
+        <Badge variant="secondary">
+          {kind === "retrieval" ? "Offered first" : directions[direction]}
+        </Badge>
       </div>
       <p className="mt-0.5 text-[13px] text-muted-foreground">{terms.join(", ")}</p>
+      {facts.map((fact) => (
+        <p key={fact} className="mt-2 text-[13px]">
+          Fact: {fact}
+        </p>
+      ))}
       {reason && <p className="mt-2 text-[13px]">You said: {reason}</p>}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -152,8 +159,9 @@ export default async function Memory() {
             <EmptyHeader>
               <EmptyTitle>Nothing learned yet</EmptyTitle>
               <EmptyDescription>
-                When you say why a job is not a fit, Provenfit proposes what to learn from it here.
-                Nothing is used until you accept it.
+                When you say why a job is not a fit, or your reviews keep proving something with the
+                same fact, Provenfit proposes what to learn from it here. Nothing is used until you
+                accept it.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

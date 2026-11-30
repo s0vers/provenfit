@@ -6,7 +6,9 @@ import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
 import { savedSecrets } from "@/lib/settings"
+import type { Review } from "@/lib/jobs/requirement"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
+import { forgetTurnsFrom } from "@/lib/knowledge/use"
 
 export type Message = {
   id: string
@@ -268,6 +270,7 @@ export async function toolOutput(threadId: string, messageId: string): Promise<u
 }
 
 export async function rewindTo(threadId: string, messageId: string) {
+  await forgetTurnsFrom(threadId, messageId)
   const removed = await query(
     `delete from messages where thread_id = $1 and created_at >=
        (select created_at from messages where id = $2 and thread_id = $1)
@@ -379,4 +382,27 @@ export async function markOffer(threadId: string, offerId: string, state: "tried
      where thread_id = $1 and result->>'kind' = 'connect_model' and result->>'offer' = $2`,
     [threadId, offerId, state],
   )
+}
+
+export async function correctReviewCards(
+  jobId: string,
+  correct: (review: Review) => Review | null,
+) {
+  const cards = await query<{ id: string; result: Extract<SkillResult, { kind: "review_job" }> }>(
+    `select m.id, m.result from messages m
+     where m.result->>'kind' = 'review_job'
+       and m.result->>'jobId' in (
+         select j.id::text from jobs j, jobs asked
+         where asked.id = $1 and (j.id = asked.id or j.group_key = asked.group_key)
+       )`,
+    [jobId],
+  )
+  for (const card of cards) {
+    const corrected = correct(card.result)
+    if (corrected)
+      await query("update messages set result = $2 where id = $1", [
+        card.id,
+        JSON.stringify({ ...card.result, ...corrected }),
+      ])
+  }
 }

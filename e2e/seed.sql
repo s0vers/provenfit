@@ -19,7 +19,7 @@ from doc, (values
   (null, 'Frontend Developer at Brightpath from 2018 to 2021, building Vue apps styled with Sass and bundled with Webpack.'),
   (null, 'Wrote end-to-end tests in Playwright and unit tests in Jest.'),
   (null, 'Moved the test suite from Cypress to Vitest.'),
-  (null, 'Deployed Node.js services with Docker and GitHub Actions.'),
+  ('44444444-4444-4444-8444-444444444404', 'Deployed Node.js services with Docker and GitHub Actions.'),
   (null, 'Stored invoices in PostgreSQL and cached them in Redis.'),
   (null, 'Designed screens in Figma with the product designers.'),
   (null, 'Wrote data scripts in Python for the finance team.'),
@@ -107,6 +107,9 @@ from (values
      {"text":"Native mobile experience","must":false,"status":"missing","reason":"The facts show web work only.","evidence":[]}]}', now(), null),
   ('22222222-2222-4222-8222-222222222202', 0.84, null, null::timestamptz, null),
   ('22222222-2222-4222-8222-222222222203', 0.62, null, null::timestamptz, 'Ranked lower: mentions on-call'),
+  ('22222222-2222-4222-8222-222222222205', 0.4,
+   '{"summary":"Deploys services; on-call is not shown.","requirements":[
+     {"text":"Container deployments","must":true,"status":"proven","reason":"Deployed with Docker.","evidence":[{"factId":"44444444-4444-4444-8444-444444444404","text":"Deployed Node.js services with Docker and GitHub Actions.","source":{"name":"resume.pdf","origin":"upload"}}]}]}', now(), null),
   ('22222222-2222-4222-8222-222222222204', 0.58, null, null::timestamptz, null)
 ) as seeded(id, rank, review, reviewed_at, note)
 where jobs.id = seeded.id;
@@ -119,6 +122,11 @@ insert into applications (job_id, stage) values ('22222222-2222-4222-8222-222222
 insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
+insert into learnings (statement, state, direction, terms, kind, fact_ids, support) values
+  ('Offer "Built GraphQL data layers for the invoicing and payouts products at Ledgerly." when a message mentions "payouts"',
+   'approved', 'prefer', '{payouts}', 'retrieval', '{44444444-4444-4444-8444-444444444402}', 2);
+insert into spelling_suggestions (node_key, phrase, support) values
+  ('tool:graphql', 'data layers', 3), ('tool:graphql', 'query language', 3);
 insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2),
   ('Experience with Kafka', 2), ('Experience with Rust', 2), ('Ability to work across time zones', 12),
   ('Experience with Elixir', 1), ('Link to your LinkedIn profile', 5), ('Provide GitHub profile', 9),

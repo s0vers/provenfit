@@ -2,21 +2,26 @@ import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { technologies } from "@/lib/jobs/technologies"
 import { forget, ingest } from "@/lib/knowledge/ingest"
+import { mentioner } from "@/lib/jobs/terms"
 import { namer, spellingsOnMap } from "@/lib/knowledge/map"
 import { getSetting } from "@/lib/settings"
 import type { LinkKind } from "@/lib/settings/links"
 
 import { gapOf } from "./gaps"
 
-type Row = { id: string; requirement: string; askedBy: number }
+type Row = { id: string; requirement: string; askedBy: number; askedInChat: number }
 
 export type Question = Row & ({ kind: "ask"; question: string } | { kind: "link"; link: LinkKind })
 
 const unanswered = () =>
   query<Row>(
-    `select id, requirement, asked_by as "askedBy" from questions
-     where answer is null and asked_by > 0
-     order by asked_by desc, created_at, id`,
+    `select id, requirement, "askedBy", "askedInChat" from (
+       select q.id, q.requirement, q.asked_by as "askedBy", q.created_at,
+              (select count(*) from threads t where t.id = any(q.asked_in_chats))::int as "askedInChat"
+       from questions q where q.answer is null
+     ) asked
+     where "askedBy" + "askedInChat" > 0
+     order by "askedBy" + "askedInChat" desc, created_at, id`,
   )
 
 export async function refreshQuestions() {
@@ -29,6 +34,18 @@ export async function refreshQuestions() {
      group by lower(one->>'text')
      on conflict (requirement) do update set asked_by = excluded.asked_by
        where questions.answer is null`,
+  )
+}
+
+export async function refreshQuestion(requirement: string) {
+  await query(
+    `insert into questions (requirement, asked_by)
+     select $1, count(distinct j.id) from jobs j, jsonb_array_elements(j.review->'requirements') one
+     where one->>'status' = 'open' and lower(one->>'text') = lower($1)
+     having count(distinct j.id) > 0
+     on conflict (requirement) do update set asked_by = excluded.asked_by
+       where questions.answer is null`,
+    [requirement],
   )
 }
 
@@ -91,6 +108,53 @@ export async function gapNodes(): Promise<GapNode[]> {
   return [...nodes.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 
+const statesSelf =
+  /\b(?:i|i've|i'm|i'd)\s+(?:have\s+|had\s+|am\s+|was\s+|also\s+|already\s+|been\s+)*(?:used|using|use|know|knew|worked|working|work|built|building|build|wrote|written|write|ran|run|running|led|lead|leading|managed|manage|managing|shipped|ship|deployed|deploy|developed|develop|maintained|maintain|learned|learnt|learning|studied|done|did|have|had)\b|\bmy\s+(?:experience|background|skills?|work|projects?)\s+(?:with|in|on|using|includes?|covers?)\b/i
+const holdsLink = /https?:\/\/|\bwww\.|\b[\w-]+\.[a-z]{2,}\/\S/i
+const postingLine =
+  /^(?:[-*•·]|\d+[.)])\s|^(?:about (?:us|the role|the job|you)|requirements|responsibilities|qualifications|what you(?:'ll| will)|who you are|benefits|our stack|role overview|company overview|job description|the role)\b|^(?:we are|we're|we have|we've|our)\b|:$/i
+const shoutedLine = /^[^a-z]*[A-Z]{3,}[^a-z]*$/
+
+function ownSentences(said: string) {
+  if (holdsLink.test(said)) return []
+  const lines = said
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const end = lines.findIndex((line) => postingLine.test(line) || shoutedLine.test(line))
+  return (end < 0 ? lines : lines.slice(0, end))
+    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
+    .filter((sentence) => statesSelf.test(sentence))
+}
+
+export async function askFromChat(said: string, threadId: string): Promise<string[]> {
+  const sentences = ownSentences(said)
+  if (!sentences.length) return []
+  const onMap = await spellingsOnMap()
+  const missing = [
+    ...new Map(
+      sentences
+        .flatMap((sentence) => missingTerms(sentence, onMap))
+        .map((tech) => [tech.name, tech]),
+    ).values(),
+  ]
+  if (!missing.length) return []
+  const facts = await query<{ text: string }>("select text from chunks where retired_at is null")
+  const mentioners = facts.map((fact) => mentioner(fact.text))
+  const unknown = missing.filter(
+    (tech) => !mentioners.some((mentions) => spellingsOf(tech).some(mentions)),
+  )
+  for (const tech of unknown)
+    await query(
+      `insert into questions (requirement, asked_by, asked_in_chats) values ($1, 0, array[$2::uuid])
+       on conflict (requirement) do update
+       set asked_in_chats = array(select distinct unnest(questions.asked_in_chats || excluded.asked_in_chats))
+       where questions.answer is null`,
+      [tech.name, threadId],
+    )
+  return unknown.map((tech) => tech.name)
+}
+
 export async function afterFactsChanged() {
   await query(
     `update jobs set review_stale = true
@@ -120,6 +184,15 @@ export async function afterFactRetired(factId: string) {
   )
 }
 
+async function proveCases(requirement: string, factIds: string[]) {
+  if (!factIds.length) return
+  await query(
+    `update retrieval_cases set needed = array(select distinct unnest(needed || $2::uuid[]))
+     where lower(text) = lower($1)`,
+    [requirement, factIds],
+  )
+}
+
 const answerDocument = (id: string, requirement: string) => `question ${id}: ${requirement}`
 
 export async function answerQuestion(id: string, yes: boolean): Promise<string | null> {
@@ -146,13 +219,14 @@ export async function answerQuestion(id: string, yes: boolean): Promise<string |
     [id, yes ? "yes" : "no"],
   )
   if (!question || !yes || gap.kind !== "ask") return null
-  await ingest({
+  const stored = await ingest({
     collection: "other",
     origin: "question",
     name: `Your answer: ${question.requirement}`,
     content: answerDocument(id, question.requirement),
     facts: [gap.fact],
   })
+  await proveCases(question.requirement, stored.factIds ?? [])
   await afterFactsChanged()
   return gap.fact
 }

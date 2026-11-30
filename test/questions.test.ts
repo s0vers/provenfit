@@ -1,11 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
-import { gapOf } from "@/lib/learning/gaps"
+import { gapOf, whoAsks } from "@/lib/learning/gaps"
 import { ingest } from "@/lib/knowledge/ingest"
 import { refreshMap } from "@/lib/knowledge/map"
 import {
   answerQuestion,
+  askFromChat,
   gapNodeJobs,
   gapNodes,
   openQuestions,
@@ -13,11 +14,19 @@ import {
   undoAnswer,
 } from "@/lib/learning/questions"
 import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
   embed: async (texts: string[]) => texts.map(() => new Array<number>(768).fill(0.03)),
 }))
+
+const chat = async () =>
+  (
+    await query<{ id: string }>(
+      "insert into threads (kind, title) values ('general', '') returning id",
+    )
+  )[0].id
 
 const asked = (...rows: [string, number][]) =>
   query(
@@ -27,7 +36,7 @@ const asked = (...rows: [string, number][]) =>
 
 beforeEach(async () => {
   await query(
-    "truncate documents, questions, settings, jobs, searches, map_names, map_nodes, map_build cascade",
+    "truncate documents, questions, settings, jobs, searches, threads, map_names, map_nodes, map_build cascade",
   )
 })
 
@@ -311,4 +320,129 @@ test("a yes turns the amber node into an ordinary node on the next read, and a n
   await refreshQuestions()
   expect(await gapNodes()).toEqual([])
   expect(await query("select 1 from map_nodes where key = 'tool:terraform'")).toEqual([])
+})
+
+test("a chat message about the user naming a term nothing mentions becomes a question", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Ran Docker images in production"],
+  })
+  await refreshMap()
+
+  const one = await chat()
+  expect(await askFromChat("I've used Terraform for years, and Docker too", one)).toEqual([
+    "Terraform",
+  ])
+  expect(await askFromChat("My experience with Terraform is mostly modules", await chat())).toEqual(
+    ["Terraform"],
+  )
+  await refreshQuestions()
+
+  const [question] = await openQuestions(5)
+  expect(question).toMatchObject({
+    requirement: "Terraform",
+    kind: "ask",
+    question: "Have you worked with Terraform?",
+    askedBy: 0,
+    askedInChat: 2,
+  })
+  expect(whoAsks(question)).toBe("You mentioned it in a chat")
+  expect(await gapNodes()).toEqual([])
+  expect(await runSkill("ask_gaps", {}, { unattended: false })).toMatchObject({
+    questions: [{ requirement: "Terraform", askedBy: 0, askedInChat: 2 }],
+  })
+})
+
+test("a chat message not about the user, or naming what a fact or node already has, asks nothing", async () => {
+  await ingest({
+    collection: "other",
+    origin: "you",
+    name: "Added by you",
+    content: "tf",
+    facts: ["Wrote the Terraform modules for the staging estate"],
+  })
+  const one = await chat()
+  expect(await askFromChat("What is Kubernetes?", one)).toEqual([])
+  expect(await askFromChat("I know Terraform", one)).toEqual([])
+  await refreshMap()
+  await query("update chunks set retired_at = now()")
+  expect(await askFromChat("I know Terraform", one)).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("a question jobs and a chat both ask counts both", async () => {
+  await asked(["Terraform", 2])
+  await askFromChat("I have used Terraform", await chat())
+  const [question] = await openQuestions(5)
+  expect(whoAsks(question)).toBe("2 jobs ask for it, and you mentioned it in a chat")
+})
+
+test("only the user's own sentences that name a term ask, never a posting they pasted", async () => {
+  const one = await chat()
+  expect(await askFromChat("What is Terraform? I am curious about it.", one)).toEqual([])
+  const posting = [
+    "Senior Platform Engineer at Northwind.",
+    "You will own our Terraform modules and run Kafka in production.",
+    ...Array.from(
+      { length: 12 },
+      (_, at) => `We ship platform work item ${at} with care every week.`,
+    ),
+    "My team will support you with Kubernetes.",
+  ].join("\n")
+  expect(await askFromChat(`I found this, is it a fit?\n\n${posting}`, one)).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("one chat counts once however often its turns are taken again, and a deleted chat stops counting", async () => {
+  const one = await chat()
+  const two = await chat()
+  await askFromChat("I have used Terraform", one)
+  await askFromChat("I have used Terraform", one)
+  expect((await openQuestions(5))[0]).toMatchObject({ requirement: "Terraform", askedInChat: 1 })
+  await askFromChat("I have used Terraform at work", two)
+  expect((await openQuestions(5))[0]).toMatchObject({ askedInChat: 2 })
+  await query("delete from threads where id = $1", [two])
+  await query("delete from threads where id = $1", [one])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("a request, a short pasted posting in the employer's voice, or a message with a link asks nothing", async () => {
+  const one = await chat()
+  expect(await askFromChat("Write my cover letter around my Terraform work", one)).toEqual([])
+  expect(
+    await askFromChat(
+      "Is this a fit? My team will run Kafka and Kubernetes with you on day one.",
+      one,
+    ),
+  ).toEqual([])
+  expect(
+    await askFromChat("I've used Terraform, see https://jobs.example.com/platform-engineer", one),
+  ).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("a posting pasted as one long line asks nothing, and nothing after a posting's heading or bullet is read", async () => {
+  const one = await chat()
+  const line = [
+    "I found this, is it a fit?",
+    "Join me and my team running Kafka and Kubernetes for a payments platform.",
+    ...Array.from(
+      { length: 12 },
+      (_, at) => `We ship platform work item ${at} with care every week.`,
+    ),
+  ].join(" ")
+  expect(line.length).toBeGreaterThan(600)
+  expect(await askFromChat(line, one)).toEqual([])
+  expect(
+    await askFromChat("I've used Terraform.\nRequirements\n- I have used Kafka daily", one),
+  ).toEqual(["Terraform"])
+  expect(
+    await askFromChat(
+      "I've worked with Rust.\nWe are hiring.\nI have run Kubernetes clusters",
+      one,
+    ),
+  ).toEqual(["Rust"])
 })

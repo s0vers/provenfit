@@ -592,11 +592,24 @@ It is built for any job seeker, and first for tech workers. It works in English.
   characters and proved nothing more. The limits are 6 facts for a chat turn, 4 per requirement and 40 for a
   writer: fewer left out facts an answer needed, and twice as many cost a quarter more input. The `retrieve`
   tool the model calls searches without the map, since only the facts put in front of the model were measured
-  through it. A repository named something that says nothing about it, such as
+  through it. Given a node's name or spelling, it recalls that node instead: the node's facts, closest to the
+  question first, so the agent can open a skill or project it was not sent. This is an input of `retrieve`, not
+  a tool of its own, since the tool list is held at its ceiling; a name no visible node has is searched as usual. A repository named something that says nothing about it, such as
   "app" or "portfolio", is named by a text only as a common word is. The search reads the first 2,000 characters
   and the map the whole text, and a map that cannot be read leaves the search's facts standing alone, so a reply
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
   itself.
+- **Recording what retrieval found and used:** every lookup of facts for a chat turn or a requirement is kept in
+  `retrievals`: its text, cut to 1,000 characters, the facts sent and sixteen more it found, so the rank of a
+  fact that just missed is known, and which of them were used. A writer's or interview prep's lookup is not
+  kept, since its text is a whole posting whose words say nothing about which fact a line needed, so nothing
+  learns from it. Used is what a review cites as evidence, and in a chat, where a reply cites nothing, the facts of a node the agent recalled after the facts it was sent, kept apart as
+  `later`. A plain search the agent runs is not counted, since it says only what was looked at, not used.
+  Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
+  A chat's retrievals go with the chat, and a turn taken again or edited away takes its own with it, since its
+  text is the user's words and would keep proposing learnings after the user removed them.
+  Opening a node on Memory is not recorded: its text would be
+  the node's own name, which routing already matches, so nothing could be learned from it.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
   seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
@@ -685,6 +698,18 @@ It is built for any job seeker, and first for tech workers. It works in English.
    node comes back without its old rename or hide. A hidden node is not drawn or routed to, but its facts are
    still facts; to keep a fact from every model the user removes the fact. A name another node uses is refused,
    and so is an edit to a node no longer on the map, so a card stored before a merge cannot write to it.
+   A fact cited as proof that does not prove its requirement is marked Not proof beside it, wherever the review
+   is shown. It leaves that requirement's evidence, and a requirement left with none is open, saying the user
+   said so, so it can come back as a gap question. The correction is kept in `retrieval_cases` as a case for the
+   retrieval measure: the requirement's words and the fact that must not prove them, joined by the fact a yes to
+   that question saves. The cases hold the user's facts, so they stay in their database, on their machine, and
+   the measure reads them from a copy into the git-ignored `.retrieval/`. A retrieval learning that offers the
+   fact for words the requirement mentions is switched off, since it offered a wrong proof. The review is read and
+   written with its job's row locked, in one transaction with the case, since two facts marked at once each
+   wrote back a review that still held the other. The review's cards in the chats are corrected the same way,
+   found by an index on a card's job so a press reads only that role's cards, so a reload shows the correction
+   and its button does not come back, and a fact marked not proof for a requirement is not offered for those
+   words again, in this job's next review or any other job's.
 3. **New input.** Saving a fact marks stale only the reviews that leave something open, since new facts can only
    help a review by proving what was open.
 4. **Questions.** The open requirements the reviews of most jobs share become questions, shown five at a time
@@ -715,6 +740,83 @@ It is built for any job seeker, and first for tech workers. It works in English.
    one, and a higher number would draw nothing for most users.
 5. **Refresh.** `reevaluate` ranks every job again and, only when the user asks, runs up to five stale reviews
    again, because a review costs money.
+6. **Use.** Any change to which facts reach a model is a learning like any other: proposed, then accepted or
+   declined, and once accepted switched off, edited or deleted on Memory. A retrieval learning carries a few
+   words and one fact: "Offer 'Ran the ECS and RDS estate' when a message mentions 'cloud infrastructure'". It is
+   proposed with no model from what retrievals recorded, requirements and chat turns, whose texts are short
+   enough for their words to mean something. A phrase is a content word or two side by side,
+   with filler and posting boilerplate such as "experience" and "years" left out. A fact is proposed for a
+   phrase when it was used for that phrase in two different jobs or chats, and in at least half of those that
+   name the phrase, and at least once was not sent for it, since a learning for a fact that is always sent would
+   change nothing. A phrase is left out when it holds a spelling of a node or of the term list, which the map
+   already routes, or when more than one fact in twenty mentions it, at least three, since a word most of the
+   user's facts share, such as "nurse" for a nurse, says nothing about which fact a text needs. A fact gets one learning, with its three best phrases, a longer phrase winning
+   over the words inside it, and a fact with a learning in any state, declined ones too, is not proposed again.
+   The database holds that rule, with a unique index on a retrieval learning's fact, since proposals that run at
+   once, as when three links are added together, each found the fact unproposed and proposed it.
+   Deleting one deletes the use it was learned from too, the fact taken out of every retrieval that used it, so
+   deleted means gone: it is proposed again only if new turns use the fact the same way.
+   Proposals and spelling suggestions are worked out once a task ends, and after the daily run, not awaited
+   and one at a time, so no turn waits on them: on 2,000 retrievals of 40 facts each over 300 facts, reading
+   them once and checking only the phrase and fact pairs that could qualify takes about 110 ms, and took 2.4 s
+   as first written, inside the turn. An accepted,
+   enabled learning whose words a text mentions puts its fact right after the facts of the map's nodes the text
+   names, before the search's own, in at most half of the facts sent. Put before the map's facts, or with the
+   looser rules above, learnings pushed out facts later turns needed: on the measure below, the senior
+   profile's held-out requirements fell from 50% to 47.6% and the nurse's chats from 60% to 57.8%. A fact corrected or removed since
+   stops being offered, since only facts in use are read.
+   A phrase that requirements keep proving with one node's facts is offered as that node's spelling instead,
+   since then the map routes it and no learning is needed: one or two content words, not a spelling of any node
+   or of the term list, proved in three different jobs and in at least half of those that name it, each time
+   only by facts that one node holds, the
+   smallest such node when several do. A longer phrase wins over the words inside it, and neither it nor its
+   words are proposed as a retrieval learning. The node's panel on Memory shows it with how many jobs it was
+   proved in: Add makes it a spelling the user gave, which they can remove like any other, and Dismiss keeps it
+   from being offered again. The panel also lists the retrieval learnings whose facts are the node's, with the
+   same answers as on the list. These are what #86's node panel promised.
+   A chat message about the user that finds nothing becomes a gap question with no model: a sentence in which
+   the user states something about themself ("I've used", "I know", "I worked with", "my experience with" and
+   the like) and names a term of `lib/jobs/technologies.ts` that no node on the map has, hidden ones included,
+   and no fact in use mentions. "I've used Terraform for years" with nothing about Terraform asks "Have you
+   worked with Terraform?" beside the questions reviews leave open, and through `ask_gaps`, saying the user
+   mentioned it in a chat. A sentence that only mentions them counts for nothing, so "What is Terraform? I am
+   curious." and "Write my cover letter around my Terraform work" ask nothing, and neither does a posting that
+   says "my team" or "join me" in the employer's voice. A message holding a link asks nothing, since the link is
+   what it is about, and nothing is read from the first line that reads like a posting on: a heading, a bullet,
+   "Requirements", "Responsibilities", "We are" and the like. `asked_in_chats` holds the chats that mentioned
+   it, apart from the jobs that ask, so rebuilding the questions from the reviews keeps them, a turn taken again
+   counts once, and a chat deleted stops counting. Only jobs draw a gap node on Memory. The reply itself is
+   unchanged.
+   Measured in #100 by `pnpm eval:retrieval` on the four made-up profiles, on the CPU at q8 with no model:
+   each profile's first 60% of conversations and postings is replayed as use, with the labelled facts that were
+   sent counted as cited and, in chat, the agent recalling each node that holds a needed fact it was not sent;
+   every proposal and suggestion is then accepted, and the other 40% it never saw is graded on the needed facts
+   that reach the model. The split is not by time, since the fixtures carry none: conversations and postings are
+   numbered in the order they were written, and the first 60% of each by number are learned from. A held-out
+   turn is about other nodes when no skill, tool, project or certification its needed facts belong to was needed
+   while learning. Needed facts sent, held out, before and after:
+
+   | Profile  | Learnings, spellings | Chat        | Requirement | Writer      |
+   | -------- | -------------------- | ----------- | ----------- | ----------- |
+   | designer | 1, 0                 | 29.3 → 29.3 | 57.8 → 57.8 | 90.5 → 90.5 |
+   | junior   | 0, 1                 | 65.6 → 65.6 | 92.9 → 92.9 | 100 → 100   |
+   | nurse    | 2, 0                 | 62.2 → 62.2 | 80 → 80     | 88.9 → 96.3 |
+   | senior   | 7, 0                 | 36.2 → 36.2 | 50 → 50     | 55.3 → 55.3 |
+
+   On turns about other nodes nothing moved, on every profile: a learning acts only on the words it was learned
+   from, so it cannot reach a new subject, and it took nothing from one either. The one gain, the nurse's
+   writer, is on postings about the nodes it learned from. On the turns it learned from, the senior profile's
+   requirements fell from 53.3% to 51.4%, since a learning offered for a phrase can take the place of a fact
+   another requirement with that phrase needed. Whether boosting favours facts already favoured is read
+   against the tenth of each profile's facts cited most while learning, which took 41% to 68% of the citations:
+   all 16 of the senior's boost moves went to those facts, none of the nurse's 3, and the designer and junior had
+   none. So for the senior a learning mostly pushes forward facts that were already used most, which is the
+   risk to watch as real use builds up. A run ties facts by id, which is random per load, so a figure can move
+   by one fact between runs. The user's own use is graded only once there is enough of it: on 30 November their
+   database held 21 messages, one review and one application.
+   No cutoff is learned. A cutoff on a score would need a score that tells a needed fact from the rest, and #99
+   found none, in the search's fused score or in any reranker it measured, so no reranker runs. A cutoff on the
+   count was not asked for and would have nothing measured behind it.
 
 A learning acts through words: it carries a few terms, and a posting that mentions one ranks lower or higher.
 That needs no model at ranking time and lets the list say exactly why a posting moved. A learning never hides a
@@ -777,35 +879,39 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 
 ## Data
 
-| Table            | Holds                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `settings`       | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
-|                  | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
-|                  | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-|                  | and when the Jobs page was last opened                                                                                      |
-| `documents`      | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
-| `chunks`         | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
-| `entries`        | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
-|                  | the document it was read from, hidden                                                                                       |
-| `map_names`      | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
-| `map_nodes`      | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
-| `map_node_facts` | Which facts each node is about                                                                                              |
-| `map_build`      | The hash of what the map was last built from, and when                                                                      |
-| `searches`       | Named searches: criteria, and whether the daily run takes it                                                                |
-| `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
-| `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
-| `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
-|                  | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
-| `matches`        | Which search found which posting                                                                                            |
-| `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
-| `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
-| `questions`      | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
-| `feedback`       | What it was about, the verdict, the reason, when                                                                            |
-| `learnings`      | The proposal, its direction (avoid or prefer), the words that trigger it, its state, on or off                              |
-| `threads`        | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
-| `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
-| `tasks`          | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
-| `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
+| Table                  | Holds                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `settings`             | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
+|                        | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
+|                        | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
+|                        | and when the Jobs page was last opened                                                                                      |
+| `documents`            | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
+| `chunks`               | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
+| `entries`              | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
+|                        | the document it was read from, hidden                                                                                       |
+| `map_names`            | The user's changes to the profile map: a node's name, its spellings, whether it is hidden                                   |
+| `map_nodes`            | The profile map's nodes as last built: kind, name, cluster, spellings, gist, hidden                                         |
+| `map_node_facts`       | Which facts each node is about                                                                                              |
+| `spelling_suggestions` | A phrase offered as a node's spelling, how many jobs proved it, and whether it was added or dismissed                       |
+| `map_build`            | The hash of what the map was last built from, and when                                                                      |
+| `searches`             | Named searches: criteria, and whether the daily run takes it                                                                |
+| `boards`               | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
+| `board_postings`       | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
+| `jobs`                 | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
+|                        | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
+| `matches`              | Which search found which posting                                                                                            |
+| `applications`         | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
+| `stage_changes`        | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
+| `questions`            | Gap questions: the requirement, how many jobs ask it and which chats named it, the answer                                   |
+| `feedback`             | What it was about, the verdict, the reason, when                                                                            |
+| `learnings`            | The proposal, for a job's rank or for retrieval, its direction (avoid or prefer), the words that trigger it, the facts a    |
+|                        | retrieval learning offers and how many jobs or chats support it, its state, on or off                                       |
+| `threads`              | What the conversation is about: a job, a report, or general; a chat's title, empty until named                              |
+| `messages`             | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
+| `tasks`                | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
+| `model_calls`          | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
+| `retrievals`           | Each lookup of facts: where, its text, the facts found and how many were sent, which were used, its job or chat             |
+| `retrieval_cases`      | A proof the user corrected: the requirement's words, the fact that does not prove them, the one that does once answered     |
 
 Collections are a fixed, typed list, checked by the database too, so adding one needs a migration. Every fact
 belongs to exactly one, and retrieval can filter by any set of them.
@@ -850,7 +956,7 @@ since a line under an entry may rest only on that entry's facts.
 | `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                              |
 | `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                             |
 | `search_jobs`   | Query the job sources                                                                                           |
-| `retrieve`      | Search the knowledge collections                                                                                |
+| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                         |
 | `ingest`        | Store a document and its facts in one collection                                                                |
 | `read_github`   | Read a user's repositories, private too with a token, and READMEs                                               |
 | `save_jobs`     | Store postings, skipping ones already seen                                                                      |

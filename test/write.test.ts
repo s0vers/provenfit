@@ -54,7 +54,7 @@ const labelOf = (model: MockLanguageModelV4, fact: string) =>
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate searches, jobs, documents, entries, model_calls cascade")
+  await query("truncate searches, jobs, documents, entries, model_calls, retrievals cascade")
   await ingest({
     collection: "resume",
     origin: "upload",
@@ -134,6 +134,21 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
     { name: "build-resume", tier: "mid" },
     { name: "check-claims", tier: "mid" },
   ])
+})
+
+test("a document records no retrieval, since nothing learns from a writer's", async () => {
+  answerWith(
+    {
+      summary: [{ text: "Led Ledgerly's design system.", facts: ["F1", "F2"] }],
+      skills: [],
+      entries: [],
+    },
+    [{ line: 1, verdict: "supported", reason: "Stated." }],
+  )
+
+  await runSkill("build_resume", { jobId }, context)
+
+  expect(await query("select site from retrievals")).toEqual([])
 })
 
 test("a cover letter keeps lines that claim nothing, and joins the resume on one application", async () => {

@@ -14,6 +14,7 @@ import {
   goAhead,
   mergeNode,
   notAFit,
+  notProof,
   readLink,
   renameChat,
   renameNode,
@@ -30,6 +31,7 @@ import {
 } from "@/app/actions"
 import { PlainError } from "@/lib/ai/plain"
 import * as provider from "@/lib/ai/provider"
+import * as dbClient from "@/lib/db/client"
 import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
 import * as skillsModule from "@/lib/skills"
@@ -1179,6 +1181,8 @@ test("Ask in chat on a node opens a chat named for it, holding the question, the
     ],
     connections: [{ key: "tool:postgresql", name: "PostgreSQL", facts: 1 }],
     proof: { requirements: 0, jobs: 0 },
+    suggested: [],
+    boosts: [],
   })
   expect(JSON.stringify(replies.doStreamCalls[0].prompt)).toContain(
     String.raw`[ran map_node: {\"node\":\"Redis\",\"spellings\":[\"Redis\"],\"facts\":[\"Stored the ledger in PostgreSQL and cached sessions in Redis.\"],\"connections\":[\"PostgreSQL\"],\"proves\":{\"requirements\":0,\"jobs\":0}}]`,
@@ -1251,4 +1255,104 @@ test("moving a fact on Profile files it under the other entry, and a resume citi
   expect((await readBase()).map((entry) => entry.title)).toEqual(["Parish Inbox"])
   await showEntry(role.id, true)
   expect((await readBase()).map((entry) => entry.facts.length)).toEqual([1, 1])
+})
+
+test("Not proof corrects the review's cards in the chats too, so a reload shows it", async () => {
+  const jobId = await unwrittenJob()
+  const fact = "44444444-4444-4444-8444-444444444499"
+  const review = {
+    summary: "Proven.",
+    requirements: [
+      {
+        text: "GraphQL",
+        must: true,
+        status: "proven",
+        reason: "Built it.",
+        evidence: [
+          { factId: fact, text: "Built GraphQL APIs", source: { name: "cv", origin: "upload" } },
+        ],
+      },
+    ],
+  }
+  await query("update jobs set review = $2 where id = $1", [jobId, JSON.stringify(review)])
+  const thread = await newThread("general", "")
+  await addMessage(thread, "agent", "", {
+    kind: "review_job",
+    jobId,
+    title: "Frontend Engineer",
+    company: "Quillstack",
+    location: "",
+    url: "https://example.com/1",
+    ...review,
+  } as never)
+
+  expect(await notProof(jobId, "GraphQL", fact)).toBe(true)
+
+  const [card] = (await messagesIn(thread)).filter((message) => message.result)
+  expect(card.result).toMatchObject({
+    requirements: [{ text: "GraphQL", status: "open", evidence: [] }],
+  })
+})
+
+test("Not proof reads only the review cards of that job, not every card stored", async () => {
+  const jobId = await unwrittenJob()
+  const [{ id: other }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '2', 'https://example.com/2', 'Backend Engineer', 'Ledgerly', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  const fact = "44444444-4444-4444-8444-444444444498"
+  const review = {
+    summary: "Proven.",
+    requirements: [
+      {
+        text: "GraphQL",
+        must: true,
+        status: "proven",
+        reason: "Built it.",
+        evidence: [
+          { factId: fact, text: "Built GraphQL APIs", source: { name: "cv", origin: "upload" } },
+        ],
+      },
+    ],
+  }
+  await query("update jobs set review = $2 where id = $1", [jobId, JSON.stringify(review)])
+  const thread = await newThread("general", "")
+  for (const [id, title] of [
+    [jobId, "Frontend Engineer"],
+    [other, "Backend Engineer"],
+  ])
+    await addMessage(thread, "agent", "", {
+      kind: "review_job",
+      jobId: id,
+      title,
+      company: "Quillstack",
+      location: "",
+      url: "https://example.com/1",
+      ...review,
+    } as never)
+  const read: unknown[] = []
+  const real = dbClient.query
+  vi.spyOn(dbClient, "query").mockImplementation(async (text, values) => {
+    const rows = await real(text, values)
+    read.push(...rows)
+    return rows
+  })
+
+  await notProof(jobId, "GraphQL", fact)
+
+  const cardsOf = (rows: unknown[]) =>
+    rows.flatMap((row) => {
+      const result = (row as { result?: { kind?: string; jobId?: string } }).result
+      return result?.kind === "review_job" ? [result.jobId] : []
+    })
+  expect(cardsOf(read)).toEqual([jobId])
+  vi.restoreAllMocks()
+  const cards = (await messagesIn(thread)).filter((message) => message.result)
+  expect(
+    cards.map(
+      (card) => (card.result as { requirements: { status: string }[] }).requirements[0].status,
+    ),
+  ).toEqual(["open", "proven"])
 })

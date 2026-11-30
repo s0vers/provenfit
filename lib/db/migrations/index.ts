@@ -30,6 +30,7 @@ import { trimmedJobs } from "./0028-trimmed-jobs"
 import { jobGroups } from "./0029-job-groups"
 import { shortKeys } from "./0030-short-keys"
 import { repositoryPlaces } from "./0031-repository-places"
+import { retrievalUse } from "./0032-retrieval-use"
 
 export const migrations: Migration[] = [
   initial,
@@ -63,4 +64,5 @@ export const migrations: Migration[] = [
   jobGroups,
   shortKeys,
   repositoryPlaces,
+  retrievalUse,
 ]

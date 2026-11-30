@@ -1,0 +1,320 @@
+{
+  "scripts": [
+    {
+      "id": "c01",
+      "covers": "One skill (Webflow), asking for evidence, a follow-up that only makes sense from history, and a thanks that needs no facts",
+      "turns": [
+        {
+          "user": "do i have enough to say i really know webflow?",
+          "agent": "Yes. You built and maintain 40+ campaign landing pages in Webflow at Lumora, made a template system that cut page launches to a day, built Fernly on it, and your own site runs on it."
+        },
+        {
+          "user": "can i prove those pages actually converted though",
+          "agent": "Your winter campaign pages at Lumora converted at 6.1% against a 3.8% site average."
+        },
+        {
+          "user": "and the a/b testing side of it?",
+          "agent": "You ship about 4 experiments a month in Optimizely at Lumora, tested 3 pricing page layouts there, and ran pricing page tests at Parcelwise too."
+        },
+        { "user": "thanks, that helps", "agent": "Glad it helps." }
+      ]
+    },
+    {
+      "id": "c02",
+      "covers": "A broad question, a follow-up that narrows what was just said, a named employer, and a stop",
+      "turns": [
+        {
+          "user": "what am i actually best at, be honest",
+          "agent": "Growth design: experiments and conversion work at Lumora, backed by a brand and product design base. Your strongest proof is the sign-up redesign and the pricing test."
+        },
+        {
+          "user": "which of those has the strongest numbers",
+          "agent": "Trial-to-paid up from 9% to 12.5%, annual sign-ups up 18% from the pricing test, the day-7 order rate up from 41% to 47%, and referrals bringing 11% of new sign-ups."
+        },
+        {
+          "user": "what about the parcelwise stuff",
+          "agent": "At Parcelwise you cut time to first shipment from 3 days to under 1, cut delivery disputes by 30%, and your design system halved new screen design time."
+        },
+        { "user": "stop", "agent": "Stopped." }
+      ]
+    },
+    {
+      "id": "c03",
+      "covers": "Things the person never did (managing people, owning a budget, JavaScript) and a setting change that needs no facts",
+      "turns": [
+        {
+          "user": "have i ever managed a team?",
+          "agent": "Not as a manager. You mentored 2 junior designers at Fieldhouse Studio, but nobody has reported to you directly."
+        },
+        {
+          "user": "what about owning an ad budget",
+          "agent": "No. At Lumora the performance marketing lead holds the paid media budget."
+        },
+        {
+          "user": "do i know javascript",
+          "agent": "No. You write HTML and CSS in Webflow embeds, but not JavaScript."
+        },
+        { "user": "ok. set my budget to $3", "agent": "Done, your daily budget is $3." }
+      ]
+    },
+    {
+      "id": "c04",
+      "covers": "Everyday words that name tools in this field (sketch, notion, frame, hub) where the tool is not meant",
+      "turns": [
+        {
+          "user": "help me sketch out a plan for this week of applications",
+          "agent": "Pick three jobs a day from your list, write for the best fit first, and keep Friday for follow-ups."
+        },
+        {
+          "user": "i had a notion i should lean more on brand work, does that make sense?",
+          "agent": "Partly. You have 2.5 years of agency brand work across 14 clients, but you said you want growth or product roles and want to avoid mostly print or packaging work."
+        },
+        {
+          "user": "can you frame my agency years so they sound less like print",
+          "agent": "Lead with identities for 14 clients, art direction, motion in After Effects, website mockups and client presentations, and keep packaging to one line."
+        },
+        {
+          "user": "if you had to name the hub of my experience, one thread, what is it",
+          "agent": "Design that moves numbers: you help subscription brands turn visitors into customers through tested landing pages and sign-up flows."
+        },
+        { "user": "great, thanks!", "agent": "Any time." }
+      ]
+    },
+    {
+      "id": "c05",
+      "covers": "Questions about specific roles and projects by name, including short follow-ups",
+      "turns": [
+        {
+          "user": "tell me about fernly again",
+          "agent": "Fernly is your Webflow and Airtable directory of plant-based cafés in the UK, grown to 8,000 monthly visitors through SEO and a newsletter with 1,500 subscribers."
+        },
+        {
+          "user": "what did i do at fieldhouse",
+          "agent": "Brand Designer from June 2020 to January 2023: identities for 14 clients, the Saltmarsh packaging, art direction, print and menus, client presentations on 6 accounts, pitch decks, and mentoring 2 juniors."
+        },
+        {
+          "user": "and small hours?",
+          "agent": "Your display typeface, released pay-what-you-want, with more than 2,000 downloads."
+        },
+        {
+          "user": "was the saltmarsh thing award winning",
+          "agent": "Yes, the Saltmarsh can range won a Pentawards Bronze in 2022."
+        }
+      ]
+    },
+    {
+      "id": "c06",
+      "covers": "What to put on a resume for different kinds of job, with history-dependent follow-ups",
+      "turns": [
+        {
+          "user": "what should go on my resume for a growth marketing manager role",
+          "agent": "Lead with the experiments: 4 a month in Optimizely, the sign-up redesign, the pricing test, the referral programme, the email series and the GA4 tracking you set up."
+        },
+        {
+          "user": "and for a pure brand designer role?",
+          "agent": "Lead with identities for 14 clients, the Saltmarsh packaging and its Pentawards Bronze, Small Hours, art direction, motion work and Lumora's brand guidelines."
+        },
+        {
+          "user": "it has to fit one page right, which projects would you cut",
+          "agent": "For brand, keep Small Hours and drop Fernly; for growth, keep Fernly and drop Small Hours."
+        },
+        { "user": "ok", "agent": "Okay." }
+      ]
+    },
+    {
+      "id": "c07",
+      "covers": "Questions asked again in other words from earlier conversations (experiments, evidence), plus tracking and certifications",
+      "turns": [
+        {
+          "user": "how good am i at running experiments, really?",
+          "agent": "Solid: about 4 a month at Lumora with a logged hypothesis and decision for each, a pricing test that lifted annual sign-ups 18%, and earlier tests at Parcelwise."
+        },
+        {
+          "user": "anything that shows i understand the statistics side",
+          "agent": "The Lumora pricing test ran 4 weeks on 60,000 visitors and reached 95% significance."
+        },
+        {
+          "user": "what tracking setup have i done",
+          "agent": "You set up GA4 events and Tag Manager tags from ad click to first order, report results in Looker Studio, and hold the Google Analytics Certification."
+        },
+        {
+          "user": "remind me which certifications i have",
+          "agent": "Google Analytics (2024), HubSpot Email Marketing (2025), the Reforge Growth Series (2024) and a General Assembly UX Design course (2022)."
+        },
+        { "user": "cool, that's all", "agent": "Okay, talk soon." }
+      ]
+    },
+    {
+      "id": "c08",
+      "covers": "Evidence for user research, follow-ups by employer, whether a research role is a stretch, and personal details",
+      "turns": [
+        {
+          "user": "can i prove i've done user research?",
+          "agent": "Yes: 18 usability interviews and route testing at Parcelwise, Maze tests with 200 merchants, and 5 churn interviews a month at Lumora."
+        },
+        {
+          "user": "how many interviews was it at parcelwise",
+          "agent": "18 usability interviews with couriers and small-business senders."
+        },
+        {
+          "user": "and at lumora?",
+          "agent": "About 5 a month with new and cancelling subscribers."
+        },
+        {
+          "user": "would a ux researcher job be a stretch for me",
+          "agent": "Yes. You have done research inside design roles, but you have never held a dedicated research role."
+        },
+        { "user": "do i speak any other languages", "agent": "Yes, Swedish as well as English." },
+        {
+          "user": "where am i willing to work again",
+          "agent": "Hybrid in London or fully remote in UK time zones, and you have the right to work in the UK."
+        }
+      ]
+    }
+  ],
+  "requirementLists": [
+    {
+      "jobId": "p01",
+      "requirements": [
+        { "text": "5+ years of experience in product, brand or growth design", "must": true },
+        { "text": "A track record of running A/B tests and showing their impact", "must": true },
+        { "text": "Experience in a subscription or direct-to-consumer business", "must": true },
+        { "text": "Experience building pages in Webflow or a similar no-code tool", "must": true },
+        {
+          "text": "Email design experience in an ESP such as HubSpot, Braze or Klaviyo",
+          "must": true
+        },
+        { "text": "Comfort with analytics tools like Google Analytics 4", "must": true },
+        { "text": "Expert Figma skills", "must": true },
+        { "text": "Motion design skills in After Effects for ads", "must": false }
+      ]
+    },
+    {
+      "jobId": "p02",
+      "requirements": [
+        { "text": "5+ years as a product designer on consumer apps", "must": true },
+        { "text": "End-to-end product design from research to delivery", "must": true },
+        { "text": "Experience designing native mobile apps", "must": true },
+        { "text": "Experience working with and contributing to design systems", "must": true },
+        { "text": "Usability testing experience", "must": true },
+        { "text": "Strong prototyping skills in Figma", "must": true },
+        { "text": "Close collaboration with engineers", "must": true },
+        { "text": "Experience in travel or ticketing", "must": false }
+      ]
+    },
+    {
+      "jobId": "p03",
+      "requirements": [
+        { "text": "4+ years of brand identity experience at an agency", "must": true },
+        { "text": "Packaging design experience, with work that has gone to print", "must": true },
+        {
+          "text": "Mastery of Adobe Creative Cloud: Illustrator, Photoshop and InDesign",
+          "must": true
+        },
+        { "text": "A strong eye for typography", "must": true },
+        { "text": "Experience art directing shoots", "must": true },
+        { "text": "Confident presenting to clients", "must": true },
+        { "text": "Motion design skills in After Effects", "must": true },
+        { "text": "Awards or industry recognition", "must": false }
+      ]
+    },
+    {
+      "jobId": "p04",
+      "requirements": [
+        { "text": "5+ years of experience in growth marketing", "must": true },
+        { "text": "Experience managing paid acquisition budgets", "must": true },
+        { "text": "Experience managing a team of marketers", "must": true },
+        { "text": "A track record of running experiments across the funnel", "must": true },
+        { "text": "Working knowledge of SQL", "must": true },
+        { "text": "Experience with GA4 and marketing attribution", "must": true },
+        { "text": "Experience with lifecycle and CRM marketing", "must": true },
+        { "text": "Experience in healthcare or regulated industries", "must": false }
+      ]
+    },
+    {
+      "jobId": "p05",
+      "requirements": [
+        { "text": "4+ years of experience in a marketing role", "must": true },
+        { "text": "Experience planning and running integrated campaigns", "must": true },
+        { "text": "Experience owning a marketing budget", "must": true },
+        { "text": "HubSpot experience", "must": true },
+        { "text": "Experience managing organic social media channels", "must": true },
+        { "text": "Strong copywriting skills", "must": true },
+        { "text": "Experience in food, drink or hospitality", "must": true },
+        { "text": "Experience with Shopify", "must": false }
+      ]
+    },
+    {
+      "jobId": "p06",
+      "requirements": [
+        { "text": "3+ years of experience as a content designer or UX writer", "must": true },
+        { "text": "Strong plain English writing skills", "must": true },
+        { "text": "Experience testing content with users", "must": true },
+        { "text": "Experience working with the GOV.UK Design System", "must": true },
+        { "text": "Understanding of accessibility and WCAG 2.2", "must": true },
+        { "text": "Experience working in Figma", "must": true },
+        { "text": "Experience working closely with designers and researchers", "must": true }
+      ]
+    },
+    {
+      "jobId": "p07",
+      "requirements": [
+        { "text": "3+ years of experience as a dedicated UX researcher", "must": true },
+        { "text": "Experience running user interviews", "must": true },
+        { "text": "Mixed methods research, qualitative and quantitative", "must": true },
+        {
+          "text": "Experience with unmoderated testing tools such as Maze or UserTesting",
+          "must": true
+        },
+        { "text": "Survey design and analysis", "must": true },
+        {
+          "text": "Experience synthesising research and presenting insights to stakeholders",
+          "must": true
+        },
+        { "text": "Experience in fintech or financial services", "must": false }
+      ]
+    },
+    {
+      "jobId": "p08",
+      "requirements": [
+        { "text": "6+ years of experience in product design", "must": true },
+        { "text": "Experience designing and running product experiments", "must": true },
+        { "text": "Experience designing onboarding and activation flows", "must": true },
+        { "text": "Experience designing mobile apps", "must": true },
+        { "text": "Experience working with design systems", "must": true },
+        { "text": "Comfort working with data and analytics", "must": true },
+        { "text": "Experience mentoring designers", "must": true },
+        { "text": "Experience in a subscription business", "must": false }
+      ]
+    },
+    {
+      "jobId": "p09",
+      "requirements": [
+        { "text": "Expert Webflow skills", "must": true },
+        { "text": "Experience writing custom JavaScript", "must": true },
+        { "text": "Experience building with Webflow CMS collections", "must": true },
+        { "text": "Figma to Webflow builds", "must": true },
+        { "text": "Strong responsive design skills", "must": true },
+        { "text": "SEO fundamentals", "must": true },
+        { "text": "Confident client communication", "must": true },
+        { "text": "Experience with GSAP animation", "must": false }
+      ]
+    },
+    {
+      "jobId": "p10",
+      "requirements": [
+        { "text": "Email design experience", "must": true },
+        {
+          "text": "Experience with an email platform such as Klaviyo, Braze or HubSpot",
+          "must": true
+        },
+        { "text": "HTML email coding", "must": true },
+        { "text": "Experience A/B testing emails", "must": true },
+        { "text": "Experience in direct-to-consumer or ecommerce", "must": true },
+        { "text": "Experience keeping work consistent with brand guidelines", "must": true },
+        { "text": "3+ years of experience in digital design", "must": true },
+        { "text": "Strong Figma skills", "must": true }
+      ]
+    }
+  ]
+}

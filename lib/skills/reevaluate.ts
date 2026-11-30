@@ -5,13 +5,11 @@ import { findJob } from "@/lib/jobs/job"
 import { countStaleReviews, saveReview, staleReviews } from "@/lib/jobs/review"
 import { listSearches } from "@/lib/jobs/searches"
 import { openQuestions, refreshQuestions } from "@/lib/learning/questions"
-import { route } from "@/lib/knowledge/route"
 
 import { defineSkill } from "./define"
 import type { askGapsResult, reevaluateResult } from "./results"
-import { reviewPosting } from "./review-job"
+import { reviewAndRecord } from "./review-job"
 
-const factsOffered = 4
 const questionsShown = 5
 
 export const askGaps = defineSkill({
@@ -36,11 +34,7 @@ export const reevaluate = defineSkill({
     for (const id of await staleReviews(reviews)) {
       const job = await findJob(id)
       if (!job) continue
-      const found = await reviewPosting(
-        job,
-        (text) => route(text, { limit: factsOffered }),
-        context,
-      )
+      const found = await reviewAndRecord(job, context)
       await saveReview(job.id, found)
       reviewed.push({
         title: job.title,

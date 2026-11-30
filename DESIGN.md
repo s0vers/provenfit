@@ -131,7 +131,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   moves; below it the map is never drawn, and the list opens each node with all the map's card can do. A hidden node has no Ask in chat.
   Projects and roles sit in the middle, since they join tools in every other cluster. A click that does not drag opens that node in the
   list, which is how a keyboard reaches each node too.
-- **Evidence table.** One row per requirement: its tag, its name, and where the proof came from.
+- **Evidence table.** One row per requirement: its tag, its name, and where the proof came from. Each fact
+  proving a requirement has a ghost Not proof button at its right, which reads "Not proof" once pressed.
 - **Agent message.** Plain text with no bubble, drawn as markdown, with copy and retry under it. One reply holds
   everything the agent did in that turn, each part drawn by an assistant-ui element:
   - a skill's result is its result card, shown in the reply on its own;
@@ -205,6 +206,11 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   check", each with its estimate and the total under them. Pressed on a page, the row says "Waiting for your
   Go in this job's chat" and links there. Its region is named "Waiting for your Go", since the Today panel's
   Needs you sits on the same page and a screen reader lists regions by name.
+- **Node panel's suggestions.** Under a node's connections, "Suggested spellings", each phrase with "proved by
+  its facts in 3 jobs" and Add and Dismiss, then "Retrieval boosts", each learning's statement with Accept and
+  Decline while proposed and Switch off or on after. Each list is left out when empty.
+- **Learning card.** On Memory, a learning's statement and a plain badge for what it does: Ranks lower, Ranks
+  higher, or Offered first for a retrieval learning, which also shows its fact in full under its words.
 - **Needs-you card.** A question or a proposed learning with its two answers as buttons. A yes to a gap question
   turns its row into "Saved to your profile: Has used AWS in a project" with Undo for a few seconds, and then the
   row leaves. A posting's request for a link the user lacks reads "Add your LinkedIn profile", with Add, which

@@ -108,6 +108,15 @@ Each skill has an eval in `evals/`. Two ways to run one:
   This is an approximation of the real model, not the real run. While the user has no working key it is the gate:
   a change that touches a prompt passes `pnpm eval:replay` on the evals it touches before it is merged.
 
+The retrieval measure, `pnpm eval:retrieval` (`evals/retrieval/`), grades learning from use: it replays the earlier
+turns of the made-up profiles in `evals/retrieval/profiles/` as use, accepts what that proposes, and reports the
+needed facts sent on the later turns, in `.retrieval/results/use.json`. It runs on the CPU at four threads with
+q8, as users run it, asks no model, and recreates `provenfit_100`, a database of its own, refusing any other.
+`pnpm eval:retrieval-cases` reads the proofs the user corrected from the database `RETRIEVAL_CASES_FROM` names,
+a copy restored from one of their backups, and only reads it: it writes them to `.retrieval/cases.json` and
+says how many still send the wrong fact and how many send the right one. `.retrieval/` holds the user's facts,
+so it is git-ignored.
+
 The private eval reads the user's own resume from `evals/private/`. That folder and `evals/replay/runs/` hold the
 user's data and are git-ignored; a worktree copies `evals/private/` from the main checkout when it needs it.
 

@@ -22,6 +22,8 @@ import {
   rewindTo,
   toolOutput,
 } from "@/lib/threads"
+import { ingest } from "@/lib/knowledge/ingest"
+import { refreshMap } from "@/lib/knowledge/map"
 import { reply } from "@/lib/threads/reply"
 import {
   connectFromMessage,
@@ -210,6 +212,79 @@ test("a failed check keeps keys out of its reason and its log, and an address's 
   expect(written).not.toContain(shaped.slice(7))
   expect(written).not.toContain("query0secret0value")
   expect(written).toContain("https://gw.example/v1")
+})
+
+test("a turn records the facts it was sent, and a node the agent recalled after them as later", async () => {
+  await query("truncate documents, chunks, retrievals, map_names, map_nodes, map_build cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: [
+      ...Array.from({ length: 10 }, (_, at) => `Wrote design notes number ${at}`),
+      ...Array.from({ length: 4 }, (_, at) => `Designed screens in Figma for team ${at}`),
+    ],
+  })
+  await refreshMap()
+  const model = new MockLanguageModelV4({
+    doStream: [
+      {
+        stream: simulateReadableStream({
+          chunks: [
+            {
+              type: "tool-call" as const,
+              toolCallId: "call-1",
+              toolName: "retrieve",
+              input: JSON.stringify({ question: "design systems", limit: 14 }),
+            },
+            {
+              type: "tool-call" as const,
+              toolCallId: "call-2",
+              toolName: "retrieve",
+              input: JSON.stringify({ question: "design systems", node: "Figma", limit: 10 }),
+            },
+            {
+              type: "finish" as const,
+              finishReason: { unified: "tool-calls" as const, raw: undefined },
+              usage: answer("").usage,
+            },
+          ],
+        }),
+      },
+      stream("You designed ten systems."),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "What do you know about my design work?")
+
+  await reply(thread)
+
+  const [, recalled] = (await messagesIn(thread)).filter((message) => message.tool)
+  const idsOf = (output: unknown) =>
+    (output as { facts: { id: string }[] }).facts.map((fact) => fact.id)
+  const [row] = await query<{
+    site: string
+    text: string
+    found: string[]
+    sent: number
+    later: string[]
+    thread: string
+  }>(
+    `select site, text, found::text[] as found, sent, later::text[] as later, thread_id as thread
+     from retrievals`,
+  )
+  expect(row).toMatchObject({
+    site: "chat",
+    text: "What do you know about my design work?",
+    sent: 6,
+    thread,
+  })
+  const figma = idsOf(recalled.tool!.output)
+  expect(figma).toHaveLength(4)
+  expect(row.later.sort()).toEqual(figma.filter((id) => !row.found.slice(0, 6).includes(id)).sort())
+  await query("truncate documents, chunks, retrievals, map_names, map_nodes, map_build cascade")
 })
 
 test("a tool the agent calls and the reasoning it shows are kept with the reply", async () => {
@@ -1168,4 +1243,47 @@ test("the 2,000-message chat of the fixture opens on a page small enough to send
   expect(page.messages.at(-1)?.text).toMatch(/^Here is where turn 666 stands/)
   expect(page.earlier).not.toBeNull()
   expect(JSON.stringify(page).length).toBeLessThan(150_000)
+})
+
+test("a chat's retrievals go with it, and a turn taken again or edited away leaves none behind", async () => {
+  await query("truncate documents, chunks, retrievals cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Wrote design notes for the payments team"],
+  })
+  const replies = () => {
+    const model = new MockLanguageModelV4({
+      doStream: [stream("One."), stream("Two."), stream("Three.")],
+    })
+    vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  }
+  const rows = async (thread: string) =>
+    (
+      await query<{ text: string }>(
+        "select text from retrievals where thread_id = $1 order by created_at",
+        [thread],
+      )
+    ).map((row) => row.text)
+
+  replies()
+  const thread = await newThread("general", "")
+  const first = await addMessage(thread, "user", "What did I write?")
+  await reply(thread)
+  await addMessage(thread, "user", "And for whom?")
+  await reply(thread)
+  await dropLastReply(thread)
+  await reply(thread)
+  expect(await rows(thread)).toEqual(["What did I write?", "And for whom?"])
+
+  await rewindTo(thread, first)
+  await addMessage(thread, "user", "What notes did I write?")
+  replies()
+  await reply(thread)
+  expect(await rows(thread)).toEqual(["What notes did I write?"])
+
+  await deleteThread(thread)
+  expect(await query("select 1 from retrievals")).toEqual([])
 })

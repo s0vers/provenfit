@@ -1,6 +1,7 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
-import { route } from "@/lib/knowledge/route"
+import { forgetTurnsFrom, lookUp, markLater } from "@/lib/knowledge/use"
+import { askFromChat } from "@/lib/learning/questions"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { NotReady } from "@/lib/skills/define"
@@ -71,6 +72,11 @@ const rememberedChars = 1200
 const factsGiven = 6
 
 const isSkill = (name: string) => name in skills
+
+const recalledIn = (output: unknown) => {
+  const { node, facts } = tools.retrieve.output.parse(output)
+  return node ? facts.map((fact) => fact.id) : []
+}
 
 const sorted = (value: unknown): unknown =>
   Array.isArray(value)
@@ -193,7 +199,14 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     .join("\n\n")
   const asked = messages[askedAt]?.text ?? ""
   run.step?.("retrieve")
-  const known = asked.trim() ? await route(asked, { limit: factsGiven }).catch(() => null) : []
+  if (askedAt >= 0) await forgetTurnsFrom(threadId, messages[askedAt].id)
+  const looked = asked.trim()
+    ? await lookUp("chat", asked, { limit: factsGiven, threadId }).catch(() => null)
+    : { id: null, facts: [] }
+  const known = looked?.facts ?? null
+  await askFromChat(asked, threadId).catch((error) => {
+    console.error("A gap could not be asked:", error)
+  })
   run.step?.(null)
   const facts = !known
     ? "Known facts: not looked up. Call retrieve before saying anything about the user."
@@ -234,6 +247,10 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
             }).then(() => run.saved?.())
           try {
             const output = await callTool(name, input)
+            const recalled = name === "retrieve" ? recalledIn(output) : []
+            if (recalled.length) {
+              await markLater(looked?.id ?? null, recalled)
+            }
             await keep({ output })
             return output
           } catch (error) {
