@@ -264,20 +264,26 @@ It is built for any job seeker, and first for tech workers. It works in English.
   spread over a year, about 5,200 of them listed, ranking takes 6.5 seconds, and 7.5 when every rank changes; on
   today's 3,073, 2.9. The time follows how many jobs are listed, so an age limit three times the default would go over
   the budget; storing each job's likeness to the facts would then be the next step.
-- **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
-  place with what matches, what is written for it and buttons for every next step. A button that names a job and
-  a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
-  as the user's message and the agent's card. A button that only saves what the user clicked, such as Add to
-  links on a card that read a page or a resume, saves it at once and sends no message, since no model is needed;
-  any other button is the user's next message. A job also has a page of its own, as another way in, never the
-  only one. Under a reply the usual next steps are offered as one click.
-- **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, the one
-  job button that leaves the page, or by a button on a page that asks a model. It is named "Title at Company"
-  and never renamed, since its header shows the job; deleted, it is made again when next needed. Every reply in it is told the job's id, rank,
-  review, documents and stage, and the start of its posting fenced off as someone else's text (`jobNote`),
-  beside the facts, so the instructions and tool list stay the same and cached. A button pressed on a page
-  that asks a model runs in the job's chat and the page stays, its row following the task. "Not a fit", "I
-  applied", Pin and Move back ask no model and are written straight to the job, with no chat made.
+- **In the conversation first:** a job's work happens in its chat. Every button on a job that asks a model, Review,
+  Resume, Cover letter, CV, ATS check and Interview prep, takes the user to that job's chat and runs there,
+  wherever it was pressed: a row on the Jobs page, a job's page, or a card in another chat. It shows there as the
+  user's message and the agent's card, with the step running in view, and a paid step's Go waits there. Pressed in
+  the job's own chat, it runs where it is. A button that names a job and a skill runs that skill at once as a task,
+  with no model asked what was meant. A button that asks no model stays where it is and saves at once: Not a fit,
+  I applied, Pin, Move back and the stage menu; in the job's own chat, Not a fit and I applied are the user's next
+  message there, so the agent can ask why. Add to links on a card that read a page or a resume also saves at once
+  and sends no message. Any other button is the user's next message. A job on the Jobs page, or in a card in a chat,
+  opens in place with what matches, what is written for it and its buttons; a job in the Today panel or on
+  Applications opens its chat, since a job named beside the conversation leads to its conversation. A job also has
+  a page of its own, as another way in, never the only one. Under a reply the usual next steps are offered as one
+  click.
+- **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, by a button
+  that asks a model, or by opening the job from the Today panel or Applications. It is named "Title at Company"
+  and never renamed, since its header shows the job; deleted, it is made again when next needed. The chat is made
+  and the step started before the browser moves there, so the press is never lost and the chat opens on the step
+  running. Every reply in it is told the job's id, rank, review, documents and stage, and the start of its posting
+  fenced off as someone else's text (`jobNote`), beside the facts, so the instructions and tool list stay the same
+  and cached.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is

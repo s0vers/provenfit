@@ -3,11 +3,21 @@
 import { ChevronDownIcon, PinIcon } from "lucide-react"
 import { useState, useTransition } from "react"
 
-import { loadJob, moveApplication, moveBack, setPinned, type LoadedJob } from "@/app/actions"
+import { useRouter } from "next/navigation"
+
+import {
+  discuss,
+  loadJob,
+  moveApplication,
+  moveBack,
+  setPinned,
+  type LoadedJob,
+} from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ButtonLink } from "@/components/button-link"
 import { ProofCount, ProofStrip } from "@/components/proof"
 import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { documentNames, pdfPath } from "@/lib/applications/document"
@@ -142,16 +152,25 @@ export function JobRow({
   job,
   card,
   current,
+  opensChat,
 }: {
   job: JobRowData
   card?: boolean
   current?: boolean
+  opensChat?: boolean
 }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<LoadedJob | undefined>()
   const [loading, load] = useTransition()
+  const [opening, openChat] = useTransition()
   const read = () => load(async () => setLoaded(await loadJob(job.jobId)))
   const toggle = () => {
+    if (opensChat)
+      return openChat(async () => {
+        const sent = await discuss(job.jobId)
+        if (sent.chat) router.push(`/chat/${sent.chat}`)
+      })
     setOpen(!open)
     if (!open) read()
   }
@@ -185,7 +204,9 @@ export function JobRow({
       <div className="flex items-center gap-1">
         <button
           type="button"
-          aria-expanded={open}
+          aria-expanded={opensChat ? undefined : open}
+          aria-busy={opening || undefined}
+          disabled={opening}
           onClick={toggle}
           className={cn(
             "flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -239,13 +260,17 @@ export function JobRow({
               )}
             </>
           )}
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn(
-              "size-4 flex-none text-muted-foreground transition-transform duration-150",
-              open && "rotate-180",
-            )}
-          />
+          {opening ? (
+            <Spinner className="size-4 flex-none text-muted-foreground" />
+          ) : opensChat ? null : (
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn(
+                "size-4 flex-none text-muted-foreground transition-transform duration-150",
+                open && "rotate-180",
+              )}
+            />
+          )}
         </button>
         {job.pinned !== undefined && <PinToggle jobId={job.jobId} pinned={job.pinned} />}
       </div>

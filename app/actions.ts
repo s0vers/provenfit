@@ -446,7 +446,7 @@ export async function discuss(jobId: string): Promise<Sent> {
   const chat = named.success ? await jobThread(named.data) : null
   if (!chat) return { error: "That job could not be found." }
   revalidatePath("/", "layout")
-  redirect(`/chat/${chat}`)
+  return { chat }
 }
 
 export async function notAFit(jobId: string) {

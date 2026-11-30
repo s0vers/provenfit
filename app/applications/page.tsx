@@ -1,10 +1,9 @@
-import Link from "next/link"
 import { connection } from "next/server"
 
 import { moveApplication } from "@/app/actions"
+import { OpenJobChat } from "@/components/applications/open-job-chat"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ProofCount, ProofStrip } from "@/components/proof"
-import { jobPath } from "@/components/results/job-path"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -22,13 +21,10 @@ function ApplicationCard({ application }: { application: Application }) {
   return (
     <li className="rounded-card bg-card p-5 shadow-card">
       <div className="flex items-center gap-3">
-        <Link
-          href={jobPath(jobId)}
-          className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <h3 className="truncate text-sm font-medium">{title}</h3>
-          <p className="truncate text-[13px] text-muted-foreground">{company}</p>
-        </Link>
+        <OpenJobChat jobId={jobId}>
+          <span className="block truncate text-sm font-medium">{title}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{company}</span>
+        </OpenJobChat>
         {proof?.length ? (
           <>
             <ProofStrip proof={proof} />

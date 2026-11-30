@@ -147,16 +147,19 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
   The words and the buttons share one row that wraps, so the buttons never cover what went wrong. A new chat has
   nothing stored to take again, so it shows neither button, and its greeting offers no edit or answer again.
-- **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
-  its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
+- **Job row.** A job on the Jobs page or in a chat's card opens in place: what matches and what does not, what
+  has been written for it, its stage, and a button for every next step. A job in the Today panel opens its chat
+  instead, and has no chevron, since it does not open in place; while the chat is made it shows a spinner where
+  the chevron would be. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
   beside it. A role posted on several boards is one row that names the others, "Also on Remotive", and each is an
   outline button beside Open the posting when the row opens, and a secondary one on the job's page; a Not a fit row offers Move back instead of the job's buttons. A job first seen since the user last
   opened the Jobs page says New, a plain badge before the others, in words and not a colour, since evergreen and
   amber mean proven and open. It shows only there, since only that page knows when the user last looked.
-  Discuss is among the buttons everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
-  it runs, and its failure there.
+  Discuss is among the buttons everywhere but in that job's own chat. A button that asks a model, pressed outside
+  the job's own chat, shows a spinner on itself and the buttons go disabled until the job's chat opens, where the
+  step runs; a failure to start, such as the chat being busy, shows under the buttons.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
   the title shares the first line with the proof count, or with the source before a review, and where the job
   is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored
@@ -172,7 +175,7 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   done beside Stop, and each link is its job row once read, or its address with Waiting, Reading or why it
   failed. When it ends, one quiet line says how many were read, found and not added, and what was spent.
 - **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
-  interview needs attention before a draft does.
+  interview needs attention before a draft does. A job's title opens its chat.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
 - **Settings page.** A field with nothing saved says so: an empty budget reads "Not set", with a line under it

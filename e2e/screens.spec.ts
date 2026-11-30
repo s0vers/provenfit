@@ -143,40 +143,77 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(page.getByRole("button", { name: "What do you know about me?" })).toBeVisible()
 })
 
-test("a button on a job's page runs in the job's chat and stays, and only Discuss opens that chat", async ({
+const jobFor = (project: string) =>
+  project === "light"
+    ? {
+        id: "22222222-2222-4222-8222-222222222203",
+        title: "React Developer",
+        where: "Ottervale · Remote, EU",
+      }
+    : {
+        id: "22222222-2222-4222-8222-222222222204",
+        title: "Frontend Engineer, Payments",
+        where: "Northwind Atlas · Remote, EU",
+      }
+
+test("a button on a job's page that asks a model opens the job's chat and runs there", async ({
   page,
 }, info) => {
   test.setTimeout(150_000)
-  const [jobId, title, where] =
-    info.project.name === "light"
-      ? ["22222222-2222-4222-8222-222222222203", "React Developer", "Ottervale · Remote, EU"]
-      : [
-          "22222222-2222-4222-8222-222222222204",
-          "Frontend Engineer, Payments",
-          "Northwind Atlas · Remote, EU",
-        ]
-  await page.goto(`/jobs/${jobId}`)
+  const job = jobFor(info.project.name)
+  await page.goto(`/jobs/${job.id}`)
   await page.getByRole("button", { name: "Resume", exact: true }).click()
-  const failure = page.getByRole("alert").filter({ hasText: "provider" })
-  await expect(failure).toBeVisible({ timeout: 120_000 })
-  await expect(page).toHaveURL(new RegExp(`/jobs/${jobId}$`))
-
-  await page.getByRole("button", { name: "Discuss", exact: true }).click()
   await expect(page).toHaveURL(chatAddress)
   const chatAt = page.url()
-  await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
-  await expect(page.getByRole("main").locator("header").getByText(where)).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: job.title, exact: true })).toBeVisible()
+  await expect(page.getByRole("main").locator("header").getByText(job.where)).toBeVisible()
   await expect(
-    page.getByRole("main").getByText(new RegExp(`Write a resume for "${title}"`)),
+    page.getByRole("main").getByText(new RegExp(`Write a resume for "${job.title}"`)),
   ).toBeVisible()
+  const failure = page.getByRole("alert").filter({ hasText: "provider" })
+  await expect(failure).toBeVisible({ timeout: 120_000 })
   await expect(
     page.getByRole("complementary", { name: "Today" }).locator("[data-current]"),
-  ).toContainText(title)
+  ).toContainText(job.title)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-job-chat.png` })
 
-  await page.goto(`/jobs/${jobId}`)
+  await page.goto(`/jobs/${job.id}`)
   await page.getByRole("button", { name: "Discuss", exact: true }).click()
   await expect(page).toHaveURL(chatAt)
+})
+
+test("a button on a Jobs row that asks a model opens the job's chat, and one that asks none stays", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  const job = jobFor(info.project.name)
+  await page.goto("/jobs")
+  const row = () =>
+    page
+      .getByRole("main")
+      .getByRole("button", { name: new RegExp(job.title) })
+      .first()
+  await row().click()
+  if (info.project.name === "dark") {
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "I applied", exact: true })
+      .first()
+      .click()
+    await expect(page.getByRole("main").getByText("Applied", { exact: true }).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/jobs$/)
+  }
+
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Review/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(page.getByRole("heading", { level: 1, name: job.title, exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("main").getByText(new RegExp(`Review.* "${job.title}"`)),
+  ).toBeVisible()
 })
 
 test("Jobs takes three parts of the Today panel to Chats' two", async ({ page }) => {
@@ -526,11 +563,25 @@ test("choosing a stage moves the application there, with no second button", asyn
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible(moved)
 })
 
-test("a job opens in place with what matches and what can be done, and has a page of its own", async ({
-  page,
-}, info) => {
+test("a job in the Today panel opens its chat", async ({ page }) => {
   await page.goto("/")
   const panel = page.getByRole("complementary", { name: "Today" })
+  await panel
+    .getByRole("button", { name: /Senior Frontend Engineer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+  await expect(panel.locator("[data-current]")).toContainText("Senior Frontend Engineer")
+})
+
+test("a job on the Jobs page opens in place with what matches and what can be done, and has a page of its own", async ({
+  page,
+}, info) => {
+  await page.goto("/jobs")
+  const panel = page.getByRole("main")
   const row = panel.getByRole("button", { name: /Senior Frontend Engineer/ }).first()
   await row.click()
   await expect(row).toHaveAttribute("aria-expanded", "true")
@@ -1098,16 +1149,13 @@ test("an ATS check with no resume waits behind the resume on one card, with both
   await expect(card.getByRole("button", { name: "Cancel" })).toBeVisible()
 })
 
-test("ATS check pressed on a job with no resume holds the resume first and says where the Go waits", async ({
+test("ATS check pressed on a job with no resume opens its chat, where the resume and the check wait for Go", async ({
   page,
 }, info) => {
   const job = info.project.name === "light" ? "203" : "204"
   await page.goto(`/jobs/22222222-2222-4222-8222-222222222${job}`)
   await page.getByRole("button", { name: "ATS check" }).click()
-  const waiting = page.getByRole("link", { name: "Waiting for your Go in this job's chat" })
-  await expect(waiting).toBeVisible()
-  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-ats-waiting.png` })
-  await waiting.click()
+  await expect(page).toHaveURL(chatAddress)
   const rows = page.getByRole("region", { name: "Waiting for your Go" }).getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("Write a resume")

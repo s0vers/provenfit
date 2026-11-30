@@ -9,6 +9,7 @@ import {
   connectGithubInChat,
   declineHeld,
   deleteChat,
+  discuss,
   doWithJob,
   editMessage,
   goAhead,
@@ -1028,6 +1029,25 @@ test("a job's button pressed on a page runs in the job's own chat, which is not 
   expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
   expect(await namings()).toBe(0)
   expect(await query("select stage from applications")).toEqual([{ stage: "applied" }])
+})
+
+test("Discuss and a job opened from the Today panel give the job's one chat to go to, made once", async () => {
+  await setSetting("provider", "anthropic")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  const first = await discuss(id)
+  const second = await discuss(id)
+
+  expect(first).toEqual({ chat: expect.any(String) })
+  expect(second).toEqual(first)
+  expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
+  expect(await discuss(crypto.randomUUID())).toEqual({ error: "That job could not be found." })
 })
 
 test("Not a fit pressed on a page is recorded at once, with no chat and no model", async () => {
