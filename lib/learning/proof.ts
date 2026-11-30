@@ -7,7 +7,7 @@ import { refreshQuestion } from "./questions"
 
 export const notProofReason = "You said the facts shown do not prove it."
 
-function withoutFact(review: Review, requirement: string, factId: string): Review | null {
+export function withoutFact(review: Review, requirement: string, factId: string): Review | null {
   const at = review.requirements.findIndex(
     (one) => one.text === requirement && one.evidence.some((cited) => cited.factId === factId),
   )

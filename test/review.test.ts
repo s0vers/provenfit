@@ -403,3 +403,32 @@ test("two facts marked not proof at once both leave the evidence", async () => {
   expect((await findReview(jobId))?.requirements[0]).toMatchObject({ status: "open", evidence: [] })
   expect(await query("select 1 from retrieval_cases")).toHaveLength(2)
 })
+
+test("a fact marked not proof for a requirement is not offered for it in a later review", async () => {
+  const verdicts = {
+    summary: "Proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built it." },
+      { requirement: 2, status: "open", evidence: [], reason: "No fact." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact." },
+    ],
+  }
+  const model = new MockLanguageModelV4({
+    doGenerate: [says(requirements), says(verdicts), says(requirements), says(verdicts)],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-opus-5-5" })
+  const first = await runSkill("review_job", { jobId }, context)
+  if (first.kind !== "review_job") throw new Error("wrong kind")
+  const wrong = first.requirements[0].evidence[0]
+  await markNotProof(jobId, "GraphQL", wrong.factId)
+
+  const again = await runSkill("review_job", { jobId, again: true }, context)
+
+  if (again.kind !== "review_job") throw new Error("wrong kind")
+  expect(again.requirements[0].evidence.map((one) => one.factId)).not.toContain(wrong.factId)
+  const [latest] = await query<{ found: string[] }>(
+    `select found::text[] as found from retrievals where text = 'GraphQL'
+     order by created_at desc limit 1`,
+  )
+  expect(latest.found).not.toContain(wrong.factId)
+})

@@ -44,7 +44,7 @@ import {
 } from "@/lib/knowledge/map"
 import { changeAgeLimit, rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
-import { markNotProof } from "@/lib/learning/proof"
+import { markNotProof, withoutFact } from "@/lib/learning/proof"
 import {
   decideLearning,
   deleteLearning,
@@ -81,6 +81,7 @@ import {
   addCard,
   addMessage,
   cursor,
+  correctReviewCards,
   deleteThread,
   documentUnread,
   dropLastReply,
@@ -733,6 +734,9 @@ export async function notProof(jobId: string, requirement: string, factId: strin
     .object({ jobId: z.uuid(), requirement: z.string().min(1).max(500), factId: z.uuid() })
     .parse({ jobId, requirement, factId })
   const changed = await markNotProof(asked.jobId, asked.requirement, asked.factId)
+  await correctReviewCards(asked.jobId, (review) =>
+    withoutFact(review, asked.requirement, asked.factId),
+  )
   revalidatePath("/", "layout")
   return changed
 }

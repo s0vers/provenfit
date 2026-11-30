@@ -40,16 +40,29 @@ const logged = (what: string) => (error: unknown) => {
   return null
 }
 
+async function notProofFor(requirement: string) {
+  const rows = await query<{ id: string }>(
+    `select distinct unnest(wrong)::text as id from retrieval_cases where lower(text) = lower($1)`,
+    [requirement],
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
 export async function lookUp(
   site: Site,
   text: string,
   options: { limit: number; collections?: readonly Collection[] } & Subject,
 ): Promise<Looked> {
-  const found = await route(text, {
-    limit: options.limit,
-    depth: options.limit + foundBeyondSent,
-    collections: options.collections,
-  })
+  const wrong = site === "requirement" ? await notProofFor(text) : new Set<string>()
+  const found = (
+    await route(text, {
+      limit: options.limit,
+      depth: options.limit + foundBeyondSent + wrong.size,
+      collections: options.collections,
+    })
+  )
+    .filter((fact) => !wrong.has(fact.id))
+    .slice(0, options.limit + foundBeyondSent)
   const id = await record(site, text, found, options.limit, options).catch(logged("recorded"))
   return { id, facts: found.slice(0, options.limit) }
 }

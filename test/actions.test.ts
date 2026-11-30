@@ -12,6 +12,7 @@ import {
   goAhead,
   mergeNode,
   notAFit,
+  notProof,
   readLink,
   renameChat,
   renameNode,
@@ -923,4 +924,41 @@ test("moving a fact on Profile files it under the other entry, and a resume citi
   expect((await readBase()).map((entry) => entry.title)).toEqual(["Parish Inbox"])
   await showEntry(role.id, true)
   expect((await readBase()).map((entry) => entry.facts.length)).toEqual([1, 1])
+})
+
+test("Not proof corrects the review's cards in the chats too, so a reload shows it", async () => {
+  const jobId = await unwrittenJob()
+  const fact = "44444444-4444-4444-8444-444444444499"
+  const review = {
+    summary: "Proven.",
+    requirements: [
+      {
+        text: "GraphQL",
+        must: true,
+        status: "proven",
+        reason: "Built it.",
+        evidence: [
+          { factId: fact, text: "Built GraphQL APIs", source: { name: "cv", origin: "upload" } },
+        ],
+      },
+    ],
+  }
+  await query("update jobs set review = $2 where id = $1", [jobId, JSON.stringify(review)])
+  const thread = await newThread("general", "")
+  await addMessage(thread, "agent", "", {
+    kind: "review_job",
+    jobId,
+    title: "Frontend Engineer",
+    company: "Quillstack",
+    location: "",
+    url: "https://example.com/1",
+    ...review,
+  } as never)
+
+  expect(await notProof(jobId, "GraphQL", fact)).toBe(true)
+
+  const [card] = (await messagesIn(thread)).filter((message) => message.result)
+  expect(card.result).toMatchObject({
+    requirements: [{ text: "GraphQL", status: "open", evidence: [] }],
+  })
 })

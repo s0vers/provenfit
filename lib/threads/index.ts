@@ -3,7 +3,8 @@ import { z } from "zod"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
-import { ownerOf } from "@/lib/jobs/group"
+import { ownerOf, ownersOf } from "@/lib/jobs/group"
+import type { Review } from "@/lib/jobs/requirement"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import { forgetTurnsFrom } from "@/lib/knowledge/use"
 
@@ -357,4 +358,24 @@ export async function documentUnread(threadId: string) {
     [threadId],
   )
   return last?.unread ?? false
+}
+
+export async function correctReviewCards(
+  jobId: string,
+  correct: (review: Review) => Review | null,
+) {
+  const cards = await query<{ id: string; result: Extract<SkillResult, { kind: "review_job" }> }>(
+    "select id, result from messages where result->>'kind' = 'review_job'",
+  )
+  const owner = await ownerOf(jobId)
+  const owners = await ownersOf([...new Set(cards.map((card) => card.result.jobId))])
+  for (const card of cards) {
+    if (owners.get(card.result.jobId) !== owner) continue
+    const corrected = correct(card.result)
+    if (corrected)
+      await query("update messages set result = $2 where id = $1", [
+        card.id,
+        JSON.stringify({ ...card.result, ...corrected }),
+      ])
+  }
 }
