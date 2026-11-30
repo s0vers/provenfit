@@ -1046,47 +1046,47 @@
   },
   {
     "id": "f210",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Holds 2 granted patents in payments and 1 pending patent in charger telemetry."
   },
   {
     "id": "f211",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at QCon London 2018 on idempotency and exactly-once delivery in payment systems."
   },
   {
     "id": "f212",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at Kafka Summit London 2019 on running 60-broker Kafka clusters on Kubernetes."
   },
   {
     "id": "f213",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at LeadDev London 2022 on growing a payments organisation from 20 to 45 engineers."
   },
   {
     "id": "f214",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at Devoxx UK 2015 on designing payment APIs that are safe to retry."
   },
   {
     "id": "f215",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at the London Java Community meetup in 2014 on Akka in payment routing."
   },
   {
     "id": "f216",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at KubeCon Europe 2024 on running an internal developer platform with Backstage for 140 engineers."
   },
   {
     "id": "f217",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Spoke at a 2025 FinOps meetup in London on cutting AWS spend by 31% without slowing teams down."
   },
   {
     "id": "f218",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Was on the programme committee for the architecture track of QCon London 2023."
   },
   {
@@ -1096,177 +1096,177 @@
   },
   {
     "id": "f220",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Ledgers for engineers', a 6-part blog series on double-entry accounting for software engineers."
   },
   {
     "id": "f221",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'The platform team's first year', an essay on starting a platform team."
   },
   {
     "id": "f222",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Co-authored the event sourcing chapter of the book 'Streaming Systems in Practice' (2020)."
   },
   {
     "id": "f223",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Your Kafka cluster is a product', a post on running Kafka as an internal platform."
   },
   {
     "id": "f224",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Managing managers for the first time', a post on the move from engineering manager to director."
   },
   {
     "id": "f225",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Reconciliation is the real ledger', a post on matching bank statements against internal records."
   },
   {
     "id": "f226",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Runs a monthly engineering leadership reading group with 25 members."
   },
   {
     "id": "f227",
-    "document": "github.com/rcastellanos/kestrel-ledger",
+    "document": "github.com/example-rcastellanos/kestrel-ledger",
     "text": "Built kestrel-ledger, an open-source double-entry ledger library for the JVM, written in Kotlin."
   },
   {
     "id": "f228",
-    "document": "github.com/rcastellanos/kestrel-ledger",
+    "document": "github.com/example-rcastellanos/kestrel-ledger",
     "text": "kestrel-ledger has 2,400 GitHub stars and is used in production by at least 5 fintech companies."
   },
   {
     "id": "f229",
-    "document": "github.com/rcastellanos/kestrel-ledger",
+    "document": "github.com/example-rcastellanos/kestrel-ledger",
     "text": "kestrel-ledger stores postings in PostgreSQL and rejects any transaction whose postings do not sum to zero."
   },
   {
     "id": "f230",
-    "document": "github.com/rcastellanos/kestrel-ledger",
+    "document": "github.com/example-rcastellanos/kestrel-ledger",
     "text": "Maintains kestrel-ledger with 2 co-maintainers and has merged contributions from 60 contributors."
   },
   {
     "id": "f231",
-    "document": "github.com/rcastellanos/kestrel-ledger",
+    "document": "github.com/example-rcastellanos/kestrel-ledger",
     "text": "kestrel-ledger supports multi-currency accounts and point-in-time balance queries."
   },
   {
     "id": "f232",
-    "document": "github.com/rcastellanos/tidepool",
+    "document": "github.com/example-rcastellanos/tidepool",
     "text": "Built tidepool, a Go command-line tool that reports Kafka consumer lag and predicts when a consumer will catch up."
   },
   {
     "id": "f233",
-    "document": "github.com/rcastellanos/tidepool",
+    "document": "github.com/example-rcastellanos/tidepool",
     "text": "tidepool exports consumer lag metrics to Prometheus and has 900 GitHub stars."
   },
   {
     "id": "f234",
-    "document": "github.com/rcastellanos/tidepool",
+    "document": "github.com/example-rcastellanos/tidepool",
     "text": "tidepool reads lag from Kafka's admin API without joining the consumer group."
   },
   {
     "id": "f235",
-    "document": "github.com/rcastellanos/ferrous-ratelimit",
+    "document": "github.com/example-rcastellanos/ferrous-ratelimit",
     "text": "Built ferrous-ratelimit, a distributed rate limiter library for Go backed by Redis."
   },
   {
     "id": "f236",
-    "document": "github.com/rcastellanos/ferrous-ratelimit",
+    "document": "github.com/example-rcastellanos/ferrous-ratelimit",
     "text": "ferrous-ratelimit uses a sliding window algorithm and handles 50,000 checks per second on one Redis node in benchmarks."
   },
   {
     "id": "f237",
-    "document": "github.com/rcastellanos/chaos-paddle",
+    "document": "github.com/example-rcastellanos/chaos-paddle",
     "text": "Built chaos-paddle, a fault injection tool that drops and delays Kafka messages in staging environments."
   },
   {
     "id": "f238",
-    "document": "github.com/rcastellanos/chaos-paddle",
+    "document": "github.com/example-rcastellanos/chaos-paddle",
     "text": "chaos-paddle runs as a Kafka proxy written in Go and is configured with YAML scenarios."
   },
   {
     "id": "f239",
-    "document": "github.com/rcastellanos/payments-glossary",
+    "document": "github.com/example-rcastellanos/payments-glossary",
     "text": "Wrote payments-glossary, a reference of 200 payment industry terms for engineers."
   },
   {
     "id": "f240",
-    "document": "github.com/rcastellanos/driftwood",
+    "document": "github.com/example-rcastellanos/driftwood",
     "text": "Built Driftwood, an app for tracking shared household expenses, with a Kotlin backend on PostgreSQL."
   },
   {
     "id": "f241",
-    "document": "github.com/rcastellanos/driftwood",
+    "document": "github.com/example-rcastellanos/driftwood",
     "text": "Driftwood has about 300 monthly users, mostly friends and family."
   },
   {
     "id": "f242",
-    "document": "github.com/rcastellanos/homelab",
+    "document": "github.com/example-rcastellanos/homelab",
     "text": "Runs a home lab Kubernetes cluster of 4 Raspberry Pi nodes on k3s, managed with Argo CD."
   },
   {
     "id": "f243",
-    "document": "github.com/rcastellanos/outbox-kt",
+    "document": "github.com/example-rcastellanos/outbox-kt",
     "text": "Built outbox-kt, a Kotlin library implementing the transactional outbox pattern for PostgreSQL and Kafka."
   },
   {
     "id": "f244",
-    "document": "github.com/rcastellanos/outbox-kt",
+    "document": "github.com/example-rcastellanos/outbox-kt",
     "text": "outbox-kt publishes rows from an outbox table to Kafka with at-least-once delivery and ordering per aggregate."
   },
   {
     "id": "f245",
-    "document": "github.com/rcastellanos/iso8583-kit",
+    "document": "github.com/example-rcastellanos/iso8583-kit",
     "text": "Built iso8583-kit, a Java library for parsing and building ISO 8583 card messages, used in test harnesses."
   },
   {
     "id": "f246",
-    "document": "github.com/rcastellanos/terraform-eks-baseline",
+    "document": "github.com/example-rcastellanos/terraform-eks-baseline",
     "text": "Published terraform-eks-baseline, a Terraform module for a hardened Amazon EKS cluster with Karpenter."
   },
   {
     "id": "f247",
-    "document": "github.com/rcastellanos/terraform-eks-baseline",
+    "document": "github.com/example-rcastellanos/terraform-eks-baseline",
     "text": "terraform-eks-baseline has 650 GitHub stars."
   },
   {
     "id": "f248",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Contributed 11 merged patches to Apache Kafka, mainly to the consumer group coordinator and its documentation."
   },
   {
     "id": "f249",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Contributed a fix to Debezium's MySQL connector for schema changes during snapshots."
   },
   {
     "id": "f250",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Contributed to Strimzi's documentation on rack awareness for Kafka on Kubernetes."
   },
   {
     "id": "f251",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Contributed a Backstage plugin that shows Kafka topic ownership and consumer lag."
   },
   {
     "id": "f252",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Mentors 2 engineers a year through a non-profit mentoring scheme for engineers from under-represented groups."
   },
   {
     "id": "f253",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Has volunteered as a STEM Ambassador since 2012, running coding workshops in schools in Leeds and London."
   },
   {
     "id": "f254",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Advises 2 early-stage fintech startups on payments architecture."
   },
   {
@@ -1281,37 +1281,37 @@
   },
   {
     "id": "f257",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Engineering leader with 22 years in backend, payments and data platforms."
   },
   {
     "id": "f258",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Cut AWS spend at Larkspur Mobility by 31% through rightsizing and Graviton instances."
   },
   {
     "id": "f259",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Brought Kafka into Ferrolink in 2014 as the backbone for payment events."
   },
   {
     "id": "f260",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Author of kestrel-ledger, an open-source Kotlin library for double-entry ledgers on the JVM."
   },
   {
     "id": "f261",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Skills: Kafka, Kubernetes, Go, Java, Kotlin, payments, platform engineering, engineering leadership"
   },
   {
     "id": "f262",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Moved 70 services at Tessellate Health onto Kubernetes."
   },
   {
     "id": "f263",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Runs Larkspur Mobility's Backstage developer portal for 140 engineers."
   },
   {
@@ -1606,12 +1606,12 @@
   },
   {
     "id": "f322",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Golden paths, not golden cages', a post on service templates in an internal developer platform."
   },
   {
     "id": "f323",
-    "document": "ravicastellanos.dev",
+    "document": "ravicastellanos.example",
     "text": "Wrote 'Kafka on Kubernetes, five years on', a post on lessons from running Kafka with Strimzi and MSK."
   },
   {
