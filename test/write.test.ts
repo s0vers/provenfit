@@ -1094,3 +1094,38 @@ test("a label the writer names with a number in it is checked", async () => {
     "It states AI, 8, which the facts it cites do not.",
   ])
 })
+
+test("a title two roles share leads to neither, and the lines under it are listed", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [],
+    entries: [
+      {
+        entry: "Engineer",
+        lines: [{ text: "Shipped the payroll app.", facts: [fact("Shipped")] }],
+      },
+      {
+        entry: "Engineer at Northwind",
+        lines: [{ text: "Built the booking flow.", facts: [fact("Built the booking")] }],
+      },
+    ],
+  }))
+  const { base, close } = given([
+    { kind: "role", title: "Engineer", facts: ["Shipped the payroll app"] },
+    { kind: "role", title: "Engineer", facts: ["Built the booking flow"] },
+  ])
+  base[0] = { ...base[0], organisation: "Ledgerly" }
+  base[1] = { ...base[1], organisation: "Northwind" }
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const roles = document.sections.find((one) => one.kind === "roles")?.entries ?? []
+  expect(roles.map((one) => [one.organisation, one.lines.map((line) => line.text)])).toEqual([
+    ["Ledgerly", ["Shipped the payroll app"]],
+    ["Northwind", ["Built the booking flow."]],
+  ])
+  expect(removed).toEqual([
+    {
+      text: "Shipped the payroll app.",
+      reason: `Couldn't tell which entry this line belongs to: it was written under "Engineer".`,
+    },
+  ])
+})

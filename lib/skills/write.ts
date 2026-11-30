@@ -310,12 +310,15 @@ async function cutFromBase(
         ]
       : [],
   )
-  const named = new Map<string, Entry>()
+  const claimed = new Map<string, Set<Entry>>()
   for (const [name, entry] of entryLabels) {
     const dates = datesOf(entry).replace(" – ", " to ")
     for (const one of [name, nameOf(entry), `${nameOf(entry)}, ${dates}`, entry.title])
-      if (!named.has(entryKey(one))) named.set(entryKey(one), entry)
+      claimed.set(entryKey(one), (claimed.get(entryKey(one)) ?? new Set()).add(entry))
   }
+  const named = new Map(
+    [...claimed].flatMap(([key, entries]) => (entries.size === 1 ? [[key, [...entries][0]]] : [])),
+  )
   const entryOf = (written: string) =>
     named.get(entryKey(written.trim().match(/^E\d+\b/)?.[0] ?? written))
   const linesFor = new Map<string, (typeof written.entries)[number]["lines"]>()
