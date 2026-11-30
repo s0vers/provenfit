@@ -2,8 +2,14 @@
 
 import { useState, useSyncExternalStore } from "react"
 
-import { saveBudget, saveJobAgeLimit, saveNotifications, saveProvider } from "@/app/actions"
-import { budgetForm, jobsForm, notifyForm, providerForm } from "@/app/forms"
+import {
+  saveBudget,
+  saveJobAgeLimit,
+  saveNotifications,
+  saveProvider,
+  saveWhereICanWork,
+} from "@/app/actions"
+import { budgetForm, jobsForm, notifyForm, providerForm, workPlaceForm } from "@/app/forms"
 import { FormField, FormSubmit, useClearField, ValidatedForm } from "@/components/form"
 import {
   Combobox,
@@ -13,6 +19,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { Checkbox } from "@/components/ui/checkbox"
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -24,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { BrowserSettings } from "@/lib/settings"
+import { regionChoices, type WorkPlace } from "@/lib/settings/work-place"
 
 const providers = [
   { value: "anthropic", label: "Anthropic" },
@@ -238,6 +246,59 @@ export function JobsForm({ days }: { days: number }) {
             <Input {...control} inputMode="numeric" defaultValue={days} className="tabular-nums" />
           )}
         </FormField>
+        <FormSubmit>Save</FormSubmit>
+      </FieldGroup>
+    </ValidatedForm>
+  )
+}
+
+function Choice({ name, label, checked }: { name: string; label: string; checked: boolean }) {
+  return (
+    <label className="flex items-center gap-2.5 text-sm">
+      <Checkbox name={name} defaultChecked={checked} />
+      {label}
+    </label>
+  )
+}
+
+export function WorkPlaceForm({ place }: { place: WorkPlace | null }) {
+  return (
+    <ValidatedForm rules={workPlaceForm} action={saveWhereICanWork}>
+      <FieldGroup>
+        <div className="flex flex-wrap gap-3">
+          <FormField name="city" label="City" className="w-48">
+            {(control) => <Input {...control} defaultValue={place?.city ?? ""} />}
+          </FormField>
+          <FormField name="country" label="Country" className="w-56">
+            {(control) => <Input {...control} defaultValue={place?.country ?? ""} />}
+          </FormField>
+        </div>
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="mb-2.5 text-sm font-medium">Jobs you can take</legend>
+          <Choice
+            name="remoteAnywhere"
+            label="Remote jobs open to anywhere"
+            checked={place?.remoteAnywhere ?? true}
+          />
+          {regionChoices.map((region) => (
+            <Choice
+              key={region}
+              name={`region-${region}`}
+              label={`Remote jobs open to ${region}`}
+              checked={place?.remoteRegions.includes(region) ?? false}
+            />
+          ))}
+          <Choice
+            name="onsiteHome"
+            label="Onsite or hybrid jobs in your country"
+            checked={place?.onsiteHome ?? true}
+          />
+          <Choice
+            name="abroadWithSponsorship"
+            label="Jobs abroad that sponsor a visa or help you relocate"
+            checked={place?.abroadWithSponsorship ?? false}
+          />
+        </fieldset>
         <FormSubmit>Save</FormSubmit>
       </FieldGroup>
     </ValidatedForm>

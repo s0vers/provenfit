@@ -14,7 +14,7 @@ const isTimeZone = (value: string) => {
   }
 }
 
-export const setupSteps = ["background", "search", "budget", "notifications"] as const
+export const setupSteps = ["background", "place", "search", "budget", "notifications"] as const
 export type SetupStep = (typeof setupSteps)[number]
 
 const definitions = {

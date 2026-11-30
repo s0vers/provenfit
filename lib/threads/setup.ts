@@ -127,6 +127,8 @@ export async function answerOffer(threadId: string, offerId: string, connect: bo
 const asks: Record<SetupStep, string> = {
   background:
     "nothing is known about them yet. Ask them to attach a resume with the paperclip, to tell you about their work, or to give a GitHub username.",
+  place:
+    "nothing says where they can work, so jobs they cannot apply to are listed and reviewed too. Ask, in one message, which city and country they live in, and which of these they can take: remote jobs open to anywhere, remote jobs open to their region (such as Asia or APAC), onsite or hybrid jobs in their country, and jobs abroad that sponsor a visa or help with relocation. Then call save_settings with workPlace.",
   search:
     "they have no search. Do not ask them to type job titles: call propose_search with the titles their facts support, and say in a sentence that they can edit the list. Once they confirm it, call find_jobs and pick_jobs.",
   budget:
@@ -136,15 +138,17 @@ const asks: Record<SetupStep, string> = {
 }
 
 export async function openSetup(): Promise<SetupStep[]> {
-  const [facts, searches, budget, push, skipped] = await Promise.all([
+  const [facts, searches, budget, push, skipped, place] = await Promise.all([
     listFacts(),
     listSearches(),
     getSetting("dailyBudgetUsd"),
     getSetting("pushUrl"),
     getSetting("setupSkipped"),
+    getSetting("workPlace"),
   ])
   const done: Record<SetupStep, boolean> = {
     background: facts.length > 0,
+    place: place !== null,
     search: searches.length > 0,
     budget: budget !== null,
     notifications: push !== null,

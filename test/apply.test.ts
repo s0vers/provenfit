@@ -7,6 +7,7 @@ import { bestUnreviewed } from "@/lib/jobs/matches"
 import type { Posting } from "@/lib/jobs/posting"
 import { savePostings } from "@/lib/jobs/save"
 import { setSetting } from "@/lib/settings"
+import { callTool } from "@/lib/tools"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
@@ -115,4 +116,12 @@ test("the daily run's reviews never take a job the user can't apply to", async (
       ])
     ).map((row) => row.external_id),
   ).toEqual(["bd"])
+})
+
+test("saving where the user can work from a chat judges every job at once", async () => {
+  await savePostings([posting("us", "United States"), posting("bd", "Bangladesh")])
+
+  expect(await callTool("save_settings", { workPlace: dhaka })).toEqual({ saved: ["workPlace"] })
+
+  expect((await shelf("elsewhere")).map((row) => row.title)).toEqual(["Frontend Engineer us"])
 })

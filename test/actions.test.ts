@@ -24,6 +24,7 @@ import {
   moveEntryFact,
   showEntry,
   retryReply,
+  saveWhereICanWork,
   sendMessage,
   setHidden,
   setSpellings,
@@ -1355,4 +1356,28 @@ test("Not proof reads only the review cards of that job, not every card stored",
       (card) => (card.result as { requirements: { status: string }[] }).requirements[0].status,
     ),
   ).toEqual(["open", "proven"])
+})
+
+test("where you can work is saved from Settings, and a missing country says so", async () => {
+  await query("truncate settings")
+  const form = new FormData()
+  form.set("city", "Dhaka")
+  form.set("country", "")
+  form.set("remoteAnywhere", "on")
+  expect(await saveWhereICanWork({}, form)).toEqual({
+    errors: { country: ["Enter the country you live in."] },
+  })
+
+  form.set("country", "Bangladesh")
+  form.set("region-APAC", "on")
+  form.set("onsiteHome", "on")
+  expect(await saveWhereICanWork({}, form)).toEqual({ saved: true })
+  expect(await getSetting("workPlace")).toEqual({
+    city: "Dhaka",
+    country: "Bangladesh",
+    remoteAnywhere: true,
+    remoteRegions: ["APAC"],
+    onsiteHome: true,
+    abroadWithSponsorship: false,
+  })
 })

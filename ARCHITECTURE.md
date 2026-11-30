@@ -991,20 +991,20 @@ trust what it is given and its caller can trust what comes back, and a tool it d
 Moving a fact to another entry with `edit_entry` marks stale every review and written document that cites it,
 since a line under an entry may rest only on that entry's facts.
 
-| Tool            | Does                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                              |
-| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                             |
-| `search_jobs`   | Query the job sources                                                                                           |
-| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                         |
-| `ingest`        | Store a document and its facts in one collection                                                                |
-| `read_github`   | Read a user's repositories, private too with a token, and READMEs                                               |
-| `save_jobs`     | Store postings, skipping ones already seen                                                                      |
-| `connect_board` | Find a company's jobs from any address of it and read them at once                                              |
-| `make_pdf`      | Give the link to a written document's PDF, which is drawn with the user's contact details when opened           |
-| `notify`        | Send a push notification through ntfy                                                                           |
-| `save_settings` | Save the budget, job age limit, notification address, skipped steps or a change to the user's links from a chat |
-| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat      |
+| Tool            | Does                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                                |
+| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                               |
+| `search_jobs`   | Query the job sources                                                                                             |
+| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                           |
+| `ingest`        | Store a document and its facts in one collection                                                                  |
+| `read_github`   | Read a user's repositories, private too with a token, and READMEs                                                 |
+| `save_jobs`     | Store postings, skipping ones already seen                                                                        |
+| `connect_board` | Find a company's jobs from any address of it and read them at once                                                |
+| `make_pdf`      | Give the link to a written document's PDF, which is drawn with the user's contact details when opened             |
+| `notify`        | Send a push notification through ntfy                                                                             |
+| `save_settings` | Save the budget, job age limit, notification address, where the user can work, skipped steps or links from a chat |
+| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat        |
 
 ## Skills
 
@@ -1105,7 +1105,10 @@ unless it lists only one. A tier whose family a Claude gateway lacks uses the mi
 tier it lacks uses Opus.
 
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
-resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
+resume, their own words or a GitHub username), where they can work, a first search, the daily budget, and
+notifications. Where they can work comes before the search, so the first jobs found are judged at once; it is
+asked in one message, their city and country and which kinds of job they can take, saved with `save_settings`,
+and kept in Settings as "Where you can work", whose Save judges every job again. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open
 step is brought up in one reply and then left alone unless the user returns to it.

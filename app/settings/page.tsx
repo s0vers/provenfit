@@ -4,7 +4,13 @@ import { disconnectGithub } from "@/app/actions"
 import { ButtonLink } from "@/components/button-link"
 import { GithubConnect } from "@/components/settings/github-connect"
 import { chooseRepositoriesUrl } from "@/lib/github/app"
-import { BudgetForm, JobsForm, NotifyForm, ProviderForm } from "@/components/settings/forms"
+import {
+  BudgetForm,
+  JobsForm,
+  NotifyForm,
+  ProviderForm,
+  WorkPlaceForm,
+} from "@/components/settings/forms"
 import { Page } from "@/components/shell/page"
 import { ThemeChoice } from "@/components/theme"
 import { Button } from "@/components/ui/button"
@@ -37,6 +43,17 @@ export default async function Settings() {
             key={JSON.stringify([settings.dailyBudgetUsd, settings.timeZone])}
             settings={settings}
             timeZones={Intl.supportedValuesOf("timeZone")}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Where you can work</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <WorkPlaceForm
+            key={JSON.stringify(settings.workPlace)}
+            place={settings.workPlace ?? null}
           />
         </CardContent>
       </Card>

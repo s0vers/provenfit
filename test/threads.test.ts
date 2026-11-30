@@ -601,7 +601,7 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   const thread = await newThread("general", "")
   expect(await greeting()).toContain("paste an API key")
   expect(await messagesIn(thread)).toEqual([])
-  expect(await openSetup()).toEqual(["background", "search", "budget", "notifications"])
+  expect(await openSetup()).toEqual(["background", "place", "search", "budget", "notifications"])
 
   const model = new MockLanguageModelV4({
     doStream: [stream("What kind of work do you do?"), stream("Done.")],
@@ -622,6 +622,18 @@ test("a new user is welcomed and asked for what is still open, one step at a tim
   await callTool("save_settings", { skipped: ["background", "notifications"] })
   expect(await getSetting("dailyBudgetUsd")).toBe(2)
   expect(await getSetting("setupSkipped")).toEqual(["notifications", "background"])
+  expect(await openSetup()).toEqual(["place", "search"])
+
+  await callTool("save_settings", {
+    workPlace: {
+      city: "Dhaka",
+      country: "Bangladesh",
+      remoteAnywhere: true,
+      remoteRegions: ["Asia", "APAC"],
+      onsiteHome: true,
+      abroadWithSponsorship: true,
+    },
+  })
   expect(await openSetup()).toEqual(["search"])
 
   await saveSearch("Frontend", { titles: ["Frontend Engineer"], sources: [] })
@@ -959,7 +971,7 @@ test("a gateway's notice in the gateway's own language is not taken for the agen
 
 test("the budget step tells the model the daily run still finds and ranks with no budget", async () => {
   await query("truncate settings")
-  await setSetting("setupSkipped", ["background", "search"])
+  await setSetting("setupSkipped", ["background", "place", "search"])
   const { note, raising } = await setupNote()
   expect(raising).toBe("budget")
   expect(note).not.toContain("nothing runs on its own")
@@ -975,11 +987,12 @@ test("each getting-started step is brought up in one reply and then left alone",
   }
   const first = await raise()
   expect(first).toContain("- background:")
-  expect(first).not.toContain("- search:")
+  expect(first).not.toContain("- place:")
   const second = await raise()
-  expect(second).toContain("- search:")
+  expect(second).toContain("- place:")
   expect(second).toContain("Say nothing about these unless the user brings one up")
   expect(second).not.toContain("- background:")
+  await raise()
   await raise()
   await raise()
   const later = await raise()

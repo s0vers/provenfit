@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { linkAddress } from "@/lib/settings/links"
+import { regionChoices } from "@/lib/settings/work-place"
 
 export type FormState = {
   errors?: Record<string, string[]>
@@ -222,4 +223,28 @@ export function check<S extends z.ZodType>(
     errors[field] = [...new Set([...(errors[field] ?? []), issue.message])]
   }
   return { ok: false, errors }
+}
+
+const ticked = (data: FormData, name: string) => data.get(name) === "on"
+
+export const workPlaceForm = {
+  schema: z.object({
+    city: z.string().max(80, "Keep the city under 80 characters."),
+    country: z
+      .string()
+      .min(2, "Enter the country you live in.")
+      .max(80, "Keep the country under 80 characters."),
+    remoteAnywhere: z.boolean(),
+    remoteRegions: z.array(z.enum(regionChoices)),
+    onsiteHome: z.boolean(),
+    abroadWithSponsorship: z.boolean(),
+  }),
+  read: (data: FormData) => ({
+    city: text(data, "city"),
+    country: text(data, "country"),
+    remoteAnywhere: ticked(data, "remoteAnywhere"),
+    remoteRegions: regionChoices.filter((region) => ticked(data, `region-${region}`)),
+    onsiteHome: ticked(data, "onsiteHome"),
+    abroadWithSponsorship: ticked(data, "abroadWithSponsorship"),
+  }),
 }
