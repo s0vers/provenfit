@@ -489,7 +489,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   order they were stored, and a resume read after the repositories opened every written resume with Projects.
   Migration 0031-repository-places moved the repositories stored before this. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
-  the lines; titles, employers, places and dates are copied from the entries and never written by a model. Its sections follow the uploaded resume's own
+  the lines; titles, employers, places and dates are copied from the entries and never written by a model. A resume is
+  never thinner than the user's own, however little a job matches: every role keeps as many lines as the
+  uploaded resume gives it, up to its limit, at least two projects show, every skill group and the summary are
+  there, and where the writer wrote less, or the claim check took a line out, the entry's own facts fill in as
+  they were read, which need no check since each states itself. It is tailored only where the job matches,
+  so a weak match never makes a weak resume. Its sections follow the uploaded resume's own
   order, read from the resume's entries and not the repositories', and a section the resume lacks goes where the
   usual order puts it: summary, skills, experience, projects, education. Before
   the claim check asks a model, a line under a role or project may rest only on that entry's own facts; the model

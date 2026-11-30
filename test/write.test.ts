@@ -448,13 +448,20 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   ])
   expect(sections[1].lines.map((one) => one.text)).toEqual([
     "Languages & Frontend: Next.js, React, TypeScript",
+    "Backend & Data: Node.js, Express, REST APIs, WebSockets, PostgreSQL, MongoDB, Drizzle ORM",
+    "Architecture & Quality: Microservices, Server Components, Internationalization, SEO, JWT",
+    "Delivery & Tools: Bun, Vercel, Git, lint/build automation",
   ])
   const [lead, fullStack] = sections[2].entries
   expect(lead).toMatchObject({
     title: "Team Lead / Software Engineer",
     starts: "January 2026",
-    lines: [],
   })
+  expect(lead.lines.map((one) => one.text)).toEqual([
+    "Leads cross-functional delivery of client web applications and microservices at Brightline Labs using Next.js, React, TypeScript, and Express since January 2026.",
+    "Owns planning, architecture, code and UI reviews, and releases at Brightline Labs while working directly with clients to turn requirements and Figma designs into production features.",
+    "Sets UI/UX standards, mentors and trains developers, and helped publish 2 UI/UX themes on UI8 while preparing an Envato-ready theme pipeline at Brightline Labs.",
+  ])
   expect(fullStack).toMatchObject({
     title: "Full-Stack Developer",
     organisation: "Brightline Labs",
@@ -464,7 +471,7 @@ test("a resume is cut from the base: every role with the entry's own header, at 
   })
   expect(fullStack.lines.length).toBeLessThanOrEqual(3)
   expect(sections[3].entries.length).toBeLessThanOrEqual(3)
-  expect(sections[3].entries.map((one) => one.lines.length)).toEqual([1, 1, 1])
+  expect(sections[3].entries.map((one) => one.lines.length)).toEqual([3, 3, 1])
   expect(sections[4].entries[0]).toMatchObject({ title: "Northgate University", lines: [] })
   const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
   expect(asked).toContain(
@@ -897,4 +904,59 @@ test("a line dropped before the claim check is listed with its reason", async ()
     },
     { text: "Studied hard.", reason: "Education shows its school, degree and dates only." },
   ])
+})
+
+test("a job that matches almost nothing still gets the resume at its best: every role with lines, projects, skills", async () => {
+  cutWith(() => ({ summary: [], skills: [], entries: [] }))
+  const { base, close } = given([
+    { kind: "summary", title: "Summary", facts: ["Builds web products for clients"] },
+    { kind: "skills", title: "Frontend", facts: ["Frontend: React, TypeScript"] },
+    {
+      kind: "role",
+      title: "Engineer",
+      facts: [
+        "Worked as Engineer at Typetech from 2021 to 2024.",
+        "Built ERP modules for retail clients",
+        "Ran the weekly release train",
+      ],
+    },
+    { kind: "role", title: "Developer", facts: ["Built booking flows in React"] },
+    { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+    { kind: "project", title: "quill-ui", facts: ["Built quill-ui"], repository: true },
+    { kind: "project", title: "tide-tables", facts: ["Built tide-tables"], repository: true },
+    { kind: "education", title: "State University", facts: [] },
+  ])
+  base[2] = { ...base[2], organisation: "Typetech", starts: "2021", ends: "2024" }
+  const nursing = {
+    title: "Registered Nurse, Intensive Care",
+    company: "St Hild's Hospital",
+    description: "Care for critically ill patients. Requires an RN licence and ACLS.",
+  }
+  const { document } = await writeDocument("resume", nursing, context, { base, close })
+  const section = (kind: string) => document.sections.find((one) => one.kind === kind)
+  expect(document.sections.map((one) => one.kind)).toEqual([
+    "summary",
+    "skills",
+    "roles",
+    "projects",
+    "education",
+  ])
+  expect(section("summary")?.lines.map((one) => one.text)).toEqual([
+    "Builds web products for clients",
+  ])
+  expect(section("skills")?.lines.map((one) => one.text)).toEqual(["Frontend: React, TypeScript"])
+  expect(
+    section("roles")?.entries.map((one) => [one.title, one.lines.map((line) => line.text)]),
+  ).toEqual([
+    ["Engineer", ["Built ERP modules for retail clients", "Ran the weekly release train"]],
+    ["Developer", ["Built booking flows in React"]],
+  ])
+  expect(section("projects")?.entries.length).toBe(2)
+  for (const project of section("projects")?.entries ?? [])
+    expect(project.lines.length).toBeGreaterThan(0)
+  for (const line of document.sections.flatMap((one) => [
+    ...one.lines,
+    ...one.entries.flatMap((entry) => entry.lines),
+  ]))
+    expect(line.evidence.map((one) => one.text)).toEqual([line.text])
 })

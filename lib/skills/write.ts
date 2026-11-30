@@ -7,9 +7,12 @@ import { currentDocument, saveDocument } from "@/lib/applications"
 import { fitOnePage } from "@/lib/applications/fit"
 import {
   datesOf,
+  type DocumentEntry,
   type DocumentKind,
+  type Line,
   type RemovedLine,
   type Section,
+  type WrittenDocument,
 } from "@/lib/applications/document"
 import { technologies } from "@/lib/jobs/technologies"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
@@ -28,8 +31,8 @@ const closestFactsOffered = 40
 const looseOffered = 10
 const projectsOffered = 5
 const limits = {
-  resume: { projects: 3, lines: 3 },
-  cv: { projects: Infinity, lines: 5 },
+  resume: { projects: 3, lines: 3, fewestProjects: 2 },
+  cv: { projects: Infinity, lines: 5, fewestProjects: Infinity },
 }
 
 const shared = `Use only the facts given. Each has a label such as F3.
@@ -199,6 +202,84 @@ const entryKey = (name: string) =>
     .replace(/[\s.]+$/, "")
     .trim()
 
+const asWritten = (fact: Fact): Line => ({
+  text: fact.text,
+  evidence: [{ factId: fact.id, text: fact.text, source: fact.source }],
+})
+
+const statesHeader = (entry: Entry, fact: Fact) =>
+  entry.kind === "role" &&
+  fact.text.toLowerCase().includes(entry.title.toLowerCase()) &&
+  [entry.starts, entry.ends].some((date) => {
+    const year = date.match(/\d{4}/)?.[0]
+    return year !== undefined && fact.text.includes(year)
+  })
+
+const ownLines = (entry: Entry) => entry.facts.filter((fact) => !statesHeader(entry, fact))
+
+const drawnAs = (entry: Entry) => (drawn: DocumentEntry) =>
+  drawn.title === entry.title &&
+  drawn.organisation === entry.organisation &&
+  drawn.starts === entry.starts
+
+function atLeastTheBase(
+  document: WrittenDocument,
+  base: Entry[],
+  projects: Entry[],
+  limit: (typeof limits)[keyof typeof limits],
+): WrittenDocument {
+  const of = (kind: Entry["kind"]) => base.filter((entry) => entry.kind === kind)
+  const found = (kind: Section["kind"]) => document.sections.find((one) => one.kind === kind)
+  const filled = (entry: Entry, drawn?: DocumentEntry): DocumentEntry => {
+    const lines = drawn?.lines ?? []
+    const used = new Set(lines.flatMap((line) => line.evidence.map((one) => one.factId)))
+    const wanted = Math.min(limit.lines, ownLines(entry).length) - lines.length
+    const more = ownLines(entry)
+      .filter((fact) => !used.has(fact.id))
+      .slice(0, Math.max(wanted, 0))
+    return {
+      title: entry.title,
+      organisation: entry.organisation,
+      place: entry.place,
+      starts: entry.starts,
+      ends: entry.ends,
+      link: entry.link,
+      ...drawn,
+      lines: [...lines, ...more.map(asWritten)],
+    }
+  }
+  const drawnEntries = (kind: Section["kind"]) => found(kind)?.entries ?? []
+  const roles = of("role").map((entry) => filled(entry, drawnEntries("roles").find(drawnAs(entry))))
+  const shownProjects = projects.filter((entry) => drawnEntries("projects").some(drawnAs(entry)))
+  const extraProjects = projects
+    .filter((entry) => !shownProjects.includes(entry) && ownLines(entry).length)
+    .slice(0, Math.max(limit.fewestProjects - shownProjects.length, 0))
+  const projectEntries = projects
+    .filter((entry) => shownProjects.includes(entry) || extraProjects.includes(entry))
+    .map((entry) => filled(entry, drawnEntries("projects").find(drawnAs(entry))))
+  const skillLines = found("skills")?.lines ?? []
+  const skills = [
+    ...skillLines,
+    ...of("skills")
+      .filter((group) => !skillLines.some((line) => line.text.startsWith(`${group.title}:`)))
+      .flatMap((group) => group.facts.map(asWritten)),
+  ]
+  const summary = found("summary")?.lines.length
+    ? found("summary")!.lines
+    : of("summary")
+        .flatMap((entry) => entry.facts)
+        .slice(0, 2)
+        .map(asWritten)
+  const filledSection = (section: Drawn): Section[] => {
+    const heading = headings[section]
+    const lines = section === "summary" ? summary : section === "skills" ? skills : []
+    const entries =
+      section === "roles" ? roles : section === "projects" ? projectEntries : drawnEntries(section)
+    return lines.length || entries.length ? [{ heading, kind: section, lines, entries }] : []
+  }
+  return { sections: sectionOrder(base).flatMap(filledSection) }
+}
+
 function rankProjects(projects: Entry[], close: Fact[]) {
   const score = (project: Entry) =>
     close.reduce((sum, fact, at) => sum + (fact.entryId === project.id ? 1 / (at + 1) : 0), 0)
@@ -350,7 +431,7 @@ async function cutFromBase(
     entries: names,
   })
   return {
-    document: checked.document,
+    document: atLeastTheBase(checked.document, base, projects, limits[kind]),
     removed: [...dropped, ...checked.removed],
   }
 }
