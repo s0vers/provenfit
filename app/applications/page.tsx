@@ -23,7 +23,9 @@ function ApplicationCard({ application }: { application: Application }) {
       <div className="flex items-center gap-3">
         <OpenJobChat jobId={jobId}>
           <span className="block truncate text-sm font-medium">{title}</span>
-          <span className="block truncate text-[13px] text-muted-foreground">{company}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">
+            {company || "Company not named"}
+          </span>
         </OpenJobChat>
         {proof?.length ? (
           <>

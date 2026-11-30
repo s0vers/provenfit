@@ -5,7 +5,7 @@ import { z } from "zod"
 import { moveApplication } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { JobActions } from "@/components/results/job-actions"
-import { trimmedNotice } from "@/components/results/job-path"
+import { trimmedNotice, whereOf } from "@/components/results/job-path"
 import { ReviewJobCard } from "@/components/results/review"
 import { Group, Page } from "@/components/shell/page"
 import { Badge } from "@/components/ui/badge"
@@ -34,7 +34,7 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
     <Page
       current="jobs"
       title={job.title}
-      detail={[job.company, job.location].filter(Boolean).join(" · ")}
+      detail={whereOf(job.company, job.location)}
       wide
       actions={
         (job.url || alsoOn.length > 0) && (

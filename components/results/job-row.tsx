@@ -25,7 +25,7 @@ import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
-import { dayOf, jobPath, trimmedNotice, type JobRowData } from "./job-path"
+import { dayOf, jobPath, trimmedNotice, whereOf, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
@@ -174,7 +174,7 @@ export function JobRow({
     setOpen(!open)
     if (!open) read()
   }
-  const where = [job.company, job.location].filter(Boolean).join(" · ")
+  const where = whereOf(job.company, job.location)
   const about = [
     job.postedAt && `Posted ${dayOf(job.postedAt)}`,
     job.searches?.length ? job.searches.join(", ") : job.sourceLabel,

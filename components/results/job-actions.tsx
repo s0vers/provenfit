@@ -8,6 +8,8 @@ import { ChatJob, SendContext } from "@/components/conversation/send"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
+import { jobName } from "./job-path"
+
 const actions: { label: string; action: JobAction; words: string }[] = [
   { label: "Resume", action: "resume", words: "Write a resume for" },
   { label: "Cover letter", action: "cover_letter", words: "Write a cover letter for" },
@@ -28,7 +30,7 @@ export function JobActions({
   const router = useRouter()
   const chat = useContext(SendContext)
   const inChat = useContext(ChatJob)
-  const name = `"${job.title}" at ${job.company}`
+  const name = jobName(job.title, job.company)
   const all = [
     reviewed
       ? { label: "Review again", action: "review_again" as const, words: "Review again" }

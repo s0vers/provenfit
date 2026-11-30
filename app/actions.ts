@@ -74,6 +74,7 @@ import {
   type Link,
   type LinkKind,
 } from "@/lib/settings/links"
+import { jobName } from "@/components/results/job-path"
 import { checkReady, runSkill } from "@/lib/skills"
 import { NotReady } from "@/lib/skills/define"
 import type { SkillResult } from "@/lib/skills/results"
@@ -363,7 +364,7 @@ export async function doWithJob(
   const into = asked.data.chat ?? (await jobThread(jobId))
   if (!into) return { error: "That job could not be found." }
   const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
-  const words = `${chosen.words} "${title}" at ${company}.`
+  const words = `${chosen.words} ${jobName(title, company)}.`
   const unready = await checkReady(chosen.skill, given).then(
     () => null,
     (error: unknown) => {
