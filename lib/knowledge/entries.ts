@@ -1,12 +1,14 @@
 import type { PoolClient } from "pg"
 
-import { query } from "@/lib/db/client"
+import { pool, query } from "@/lib/db/client"
 import { linkCore } from "@/lib/settings/links"
 
 import type { EntryHeader } from "./entry"
 import type { Fact } from "./retrieve"
 
 export type NewEntry = EntryHeader & { facts: string[] }
+
+export const placementLock = 75860031
 
 const isRepository = "coalesce(d.collection = 'github', false) and e.kind = 'project'"
 
@@ -32,6 +34,7 @@ update entries e set position = ordered.next from ordered
 where e.id = ordered.id and e.position <> ordered.next`
 
 export async function insertEntries(client: PoolClient, documentId: string, entries: NewEntry[]) {
+  await client.query("select pg_advisory_xact_lock($1)", [placementLock])
   const ids: string[] = []
   const {
     rows: [{ next }],
@@ -160,15 +163,26 @@ export async function joinRepositories(documentId: string) {
 }
 
 export async function replaceBase(documentId: string) {
-  const rows = await query<{ id: string }>(
-    `update entries set hidden = true
-     where not hidden and document_id in (
-       select id from documents where collection = 'resume' and origin = 'upload' and id <> $1)
-     returning id`,
-    [documentId],
-  )
-  await query(placingRepositories)
-  return rows.map((row) => row.id)
+  const client = await pool.connect()
+  try {
+    await client.query("begin")
+    await client.query("select pg_advisory_xact_lock($1)", [placementLock])
+    const { rows } = await client.query<{ id: string }>(
+      `update entries set hidden = true
+       where not hidden and document_id in (
+         select id from documents where collection = 'resume' and origin = 'upload' and id <> $1)
+       returning id`,
+      [documentId],
+    )
+    await client.query(placingRepositories)
+    await client.query("commit")
+    return rows.map((row) => row.id)
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 export type Entry = EntryHeader & {

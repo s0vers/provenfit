@@ -1,9 +1,16 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
-import { query } from "@/lib/db/client"
+import { pool, query } from "@/lib/db/client"
 import { dimensions } from "@/lib/knowledge/embed"
 import { addFact, changeFact, listFacts, removeFact } from "@/lib/knowledge/facts"
-import { overlap, readBase, replaceBase, restatedBy, restating } from "@/lib/knowledge/entries"
+import {
+  overlap,
+  placementLock,
+  readBase,
+  replaceBase,
+  restatedBy,
+  restating,
+} from "@/lib/knowledge/entries"
 import { fileUnderEntries, ingest } from "@/lib/knowledge/ingest"
 import { retrieve } from "@/lib/knowledge/retrieve"
 
@@ -360,4 +367,21 @@ test("only a project read from GitHub is a repository", async () => {
   expect((await readBase()).map((entry) => [entry.title, entry.repository])).toEqual([
     ["Maintainer", false],
   ])
+})
+
+test("entries are placed one store at a time, so a repository and a resume read together never deadlock", async () => {
+  const holder = await pool.connect()
+  await holder.query("begin")
+  await holder.query("select pg_advisory_xact_lock($1)", [placementLock])
+  let stored = false
+  const storing = Promise.all([
+    ingest(repositoryOf("quill-ui")).then(() => (stored = true)),
+    replaceBase("00000000-0000-4000-8000-000000000000").then(() => (stored = true)),
+  ])
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(stored).toBe(false)
+  await holder.query("commit")
+  holder.release()
+  await storing
+  expect(await drawnOrder()).toEqual(["project quill-ui"])
 })

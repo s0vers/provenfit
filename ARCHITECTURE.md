@@ -487,7 +487,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   uploaded resume replaces it. A repository's project is placed after the resume's last project, or after its
   last summary, skill group or role when it lists none, whichever was read first: entries were numbered in the
   order they were stored, and a resume read after the repositories opened every written resume with Projects.
-  Migration 0031-repository-places moved the repositories stored before this. Each job's resume shows every role and qualification, the two or three projects
+  Migration 0031-repository-places moved the repositories stored before this. Each store of entries places them again under a
+  database lock taken before any entry is touched, so stores run one at a time: two that each renumber every
+  entry, such as a GitHub import and a resume upload, could otherwise deadlock. Each job's resume shows every role and qualification, the two or three projects
   whose facts the posting brings back first, and the skills and summary, with the writer choosing and wording
   the lines; titles, employers, places and dates are copied from the entries and never written by a model. A resume is
   never thinner than the user's own, however little a job matches: every role keeps as many lines as the
