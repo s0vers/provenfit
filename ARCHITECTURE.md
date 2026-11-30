@@ -485,8 +485,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   skill group read as one fact. GitHub adds a
   project per repository, joined to the resume's project that links to it. That is the base, and the newest
   uploaded resume replaces it. A repository's project is placed after the resume's last project, or after its
-  last summary, skill group or role when it lists none, whichever was read first: entries were numbered in the
-  order they were stored, and a resume read after the repositories opened every written resume with Projects.
+  last summary, skill group or role when it lists none. Which of the two was read first makes no difference:
+  entries were once numbered in the order they were stored, and a resume read after the repositories opened
+  every written resume with Projects.
   Migration 0031-repository-places moved the repositories stored before this. Each store of entries places them again under a
   database lock taken before any entry is touched, so stores run one at a time: two that each renumber every
   entry, such as a GitHub import and a resume upload, could otherwise deadlock. Each job's resume shows every role and qualification, the two or three projects
