@@ -753,28 +753,31 @@ It is built for any job seeker, and first for tech workers. It works in English.
    reply itself is unchanged.
    Measured in #100 by `pnpm eval:retrieval` on the four made-up profiles, on the CPU at q8 with no model:
    each profile's first 60% of conversations and postings is replayed as use, with the labelled facts that were
-   sent counted as cited and, in chat, the agent recalling each node that holds a needed fact it was not sent; every proposal and suggestion is then
-   accepted, and the later 40% it never saw is graded on the needed facts that reach the model. A held-out turn
-   is about other nodes when no skill, tool, project or certification its needed facts belong to was needed while
-   learning. Needed facts sent, held out, before and after:
+   sent counted as cited and, in chat, the agent recalling each node that holds a needed fact it was not sent;
+   every proposal and suggestion is then accepted, and the other 40% it never saw is graded on the needed facts
+   that reach the model. The split is not by time, since the fixtures carry none: conversations and postings are
+   numbered in the order they were written, and the first 60% of each by number are learned from. A held-out
+   turn is about other nodes when no skill, tool, project or certification its needed facts belong to was needed
+   while learning. Needed facts sent, held out, before and after:
 
    | Profile  | Learnings, spellings | Chat        | Requirement | Writer      |
    | -------- | -------------------- | ----------- | ----------- | ----------- |
    | designer | 1, 0                 | 29.3 → 29.3 | 57.8 → 57.8 | 90.5 → 90.5 |
    | junior   | 0, 1                 | 65.6 → 65.6 | 92.9 → 92.9 | 100 → 100   |
-   | nurse    | 2, 0                 | 64.4 → 64.4 | 80 → 80     | 88.9 → 96.3 |
-   | senior   | 7, 0                 | 36.2 → 36.2 | 50 → 50     | 52.6 → 52.6 |
+   | nurse    | 2, 0                 | 62.2 → 62.2 | 80 → 80     | 88.9 → 96.3 |
+   | senior   | 7, 0                 | 36.2 → 36.2 | 50 → 50     | 55.3 → 55.3 |
 
    On turns about other nodes nothing moved, on every profile: a learning acts only on the words it was learned
    from, so it cannot reach a new subject, and it took nothing from one either. The one gain, the nurse's
    writer, is on postings about the nodes it learned from. On the turns it learned from, the senior profile's
    requirements fell from 53.3% to 51.4%, since a learning offered for a phrase can take the place of a fact
-   another requirement with that phrase needed. All of the boosting lands on the top 10% of facts, 3 of 3 moves
-   for the nurse and 16 of 16 for the senior, since each learning offers one fact and there are fewer learnings
-   than a tenth of the facts; what was cited while learning was spread wider, 39% to 69% on the top tenth. A run
-   ties facts by id, which is random per load, so a figure can move by one fact between runs. The user's own use
-   is graded only once there is enough of it: on 30 November their database held 21 messages, one review and
-   one application.
+   another requirement with that phrase needed. Whether boosting favours facts already favoured is read
+   against the tenth of each profile's facts cited most while learning, which took 41% to 68% of the citations:
+   all 16 of the senior's boost moves went to those facts, none of the nurse's 3, and the designer and junior had
+   none. So for the senior a learning mostly pushes forward facts that were already used most, which is the
+   risk to watch as real use builds up. A run ties facts by id, which is random per load, so a figure can move
+   by one fact between runs. The user's own use is graded only once there is enough of it: on 30 November their
+   database held 21 messages, one review and one application.
    No cutoff is learned. A cutoff on a score would need a score that tells a needed fact from the rest, and #99
    found none, in the search's fused score or in any reranker it measured, so no reranker runs. A cutoff on the
    count was not asked for and would have nothing measured behind it.

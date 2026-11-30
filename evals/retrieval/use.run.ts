@@ -124,11 +124,18 @@ function coverage(cases: Case[], sent: Sent) {
   }
 }
 
-const topShare = (counts: Map<string, number>, facts: number) => {
-  const sorted = [...counts.values()].sort((a, b) => b - a)
-  const total = sorted.reduce((sum, count) => sum + count, 0)
-  const top = sorted.slice(0, Math.ceil(facts / 10)).reduce((sum, count) => sum + count, 0)
-  return { total, share: total ? round(top / total) : null }
+const topTenth = (counts: Map<string, number>, facts: number) =>
+  new Set(
+    [...counts]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, Math.ceil(facts / 10))
+      .map(([fact]) => fact),
+  )
+
+const shareOn = (counts: Map<string, number>, on: Set<string>) => {
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
+  const landed = [...counts].reduce((sum, [fact, count]) => sum + (on.has(fact) ? count : 0), 0)
+  return { total, share: total ? round(landed / total) : null }
 }
 
 async function measure(profile: Profile) {
@@ -209,8 +216,8 @@ async function measure(profile: Profile) {
     learnings: proposed.map((one) => one.statement),
     spellings: suggested.map((one) => `${one.key}: ${one.phrase}`),
     coverage: table,
-    boostMovesOnTopTenth: topShare(moves, profile.facts.length),
-    citationsOnTopTenth: topShare(cited, profile.facts.length),
+    boostMovesOnTopCited: shareOn(moves, topTenth(cited, profile.facts.length)),
+    citationsOnTopCited: shareOn(cited, topTenth(cited, profile.facts.length)),
   }
 }
 
