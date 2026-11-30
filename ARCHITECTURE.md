@@ -711,6 +711,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
    already routes, or when more than one fact in twenty mentions it, at least three, since a word most of the
    user's facts share, such as "nurse" for a nurse, says nothing about which fact a text needs. A fact gets one learning, with its three best phrases, a longer phrase winning
    over the words inside it, and a fact with a learning in any state, declined ones too, is not proposed again.
+   Deleting one deletes the use it was learned from too, the fact taken out of every retrieval that used it, so
+   deleted means gone: it is proposed again only if new turns use the fact the same way.
    It is proposed after a review and after a chat turn's agent fetches facts it was not sent. An accepted,
    enabled learning whose words a text mentions puts its fact right after the facts of the map's nodes the text
    names, before the search's own, in at most half of the facts sent. Put before the map's facts, or with the

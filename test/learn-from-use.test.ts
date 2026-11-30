@@ -8,6 +8,7 @@ import { learnFromUse, phrasesOf, proposeBoosts, suggestSpellings } from "@/lib/
 import {
   activeLearnings,
   decideLearning,
+  deleteLearning,
   listLearnings,
   proposeLearning,
   setLearningEnabled,
@@ -234,4 +235,23 @@ test("a dismissed spelling is not suggested again, and a node shows the boosts o
       enabled: true,
     },
   ])
+})
+
+test("a deleted retrieval learning is not proposed again from the use it was learned from", async () => {
+  await subjects("one", "two", "three", "four")
+  await used("Cloud infrastructure", [estate], [estate], "one")
+  await used("Cloud infrastructure", [estate], [estate], "two")
+  await used("Cloud infrastructure", [others[0]], [], "three")
+  await used("Mentoring", [others[0]], [others[0]], "four")
+  await proposeBoosts()
+  const [{ id }] = await listLearnings()
+
+  await deleteLearning(id)
+
+  expect(await proposeBoosts()).toBe(0)
+  expect(await listLearnings()).toEqual([])
+  const kept = await query<{ used: string[] }>(
+    "select used::text[] as used from retrievals order by text, used",
+  )
+  expect(kept.flatMap((row) => row.used)).toEqual([ids[others[0]]])
 })

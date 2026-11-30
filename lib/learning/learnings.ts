@@ -81,5 +81,13 @@ export async function editLearning(id: string, statement: string, terms: string[
 }
 
 export async function deleteLearning(id: string) {
-  await query("delete from learnings where id = $1", [id])
+  await query(
+    `with gone as (delete from learnings where id = $1 returning kind, fact_ids)
+     update retrievals r
+     set used = array(select one from unnest(r.used) one where one <> all(gone.fact_ids)),
+         later = array(select one from unnest(r.later) one where one <> all(gone.fact_ids))
+     from gone
+     where gone.kind = 'retrieval' and (r.used && gone.fact_ids or r.later && gone.fact_ids)`,
+    [id],
+  )
 }
