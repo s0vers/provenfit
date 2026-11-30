@@ -3,7 +3,7 @@ import { ownerOf } from "@/lib/jobs/group"
 import { review as reviewShape } from "@/lib/jobs/requirement"
 import { mentioner } from "@/lib/jobs/terms"
 
-import { refreshQuestions } from "./questions"
+import { refreshQuestion } from "./questions"
 
 export const notProofReason = "You said the facts shown do not prove it."
 
@@ -39,6 +39,6 @@ export async function markNotProof(jobId: string, requirement: string, factId: s
   const mentioned = mentioner(requirement)
   const wrong = boosts.filter((one) => one.terms.some(mentioned)).map((one) => one.id)
   if (wrong.length) await query("update learnings set enabled = false where id = any($1)", [wrong])
-  await refreshQuestions()
+  await refreshQuestion(requirement)
   return true
 }

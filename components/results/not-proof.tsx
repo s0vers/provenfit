@@ -23,7 +23,7 @@ export function NotProof({
       size="xs"
       variant="ghost"
       disabled={saving}
-      aria-label={`This does not prove ${requirement}`}
+      aria-label={`Not proof of ${requirement}`}
       onClick={() => save(async () => setMarked(await notProof(jobId, requirement, factId)))}
     >
       Not proof

@@ -33,6 +33,18 @@ export async function refreshQuestions() {
   )
 }
 
+export async function refreshQuestion(requirement: string) {
+  await query(
+    `insert into questions (requirement, asked_by)
+     select $1, count(distinct j.id) from jobs j, jsonb_array_elements(j.review->'requirements') one
+     where one->>'status' = 'open' and lower(one->>'text') = lower($1)
+     having count(distinct j.id) > 0
+     on conflict (requirement) do update set asked_by = excluded.asked_by
+       where questions.answer is null`,
+    [requirement],
+  )
+}
+
 export async function openQuestions(limit: number, leaveOut: string[] = []): Promise<Question[]> {
   const [rows, contact] = await Promise.all([unanswered(), getSetting("contact")])
   const had = new Set<LinkKind>(contact?.links?.map((link) => link.kind))
