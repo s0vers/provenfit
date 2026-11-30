@@ -734,7 +734,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
    that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
    once for the kind and only while they have none; No stops asking for it.
    Migration 0021-question-facts copied these rules into SQL to reword the facts saved before them, so a change to
-   the rules rewords nothing already stored. The questions are rebuilt from the reviews as they stand, with no
+   the rules rewords nothing already stored. Migration 0034-gap-facts did the same for the facts that read as
+   nonsense under the old fallback, "Has worked with Assume leadership…" or "Has worked with Minimum 3 years…":
+   verbs, years after "Minimum" or "At least", "Based in" and proficiency are reworded, keeping the old fact as
+   history. A noun phrase saved as "Has worked with Algorithms and data structures" stays, since it reads as
+   English and SQL cannot hold the term list that tells a tool's name from a phrase. The questions are rebuilt from the reviews as they stand, with no
    model, and one already answered, yes or no, stays answered, so it is never asked twice. A question counts the
    jobs whose review leaves it open, each once however many searches found it, since a review is stored once per
    job.

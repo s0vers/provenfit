@@ -541,7 +541,10 @@ test("every requirement the user's reviews left open is asked and saved as Engli
       "Do you have 2-3 years of experience with software engineering?",
       "Has 2-3 years of experience with software engineering",
     ],
-    "Project experience using AWS": ["Have you used AWS in a project?", "Has used AWS in a project"],
+    "Project experience using AWS": [
+      "Have you used AWS in a project?",
+      "Has used AWS in a project",
+    ],
     "Proactively growing and expanding role": [
       "Do you have experience proactively growing and expanding role?",
       "Has experience proactively growing and expanding role",

@@ -32,6 +32,7 @@ import { shortKeys } from "./0030-short-keys"
 import { repositoryPlaces } from "./0031-repository-places"
 import { retrievalUse } from "./0032-retrieval-use"
 import { remotiveReopened } from "./0033-remotive-reopened"
+import { gapFacts } from "./0034-gap-facts"
 
 export const migrations: Migration[] = [
   initial,
@@ -67,4 +68,5 @@ export const migrations: Migration[] = [
   repositoryPlaces,
   retrievalUse,
   remotiveReopened,
+  gapFacts,
 ]
