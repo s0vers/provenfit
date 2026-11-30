@@ -469,7 +469,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   not state, since a label such as "Data and APIs" names words no skill in it claims; a label the writer names,
   for a user with no groups of their own, is checked like the rest of the line, unless every word of it is one
   of the kinds of skill `lib/jobs/technologies.ts` sorts its terms into, such as "Frontend" or "Data and
-  Tools", which say nothing about the user.
+  Tools", which say nothing about the user, and it holds no number.
   Only a user with no groups of their own has the writer name them. A line may name the job's company, and its title as the
   job applied for ("applying for the Senior Engineer role", "your Senior Engineer position"), without a fact
   behind them; each is matched as a whole word, and "I held the Senior Engineer role" is checked. The checker is told the

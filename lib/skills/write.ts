@@ -146,7 +146,7 @@ const kindsOfSkill = new Set([
 
 const namesOnlyAKind = (label: string) => {
   const words = label.toLowerCase().match(/\p{L}+/gu) ?? []
-  return words.length > 0 && words.every((word) => kindsOfSkill.has(word))
+  return words.length > 0 && !/\p{N}/u.test(label) && words.every((word) => kindsOfSkill.has(word))
 }
 
 type SkillGroup = { group: string; items: string[]; facts: string[] }

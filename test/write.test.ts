@@ -1077,3 +1077,20 @@ test("the job's title is exempt only as the job applied for, so a claim to have 
   ])
   expect(removed.map((one) => one.text)).toEqual(["I held the Senior Engineer role at Acme."])
 })
+
+test("a label the writer names with a number in it is checked", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [{ group: "AI (8)", items: ["React"], facts: [fact("Built the booking")] }],
+    entries: [],
+  }))
+  const { removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states AI, 8, which the facts it cites do not.",
+  ])
+})
