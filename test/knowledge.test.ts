@@ -351,3 +351,13 @@ test("a new resume puts the repositories among its projects, not after the one i
   await replaceBase(second.documentId!)
   expect(await drawnOrder()).toEqual(ownWithRepositories)
 })
+
+test("only a project read from GitHub is a repository", async () => {
+  await ingest({
+    ...repositoryOf("quill-ui"),
+    entries: [{ ...header, kind: "role", title: "Maintainer", facts: ["Maintains quill-ui"] }],
+  })
+  expect((await readBase()).map((entry) => [entry.title, entry.repository])).toEqual([
+    ["Maintainer", false],
+  ])
+})

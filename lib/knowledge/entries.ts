@@ -8,10 +8,11 @@ import type { Fact } from "./retrieve"
 
 export type NewEntry = EntryHeader & { facts: string[] }
 
+const isRepository = "coalesce(d.collection = 'github', false) and e.kind = 'project'"
+
 const placingRepositories = `
 with placed as (
-  select e.id, e.kind, e.position, e.hidden,
-         coalesce(d.collection = 'github', false) and e.kind = 'project' as repository
+  select e.id, e.kind, e.position, e.hidden, ${isRepository} as repository
   from entries e left join documents d on d.id = e.document_id
 ),
 anchor as (
@@ -181,7 +182,7 @@ export type Entry = EntryHeader & {
 export async function readBase({ hidden = false } = {}): Promise<Entry[]> {
   const entries = await query<Omit<Entry, "facts">>(
     `select e.id, e.kind, e.position, e.title, e.organisation, e.place, e.starts, e.ends, e.link,
-            e.hidden, coalesce(d.collection = 'github', false) as repository
+            e.hidden, ${isRepository} as repository
      from entries e left join documents d on d.id = e.document_id
      where $1 or not e.hidden order by e.position, e.id`,
     [hidden],
