@@ -52,8 +52,8 @@ export function hideKeys(text: string) {
 
 const savedKeyLength = 12
 
-export function hideKeysFromModel(text: string, saved: (string | null)[]) {
-  const known = saved.filter((key): key is string => (key?.length ?? 0) >= savedKeyLength)
+export function hideKnownKeys(text: string, saved: string[]) {
+  const known = saved.filter((key) => key.length >= savedKeyLength)
   return shorten(text, [...shapedKeys(text), ...known])
 }
 

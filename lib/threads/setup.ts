@@ -1,5 +1,5 @@
 import { connectProvider } from "@/lib/ai/check"
-import { providerIn, providerLabels } from "@/lib/ai/connect"
+import { hideKeys, providerIn, providerLabels } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
@@ -34,7 +34,7 @@ export async function greeting() {
 }
 
 export async function connectFromMessage(threadId: string, text: string) {
-  await addMessage(threadId, "user", text)
+  await addMessage(threadId, "user", hideKeys(text))
   const found = providerIn(text)
   const say = (words: string) => addMessage(threadId, "agent", words)
   if (!found) return say(askAgain)

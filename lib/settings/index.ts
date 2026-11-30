@@ -73,6 +73,17 @@ export type BrowserSettings = {
 
 const keys = Object.keys(definitions) as SettingKey[]
 
+const secretKeys = (Object.keys(definitions) as SettingKey[]).filter(
+  (key) => definitions[key].secret,
+)
+
+export async function savedSecrets(): Promise<string[]> {
+  const rows = await query<{ value: unknown }>("select value from settings where key = any($1)", [
+    secretKeys,
+  ])
+  return rows.flatMap(({ value }) => (typeof value === "string" ? [value] : []))
+}
+
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K> | null> {
   const [row] = await query<{ value: unknown }>("select value from settings where key = $1", [key])
   return row ? (definitions[key].schema.parse(row.value) as SettingValue<K>) : null

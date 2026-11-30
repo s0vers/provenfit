@@ -1,10 +1,11 @@
 import { z } from "zod"
 
-import { hideKeys } from "@/lib/ai/connect"
+import { hideKnownKeys } from "@/lib/ai/connect"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
+import { savedSecrets } from "@/lib/settings"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 
 export type Message = {
@@ -162,7 +163,7 @@ export async function addMessage(
     [
       threadId,
       role,
-      role === "user" ? hideKeys(text) : text,
+      role === "user" ? hideKnownKeys(text, await savedSecrets()) : text,
       json(result),
       json(parts.tool),
       parts.reasoning ?? null,

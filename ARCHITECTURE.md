@@ -870,16 +870,15 @@ shortened, and shown that way from the moment it is sent, so the key is in the s
 conversation, and is never part of what a model is sent. The browser's time zone arrives with the message, so it
 is never asked for.
 
-An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
-shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
-other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
-one. Every user message is stored that way, whichever path stores it, a reply, an edit, an upload's words or
-onboarding, since a message about something else can still carry a key; a UUID, such as the job's id in a
-button's message, is an id and not a secret. And before any model call, `lib/ai` shortens
-every key of a known shape and the saved key and GitHub tokens whatever their shape, so a key in a document, a page
-or a message stored whole before this rule never reaches a model; any long word with a digit is not hidden
-there, since ids and links in a prompt are such words. Migration 0030-short-keys shortened the keys of known shape
-already stored in messages.
+An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A message that connects a model,
+in onboarding or replacing one, is stored with every key in it shortened: a key of a known shape wherever it is,
+inside an address too, since a token is often pasted inside one, and any other long, unbroken word with a digit
+outside an address, where a long path is not one, and that is not a UUID. Every other user message, a reply, an
+edit or an upload's words, is stored with only the keys of a known shape and the saved key and GitHub tokens
+shortened, since a message about something else can still carry a key, and a commit's hash or a posting's
+reference code there is the user's words and kept whole. Before any model call, `lib/ai` shortens the same keys, so
+a key in a document, a page or a message stored whole before this rule never reaches a model. Migration
+0030-short-keys shortened the keys of known shape already stored in messages.
 
 A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
 with its key, in any chat. A message that holds a key of a known shape and no address, or an address with a key and

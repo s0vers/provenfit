@@ -11,10 +11,10 @@ import {
 import { z } from "zod"
 
 import { query } from "@/lib/db/client"
-import { getSetting } from "@/lib/settings"
+import { getSetting, savedSecrets } from "@/lib/settings"
 
 import { assertWithinBudget } from "./budget"
-import { hideKeysFromModel } from "./connect"
+import { hideKnownKeys } from "./connect"
 import { mapStrings, placeholders } from "./placeholders"
 import { costUsd, type Usage } from "./prices"
 import { modelFor, type Tier } from "./provider"
@@ -111,19 +111,14 @@ async function record(call: Call, model: string, usage: Usage | null, error?: un
 async function prepare(call: Call) {
   if (call.unattended && !call.budgetChecked) await assertWithinBudget()
   const { model, id, queued } = await modelFor(call.tier)
-  const [contact, ...saved] = await Promise.all([
-    getSetting("contact"),
-    getSetting("apiKey"),
-    getSetting("githubToken"),
-    getSetting("githubRefreshToken"),
-  ])
+  const [contact, saved] = await Promise.all([getSetting("contact"), savedSecrets()])
   const { hide, restore } = placeholders(contact ?? {}, call.alsoHide)
   return {
     model,
     id,
     queued,
     restore,
-    hide: (text: string) => hideKeysFromModel(hide(text), saved),
+    hide: (text: string) => hideKnownKeys(hide(text), saved),
   }
 }
 

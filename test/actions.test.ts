@@ -719,6 +719,7 @@ test("with a model set, a message with a link and a long code but no key is answ
   expect(tried.doStreamCalls).toHaveLength(0)
   expect(replies.doStreamCalls).toHaveLength(1)
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+  expect(await storedText()).toContain("JR2024000123456ENGINEERX")
 })
 
 test("a key mentioned beside a link in a longer message is never sent to that link, and the agent answers", async () => {

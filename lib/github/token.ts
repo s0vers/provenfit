@@ -1,5 +1,5 @@
 import { PlainError } from "@/lib/ai/plain"
-import { githubToken, hideKeys } from "@/lib/ai/connect"
+import { githubToken, hideKnownKeys } from "@/lib/ai/connect"
 import { setSetting } from "@/lib/settings"
 
 export class GitHubError extends PlainError {}
@@ -36,5 +36,5 @@ export async function keepGithubToken(
     await setSetting("githubToken", token)
     await setSetting("githubLogin", login)
   }
-  return { words: hideKeys(words), token: login ? "saved" : "refused" }
+  return { words: hideKnownKeys(words, []), token: login ? "saved" : "refused" }
 }
