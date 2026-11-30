@@ -8,7 +8,7 @@ import { statuses, type Requirement, type Review } from "@/lib/jobs/requirement"
 import { findJob, trimmedPosting } from "@/lib/jobs/job"
 import { currentReview, saveReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
-import { route } from "@/lib/knowledge/route"
+import { recorder } from "@/lib/knowledge/use"
 import { refreshQuestions } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -128,6 +128,19 @@ export async function reviewPosting(
   return { summary: judged.summary, requirements }
 }
 
+export const citedFor = (review: Review) =>
+  review.requirements.map((one) => ({
+    text: one.text,
+    factIds: one.evidence.map((cited) => cited.factId),
+  }))
+
+export async function reviewAndRecord(job: Posting & { id: string }, context: SkillContext) {
+  const use = recorder("requirement", { limit: factsOffered, jobId: job.id })
+  const found = await reviewPosting(job, use.lookup, context)
+  await use.cited(citedFor(found))
+  return found
+}
+
 export class NoSuchJob extends PlainError {}
 
 export async function jobWithPosting(jobId: string) {
@@ -150,7 +163,7 @@ export const reviewJob = defineSkill({
     const head = { kind: "review_job" as const, jobId: id, title, company }
     if (stored) return { ...head, location, url, ...stored }
 
-    const found = await reviewPosting(job, (text) => route(text, { limit: factsOffered }), context)
+    const found = await reviewAndRecord(job, context)
     await saveReview(job.id, found)
     await refreshQuestions()
     return { ...head, location, url, ...found }

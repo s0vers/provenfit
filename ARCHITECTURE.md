@@ -564,6 +564,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   and the map the whole text, and a map that cannot be read leaves the search's facts standing alone, so a reply
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
   itself.
+- **Recording what retrieval found and used:** every lookup of facts for a chat turn, a requirement, a writer or
+  interview prep is kept in `retrievals`: its text, cut to 1,000 characters, the facts sent and sixteen more it
+  found, so the rank of a fact that just missed is known, and which of them were used. Used is what a review
+  cites as evidence, what a written line or a prep point that passed the claim check cites, and in a chat, where a
+  reply cites nothing, what the agent fetched with `retrieve` after the facts it was sent, kept apart as `later`.
+  Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
   seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
@@ -773,6 +779,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `messages`       | Each message in a thread, with what it carries: a skill result, a tool call, reasoning, a file                              |
 | `tasks`          | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
 | `model_calls`    | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
+| `retrievals`     | Each lookup of facts: where, its text, the facts found and how many were sent, which were used, its job or chat             |
 
 Collections are a fixed, typed list, checked by the database too, so adding one needs a migration. Every fact
 belongs to exactly one, and retrieval can filter by any set of them.

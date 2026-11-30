@@ -6,7 +6,7 @@ import { savePrep, setStage } from "@/lib/applications"
 import type { Review } from "@/lib/jobs/requirement"
 import { findReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
-import { route } from "@/lib/knowledge/route"
+import { citedIn, lookUp, markUsed } from "@/lib/knowledge/use"
 
 import { checkClaims, placed } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
@@ -98,10 +98,12 @@ export const interviewPrep = defineSkill({
   run: async ({ jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
     const job = await jobWithPosting(jobId)
 
-    const facts = await route(`${job.title}\n${job.description}`, {
+    const looked = await lookUp("interview", `${job.title}\n${job.description}`, {
       limit: factsOffered,
+      jobId: job.id,
     })
-    const questions = await prepareInterview(job, await findReview(job.id), facts, context)
+    const questions = await prepareInterview(job, await findReview(job.id), looked.facts, context)
+    await markUsed(looked.id, citedIn(questions.flatMap((one) => one.points)))
     if (!(await savePrep(job.id, { questions }))) {
       await setStage(job.id, "interview")
       await savePrep(job.id, { questions })

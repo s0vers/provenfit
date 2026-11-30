@@ -5,10 +5,15 @@ import { ungrounded } from "@/lib/ai/grounding"
 import { untrusted } from "@/lib/ai/untrusted"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { fitOnePage } from "@/lib/applications/fit"
-import { datesOf, type DocumentKind, type Section } from "@/lib/applications/document"
+import {
+  datesOf,
+  documentLines,
+  type DocumentKind,
+  type Section,
+} from "@/lib/applications/document"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
 import type { Fact } from "@/lib/knowledge/retrieve"
-import { route } from "@/lib/knowledge/route"
+import { citedIn, lookUp, markUsed } from "@/lib/knowledge/use"
 import { getSetting } from "@/lib/settings"
 
 import { checkClaims, draft, placed, type PlacedDraft } from "./check-claims"
@@ -82,7 +87,7 @@ const cut = z.object({
   entries: z.array(z.object({ entry: z.string(), lines: z.array(line) })),
 })
 
-type Posting = { title: string; company: string; description: string }
+type Posting = { id?: string; title: string; company: string; description: string }
 
 const nameOf = (entry: Entry) =>
   entry.kind === "role" && entry.organisation
@@ -222,10 +227,25 @@ export async function writeDocument(
   context: SkillContext,
   given?: { base: Entry[]; close: Fact[] },
 ) {
-  const { base, close } = given ?? {
+  if (given) return writeFrom(kind, posting, context, given)
+  const looked = await lookUp("writer", `${posting.title}\n${posting.description}`, {
+    limit: closestFactsOffered,
+    jobId: posting.id,
+  })
+  const written = await writeFrom(kind, posting, context, {
     base: await readBase(),
-    close: await route(`${posting.title}\n${posting.description}`, { limit: closestFactsOffered }),
-  }
+    close: looked.facts,
+  })
+  await markUsed(looked.id, citedIn(documentLines(written.document)))
+  return written
+}
+
+async function writeFrom(
+  kind: DocumentKind,
+  posting: Posting,
+  context: SkillContext,
+  { base, close }: { base: Entry[]; close: Fact[] },
+) {
   if (kind !== "cover_letter") return cutFromBase(kind, posting, context, { base, close })
 
   const names = new Map(base.map((entry) => [entry.id, nameOf(entry)]))

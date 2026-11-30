@@ -40,10 +40,9 @@ async function mapFacts(text: string, order: Fact[], collections: readonly Colle
     .map((id) => known.get(id)!)
 }
 
-export async function route(
-  text: string,
-  options: { collections?: readonly Collection[]; limit?: number } = {},
-): Promise<Fact[]> {
+export type RouteOptions = { collections?: readonly Collection[]; limit?: number; depth?: number }
+
+export async function route(text: string, options: RouteOptions = {}): Promise<Fact[]> {
   const collections = options.collections ?? allCollections
   const order = await retrieve(text.slice(0, 2000), { limit: pool, collections })
   const first = await mapFacts(text, order, collections).catch((error) => {
@@ -51,5 +50,8 @@ export async function route(
     return []
   })
   const seen = new Set(first.map((fact) => fact.id))
-  return [...first, ...order.filter((fact) => !seen.has(fact.id))].slice(0, options.limit ?? 8)
+  return [...first, ...order.filter((fact) => !seen.has(fact.id))].slice(
+    0,
+    options.depth ?? options.limit ?? 8,
+  )
 }

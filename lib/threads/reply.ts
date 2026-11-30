@@ -1,6 +1,6 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
-import { route } from "@/lib/knowledge/route"
+import { lookUp, markLater } from "@/lib/knowledge/use"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { NotReady } from "@/lib/skills/define"
@@ -70,6 +70,9 @@ const rememberedChars = 1200
 const factsGiven = 6
 
 const isSkill = (name: string) => name in skills
+
+const factIdsOf = (output: unknown) =>
+  tools.retrieve.output.parse(output).facts.map((fact) => fact.id)
 
 const sorted = (value: unknown): unknown =>
   Array.isArray(value)
@@ -192,7 +195,10 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     .join("\n\n")
   const asked = messages[askedAt]?.text ?? ""
   run.step?.("retrieve")
-  const known = asked.trim() ? await route(asked, { limit: factsGiven }).catch(() => null) : []
+  const looked = asked.trim()
+    ? await lookUp("chat", asked, { limit: factsGiven, threadId }).catch(() => null)
+    : { id: null, facts: [] }
+  const known = looked?.facts ?? null
   run.step?.(null)
   const facts = !known
     ? "Known facts: not looked up. Call retrieve before saying anything about the user."
@@ -233,6 +239,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
             }).then(() => run.saved?.())
           try {
             const output = await callTool(name, input)
+            if (name === "retrieve") await markLater(looked?.id ?? null, factIdsOf(output))
             await keep({ output })
             return output
           } catch (error) {

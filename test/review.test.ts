@@ -52,7 +52,7 @@ let jobId: string
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate searches, jobs, documents, model_calls cascade")
+  await query("truncate searches, jobs, documents, model_calls, retrievals cascade")
   await ingest({
     collection: "resume",
     origin: "upload",
@@ -117,6 +117,48 @@ test("a review proves each requirement with the fact and document behind it", as
   expect(calls).toEqual([
     { name: "read-requirements", tier: "fast" },
     { name: "review-job", tier: "smart" },
+  ])
+})
+
+test("a review records each requirement's retrieval with the facts it cited as used", async () => {
+  answerWith({
+    summary: "Two of three requirements are proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL data layers." },
+      { requirement: 2, status: "proven", evidence: ["F2"], reason: "Mentored three engineers." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact mentions Kubernetes." },
+    ],
+  })
+
+  await runSkill("review_job", { jobId }, context)
+
+  const facts = new Map(
+    (await query<{ id: string; text: string }>("select id, text from chunks")).map((one) => [
+      one.id,
+      one.text,
+    ]),
+  )
+  const rows = await query<{ site: string; text: string; sent: number; used: string[]; job: string }>(
+    `select site, text, sent, used::text[] as used, job_id as job from retrievals order by text`,
+  )
+  expect(
+    rows.map(({ site, text, sent, used, job }) => ({
+      site,
+      text,
+      sent,
+      used: used.map((id) => facts.get(id)),
+      job: job === jobId,
+    })),
+  ).toEqual([
+    { site: "requirement", text: "GraphQL", sent: 2, used: ["Built GraphQL data layers at Ledgerly"], job: true },
+    { site: "requirement", text: "Kubernetes", sent: 2, used: [], job: true },
+    {
+      site: "requirement",
+      text: "Mentoring engineers",
+      sent: 2,
+      used: ["Mentored three engineers at Ledgerly"],
+      job: true,
+    },
   ])
 })
 

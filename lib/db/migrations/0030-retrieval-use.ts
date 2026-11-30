@@ -1,0 +1,20 @@
+import type { Migration } from "../migrate"
+
+export const retrievalUse: Migration = {
+  id: "0030-retrieval-use",
+  sql: `
+create table retrievals (
+  id uuid primary key default gen_random_uuid(),
+  site text not null check (site in ('chat', 'requirement', 'writer', 'interview')),
+  text text not null,
+  found uuid[] not null,
+  sent smallint not null,
+  used uuid[] not null default '{}',
+  later uuid[] not null default '{}',
+  job_id uuid references jobs (id) on delete set null,
+  thread_id uuid references threads (id) on delete set null,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index retrievals_created on retrievals (created_at);
+`,
+}

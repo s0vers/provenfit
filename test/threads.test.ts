@@ -22,6 +22,7 @@ import {
   rewindTo,
   toolOutput,
 } from "@/lib/threads"
+import { ingest } from "@/lib/knowledge/ingest"
 import { reply } from "@/lib/threads/reply"
 import {
   connectFromMessage,
@@ -177,6 +178,70 @@ test("a provider choice is checked before saving, and what is wrong is named", a
   expect(await checkProvider({ ...none, provider: "anthropic", apiKey: "sk-test" })).toEqual({
     ok: true,
   })
+})
+
+test("a turn records the facts it was sent, and those the agent fetched after them as later", async () => {
+  await query("truncate documents, chunks, retrievals cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: Array.from({ length: 10 }, (_, at) => `Designed system number ${at}`),
+  })
+  const model = new MockLanguageModelV4({
+    doStream: [
+      {
+        stream: simulateReadableStream({
+          chunks: [
+            {
+              type: "tool-call" as const,
+              toolCallId: "call-1",
+              toolName: "retrieve",
+              input: JSON.stringify({ question: "design systems", limit: 10 }),
+            },
+            {
+              type: "finish" as const,
+              finishReason: { unified: "tool-calls" as const, raw: undefined },
+              usage: answer("").usage,
+            },
+          ],
+        }),
+      },
+      stream("You designed ten systems."),
+    ],
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  const thread = await newThread("general", "")
+  await addMessage(thread, "user", "What do you know about my design work?")
+
+  await reply(thread)
+
+  const [used] = (await messagesIn(thread)).filter((message) => message.tool)
+  const fetched = (used.tool!.output as { facts: { id: string }[] }).facts.map((fact) => fact.id)
+  const [row] = await query<{
+    site: string
+    text: string
+    found: string[]
+    sent: number
+    later: string[]
+    thread: string
+  }>(
+    `select site, text, found::text[] as found, sent, later::text[] as later, thread_id as thread
+     from retrievals`,
+  )
+  expect(row).toMatchObject({
+    site: "chat",
+    text: "What do you know about my design work?",
+    sent: 6,
+    thread,
+  })
+  expect(fetched).toHaveLength(10)
+  expect(row.later.sort()).toEqual(
+    fetched.filter((id) => !row.found.slice(0, 6).includes(id)).sort(),
+  )
+  expect(row.later).toHaveLength(4)
+  await query("truncate documents, chunks, retrievals cascade")
 })
 
 test("a tool the agent calls and the reasoning it shows are kept with the reply", async () => {
