@@ -7,6 +7,7 @@ import { addJob, stopAdding } from "@/app/actions"
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { setSetting } from "@/lib/settings"
+import * as skills from "@/lib/skills"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
 import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
@@ -351,4 +352,22 @@ test("a batch is one Add task, so a second Add waits for it", async () => {
   expect((await lastAddedJob())?.running).toBe(true)
   first.release()
   await eventsOf(taskId!)
+})
+
+test("a link whose read gives no posting is named as failed, never left reading", async () => {
+  vi.spyOn(skills, "runSkill").mockResolvedValue({
+    kind: "track_application",
+  } as Awaited<ReturnType<typeof skills.runSkill>>)
+
+  const { taskId } = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2", true)
+  const events = await eventsOf(taskId!)
+
+  expect(events.at(-1)).toEqual({ type: "end", state: "done" })
+  expect(await linkStates(taskId!)).toEqual({
+    "https://example.com/jobs/1": "failed",
+    "https://example.com/jobs/2": "failed",
+  })
+  expect((await lastAddedJob())?.links).toContainEqual(
+    expect.objectContaining({ error: "No posting could be read from that link." }),
+  )
 })

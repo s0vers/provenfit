@@ -29,6 +29,7 @@ const notAPosting = "Paste a link to the posting, or its whole text."
 const tooMany = "Add up to ten links at a time."
 const addingAlready = "Provenfit is still adding the last job."
 const stopped = "Stopped."
+const noPosting = "No posting could be read from that link."
 
 export type Given =
   | { kind: "one"; link: string }
@@ -156,7 +157,8 @@ const addMany = (links: string[], order: number[]) =>
       await change(index, { state: "reading" })
       try {
         const read = await runSkill("read_posting", { link: links[index] }, context)
-        if (read.kind !== "read_posting") return
+        if (read.kind !== "read_posting")
+          return await change(index, { state: "failed", error: noPosting })
         await change(index, { jobId: read.jobId })
         if (!read.found) await runSkill("review_job", { jobId: read.jobId }, context)
         await change(index, { state: read.found ? "found" : "added" })
