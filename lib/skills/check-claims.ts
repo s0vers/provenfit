@@ -23,10 +23,11 @@ export const draft = z.object({
   ),
 })
 type DraftLine = z.infer<typeof draft>["sections"][number]["lines"][number]
+type PlacedLine = DraftLine & { ownLabel?: string }
 
 export type PlacedDraft = {
   sections: (Omit<Section, "lines" | "entries"> & {
-    lines: DraftLine[]
+    lines: PlacedLine[]
     question?: string
     entries: (Omit<DocumentEntry, "lines"> & { id: string; lines: DraftLine[] })[]
   })[]
@@ -49,8 +50,8 @@ under a role or project says so. Decide:
   dates: they are printed from the resume, and a fact about the work there supports the line.
 - "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
   company taken from its posting, or one that only names the job applied for.
-A line of skills reads "Label: skill, skill": its label claims nothing, and each skill must be stated by a cited
-fact. A line given with the question it answers must answer that question: a line that is true but answers
+A line of skills reads "Label: skill, skill", and each skill must be stated by a cited fact. A label the line says
+is a group from the candidate's resume claims nothing; any other label is checked like the rest of the line. A line given with the question it answers must answer that question: a line that is true but answers
 something else, or that read as the answer suggests what no fact states, is unsupported.
 
 When unsure between supported and unsupported, answer unsupported. Give "reason" as one short sentence.`
@@ -77,9 +78,9 @@ export async function checkClaims(
   const cited = (labels: string[]) => labels.flatMap((label) => facts.get(label) ?? [])
   const removed: RemovedLine[] = []
 
-  const toCheck: { line: DraftLine; under?: string; question?: string }[] = []
-  const skillLines = new Set<DraftLine>()
+  const toCheck: { line: PlacedLine; under?: string; question?: string }[] = []
   const misplaced = new Set<DraftLine>()
+  const skillLines = new Set<DraftLine>()
   for (const section of written.sections) {
     for (const line of section.lines) toCheck.push({ line, question: section.question })
     if (section.kind === "skills") for (const line of section.lines) skillLines.add(line)
@@ -113,6 +114,7 @@ export async function checkClaims(
       `Line ${index + 1}: ${line.text}`,
       ...(under ? [`  under: ${under}`] : []),
       ...(question ? [`  answers: ${question}`] : []),
+      ...(line.ownLabel ? [`  its label is a group from the candidate's resume`] : []),
       known(line.facts).length ? `  cites: ${known(line.facts).join(", ")}` : "  cites nothing",
     ].join("\n"),
   )
@@ -135,17 +137,21 @@ export async function checkClaims(
     : { verdicts: [] }
   const numbered = new Map(toCheck.map(({ line }, index) => [line, index + 1]))
 
-  const keep = (one: DraftLine): Line[] => {
+  const keep = (one: PlacedLine): Line[] => {
     if (misplaced.has(one)) return []
     const verdict = checked.verdicts.find((found) => found.line === numbered.get(one))
     const support = cited(one.facts)
     if (verdict?.verdict === "no_claim") return [{ text: one.text, evidence: [] }]
     const added =
       verdict?.verdict === "supported" && support.length
-        ? ungrounded(skillLines.has(one) ? one.text.replace(/^[^:]*:/, "") : one.text, [
-            ...support.map((fact) => fact.text),
-            alsoKnown,
-          ])
+        ? ungrounded(
+            one.ownLabel
+              ? one.text.replace(`${one.ownLabel}:`, "")
+              : skillLines.has(one)
+                ? `Uses ${one.text}`
+                : one.text,
+            [...support.map((fact) => fact.text), alsoKnown],
+          )
         : []
     if (verdict?.verdict === "supported" && support.length && !added.length)
       return [

@@ -791,7 +791,7 @@ const graphql: Fact = {
   score: 1,
 }
 
-test("a skill group's label claims nothing: only the skills after it are checked against the facts", async () => {
+test("a label from the resume's own groups claims nothing: only the skills after it are checked", async () => {
   checkerSays([{ line: 1, verdict: "supported", reason: "GraphQL is stated." }])
   const { document, removed } = await checkClaims(
     {
@@ -799,7 +799,7 @@ test("a skill group's label claims nothing: only the skills after it are checked
         {
           heading: "Technical Skills",
           kind: "skills",
-          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"] }],
+          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"], ownLabel: "Data and APIs" }],
           entries: [],
         },
       ],
@@ -959,4 +959,24 @@ test("a job that matches almost nothing still gets the resume at its best: every
     ...one.entries.flatMap((entry) => entry.lines),
   ]))
     expect(line.evidence.map((one) => one.text)).toEqual([line.text])
+})
+
+test("a skill group the writer names is checked whole, label too", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [
+      { group: "Kubernetes in production", items: ["React"], facts: [fact("Built the booking")] },
+    ],
+    entries: [],
+  }))
+  const { document, removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(document.sections.find((section) => section.kind === "skills")).toBeUndefined()
+  expect(removed.map((one) => one.reason)).toEqual([
+    "It states Kubernetes, which the facts it cites do not.",
+  ])
 })

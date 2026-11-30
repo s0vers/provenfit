@@ -354,9 +354,16 @@ async function cutFromBase(
   const { groups, unplaced } = intoOwnGroups(grounded, of("skills"))
   for (const text of unplaced)
     dropped.push({ text, reason: "None of the resume's own skill groups holds a skill like it." })
+  const ownGroups = of("skills").length > 0
   const skillLines = groups.flatMap((group) =>
     group.items.length && group.group
-      ? [{ text: `${group.group}: ${group.items.join(", ")}`, facts: group.facts }]
+      ? [
+          {
+            text: `${group.group}: ${group.items.join(", ")}`,
+            facts: group.facts,
+            ...(ownGroups ? { ownLabel: group.group } : {}),
+          },
+        ]
       : [],
   )
   const named = new Map<string, Entry>()
