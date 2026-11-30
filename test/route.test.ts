@@ -5,7 +5,8 @@ import { addFact } from "@/lib/knowledge/facts"
 import { ingest } from "@/lib/knowledge/ingest"
 import { refreshMap, setHidden } from "@/lib/knowledge/map"
 import { retrieve } from "@/lib/knowledge/retrieve"
-import { route } from "@/lib/knowledge/route"
+import { recall, route } from "@/lib/knowledge/route"
+import { callTool } from "@/lib/tools"
 
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
@@ -156,4 +157,36 @@ test("when the map cannot be read, routing gives what the search gives", async (
   } finally {
     await query("alter table map_node_facts_away rename to map_node_facts")
   }
+})
+
+test("recall opens a node by any of its names, its facts closest to the question first", async () => {
+  await store()
+  await refreshMap()
+  expect(await recall("Postgres", "slow reports")).toMatchObject({
+    node: "PostgreSQL",
+    facts: [{ text: indexes }, { text: billing }],
+  })
+  expect((await recall("pg", "billing", { limit: 1 }))?.facts.map((fact) => fact.text)).toEqual([
+    billing,
+  ])
+})
+
+test("recall finds nothing for a name no node has, or a hidden node", async () => {
+  await store()
+  await refreshMap()
+  expect(await recall("Fortran", "anything")).toBeNull()
+  await setHidden("tool:postgresql", true)
+  expect(await recall("PostgreSQL", "anything")).toBeNull()
+})
+
+test("the retrieve tool opens a node when given one, and searches when no node has that name", async () => {
+  await store()
+  await refreshMap()
+  const opened = await callTool("retrieve", { question: "work", node: "golang" })
+  expect(opened).toMatchObject({ node: "Go" })
+  expect(opened.facts.map((fact) => fact.text).sort()).toEqual([billing, cli].sort())
+  const searched = await callTool("retrieve", { question: "work", node: "Fortran", limit: 3 })
+  expect(searched).toEqual({
+    facts: (await retrieve("work", { limit: 3 })).map(({ entryId: _, ...fact }) => fact),
+  })
 })

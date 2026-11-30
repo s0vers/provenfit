@@ -559,7 +559,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   characters and proved nothing more. The limits are 6 facts for a chat turn, 4 per requirement and 40 for a
   writer: fewer left out facts an answer needed, and twice as many cost a quarter more input. The `retrieve`
   tool the model calls searches without the map, since only the facts put in front of the model were measured
-  through it. A repository named something that says nothing about it, such as
+  through it. Given a node's name or spelling, it recalls that node instead: the node's facts, closest to the
+  question first, so the agent can open a skill or project it was not sent. This is an input of `retrieve`, not
+  a tool of its own, since the tool list is held at its ceiling; a name no visible node has is searched as usual. A repository named something that says nothing about it, such as
   "app" or "portfolio", is named by a text only as a common word is. The search reads the first 2,000 characters
   and the map the whole text, and a map that cannot be read leaves the search's facts standing alone, so a reply
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
@@ -570,6 +572,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   cites as evidence, what a written line or a prep point that passed the claim check cites, and in a chat, where a
   reply cites nothing, what the agent fetched with `retrieve` after the facts it was sent, kept apart as `later`.
   Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
+  A node the agent recalls counts as fetched after. Opening a node on Memory is not recorded: its text would be
+  the node's own name, which routing already matches, so nothing could be learned from it.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
   with whatever else is in its batch, and with the document or query prefix nomic was trained with. Embedding takes
   seconds, so it runs before a transaction opens. The model is loaded once per process, and a failed download is not
@@ -824,7 +828,7 @@ since a line under an entry may rest only on that entry's facts.
 | `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                              |
 | `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                             |
 | `search_jobs`   | Query the job sources                                                                                           |
-| `retrieve`      | Search the knowledge collections                                                                                |
+| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                         |
 | `ingest`        | Store a document and its facts in one collection                                                                |
 | `read_github`   | Read a user's repositories, private too with a token, and READMEs                                               |
 | `save_jobs`     | Store postings, skipping ones already seen                                                                      |

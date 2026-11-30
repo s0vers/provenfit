@@ -2,17 +2,19 @@ import { z } from "zod"
 
 import { collections } from "@/lib/knowledge/collections"
 import { retrieve as retrieveFacts } from "@/lib/knowledge/retrieve"
+import { recall } from "@/lib/knowledge/route"
 
 import { defineTool } from "./define"
 
 export const retrieve = defineTool({
   name: "retrieve",
   description:
-    "Find the facts about the user that are closest to a question, each with the document it came from. Limit it to some collections when the question is about one kind of source.",
+    "Find the facts about the user closest to a question, each with its document, in some collections if given. Give node, a name on their profile map, to open that node's facts.",
   input: z.object({
     question: z.string().min(1),
     collections: z.array(z.enum(collections)).min(1).optional(),
     limit: z.number().int().min(1).max(40).optional(),
+    node: z.string().min(1).optional(),
   }),
   output: z.object({
     facts: z.array(
@@ -24,6 +26,10 @@ export const retrieve = defineTool({
         score: z.number(),
       }),
     ),
+    node: z.string().optional(),
   }),
-  run: async ({ question, ...options }) => ({ facts: await retrieveFacts(question, options) }),
+  run: async ({ question, node, ...options }) =>
+    (node && (await recall(node, question, options))) || {
+      facts: await retrieveFacts(question, options),
+    },
 })
