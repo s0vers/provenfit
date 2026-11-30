@@ -1,6 +1,7 @@
 import { query } from "@/lib/db/client"
 
 import { ownerOf } from "./group"
+import { ageLimitDays, shelfOf } from "./list"
 import { review, type Review } from "./requirement"
 
 export async function saveReview(jobId: string, found: Review) {
@@ -27,9 +28,10 @@ export async function currentReview(jobId: string): Promise<Review | null> {
 
 export async function staleReviews(limit: number): Promise<string[]> {
   const rows = await query<{ id: string }>(
-    `select id from jobs where review_stale and review is not null
-     order by rank desc, id limit $1`,
-    [limit],
+    `select j.id from jobs j left join applications a on a.job_id = j.id
+     where j.review_stale and j.review is not null and ${shelfOf("$2")} = 'listed'
+     order by j.rank desc, j.id limit $1`,
+    [limit, await ageLimitDays()],
   )
   return rows.map(({ id }) => id)
 }

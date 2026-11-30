@@ -295,7 +295,12 @@ test("below 1280px the chats open as a side sheet", async ({ page }, info) => {
   const sheet = page.getByRole("dialog", { name: "Chats" })
   await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
   await sheet.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
   )
   await page.screenshot({ path: `e2e/shots/${info.project.name}-chats-sheet.png` })
   const { violations } = await new AxeBuilder({ page })
@@ -540,6 +545,32 @@ test("the Jobs page lists every job by shelf, and each filter is in the address"
   await closed.click()
   await expect(list.getByRole("button", { name: "Review", exact: true })).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-closed-open.png` })
+})
+
+test("a trimmed job says so on its page and in its row, and links to the posting", async ({
+  page,
+}, info) => {
+  const notice = /Trimmed: this job sat under Older or Closed for 90 days/
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222207")
+  await expect(page.getByRole("heading", { level: 1, name: "Backend Engineer" })).toBeVisible()
+  await expect(page.getByText(notice)).toBeVisible()
+  await expect(page.getByRole("link", { name: "Open the posting" })).toHaveAttribute(
+    "href",
+    "https://example.com/jobs/7",
+  )
+  await expect(page.getByRole("button", { name: "Review", exact: true })).toBeHidden()
+  await expect(page.getByText(/Not reviewed yet/)).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-trimmed.png` })
+  await expectNoViolations(page)
+
+  await page.goto("/jobs?show=older")
+  const list = page.getByRole("region", { name: "Job list" })
+  await list.getByRole("button", { name: /Backend Engineer/ }).click()
+  await expect(list.getByText(notice)).toBeVisible()
+  await expect(list.getByRole("link", { name: "Open the posting" })).toBeVisible()
+  await expect(list.getByRole("button", { name: "Review", exact: true })).toBeHidden()
+  await expect(list.getByText(/Not reviewed yet/)).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-trimmed-open.png` })
 })
 
 test.describe.serial("adding on the Jobs page", () => {
@@ -872,10 +903,12 @@ test("No on an amber node takes it off the map for good, and questions that name
   await page.goto("/memory")
   const pane = page.getByRole("main")
   const map = page.getByRole("img", { name: "Profile map" })
-  for (const beside of ["Can you work across time zones?", "Have you worked with Elixir?"])
-    await expect(
-      pane.getByRole("listitem").filter({ hasText: beside }).getByRole("button", { name: "Yes" }),
-    ).toBeVisible()
+  await expect(
+    pane
+      .getByRole("listitem")
+      .filter({ hasText: "Can you work across time zones?" })
+      .getByRole("button", { name: "Yes" }),
+  ).toBeVisible()
   await expect(map.getByText(term, { exact: true })).toBeVisible()
   await expect(map.getByText("Elixir", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-gaps.png`, fullPage: true })

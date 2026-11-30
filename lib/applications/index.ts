@@ -1,5 +1,6 @@
 import { query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
+import { rankJobs } from "@/lib/jobs/matches"
 import type { Status } from "@/lib/jobs/requirement"
 
 import { responded, sent, type Stage } from "./stages"
@@ -30,6 +31,7 @@ export async function saveDocument(
        updated_at = now()`,
     [jobId, JSON.stringify(document), kind, JSON.stringify({ removed, ...fit })],
   )
+  if (jobId) await rankJobs([jobId])
 }
 
 type Fit = { removed: RemovedLine[]; trimmed: string[]; pages: number }
@@ -100,6 +102,7 @@ export async function setStage(given: string, stage: Stage) {
      on conflict (job_id) do update set stage = excluded.stage, updated_at = now()`,
     [jobId, stage],
   )
+  if (jobId) await rankJobs([jobId])
 }
 
 export async function listApplications(): Promise<Application[]> {

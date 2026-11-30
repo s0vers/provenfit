@@ -1,12 +1,13 @@
 import { query } from "@/lib/db/client"
 import { refreshMap, skillCover } from "@/lib/knowledge/map"
 import { activeLearnings } from "@/lib/learning/learnings"
+import { setSetting } from "@/lib/settings"
 
 import { isOwner, ownerOf, ownersOf } from "./group"
 import { ageLimitDays, shelfOf } from "./list"
 
 import type { Status } from "./requirement"
-import { mentions } from "./terms"
+import { finder, prepare } from "./terms"
 
 type Match = {
   jobId: string
@@ -58,7 +59,7 @@ export async function rankJobs(jobIds?: string[]) {
     `with rejected as materialized (
        select rj.id, rj.embedding, rj.title, rj.company, lower(rj.company) as lower_company
        from feedback f join jobs rj on rj.id = f.subject_id
-       where f.subject_kind = 'job' and f.verdict = 'unfit'
+       where f.subject_kind = 'job' and f.verdict = 'unfit' and rj.embedding is not null
      )
      select j.id, j.title || E'\\n' || coalesce(j.posting->>'description', '') as text,
             coalesce((select avg(one) from (
@@ -68,6 +69,7 @@ export async function rankJobs(jobIds?: string[]) {
             1 - r.distance::float8 as rejected_likeness, r.title as rejected_title,
             r.company as rejected_company
      from jobs j
+     left join applications a on a.job_id = j.id
      left join lateral (
        select distance, title, company from (
          select rj.embedding <=> j.embedding as distance, rj.title, rj.company
@@ -77,14 +79,20 @@ export async function rankJobs(jobIds?: string[]) {
        ) pairs
        order by distance limit 1
      ) r on true
-     where ($1::uuid[] is null or j.id = any($1)) and ${isOwner("j")}`,
-    [jobIds ?? null, factsCompared],
+     where j.embedding is not null and ${shelfOf("$3")} = 'listed' and ${isOwner("j")}
+       and ($1::uuid[] is null or j.id = any($1))`,
+    [jobIds ?? null, factsCompared, await ageLimitDays()],
   )
   if (!rows.length) return
   const [learnings, cover] = await Promise.all([activeLearnings(), skillCover()])
+  const learned = learnings.map((learning) => ({
+    ...learning,
+    finders: learning.terms.map((term) => ({ term, found: finder(term) })),
+  }))
 
   const ranked = rows.map((row) => {
-    let rank = row.likeness * (1 - coverWeight + coverWeight * cover(row.text))
+    const text = prepare(row.text)
+    let rank = row.likeness * (1 - coverWeight + coverWeight * cover(text))
     let note: string | null = null
     const pull = Math.min(
       Math.max(((row.rejected_likeness ?? 0) - rejectedFloor) / (rejectedFull - rejectedFloor), 0),
@@ -94,8 +102,8 @@ export async function rankJobs(jobIds?: string[]) {
       rank *= 1 - rejectedStrength * pull
       note = `Much like ${row.rejected_title} at ${row.rejected_company}, which you said was not a fit`
     }
-    for (const learning of learnings) {
-      const term = learning.terms.find((one) => mentions(row.text, one))
+    for (const learning of learned) {
+      const term = learning.finders.find(({ found }) => found(text))?.term
       if (!term) continue
       rank *= learning.direction === "avoid" ? avoided : preferred
       note = `Mentions "${term}": ${learning.statement}`
@@ -108,6 +116,11 @@ export async function rankJobs(jobIds?: string[]) {
      where j.id = v.id and (j.rank is distinct from v.rank or j.note is distinct from v.note)`,
     [ranked.map((one) => one.id), ranked.map((one) => one.rank), ranked.map((one) => one.note)],
   )
+}
+
+export async function changeAgeLimit(days: number) {
+  await setSetting("jobAgeLimitDays", days)
+  await rankJobs()
 }
 
 export async function rankAround(jobId: string) {

@@ -4,7 +4,6 @@ import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { savePrep, setStage } from "@/lib/applications"
 import type { Review } from "@/lib/jobs/requirement"
-import { findJob } from "@/lib/jobs/job"
 import { findReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
@@ -12,7 +11,7 @@ import { route } from "@/lib/knowledge/route"
 import { checkClaims, placed } from "./check-claims"
 import { defineSkill, type SkillContext } from "./define"
 import type { interviewPrepResult } from "./results"
-import { NoSuchJob } from "./review-job"
+import { jobWithPosting } from "./review-job"
 
 const factsOffered = 30
 const descriptionChars = 6000
@@ -97,8 +96,7 @@ export const interviewPrep = defineSkill({
   input: z.object({ jobId: z.uuid() }),
   cost: { typical: { smart: { input: 4000, output: 2500 } } },
   run: async ({ jobId }, context): Promise<z.infer<typeof interviewPrepResult>> => {
-    const job = await findJob(jobId)
-    if (!job) throw new NoSuchJob("That posting is not stored.")
+    const job = await jobWithPosting(jobId)
 
     const facts = await route(`${job.title}\n${job.description}`, {
       limit: factsOffered,

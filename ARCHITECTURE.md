@@ -65,7 +65,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   deleting the chat never starts a second run that day.
 - **The worker's schedule:** it starts once migrations and the profile map's build are done, makes its first
   check half a minute later, and then checks once a minute. The daily search runs once a day, the company
-  boards are read every six hours, and the feed jobs that matter are checked once a day. A board is
+  boards are read every six hours, and the feed jobs that matter are checked once a day, after which old jobs
+  are trimmed. A board is
   due when it was never read, read over a day ago with jobs on it, or a week ago when it was empty or failed, so
   every six hours keeps a quarter of the boards with jobs moving. A round stops starting boards after twenty
   minutes, so the first read of twelve thousand boards is spread over a few rounds, and it is not awaited, so it
@@ -185,7 +186,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   United States as one, and a location that names no place matches only another that names none. Each job
   stores its role's key, `group_key` (company, title, place and a number for roles at one company, title and place
   whose text differs), not a pointer to another job, so no chain forms; a new job joins a group only by matching
-  the text of the group's first job. The oldest open job in a group owns it, or the oldest when all are closed, read
+  the text of the group's oldest job that is not trimmed, and never a group whose jobs are all trimmed, since an
+  empty description would match nothing or anything. The oldest open job in a group owns it, or the oldest when all are closed, read
   in SQL by `isOwner` and never stored, so a role closes only when every source has closed it. Lists, ranks, New
   and the Older shelf are the owner's, a source filter finds a role any of its jobs came from, and the owner's row
   and page credit each other source with a link, "Also on Remotive". Every path that takes a job id reads and
@@ -206,6 +208,21 @@ It is built for any job seeker, and first for tech workers. It works in English.
   both have an application are never grouped, so no written document or stage is merged away; when both have a
   chat, the owner's stays the job's chat and the other becomes a general chat with its title and messages. Moving
   again what is already moved changes nothing, so a role whose owner closes and reopens moves there and back.
+  Ranking takes only owners on the listed shelf. A job that is not its role's owner holds nothing of the user's
+  after the moves, so it is trimmed like any other once old, and the owner still credits it, since its row and
+  link stay.
+- **Trimming old jobs:** a job nobody will look at again is trimmed: it loses its description and its vector,
+  which are most of its size, and keeps its row, so a source that lists it again finds it and it never comes back
+  as New. It stays trimmed when it is listed again. A job is trimmed once it has sat under Older or Closed for 90
+  days, counted from whichever came first, and has no application, no chat and no pin and is not Not a fit, since a
+  rejected job's vector is what makes postings like it rank lower. The page check trims once a day after it reads
+  the feeds' pages. Ranking and likeness skip a trimmed job, which keeps the rank it had. A review, a document or
+  interview prep asked for a trimmed job says it was trimmed and asks no model, a chat about it is told so in
+  place of the posting, and its page and its opened row say so beside a link to the posting. Measured in #94 on a copy
+  of the user's database: a job takes 12.3 KB with its indexes, 4.1 KB of it the vector index and about 7 KB its
+  posting and vector, so 50,000 jobs made a database of 723 MB. The user's install found 3,073 jobs in its first 17
+  days, 66,000 a year at that rate and twice that on a machine that never sleeps, so without trimming a year
+  passes 1 GB. With it, the jobs of the last four months stay whole and the rest keep about 1.5 KB each.
 - **Ranking:** a job's base rank is its mean likeness to the user's three closest facts, so one strong role outweighs
   a thin likeness spread across many. A job much like one the user rejected ranks lower, and only a rejection at
   another company counts, since one company's postings share its boilerplate whatever the role. Measured on real
@@ -226,6 +243,23 @@ It is built for any job seeker, and first for tech workers. It works in English.
   engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions stakeholders)
   and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share, ranked worse than
   likeness.
+- **What ranking costs:** every job is ranked again after each learning and gap answer, so ranking every job is held
+  to 10 seconds. Which skills a posting names is read by matchers built once per ranking from the map's spellings
+  and the term list, never once per job, and a job's text is lowered and split into words once for all of them: a
+  term of one word is looked up among those words, a longer one only after its first word is found, and a pattern
+  is run only when the text holds the spelling. Measured in #94 on a copy of the user's database, 3,073 jobs and
+  111 facts: building a matcher for every spelling of every job took 7 to 9 seconds of the 8.8-second median, and
+  now the whole ranking takes 3.6; on a synthetic year of 50,000 jobs it took 209 seconds and now 30. Which jobs
+  are named is the same for every job of both, and `test/namer.test.ts` holds it to the old rules.
+  Only the listed shelf is ranked: a job Older, Closed or Not a fit keeps its last rank, since ranking a year of
+  jobs to sort ones the user rarely opens took a minute. A job is ranked again as it comes back to the shelf: when
+  it is pinned, moved back, given an application or a document, or the age limit is changed, and the daily run
+  ranks every listed job first, so one a board reopened is ranked within a day. The Older, Closed and Not a fit
+  shelves sort by that last rank, and a learning or answer since does not move them; their date sort is current.
+  Stale reviews are run again only for listed jobs, so a frozen rank never spends money. On the same 50,000 jobs
+  spread over a year, about 5,200 of them listed, ranking takes 6.5 seconds, and 7.5 when every rank changes; on
+  today's 3,073, 2.9. The time follows how many jobs are listed, so an age limit three times the default would go over
+  the budget; storing each job's likeness to the facts would then be the next step.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
@@ -512,6 +546,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
   more. A node's proof counts a job's latest review even when it is stale, so proof does not vanish when a new
   fact marks the review stale.
+  Memory reads the nodes, their connections, proof and cards in one read-only transaction at repeatable read, since
+  a build that commits between two separate reads left a node with no card, and the page failed to draw.
 - **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
   each, so an exact term like "GraphQL" is found even when the wording around it differs. The search by words
   matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's
@@ -724,7 +760,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `boards`         | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings` | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`           | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
-|                  | and the key of the role it is one source of                                                                                 |
+|                  | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
 | `matches`        | Which search found which posting                                                                                            |
 | `applications`   | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`  | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |

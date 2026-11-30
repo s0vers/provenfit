@@ -7,6 +7,7 @@ import { ingest } from "@/lib/knowledge/ingest"
 import {
   mergeNode,
   nodeProof,
+  readMemory,
   refreshMap,
   renameNode,
   setHidden,
@@ -466,4 +467,29 @@ test("a role whose facts never say where, and a project with no repository, each
   await query("update entries set organisation = 'Next.js' where title = 'Parish Inbox'")
   await refreshMap()
   expect(await nodeOf("project:parish inbox")).toMatchObject({ hidden: true })
+})
+
+test("Memory reads its nodes and their cards from one snapshot, while builds change the map", async () => {
+  await resume(["Deployed Node.js services with Docker and Kubernetes"])
+  await refreshMap()
+  let building = true
+  const changing = (async () => {
+    for (let round = 0; round < 30; round++)
+      await Promise.all([
+        setHidden("tool:docker", round % 2 === 0),
+        setHidden("tool:kubernetes", round % 2 === 1),
+      ])
+    building = false
+  })()
+  const consistent: boolean[] = []
+  while (building)
+    for (const { map, cards } of await Promise.all(Array.from({ length: 6 }, () => readMemory())))
+      consistent.push(
+        map.nodes.every((node) =>
+          cards.some((card) => card.key === node.key && card.hidden === node.hidden),
+        ),
+      )
+  await changing
+  expect(consistent.length).toBeGreaterThan(0)
+  expect(consistent.every(Boolean)).toBe(true)
 })

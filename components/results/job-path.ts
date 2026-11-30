@@ -3,6 +3,9 @@ import type { Status } from "@/lib/jobs/requirement"
 
 export const jobPath = (jobId: string) => `/jobs/${jobId}`
 
+export const trimmedNotice =
+  "Trimmed: this job sat under Older or Closed for 90 days with nothing of yours on it, so its posting is no longer kept here."
+
 const utcDayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",

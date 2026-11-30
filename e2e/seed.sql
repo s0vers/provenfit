@@ -76,6 +76,11 @@ from (values
   ('22222222-2222-4222-8222-222222222206', 6, 'Staff Frontend Engineer', 'Kestrel', now())
 ) as job(id, n, title, company, closed);
 
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, first_seen_at, posted_at)
+values ('22222222-2222-4222-8222-222222222207', 'remotive', '22222222-2222-4222-8222-222222222207',
+        'https://example.com/jobs/7', 'Backend Engineer', 'Tidewater', 'Remote, EU', '{}', null,
+        now() - interval '200 days', now() - interval '200 days');
+
 update jobs set first_seen_at = now() - interval '2 hours'
 where id in ('22222222-2222-4222-8222-222222222202', '22222222-2222-4222-8222-222222222204');
 
@@ -115,7 +120,7 @@ insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
 insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2),
-  ('Experience with Kafka', 2), ('Experience with Rust', 2), ('Ability to work across time zones', 2),
+  ('Experience with Kafka', 2), ('Experience with Rust', 2), ('Ability to work across time zones', 12),
   ('Experience with Elixir', 1), ('Link to your LinkedIn profile', 5), ('Provide GitHub profile', 9),
   ('Submit a cover letter', 9);
 

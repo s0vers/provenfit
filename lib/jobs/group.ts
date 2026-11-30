@@ -134,7 +134,7 @@ export async function groupJobs(): Promise<string[]> {
                       where m.group_key = j.group_key) as applied
        from jobs j
        where j.group_key is not null and regexp_replace(j.group_key, '\\n[0-9]+$', '') = any($1)
-       order by j.group_key, j.first_seen_at, j.id`,
+       order by j.group_key, j.embedding is null, j.first_seen_at, j.id`,
       [roles],
     )
     const groups = new Map<string, Group[]>()

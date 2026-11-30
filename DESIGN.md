@@ -153,6 +153,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   the title shares the first line with the proof count, or with the source before a review, and where the job
   is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored
   before reports kept each job's id shows its jobs as plain rows that do not open.
+  A trimmed job, opened, says in muted text that it was trimmed and why, in place of its buttons, since each of
+  them needs the posting, and keeps Open the posting; its page says the same under Do next.
 - **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it.

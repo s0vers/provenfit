@@ -20,10 +20,11 @@ import {
   storedPosting,
 } from "@/lib/jobs/job"
 import { jobRow, listJobs } from "@/lib/jobs/list"
-import { addMatches, rankAround } from "@/lib/jobs/matches"
+import { addMatches, rankAround, rankJobs } from "@/lib/jobs/matches"
 import type { Posting } from "@/lib/jobs/posting"
 import { currentReview, findReview, saveReview } from "@/lib/jobs/review"
 import { closeUnlisted, markClosed, savePostings } from "@/lib/jobs/save"
+import { trimJobs } from "@/lib/jobs/trim"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import { jobThread } from "@/lib/threads"
 
@@ -307,4 +308,73 @@ test("a role closes only when every source has closed it", async () => {
   expect(
     (await listJobs({ shelf: "closed", sort: "rank" }, null, 50)).rows.map((row) => row.jobId),
   ).toEqual([await idOf("companies")])
+})
+
+const ranks = () =>
+  query<{ source: string; rank: number }>(
+    "select source, rank::float8 as rank from jobs order by source",
+  )
+
+test("ranking takes only owners on the listed shelf, from every path that ranks", async () => {
+  await savePostings([posting({ source: "companies", externalId: "1" })])
+  await savePostings([posting({ source: "remotive", externalId: "2" })])
+  await savePostings([
+    posting({ source: "jobicy", externalId: "3", title: "Staff Frontend Engineer" }),
+  ])
+  await query("update jobs set first_seen_at = now() - interval '60 days' where source = 'jobicy'")
+  await query("update jobs set rank = -1")
+
+  await rankJobs()
+  expect(await ranks()).toEqual([
+    { source: "companies", rank: 0 },
+    { source: "jobicy", rank: -1 },
+    { source: "remotive", rank: -1 },
+  ])
+
+  await query("update jobs set rank = -1")
+  await query("update jobs set first_seen_at = now() where source = 'jobicy'")
+  await rankAround(await idOf("remotive"))
+  expect(await ranks()).toEqual([
+    { source: "companies", rank: -1 },
+    { source: "jobicy", rank: 0 },
+    { source: "remotive", rank: -1 },
+  ])
+})
+
+test("a source left with nothing after the moves is trimmed, and the owner still credits it", async () => {
+  await savePostings([posting({ source: "remotive", externalId: "2" })])
+  const member = await idOf("remotive")
+  await saveReview(member, review("fits"))
+  await query(
+    `update jobs set first_seen_at = now() - interval '200 days', closed_at = now() - interval '120 days'
+     where id = $1`,
+    [member],
+  )
+  await savePostings([posting({ source: "companies", externalId: "1" })])
+  const owner = await idOf("companies")
+  expect(await ownerOf(member)).toBe(owner)
+  expect((await findReview(owner))?.summary).toBe("fits")
+
+  expect(await trimJobs()).toBe(1)
+  const [trimmed] = await query<{ embedding: boolean; review: boolean }>(
+    "select embedding is null as embedding, review is null as review from jobs where id = $1",
+    [member],
+  )
+  expect(trimmed).toEqual({ embedding: true, review: true })
+  expect((await jobById(owner))?.alsoOn).toEqual([
+    { label: "Remotive", url: "https://remotive.example/2" },
+  ])
+})
+
+test("grouping never compares against a trimmed job's empty description", async () => {
+  await savePostings([posting({ source: "remotive", externalId: "2" })])
+  await query("update jobs set posting = posting - 'description', embedding = null")
+  await savePostings([posting({ source: "companies", externalId: "1" })])
+  const keys = await query<{ key: string }>(
+    "select split_part(group_key, E'\n', 4) as key from jobs order by source",
+  )
+  expect(keys).toEqual([{ key: "2" }, { key: "1" }])
+
+  await savePostings([posting({ source: "jobicy", externalId: "3" })])
+  expect(await ownerOf(await idOf("jobicy"))).toBe(await idOf("companies"))
 })

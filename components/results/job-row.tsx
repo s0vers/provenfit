@@ -15,7 +15,7 @@ import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
-import { dayOf, jobPath, type JobRowData } from "./job-path"
+import { dayOf, jobPath, trimmedNotice, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
@@ -38,7 +38,7 @@ function JobDetails({
         <div>
           <ReviewFindings summary={job.review.summary} requirements={job.review.requirements} />
         </div>
-      ) : (
+      ) : job.trimmed ? null : (
         <p className="text-[13px] text-muted-foreground">
           Not reviewed yet. A review checks each thing the posting asks for against your facts.
         </p>
@@ -48,7 +48,9 @@ function JobDetails({
           {job.description}
         </p>
       )}
-      {job.shelf === "unfit" ? (
+      {job.trimmed ? (
+        <p className="text-[13px] text-muted-foreground">{trimmedNotice}</p>
+      ) : job.shelf === "unfit" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="xs"

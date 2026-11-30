@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { changeAgeLimit } from "@/lib/jobs/matches"
+
 import { changeLinks, getSetting, setSetting, setupSteps } from "@/lib/settings"
 import { linkKinds } from "@/lib/settings/links"
 
@@ -47,7 +49,7 @@ export const saveSettings = defineTool({
       saved.push("dailyBudgetUsd")
     }
     if (jobAgeLimitDays !== undefined) {
-      await setSetting("jobAgeLimitDays", jobAgeLimitDays)
+      await changeAgeLimit(jobAgeLimitDays)
       saved.push("jobAgeLimitDays")
     }
     if (skipped?.length) {
