@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"
 
-import { addJob, loadJobRow, stopAdding } from "@/app/actions"
+import { addJob, loadAdded, loadJobRow, stopAdding } from "@/app/actions"
 import { HeldActions, HeldCard } from "@/components/conversation/held"
 import { stepLabels } from "@/components/conversation/steps"
 import { JobRow } from "@/components/results/job-row"
@@ -17,9 +17,46 @@ import type { AddedLink, TaskEvent } from "@/lib/worker/tasks"
 
 const shownRow = (row: JobListRow) => (
   <div className="px-2">
-    <JobRow job={{ ...row, unfit: row.shelf === "unfit" }} />
+    <JobRow job={{ ...row, unfit: row.shelf === "unfit" }} opensChat />
   </div>
 )
+
+function AddedByYou({ first }: { first: Added }) {
+  const [shown, setShown] = useState(first)
+  const [loading, load] = useTransition()
+  const more = () =>
+    load(async () => {
+      const page = await loadAdded(shown.rows.length)
+      setShown((before) => {
+        const seen = new Set(before.rows.map((row) => row.jobId))
+        return {
+          rows: [...before.rows, ...page.rows.filter((row) => !seen.has(row.jobId))],
+          more: page.more,
+        }
+      })
+    })
+  if (!shown.rows.length) return null
+  return (
+    <section aria-label="Added by you" className="flex flex-col gap-1">
+      <h3 className="px-2 text-[13px] font-medium text-muted-foreground">Added by you</h3>
+      {shown.rows.map((row) => (
+        <div key={row.jobId}>{shownRow(row)}</div>
+      ))}
+      {shown.more && (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          disabled={loading}
+          onClick={more}
+        >
+          {loading && <Spinner data-icon="inline-start" />}
+          More
+        </Button>
+      )}
+    </section>
+  )
+}
 
 const settled = (one: AddedLink) => one.state !== "waiting" && one.state !== "reading"
 
@@ -69,7 +106,9 @@ function batchSummary(last: AddedJob, links: AddedRow[]) {
   return [parts.join(", "), spent].filter(Boolean).join(". ")
 }
 
-export function AddJob({ last }: { last: AddedJob | null }) {
+type Added = Awaited<ReturnType<typeof loadAdded>>
+
+export function AddJob({ last, added }: { last: AddedJob | null; added: Added }) {
   const router = useRouter()
   const [value, setValue] = useState("")
   const [sent, setSent] = useState("")
@@ -247,6 +286,7 @@ export function AddJob({ last }: { last: AddedJob | null }) {
               : `Read and reviewed for ${dollars(last.usd)}`}
         </p>
       )}
+      <AddedByYou key={added.rows.map((row) => row.jobId).join()} first={added} />
     </section>
   )
 }

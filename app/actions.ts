@@ -26,6 +26,7 @@ import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
+import { addedJobs } from "@/lib/jobs/added"
 import { jobById, pinJob } from "@/lib/jobs/job"
 import { jobCursor, jobFilters, jobRow, listJobs, markJobsSeen } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
@@ -310,6 +311,11 @@ export async function addJob(
   const answer = await addJobs(given, asked.data.agreed)
   if (answer.taskId) revalidatePath("/jobs")
   return answer
+}
+
+export async function loadAdded(from: unknown) {
+  const at = z.int().min(0).safeParse(from)
+  return addedJobs(at.success ? at.data : 0)
 }
 
 export async function stopAdding() {

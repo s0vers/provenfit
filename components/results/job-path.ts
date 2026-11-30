@@ -38,7 +38,10 @@ export type JobRowData = {
   pinned?: boolean
   unfit?: boolean
   fresh?: boolean
+  addedAt?: string | null
 }
+
+export const addedBy = (addedAt: string) => `Added by you, ${dayOf(addedAt)}`
 
 export const fromMatch = (match: {
   jobId: string

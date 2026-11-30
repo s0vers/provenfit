@@ -176,6 +176,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   for Go card with one "Read and review" row per new link. While the batch runs, a status line counts the links
   done beside Stop, and each link is its job row once read, or its address with Waiting, Reading or why it
   failed. When it ends, one quiet line says how many were read, found and not added, and what was spent.
+  Under the box, "Added by you" lists every job the user added, newest first, as job rows that open their chat:
+  five, then More for five more. Each row says "Added by you" and the day in the place where other rows name
+  their search, after the search's name when a search found it too, and the main list says the same.
 - **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
   interview needs attention before a draft does. A job's title opens its chat.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the

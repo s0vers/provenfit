@@ -402,7 +402,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
   found, and nothing is read or spent. Pasted text that is nearly, not exactly, a stored posting is read for its
   header and then found by the rule of One role, one row, and shown the same way. A new one is stored pinned,
-  filed under no search, and ranked at once.
+  filed under no search, and ranked at once. Every job the user adds, new or found, has `jobs.added_at` set to
+  when they last added it, so adding it again moves it to the top of what they added; a job grouped with another
+  takes the later of the two. Migration 0033-added-jobs set it for the jobs added before it: those stored from a
+  paste and those an add task kept as its result.
   The Add card's task reads the posting and then reviews it. One runs at a time; Add pressed while one runs
   says so and starts nothing.
   The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two

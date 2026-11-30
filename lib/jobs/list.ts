@@ -72,6 +72,8 @@ export type JobListRow = {
   shelf: Shelf
   closed: boolean
   pinned: boolean
+  added: boolean
+  addedAt: string | null
   alsoOn: Credit[]
 }
 
@@ -208,6 +210,7 @@ async function selectRows(rest: string, values: unknown[]) {
     shelf: Shelf
     closed: boolean
     pinned: boolean
+    added_at: Date | null
     members: Member[]
   }>(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
@@ -215,7 +218,7 @@ async function selectRows(rest: string, values: unknown[]) {
             coalesce((select array_agg(s.name order by m.created_at) from matches m
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             j.posted_at, j.posted_at::text as posted_key, j.first_seen_at, ${shelfOf("$1")} as shelf,
-            j.closed_at is not null as closed, j.pinned_at is not null as pinned,
+            j.closed_at is not null as closed, j.pinned_at is not null as pinned, j.added_at,
             ${membersOf("j")} as members
      from jobs j
      left join applications a on a.job_id = j.id
@@ -244,6 +247,8 @@ async function selectRows(rest: string, values: unknown[]) {
       shelf: row.shelf,
       closed: row.closed,
       pinned: row.pinned,
+      added: row.added_at !== null,
+      addedAt: row.added_at?.toISOString() ?? null,
       alsoOn: creditsOf(row.members, sourceLabel(row)),
     } satisfies JobListRow,
   }))

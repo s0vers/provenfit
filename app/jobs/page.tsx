@@ -1,5 +1,6 @@
 import { connection } from "next/server"
 
+import { addedJobs } from "@/lib/jobs/added"
 import { lastAddedJob } from "@/lib/worker/add-jobs"
 import { AddJob } from "@/components/jobs/add-job"
 import { JobFilters } from "@/components/jobs/filters"
@@ -51,11 +52,12 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
   await connection()
   const filters = filtersFrom(await searchParams)
   const loadedAt = new Date().toISOString()
-  const [first, searches, sources, added, seenAt] = await Promise.all([
+  const [first, searches, sources, last, added, seenAt] = await Promise.all([
     listJobs(filters, null, firstPage),
     listSearches(),
     sourceOptions(),
     lastAddedJob(),
+    addedJobs(0),
     jobsSeenAt(),
   ])
   const { shelf } = filters
@@ -65,7 +67,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
 
   return (
     <Page current="jobs" title="Jobs" wide>
-      <AddJob last={added} />
+      <AddJob last={last} added={added} />
       <JobFilters
         searches={searches.map((search) => ({ value: search.id, label: search.name }))}
         sources={sources}

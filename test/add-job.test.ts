@@ -10,6 +10,8 @@ import { setSetting } from "@/lib/settings"
 import * as skills from "@/lib/skills"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
+import { addedJobs } from "@/lib/jobs/added"
+import { jobRow } from "@/lib/jobs/list"
 import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
 import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
@@ -99,6 +101,36 @@ test("a link already stored, however it is written, adds nothing and spends noth
   expect(model.doGenerateCalls).toHaveLength(0)
   expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 1 }])
   expect(await lastAddedJob()).toMatchObject({ calls: 0, usd: null })
+})
+
+test("what was added shows five at a time, newest first, and a job a search also found says both", async () => {
+  await query(
+    `insert into searches (id, name, criteria) values ('11111111-1111-4111-8111-111111111111', 'Frontend', '{}')`,
+  )
+  const ids: string[] = []
+  for (let n = 1; n <= 7; n++) {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+       values ('remotive', $1, $2, $3, 'Lumen', '{}', array_fill(0.1::float8, array[768])::vector,
+               now() - ($1 || ' minutes')::interval)
+       returning id`,
+      [String(n), `https://example.com/${n}`, `Job ${n}`],
+    )
+    ids.push(id)
+  }
+  await query(
+    "insert into matches (search_id, job_id) values ('11111111-1111-4111-8111-111111111111', $1)",
+    [ids[0]],
+  )
+
+  const first = await addedJobs(0)
+  expect(first.rows.map((row) => row.title)).toEqual(["Job 1", "Job 2", "Job 3", "Job 4", "Job 5"])
+  expect(first.more).toBe(true)
+  const rest = await addedJobs(5)
+  expect(rest.rows.map((row) => row.title)).toEqual(["Job 6", "Job 7"])
+  expect(rest.more).toBe(false)
+  expect(first.rows[0]).toMatchObject({ added: true, searches: ["Frontend"] })
+  expect(await jobRow(ids[0])).toMatchObject({ added: true, searches: ["Frontend"] })
 })
 
 test("a hosted board's posting a search found is known from its link before any page is read", async () => {
