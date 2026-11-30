@@ -1,7 +1,7 @@
 import type { Migration } from "../migrate"
 
 export const repositoryPlaces: Migration = {
-  id: "0030-repository-places",
+  id: "0031-repository-places",
   sql: `
 with placed as (
   select e.id, e.kind, e.position, e.hidden,

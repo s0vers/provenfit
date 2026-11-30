@@ -461,7 +461,7 @@ test("repositories placed ahead of the resume move among its projects, and nothi
       ('education', 7, 'State University', '33333333-3333-4333-8333-333333333301', false);
   `)
 
-  await migrate({ pool: old, until: "0030-repository-places" })
+  await migrate({ pool: old, until: "0031-repository-places" })
 
   const { rows } = await old.query("select title, hidden from entries order by position")
   expect(rows).toEqual([

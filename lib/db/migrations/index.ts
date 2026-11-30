@@ -28,7 +28,7 @@ import { stageChanges } from "./0026-stage-changes"
 import { messagePages } from "./0027-message-pages"
 import { trimmedJobs } from "./0028-trimmed-jobs"
 import { jobGroups } from "./0029-job-groups"
-import { repositoryPlaces } from "./0030-repository-places"
+import { repositoryPlaces } from "./0031-repository-places"
 
 export const migrations: Migration[] = [
   initial,
