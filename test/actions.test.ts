@@ -17,6 +17,7 @@ import {
   renameNode,
   retryFromHere,
   retireFacts,
+  saveProvider,
   moveEntryFact,
   showEntry,
   retryReply,
@@ -717,6 +718,62 @@ test("with a model set, a message with a link and a long code but no key is answ
   expect((await said(sent.chat!)).at(-1)).toEqual(["agent", "It fits."])
   expect(tried.doStreamCalls).toHaveLength(0)
   expect(replies.doStreamCalls).toHaveLength(1)
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+})
+
+const providerFields = (fields: Record<string, string>) => {
+  const form = new FormData()
+  for (const [name, value] of Object.entries({ apiKey: "", baseUrl: "", model: "", ...fields }))
+    form.set(name, value)
+  return form
+}
+
+test("Check and save says what it connected to and which models it uses", async () => {
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gw/claude-haiku-5.5",
+  })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
+  )
+
+  const gateway = await saveProvider(
+    {},
+    providerFields({
+      provider: "anthropic",
+      apiKey: pastedKey,
+      baseUrl: "https://api.gateway.example/",
+    }),
+  )
+  expect(gateway).toEqual({
+    saved: true,
+    said: "Connected to Anthropic through api.gateway.example: gw/claude-sonnet-5.5, gw/claude-haiku-5.5.",
+  })
+
+  const hosted = await saveProvider({}, providerFields({ provider: "openai", apiKey: pastedKey }))
+  expect(hosted).toEqual({
+    saved: true,
+    said: "Connected to OpenAI: gpt-6-astra, gpt-6.1-sol, gpt-6-luna.",
+  })
+})
+
+test("Check and save that fails says why and what it tried, and keeps the setup", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  keyChecks()
+
+  const failed = await saveProvider(
+    {},
+    providerFields({
+      provider: "openai-compatible",
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "qwen3",
+    }),
+  )
+
+  expect(failed.saved).toBeUndefined()
+  expect(failed.error).toMatch(/I tried claude-haiku-5-5 at 127\.0\.0\.1:9\.$/)
+  expect(await getSetting("provider")).toBe("anthropic")
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
 })
 

@@ -155,13 +155,20 @@ export function useClearField(name: string) {
 export function FormSubmit({
   children,
   saving,
+  working,
+  told,
   className,
   ...props
-}: ComponentProps<typeof Button> & { children: ReactNode; saving?: ReactNode }) {
+}: ComponentProps<typeof Button> & {
+  children: ReactNode
+  saving?: ReactNode
+  working?: string
+  told?: string
+}) {
   const { pending, state, errors } = useForm()
   const failed = !pending && state.error && !Object.keys(errors).length
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}>
       <Button type="submit" {...props} disabled={pending || props.disabled}>
         {pending && <Spinner data-icon="inline-start" />}
         {pending ? (saving ?? children) : children}
@@ -171,7 +178,17 @@ export function FormSubmit({
           {state.error}
         </p>
       )}
-      {!pending && !failed && state.saved && (
+      {pending && working && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {working}
+        </p>
+      )}
+      {!pending && !failed && told && (
+        <p role="status" className="text-sm text-foreground">
+          {told}
+        </p>
+      )}
+      {!pending && !failed && !told && state.saved && (
         <p role="status" className="text-sm text-muted-foreground">
           Saved
         </p>

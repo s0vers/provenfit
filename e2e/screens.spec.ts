@@ -71,6 +71,17 @@ test("the theme follows the choice in Settings and is remembered", async ({ page
   await expect(page.locator("html")).not.toHaveClass(/dark/)
 })
 
+test("Check and save that fails says why and what it tried, in the form's error style", async ({
+  page,
+}, info) => {
+  await page.goto("/settings")
+  await page.getByRole("button", { name: "Check and save" }).click()
+  const failure = page.getByRole("alert").filter({ hasText: "I tried none at 127.0.0.1:9." })
+  await expect(failure).toBeVisible({ timeout: 60_000 })
+  await expect(failure).toHaveClass(/text-destructive/)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-settings-failed.png` })
+})
+
 test("every destination in the rail is reachable by keyboard and named", async ({ page }) => {
   await page.goto("/profile")
   const rail = page.getByRole("navigation", { name: "Main" })

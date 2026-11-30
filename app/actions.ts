@@ -21,7 +21,7 @@ import {
   spellingsForm,
   type FormState,
 } from "@/app/forms"
-import { connectProvider, reasonFor } from "@/lib/ai/check"
+import { connectedTo, connectProvider, reasonFor, triedAt } from "@/lib/ai/check"
 import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
@@ -121,12 +121,16 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   const gateway =
     provider === "anthropic" && baseUrl && apiKey ? await gatewayChoice({ baseUrl, apiKey }) : null
   if (gateway && "missing" in gateway) return { errors: { baseUrl: [gateway.missing] } }
-  const answered = await connectProvider(
-    gateway?.choice ?? { provider, apiKey, baseUrl: local ? baseUrl || null : null, models },
-  )
-  if (!answered.ok) return { error: answered.reason }
+  const choice = gateway?.choice ?? {
+    provider,
+    apiKey,
+    baseUrl: local ? baseUrl || null : null,
+    models,
+  }
+  const answered = await connectProvider(choice)
+  if (!answered.ok) return { error: `${answered.reason}${triedAt(choice, answered.tried)}` }
   revalidatePath("/", "layout")
-  return { saved: true }
+  return { saved: true, said: connectedTo(choice) }
 }
 
 export async function saveJobAgeLimit(_: FormState, form: FormData): Promise<FormState> {

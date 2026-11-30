@@ -6,6 +6,7 @@ export type FormState = {
   errors?: Record<string, string[]>
   error?: string
   saved?: boolean
+  said?: string
 }
 
 export type FormRules<S extends z.ZodType = z.ZodType> = {

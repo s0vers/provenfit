@@ -172,6 +172,12 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
 - **Settings page.** The budget field is empty until a budget is saved, since a number there would read as one
   already set. With no zone saved, the time zone shows UTC until the page loads, since only the
   browser knows its zone.
+- **Model form.** With a key saved, the key field's placeholder says so and that a new one replaces it, since
+  a bare "Saved" there was read as the new key saved. While the check runs, the button says Checking and a line
+  beside it says one short request is being sent. Then it says what it connected to and the models it uses, as
+  "Connected to Anthropic through api.example.com: …", or, in the error style, why it failed and what it tried.
+  The form starts again for the setup it saved, as a form keyed by what is stored does, and that line is kept
+  outside it, or it would go the moment it showed.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,

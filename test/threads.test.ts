@@ -176,6 +176,7 @@ test("a provider choice is checked before saving, and what is wrong is named", a
   vi.spyOn(provider, "buildModel").mockReturnValue({ model: working, id: "claude-haiku-5-5" })
   expect(await checkProvider({ ...none, provider: "anthropic", apiKey: "sk-test" })).toEqual({
     ok: true,
+    tried: "claude-haiku-5-5",
   })
 })
 

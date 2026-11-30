@@ -3,7 +3,8 @@ import { APICallError, streamText } from "ai"
 import { clearSetting, setSetting } from "@/lib/settings"
 
 import { PlainError } from "./plain"
-import { buildModel, type ProviderChoice } from "./provider"
+import { providerLabels } from "./connect"
+import { buildModel, tierModels, type ProviderChoice } from "./provider"
 
 const timeoutMs = 45_000
 
@@ -44,7 +45,7 @@ export function reasonFor(error: unknown): string {
 
 export async function checkProvider(
   choice: ProviderChoice,
-): Promise<{ ok: true } | { ok: false; reason: string; tried?: string }> {
+): Promise<{ ok: true; tried: string } | { ok: false; reason: string; tried?: string }> {
   let tried: string | undefined
   try {
     const { model, id } = buildModel(choice, "fast")
@@ -57,7 +58,7 @@ export async function checkProvider(
       abortSignal: AbortSignal.timeout(timeoutMs),
     })
     for await (const part of answer.stream) if (part.type === "error") throw part.error
-    return { ok: true }
+    return { ok: true, tried: id }
   } catch (error) {
     console.error("Provider check failed", {
       provider: choice.provider,
@@ -82,4 +83,24 @@ export async function connectProvider(choice: ProviderChoice) {
   if (choice.models) await setSetting("models", choice.models)
   else await clearSetting("models")
   return answered
+}
+
+const hostOf = (choice: ProviderChoice) => (choice.baseUrl ? new URL(choice.baseUrl).host : null)
+
+export function connectedTo(choice: ProviderChoice) {
+  const host = hostOf(choice)
+  const where = host
+    ? choice.provider === "openai-compatible"
+      ? ` at ${host}`
+      : ` through ${host}`
+    : ""
+  const models = [...new Set(Object.values(tierModels(choice) ?? {}))]
+  const using = models.length ? `: ${models.join(", ")}` : ""
+  return `Connected to ${providerLabels[choice.provider!]}${where}${using}.`
+}
+
+export function triedAt(choice: ProviderChoice, tried: string | undefined) {
+  if (!tried) return ""
+  const host = hostOf(choice)
+  return ` I tried ${tried}${host ? ` at ${host}` : ""}.`
 }
