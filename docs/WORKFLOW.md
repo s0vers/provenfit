@@ -32,12 +32,21 @@ and kept up to date by the orchestrator at the end of each piece of work.
    ARCHITECTURE.md and DESIGN.md. A comment added to code is sent back, with where its reason belongs. Fixes go back
    to the worker that has the context.
 5. **The merge.** Into `master` with `git merge --no-ff`, then the checks again on `master`.
+   Then **use it**: a production build on a copy of the user's database (`pg_dump` of `provenfit` restored into a
+   database of its own, never the live one), driven in a browser the way the user would use it. Every flow the
+   wave touched is clicked through from start to finish, with the real model when it calls one. Every result a
+   person would read, such as a written resume, a reply or a list, is read and judged as the user would judge it.
+   For each step the report says what a user would expect and what happened. A difference from the user's
+   expectation is flagged to the user, even when the code matches ARCHITECTURE.md. `pnpm check`, `pnpm e2e` and
+   the evals are the floor, not this step. A worker that touches a screen or a model call does the same before it
+   reports done.
 6. **The push.** Only when the user says "push". Pushing includes anything that changes GitHub: a branch, a tag, a
    pull request, a release.
 7. **The rollout**, on the same word (see Rolling out).
 8. **Closing.** Once its work is pushed, each issue is closed with a comment that names the commits, the merge,
    what was built, and what was tested and how, including anything not tried (such as a part tested only against a
-   stand-in). An issue built as part of another is closed with "Built as part of #N".
+   stand-in). It also says what was seen when the feature was used through the app after the merge. An issue no
+   one has used that way stays open. An issue built as part of another is closed with "Built as part of #N".
 9. **The hand-off.** `HANDOFF.md` is updated: what is on `master`, what is live, the latest backup, what is next.
 
 ## Waves
