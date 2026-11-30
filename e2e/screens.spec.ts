@@ -295,7 +295,12 @@ test("below 1280px the chats open as a side sheet", async ({ page }, info) => {
   const sheet = page.getByRole("dialog", { name: "Chats" })
   await expect(sheet.getByRole("link", { name: /Finding frontend jobs/ })).toBeVisible()
   await sheet.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
   )
   await page.screenshot({ path: `e2e/shots/${info.project.name}-chats-sheet.png` })
   const { violations } = await new AxeBuilder({ page })
