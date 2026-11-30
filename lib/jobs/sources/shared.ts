@@ -1,7 +1,12 @@
 import type { Posting } from "../posting"
 import { titleWords } from "../titles"
 
-export type JobQuery = { titles: string[]; country?: string }
+export type JobQuery = {
+  titles: string[]
+  country?: string
+  regions?: string[]
+  anywhere?: boolean
+}
 
 export type JobSource = {
   listing: "queried" | "boards"

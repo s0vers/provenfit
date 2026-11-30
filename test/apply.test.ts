@@ -1,12 +1,14 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
+import * as http from "@/lib/jobs/http"
 import { judgeJobs, keepJob } from "@/lib/jobs/apply"
 import { listJobs } from "@/lib/jobs/list"
 import { bestUnreviewed } from "@/lib/jobs/matches"
 import type { Posting } from "@/lib/jobs/posting"
 import { savePostings } from "@/lib/jobs/save"
 import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
 import { callTool } from "@/lib/tools"
 
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -124,4 +126,23 @@ test("saving where the user can work from a chat judges every job at once", asyn
   expect(await callTool("save_settings", { workPlace: dhaka })).toEqual({ saved: ["workPlace"] })
 
   expect((await shelf("elsewhere")).map((row) => row.title)).toEqual(["Frontend Engineer us"])
+})
+
+test("a search sends the user's place to every source that takes one", async () => {
+  await setSetting("workPlace", dhaka)
+  const asked: string[] = []
+  vi.spyOn(http, "getJson").mockImplementation(async (url: string) => {
+    asked.push(url)
+    return { jobs: [] } as never
+  })
+
+  await runSkill(
+    "find_jobs",
+    { search: "Frontend", titles: ["Frontend Engineer"] },
+    { unattended: false },
+  )
+
+  expect(asked.find((url) => url.includes("himalayas.app"))).toContain("country=Bangladesh")
+  expect(asked.find((url) => url.includes("jobicy.com"))).toContain("geo=apac")
+  vi.restoreAllMocks()
 })

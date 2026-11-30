@@ -444,6 +444,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
   Every posting shows a link to the board it came from, as the boards ask, and a role on several shows each.
+  A search sends where the user can work to every source that takes it: Himalayas their country, which it reads
+  as jobs that take applicants from there, and Jobicy `geo=apac` when they take Asia or APAC, or `geo=anywhere`
+  when they take only anywhere, since Jobicy has no Bangladesh and its `apac` holds the Anywhere jobs too: for
+  "react" on 1 December it returned 16 of the 50 jobs, and the 34 it left out were nearly all in the US or Europe.
+  The other feeds take no place, so the rules above judge what they return.
   A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
   closes the board's stored jobs it no longer lists, so one dropped while the board was failing still closes,
   and opens again those it lists once more; a failed or empty read closes nothing. A careers page's read stops at

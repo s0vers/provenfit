@@ -23,8 +23,13 @@ type JobicyJob = {
 
 export const jobicy: JobSource = {
   listing: "queried",
-  search: ({ titles }) =>
+  search: ({ titles, regions, anywhere }) =>
     perTitle(titles, async (title) => {
+      const geo = regions?.some((region) => /^(asia|apac)$/i.test(region))
+        ? "&geo=apac"
+        : anywhere
+          ? "&geo=anywhere"
+          : ""
       const tag = titleWords(title).join(" ")
       const jobs = await readPages(
         async (cursor) => {
@@ -33,7 +38,7 @@ export const jobicy: JobSource = {
             hasMore?: boolean
             nextCursor?: string | null
           }>(
-            `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+            `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
           )
           return { items: data.jobs ?? [], next: (data.hasMore && data.nextCursor) || null }
         },
