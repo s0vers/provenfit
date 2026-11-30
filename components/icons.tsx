@@ -77,10 +77,3 @@ export const MemoryIcon = (props: Props) => (
     <path d="M10 2.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2z" />
   </Icon>
 )
-
-export const SettingsIcon = (props: Props) => (
-  <Icon {...props}>
-    <circle cx="10" cy="10" r="2.7" />
-    <path d="M10 2.5v2.200M10 15.300v2.200M2.5 10h2.200M15.300 10h2.200M4.700 4.700l1.600 1.600M13.700 13.700l1.600 1.600M4.700 15.300l1.600-1.600M13.700 6.300l1.600-1.600" />
-  </Icon>
-)

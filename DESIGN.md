@@ -17,7 +17,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 
 | Zone        | Width | Holds                                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                                                                                                                            |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory and Settings, each named by its tooltip                                                                                                                                                                                                                                                            |
 | Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                                                                                                                                     |
 | Today panel | 392px | Kept rate, responses and spend, and what each model cost today, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the five best listed jobs of each search, the rest on the Jobs page; the open job's card outlined once, under the first search that lists it) and Chats, three parts to two, each scrolling on its own |
 
@@ -79,6 +79,8 @@ Rules, checked by `test/design.test.ts`:
 - The focus ring is the text colour, so it never competes with the two colours that carry meaning.
 
 The theme follows the computer until the user picks Light or Dark under Settings → Appearance.
+Settings is a page like the others, in the rail's list with a gear, and no rail control changes the theme: its
+old icon, a circle with rays, read as a sun, so it was taken for the theme switch.
 The choice is kept in the browser and set on the page before React starts, so a page never flashes the wrong theme.
 
 ## Components
