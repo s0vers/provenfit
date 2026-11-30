@@ -47,6 +47,7 @@ export async function proposeLearning(proposal: Proposal, feedbackId: string | n
   const [row] = await query<{ id: string }>(
     `insert into learnings (feedback_id, statement, direction, terms, kind, fact_ids, support)
      values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict do nothing
      returning id`,
     [
       feedbackId,
@@ -58,7 +59,7 @@ export async function proposeLearning(proposal: Proposal, feedbackId: string | n
       proposal.support ?? 0,
     ],
   )
-  return row.id
+  return row?.id ?? null
 }
 
 export async function decideLearning(id: string, approve: boolean) {

@@ -255,3 +255,15 @@ test("a deleted retrieval learning is not proposed again from the use it was lea
   )
   expect(kept.flatMap((row) => row.used)).toEqual([ids[others[0]]])
 })
+
+test("proposals that run at once propose a fact once", async () => {
+  await subjects("one", "two", "three")
+  await used("Cloud infrastructure", [estate], [estate], "one")
+  await used("Cloud infrastructure", [estate], [estate], "two")
+  await used("Cloud infrastructure", [others[0]], [], "three")
+
+  const made = await Promise.all([proposeBoosts(), proposeBoosts(), proposeBoosts()])
+
+  expect(await listLearnings()).toHaveLength(1)
+  expect(made.reduce((sum, one) => sum + one, 0)).toBe(1)
+})

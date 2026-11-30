@@ -173,7 +173,7 @@ export async function proposeBoosts(leaveOut: Set<string> = new Set()) {
   for (const boost of boosts) {
     const text = texts.get(boost.factId)
     if (known.has(boost.factId) || !text) continue
-    await proposeLearning(
+    const made = await proposeLearning(
       {
         kind: "retrieval",
         statement: `Offer "${shortened(text)}" when a message mentions ${quoted(boost.terms)}`,
@@ -184,7 +184,7 @@ export async function proposeBoosts(leaveOut: Set<string> = new Set()) {
       },
       null,
     )
-    proposed++
+    if (made) proposed++
   }
   return proposed
 }

@@ -20,6 +20,7 @@ create index retrievals_created on retrievals (created_at);
 alter table learnings add column kind text not null default 'job' check (kind in ('job', 'retrieval'));
 alter table learnings add column fact_ids uuid[] not null default '{}';
 alter table learnings add column support integer not null default 0;
+create unique index learnings_retrieval_fact on learnings ((fact_ids[1])) where kind = 'retrieval';
 
 create table spelling_suggestions (
   node_key text not null,
