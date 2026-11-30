@@ -427,7 +427,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   job does when `read_posting` reads that from its page. A job seen again is open again.
   Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Every feed is
   queried: Remotive by its one public list, which since late November holds only its fifteen newest jobs, with a
-  paid API for the rest, so it once closed every Remotive job past those fifteen while its page still showed it;
+  paid API for the rest, so it once closed every Remotive job past those fifteen while its page still showed it,
+  and migration 0033 opened those again for their pages to decide, leaving closed only one grouped with another
+  source's job, whose owner a reopening would change without moving its review;
   Remote OK and Jobicy by tag, Himalayas by title, and Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
   older, or belong to a search that is paused, changed or deleted, or to days the machine was off. So a queried
   feed's job closes only when its page is gone: a source that names `pageOf` has the pages of its jobs that

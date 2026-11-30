@@ -43,7 +43,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("32")
+  expect(count).toBe("33")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -528,6 +528,33 @@ test("repositories placed ahead of the resume move among its projects, and nothi
     { title: "quill-ui", hidden: false },
     { title: "tide-tables", hidden: true },
     { title: "State University", hidden: false },
+  ])
+})
+
+test("Remotive jobs its short list closed open again, for their own pages to decide", async () => {
+  await migrate({ pool: old, until: "0032-retrieval-use" })
+  await old.query(`
+    delete from jobs;
+    insert into jobs (source, external_id, url, title, company, posting, embedding, closed_at) values
+      ('remotive', '1', 'https://remotive.com/1', 'Frontend', 'Co', '{}', ${vector}, now()),
+      ('remotive', '2', 'https://remotive.com/2', 'Backend', 'Co', '{}', ${vector}, null),
+      ('arbeitnow', '3', 'https://www.arbeitnow.com/3', 'Design', 'Co', '{}', ${vector}, now());
+    insert into jobs (source, external_id, url, title, company, posting, embedding, closed_at, group_key) values
+      ('remotive', '4', 'https://remotive.com/4', 'Data', 'Co', '{}', ${vector}, now(), 'co data'),
+      ('arbeitnow', '5', 'https://www.arbeitnow.com/5', 'Data', 'Co', '{}', ${vector}, null, 'co data');
+  `)
+
+  await migrate({ pool: old, until: "0033-remotive-reopened" })
+
+  const { rows } = await old.query(
+    "select external_id, closed_at is not null as closed from jobs order by external_id",
+  )
+  expect(rows).toEqual([
+    { external_id: "1", closed: false },
+    { external_id: "2", closed: false },
+    { external_id: "3", closed: true },
+    { external_id: "4", closed: true },
+    { external_id: "5", closed: false },
   ])
 })
 
