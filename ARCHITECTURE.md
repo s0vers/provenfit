@@ -494,7 +494,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   usual order puts it: summary, skills, experience, projects, education. Before
   the claim check asks a model, a line under a role or project may rest only on that entry's own facts; the model
   is then told where each line sits, and a line about work done elsewhere is unsupported, which catches a fact
-  filed under the wrong entry when it was read. A cover letter is prose, so the rule by entry does not apply to
+  filed under the wrong entry when it was read. The entry's title, employer, place and dates are printed from
+  the resume, so a line need not state them; the checker once removed every line under a role whose facts did not
+  repeat its title and dates. A cover letter is prose, so the rule by entry does not apply to
   it, but its facts are still labelled with their entry, so it knows a project from a role. A resume
   is fitted to one page by leaving lines out in a fixed order, the last project while more than two show, then
   the last line of the longest entry, never a role's only line, then the summary's last line, and says what was

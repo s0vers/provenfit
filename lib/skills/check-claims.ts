@@ -45,7 +45,8 @@ under a role or project says so. Decide:
 - "unsupported": the line says something its cited facts do not state: a number, a tool, an employer, a title, a
   length of time, an outcome, or a stronger claim than the fact makes. A line that cites no facts and still says
   something about the candidate is unsupported. So is a line that describes work done somewhere other than where
-  it is listed.
+  it is listed. A line listed under a role or project need not state that entry's title, employer, place or
+  dates: they are printed from the resume, and a fact about the work there supports the line.
 - "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
   company taken from its posting, or one that only names the job applied for.
 A line of skills reads "Label: skill, skill": its label claims nothing, and each skill must be stated by a cited
