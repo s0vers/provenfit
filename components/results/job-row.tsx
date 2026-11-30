@@ -3,7 +3,14 @@
 import { ChevronDownIcon, PinIcon } from "lucide-react"
 import { useState, useTransition } from "react"
 
-import { loadJob, moveApplication, moveBack, setPinned, type LoadedJob } from "@/app/actions"
+import {
+  keepListed,
+  loadJob,
+  moveApplication,
+  moveBack,
+  setPinned,
+  type LoadedJob,
+} from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ButtonLink } from "@/components/button-link"
 import { ProofCount, ProofStrip } from "@/components/proof"
@@ -54,7 +61,7 @@ function JobDetails({
       )}
       {job.trimmed ? (
         <p className="text-[13px] text-muted-foreground">{trimmedNotice}</p>
-      ) : job.shelf === "unfit" ? (
+      ) : job.shelf === "unfit" || job.shelf === "elsewhere" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="xs"
@@ -62,7 +69,7 @@ function JobDetails({
             disabled={moving}
             onClick={() =>
               move(async () => {
-                await moveBack(jobId)
+                await (job.shelf === "unfit" ? moveBack(jobId) : keepListed(jobId))
                 changed()
               })
             }
@@ -168,6 +175,7 @@ export function JobRow({
       {job.fresh && <Badge variant="secondary">New</Badge>}
       {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
       {job.closed && <Badge variant="secondary">Closed</Badge>}
+      {job.canApply === "unclear" && <Badge variant="outline">Doesn&rsquo;t say where</Badge>}
       {job.stage && <Badge variant="outline">{stageNames[job.stage]}</Badge>}
     </>
   )
@@ -224,6 +232,11 @@ export function JobRow({
                 )}
                 {job.note && (
                   <span className="block truncate text-xs text-muted-foreground">{job.note}</span>
+                )}
+                {job.applyReason && (
+                  <span className="block truncate text-xs text-muted-foreground">
+                    Can&rsquo;t apply: {job.applyReason}
+                  </span>
                 )}
               </span>
               {marks}

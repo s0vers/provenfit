@@ -56,6 +56,8 @@ export function JobList({
             job={{
               ...row,
               unfit: row.shelf === "unfit",
+              canApply: row.canApply,
+              applyReason: row.shelf === "elsewhere" ? row.applyReason : null,
               fresh: isNewSince(row.firstSeenAt, since),
             }}
           />
