@@ -7,6 +7,7 @@ import { query } from "@/lib/db/client"
 import { postingKeyFromLink } from "./boards/find"
 import { samePage } from "./boards/site"
 import { ageLimitDays, shelfOf, type Shelf } from "./list"
+import { rankJobs } from "./matches"
 import { review } from "./requirement"
 
 type StoredJob = {
@@ -85,6 +86,7 @@ export async function pinJob(jobId: string, pinned: boolean) {
     "update jobs set pinned_at = case when $2 then coalesce(pinned_at, now()) end where id = $1",
     [jobId, pinned],
   )
+  if (pinned) await rankJobs([jobId])
 }
 
 export async function jobById(jobId: string) {

@@ -1,6 +1,7 @@
 import { query } from "@/lib/db/client"
 import { refreshMap, skillCover } from "@/lib/knowledge/map"
 import { activeLearnings } from "@/lib/learning/learnings"
+import { setSetting } from "@/lib/settings"
 
 import { ageLimitDays, shelfOf } from "./list"
 
@@ -67,6 +68,7 @@ export async function rankJobs(jobIds?: string[]) {
             1 - r.distance::float8 as rejected_likeness, r.title as rejected_title,
             r.company as rejected_company
      from jobs j
+     left join applications a on a.job_id = j.id
      left join lateral (
        select distance, title, company from (
          select rj.embedding <=> j.embedding as distance, rj.title, rj.company
@@ -76,8 +78,8 @@ export async function rankJobs(jobIds?: string[]) {
        ) pairs
        order by distance limit 1
      ) r on true
-     where $1::uuid[] is null or j.id = any($1)`,
-    [jobIds ?? null, factsCompared],
+     where ${shelfOf("$3")} = 'listed' and ($1::uuid[] is null or j.id = any($1))`,
+    [jobIds ?? null, factsCompared, await ageLimitDays()],
   )
   if (!rows.length) return
   const [learnings, cover] = await Promise.all([activeLearnings(), skillCover()])
@@ -112,6 +114,11 @@ export async function rankJobs(jobIds?: string[]) {
      where j.id = v.id and (j.rank is distinct from v.rank or j.note is distinct from v.note)`,
     [ranked.map((one) => one.id), ranked.map((one) => one.rank), ranked.map((one) => one.note)],
   )
+}
+
+export async function changeAgeLimit(days: number) {
+  await setSetting("jobAgeLimitDays", days)
+  await rankJobs()
 }
 
 export async function rankAround(jobId: string) {

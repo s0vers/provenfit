@@ -40,7 +40,7 @@ import {
   setHidden as hideOnMap,
   setSpellings as spellOnMap,
 } from "@/lib/knowledge/map"
-import { rankAround, rankJobs } from "@/lib/jobs/matches"
+import { changeAgeLimit, rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import {
   decideLearning,
@@ -131,7 +131,7 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
 export async function saveJobAgeLimit(_: FormState, form: FormData): Promise<FormState> {
   const checked = check(jobsForm, form)
   if (!checked.ok) return { errors: checked.errors }
-  await setSetting("jobAgeLimitDays", checked.values.jobAgeLimitDays)
+  await changeAgeLimit(checked.values.jobAgeLimitDays)
   revalidatePath("/", "layout")
   return { saved: true }
 }
@@ -306,6 +306,7 @@ export async function setPinned(jobId: string, pinned: boolean) {
 export async function moveBack(jobId: string) {
   const job = jobNamed.parse(jobId)
   await withdrawRejection(job)
+  await rankJobs([job])
   await rankAround(job)
   revalidatePath("/", "layout")
 }

@@ -205,6 +205,15 @@ It is built for any job seeker, and first for tech workers. It works in English.
   111 facts: building a matcher for every spelling of every job took 7 to 9 seconds of the 8.8-second median, and
   now the whole ranking takes 3.6; on a synthetic year of 50,000 jobs it took 209 seconds and now 30. Which jobs
   are named is the same for every job of both, and `test/namer.test.ts` holds it to the old rules.
+  Only the listed shelf is ranked: a job Older, Closed or Not a fit keeps its last rank, since ranking a year of
+  jobs to sort ones the user rarely opens took a minute. A job is ranked again as it comes back to the shelf: when
+  it is pinned, moved back, given an application or a document, or the age limit is changed, and the daily run
+  ranks every listed job first, so one a board reopened is ranked within a day. The Older, Closed and Not a fit
+  shelves sort by that last rank, and a learning or answer since does not move them; their date sort is current.
+  Stale reviews are run again only for listed jobs, so a frozen rank never spends money. On the same 50,000 jobs
+  spread over a year, about 5,200 of them listed, ranking takes 6.5 seconds, and 7.5 when every rank changes; on
+  today's 3,073, 2.9. The time follows how many jobs are listed, so an age limit three times the default would go over
+  the budget; storing each job's likeness to the facts would then be the next step.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
