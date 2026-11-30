@@ -13,7 +13,7 @@ const anywhereLocation =
   /^(?:remote[\s,–-]*)?(?:worldwide|anywhere|global(?:ly)?|world ?wide|international|remote anywhere|work from anywhere)$/i
 
 const anywhereSaid =
-  /\b(?:globally remote|remote,? any location|remote from any(?:where| country| location)|open to (?:candidates|applicants|people) (?:from |in )?(?:any(?:where| country| location)|all countries|around the world)|anywhere in the world|hire (?:from )?anywhere|fully remote,? worldwide|work(?:ing)? from any country)\b/i
+  /\b(?:globally remote|remote,? any location|remote from any(?:where| country| location)|open to (?:candidates|applicants|people) (?:from |in )?(?:any(?:where| country| location)|all countries|around the world)|hire (?:from )?anywhere|fully remote,? worldwide|work(?:ing)? from any country)\b/i
 
 const teamAnywhere =
   /\b(?:(?:from|in) every corner of the world|work(?:ing)? (?:remotely )?from anywhere|(?:prioriti[sz]e|hire for) (?:your )?talent,? not (?:your )?location|hire (?:people )?(?:from )?(?:all over|around) the world)\b/i
@@ -48,7 +48,7 @@ function sentenceWith(text: string, pattern: RegExp) {
 
 const placeOf = (location: string) =>
   location
-    .split(/\s*(?:[,;|/]|\band\b)\s*/i)
+    .split(/\s*[,;|/]\s*/)
     .map((part) => part.replace(/^remote\s*[-–:]?\s*/i, "").trim())
     .filter(Boolean)
 

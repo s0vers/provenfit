@@ -424,7 +424,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   regions they chose, such as Asia or APAC, onsite work at home, and onsite work abroad that sponsors a visa or
   helps with relocation. A job is Can apply when its location names their home, or is anywhere or one of their
   regions, or its text says it is globally remote, "remote, any location", open to candidates anywhere and the
-  like, or it is onsite abroad and offers sponsorship or relocation without saying it does not. It is Can't apply,
+  like, or it is onsite abroad and offers sponsorship or relocation without saying it does not. "Anywhere in the world"
+  alone does not count, since a posting says it of its product's users as often as of the role: on the user's
+  copy it opened a Europe-only role about tools technicians use from anywhere. A place named with "and", such as
+  Bosnia and Herzegovina, is one place. It is Can't apply,
   with a reason such as "Remote, United States only" or "In Berlin, with no visa sponsorship", when its location
   names only other places, or its text limits it, "must be located in", "authorized to work in the US", "US
   citizen" and the like. It is Unclear when it names no place, such as plain "Remote", and when a remote job's

@@ -70,3 +70,14 @@ test("a remote job only counts as anywhere when the user takes remote work from 
   expect(judge("Worldwide", true, "", { ...dhaka, remoteAnywhere: false }).verdict).toBe("unclear")
   expect(judge("APAC", true, "", { ...dhaka, remoteRegions: [] }).verdict).toBe("cannot")
 })
+
+test("a place named with and stays one place, and anywhere said of the product's users opens nothing", () => {
+  expect(judge("Bosnia and Herzegovina", true).reason).toBe("Remote, Bosnia and Herzegovina only")
+  expect(
+    judge(
+      "Germany, Poland",
+      true,
+      "Medical Technicians will be able to organize their jobs from anywhere in the world.",
+    ).verdict,
+  ).toBe("cannot")
+})
