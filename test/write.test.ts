@@ -724,3 +724,48 @@ test("a resume that lists education first keeps it first, and one with no upload
     "projects",
   ])
 })
+
+test("a skill group the resume does not have is never drawn: its skills join the resume's own groups", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [
+      {
+        group: "Cloud",
+        items: ["AWS", "Firebase"],
+        facts: [fact("Has used AWS"), fact("Has used Firebase")],
+      },
+      {
+        group: "Backend and Data",
+        items: ["Node.js", "PostgreSQL"],
+        facts: [fact("Backend & Data")],
+      },
+      { group: "Ways of working", items: ["Mentoring"], facts: [fact("Mentors")] },
+    ],
+    entries: [],
+  }))
+  const { document } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given(
+      [
+        {
+          kind: "skills",
+          title: "Backend & Data",
+          facts: ["Backend & Data: Node.js, PostgreSQL, MongoDB"],
+        },
+        {
+          kind: "skills",
+          title: "Delivery & Tools",
+          facts: ["Delivery & Tools: Bun, Vercel, Git"],
+        },
+      ],
+      ["Has used AWS in a project", "Has used Firebase in a project", "Mentors developers"],
+    ),
+  )
+  const skills = document.sections.find((section) => section.kind === "skills")
+  expect(skills?.lines.map((one) => one.text)).toEqual([
+    "Backend & Data: Node.js, PostgreSQL, Firebase",
+    "Delivery & Tools: AWS",
+  ])
+})

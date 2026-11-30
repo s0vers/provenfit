@@ -458,7 +458,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed, and the document's card lists it with the reason.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
-  but each skill in it must be stated by a fact it cites. A line may name the job's own title and company without
+  but each skill in it must be stated by a fact it cites. A written resume's groups are the resume's own: a
+  group the writer names that the resume lacks is not drawn, and each of its skills joins the resume's group
+  holding the most skills of its category in `lib/jobs/technologies.ts`, or is left out when none holds one.
+  Only a user with no groups of their own has the writer name them. A line may name the job's own title and company without
   a fact behind them. The ATS check suggests adding a missing term only when a fact states it, since otherwise
   adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
   node on the profile map, so a fact about Postgres backs "PostgreSQL"; whether the document already holds the

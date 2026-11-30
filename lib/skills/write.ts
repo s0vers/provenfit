@@ -6,7 +6,9 @@ import { untrusted } from "@/lib/ai/untrusted"
 import { currentDocument, saveDocument } from "@/lib/applications"
 import { fitOnePage } from "@/lib/applications/fit"
 import { datesOf, type DocumentKind, type Section } from "@/lib/applications/document"
+import { technologies } from "@/lib/jobs/technologies"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
+import { names as namesIn } from "@/lib/knowledge/map"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { route } from "@/lib/knowledge/route"
 import { getSetting } from "@/lib/settings"
@@ -121,6 +123,61 @@ function sectionOrder(base: Entry[]) {
   return order
 }
 
+type SkillGroup = { group: string; items: string[]; facts: string[] }
+
+const groupKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+
+const categoryOf = (item: string) =>
+  technologies.find((tool) =>
+    [tool.name, ...tool.spellings].some((spelling) => namesIn(`Uses ${item}.`, spelling)),
+  )?.category
+
+function intoOwnGroups(written: SkillGroup[], own: Entry[]) {
+  if (!own.length) return written
+  const categories = new Map(
+    own.map((entry) => [
+      entry.title,
+      [entry.title, ...entry.facts.map((fact) => fact.text)]
+        .join(", ")
+        .split(/[,:;]/)
+        .flatMap((item) => categoryOf(item.trim()) ?? []),
+    ]),
+  )
+  const filed = new Map<string, SkillGroup>()
+  const file = (title: string, items: string[], facts: string[]) => {
+    const group = filed.get(title) ?? { group: title, items: [], facts: [] }
+    for (const item of items)
+      if (!group.items.some((one) => one.toLowerCase() === item.toLowerCase()))
+        group.items.push(item)
+    group.facts = [...new Set([...group.facts, ...facts])]
+    filed.set(title, group)
+  }
+  const named = (group: SkillGroup) =>
+    own.find((entry) => groupKey(entry.title) === groupKey(group.group))?.title
+  for (const group of written) {
+    const title = named(group)
+    if (title) file(title, group.items, group.facts)
+  }
+  for (const group of written) {
+    if (named(group)) continue
+    for (const item of group.items) {
+      const category = categoryOf(item)
+      const shared = (title: string) =>
+        (categories.get(title) ?? []).filter((one) => one === category).length
+      const closest = own
+        .map((entry) => entry.title)
+        .reduce((best, title) => (shared(title) > shared(best) ? title : best))
+      if (category && shared(closest)) file(closest, [item], group.facts)
+    }
+  }
+  return [...filed.values()]
+}
+
 function rankProjects(projects: Entry[], close: Fact[]) {
   const score = (project: Entry) =>
     close.reduce((sum, fact, at) => sum + (fact.entryId === project.id ? 1 / (at + 1) : 0), 0)
@@ -176,15 +233,18 @@ async function cutFromBase(
     ...context,
   })
 
-  const skillLines = written.skills.flatMap((group) => {
+  const grounded = written.skills.map((group) => {
     const support = group.facts.flatMap((name) => facts.get(name)?.text ?? [])
-    const items = group.items.filter(
-      (item) => item.trim() && !ungrounded(`Uses ${item}.`, support).length,
-    )
-    return items.length && group.group.trim()
-      ? [{ text: `${group.group.trim()}: ${items.join(", ")}`, facts: group.facts }]
-      : []
+    const items = group.items
+      .map((item) => item.trim())
+      .filter((item) => item && !ungrounded(`Uses ${item}.`, support).length)
+    return { ...group, group: group.group.trim(), items }
   })
+  const skillLines = intoOwnGroups(grounded, of("skills")).flatMap((group) =>
+    group.items.length && group.group
+      ? [{ text: `${group.group}: ${group.items.join(", ")}`, facts: group.facts }]
+      : [],
+  )
   const linesFor = new Map(
     written.entries.flatMap(({ entry, lines }) => {
       const found = entryLabels.get(entry)
