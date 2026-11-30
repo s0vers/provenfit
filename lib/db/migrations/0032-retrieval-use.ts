@@ -1,7 +1,7 @@
 import type { Migration } from "../migrate"
 
 export const retrievalUse: Migration = {
-  id: "0030-retrieval-use",
+  id: "0032-retrieval-use",
   sql: `
 create table retrievals (
   id uuid primary key default gen_random_uuid(),
