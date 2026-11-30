@@ -198,9 +198,6 @@ test("interview prep keeps points a fact proves, and leaves a question with noth
   ])
   expect(result.questions[0].points[0].evidence[0].source.name).toBe("resume.pdf")
   expect(model.doGenerateCalls).toHaveLength(2)
-  const checked = JSON.stringify(model.doGenerateCalls[1].prompt)
-  expect(checked).toContain("answers: Tell me about a design system you led.")
-  expect(checked).toContain("must answer that question")
   const [application] = await listApplications()
   expect(application).toMatchObject({ company: "Quillstack", stage: "interview", hasPrep: true })
   const calls = await query("select name, tier from model_calls order by created_at")
@@ -233,5 +230,47 @@ test("deleting a search keeps its jobs, with their reviews and applications", as
   expect((await jobById(ids.Quillstack))?.review?.summary).toBe("s")
   expect((await listApplications()).map((one) => [one.company, one.stage])).toEqual([
     ["Quillstack", "applied"],
+  ])
+})
+
+test("an interview point that is true but answers another question is dropped, and its question kept", async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      const text = JSON.stringify(prompt)
+      if (!text.includes("Line 1:"))
+        return says({
+          questions: [
+            {
+              question: "How would you show advanced Spanish with clients?",
+              about: "Spanish proficiency",
+              points: [{ text: "I led the design system at Ledgerly.", facts: ["F1"] }],
+            },
+            {
+              question: "Tell me about a design system you led.",
+              about: "Design system ownership",
+              points: [{ text: "I led the React design system at Ledgerly.", facts: ["F1"] }],
+            },
+          ],
+        })
+      const lines = text.split(/Line \d+:/).slice(1)
+      return says({
+        verdicts: lines.map((one: string, at: number) => ({
+          line: at + 1,
+          verdict: /answers: .*Spanish/.test(one) ? "unsupported" : "supported",
+          reason: /answers: .*Spanish/.test(one) ? "It does not answer the question." : "Stated.",
+        })),
+      })
+    },
+  })
+  vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+
+  const result = await runSkill("interview_prep", { jobId: ids.Quillstack }, context)
+
+  if (result.kind !== "interview_prep") throw new Error("wrong kind")
+  expect(
+    result.questions.map((one) => [one.question, one.points.map((point) => point.text)]),
+  ).toEqual([
+    ["How would you show advanced Spanish with clients?", []],
+    ["Tell me about a design system you led.", ["I led the React design system at Ledgerly."]],
   ])
 })
