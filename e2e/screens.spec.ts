@@ -671,7 +671,7 @@ test("a trimmed job says so on its page and in its row, and links to the posting
 })
 
 test.describe.serial("adding on the Jobs page", () => {
-  test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
+  test("a link to a job already found opens its chat at once, and heads what the user added", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "dark", "one add runs at a time")
@@ -681,11 +681,46 @@ test.describe.serial("adding on the Jobs page", () => {
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://example.com/jobs/2?utm_source=newsletter")
     await card.getByRole("button", { name: "Add" }).click()
-    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible({
-      timeout: 30_000,
-    })
-    await expect(card.getByText("Already found, so nothing was spent")).toBeVisible()
+    await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Design Systems Engineer", exact: true }),
+    ).toBeVisible()
+
+    await page.goto("/jobs")
+    const added = page.getByRole("region", { name: "Added by you" })
+    await expect(added.getByRole("button").first()).toContainText("Design Systems Engineer")
+    await expect(added.getByText(/Added by you, \d+ \w+/).first()).toBeVisible()
+    await expect(
+      page
+        .getByRole("region", { name: "Job list" })
+        .getByRole("button", { name: /Design Systems Engineer/ })
+        .first(),
+    ).toContainText("Added by you")
     await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
+
+    await added
+      .getByRole("button", { name: /Design Systems Engineer/ })
+      .first()
+      .click()
+    await expect(page).toHaveURL(chatAddress)
+  })
+
+  test("a new link opens a chat where it is read, and says there why it could not be", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "dark", "one add runs at a time")
+    await page.goto("/jobs")
+    const card = page.getByRole("region", { name: "Add a job" })
+    await card
+      .getByRole("textbox", { name: "A link to a job, or its posting" })
+      .fill("https://localhost/jobs/88")
+    await card.getByRole("button", { name: "Add" }).click()
+    await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+    await expect(
+      page.getByRole("main").getByText("Add this job: https://localhost/jobs/88"),
+    ).toBeVisible()
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 60_000 })
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-chat-add-failed.png` })
   })
 
   test("several links show what is found and the cost of the rest first, and a link that fails says why", async ({
@@ -702,7 +737,9 @@ test.describe.serial("adding on the Jobs page", () => {
     await expect(waiting.getByText("localhost/jobs/77")).toBeVisible({ timeout: 30_000 })
     await expect(waiting.getByText("Cost not known")).toBeVisible()
     await expect(card.getByRole("heading", { name: "Already found" })).toBeVisible()
-    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible()
+    await expect(
+      card.getByRole("button", { name: /Design Systems Engineer/ }).first(),
+    ).toBeVisible()
     await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-add-several.png` })
     await expectNoViolations(page)
 
