@@ -5,7 +5,7 @@ import { activeLearnings } from "@/lib/learning/learnings"
 import { ageLimitDays, shelfOf } from "./list"
 
 import type { Status } from "./requirement"
-import { mentions } from "./terms"
+import { finder, prepare } from "./terms"
 
 type Match = {
   jobId: string
@@ -81,9 +81,14 @@ export async function rankJobs(jobIds?: string[]) {
   )
   if (!rows.length) return
   const [learnings, cover] = await Promise.all([activeLearnings(), skillCover()])
+  const learned = learnings.map((learning) => ({
+    ...learning,
+    finders: learning.terms.map((term) => ({ term, found: finder(term) })),
+  }))
 
   const ranked = rows.map((row) => {
-    let rank = row.likeness * (1 - coverWeight + coverWeight * cover(row.text))
+    const text = prepare(row.text)
+    let rank = row.likeness * (1 - coverWeight + coverWeight * cover(text))
     let note: string | null = null
     const pull = Math.min(
       Math.max(((row.rejected_likeness ?? 0) - rejectedFloor) / (rejectedFull - rejectedFloor), 0),
@@ -93,8 +98,8 @@ export async function rankJobs(jobIds?: string[]) {
       rank *= 1 - rejectedStrength * pull
       note = `Much like ${row.rejected_title} at ${row.rejected_company}, which you said was not a fit`
     }
-    for (const learning of learnings) {
-      const term = learning.terms.find((one) => mentions(row.text, one))
+    for (const learning of learned) {
+      const term = learning.finders.find(({ found }) => found(text))?.term
       if (!term) continue
       rank *= learning.direction === "avoid" ? avoided : preferred
       note = `Mentions "${term}": ${learning.statement}`

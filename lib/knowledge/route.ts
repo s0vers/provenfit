@@ -1,7 +1,7 @@
 import { query } from "@/lib/db/client"
 
 import { collections as allCollections, type Collection } from "./collections"
-import { names, routableNodes } from "./map"
+import { namer, routableNodes } from "./map"
 import { retrieve, type Fact } from "./retrieve"
 
 const pool = 80
@@ -9,8 +9,9 @@ const unranked = 999
 
 async function mapFacts(text: string, order: Fact[], collections: readonly Collection[]) {
   const count = new Map<string, number>()
+  const named = namer(text)
   for (const node of await routableNodes())
-    if (node.spellings.some((spelling) => names(text, spelling)))
+    if (node.spellings.some(named))
       for (const id of node.factIds) count.set(id, (count.get(id) ?? 0) + 1)
   const rank = new Map(order.map((fact, at) => [fact.id, at]))
   const unfound = [...count.keys()].filter((id) => !rank.has(id))

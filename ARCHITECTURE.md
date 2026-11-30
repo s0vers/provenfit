@@ -197,6 +197,14 @@ It is built for any job seeker, and first for tech workers. It works in English.
   engineer with a long CV), and stayed at 94% (a nurse, and the same nurse with a fact that mentions stakeholders)
   and 90% (a graduate with eight facts). Counting the nodes a posting names, without the share, ranked worse than
   likeness.
+- **What ranking costs:** every job is ranked again after each learning and gap answer, so ranking every job is held
+  to 10 seconds. Which skills a posting names is read by matchers built once per ranking from the map's spellings
+  and the term list, never once per job, and a job's text is lowered and split into words once for all of them: a
+  term of one word is looked up among those words, a longer one only after its first word is found, and a pattern
+  is run only when the text holds the spelling. Measured in #94 on a copy of the user's database, 3,073 jobs and
+  111 facts: building a matcher for every spelling of every job took 7 to 9 seconds of the 8.8-second median, and
+  now the whole ranking takes 3.6; on a synthetic year of 50,000 jobs it took 209 seconds and now 30. Which jobs
+  are named is the same for every job of both, and `test/namer.test.ts` holds it to the old rules.
 - **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
   place with what matches, what is written for it and buttons for every next step. A button that names a job and
   a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation

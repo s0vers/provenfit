@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
 
 import { pool, query } from "@/lib/db/client"
-import { mentioner, mentions } from "@/lib/jobs/terms"
+import { finder, mentions, prepare, type Prepared } from "@/lib/jobs/terms"
 import { technologies } from "@/lib/jobs/technologies"
 
 type NodeKind = "skill" | "tool" | "project" | "role" | "certification" | "personal"
@@ -56,19 +56,34 @@ const commonSpellings = new Set(
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const isWord = (spelling: string) => /^[A-Za-z]+$/.test(spelling)
 
-export function namer(text: string) {
-  const mentioned = mentioner(text)
-  return (spelling: string) => {
-    const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
-    if (/js$/i.test(spelling)) return new RegExp(literal, "i").test(text)
-    if (!commonSpellings.has(spelling.toLowerCase())) return mentioned(spelling)
-    if (!isWord(spelling)) return new RegExp(literal, "i").test(text)
-    for (const match of text.matchAll(new RegExp(literal, "g"))) {
+function matcherOf(spelling: string): (prepared: Prepared) => boolean {
+  const literal = `(?<![\\w.])${escape(spelling)}(?![\\w])`
+  if (/js$/i.test(spelling) || (commonSpellings.has(spelling.toLowerCase()) && !isWord(spelling))) {
+    const pattern = new RegExp(literal, "i")
+    const lower = spelling.toLowerCase()
+    return ({ text, lower: lowered }) => lowered().includes(lower) && pattern.test(text)
+  }
+  if (!commonSpellings.has(spelling.toLowerCase())) return finder(spelling)
+  const pattern = new RegExp(literal, "g")
+  return ({ text }) => {
+    if (!text.includes(spelling)) return false
+    for (const match of text.matchAll(pattern)) {
       const before = text.slice(0, match.index).trimEnd()
       if (before && !/[.!?:;•\n-]$/.test(before)) return true
     }
     return false
   }
+}
+
+function compiled(spellings: string[]) {
+  const matchers = new Map(spellings.map((spelling) => [spelling, matcherOf(spelling)]))
+  return (prepared: Prepared) => (spelling: string) =>
+    (matchers.get(spelling) ?? matcherOf(spelling))(prepared)
+}
+
+export function namer(text: string) {
+  const prepared = prepare(text)
+  return (spelling: string) => matcherOf(spelling)(prepared)
 }
 
 export const names = (text: string, spelling: string) => namer(text)(spelling)
@@ -381,8 +396,9 @@ export async function skillCover() {
      where not hidden and kind in ('skill', 'tool') and cluster <> 'Practices'`,
   )
   if (!own.length) return () => 1
-  return (text: string) => {
-    const named = namer(text)
+  const namer = compiled([...own.flatMap((node) => node.spellings), ...askable.flat()])
+  return (prepared: Prepared) => {
+    const named = namer(prepared)
     const isNamed = (spellings: string[]) => spellings.some(named)
     const have = own.filter((node) => isNamed(node.spellings)).length
     return have && have / Math.max(askable.filter(isNamed).length, have)
