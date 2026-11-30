@@ -657,6 +657,69 @@ for (const message of [
     expect(sentToModels(replies, tried, ...namers)).not.toContain(pastedKey.slice(7))
   })
 
+test("a new key pasted with a model already set is tried, and replaces the setup only once it answers", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-old0key0that0expired0long")
+  const { replies } = answering("Noted.")
+  const refused = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new Error("refused")
+    },
+  })
+  const accepted = new MockLanguageModelV4({ doStream: async () => streamOf("ok") })
+  vi.spyOn(provider, "buildModel")
+    .mockReturnValueOnce({ model: refused, id: "gw/claude-haiku-5.5" })
+    .mockReturnValueOnce({ model: accepted, id: "gw/claude-haiku-5.5" })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
+  )
+  const message = `Here is my new key ${pastedKey} https://api.gateway.example/`
+
+  const first = await sendMessage(null, words(message))
+
+  expect(first).toEqual({ chat: expect.any(String) })
+  expect(await said(first.chat!)).toEqual([
+    ["user", "Here is my new key sk-a1B2…5P6q https://api.gateway.example/"],
+    [
+      "agent",
+      expect.stringMatching(/I tried gw\/claude-haiku-5\.5\. Check it and send it again\.$/),
+    ],
+  ])
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-old0key0that0expired0long")
+  expect(await getSetting("baseUrl")).toBeNull()
+
+  await sendMessage(first.chat!, words(message))
+
+  expect(await getSetting("apiKey")).toBe(pastedKey)
+  expect(await getSetting("baseUrl")).toBe("https://api.gateway.example")
+  expect((await said(first.chat!)).at(-1)?.[1]).toContain(
+    "You're connected to Anthropic. I'll use gw/claude-sonnet-5.5, gw/claude-haiku-5.5 through api.gateway.example.",
+  )
+  expect(replies.doStreamCalls).toHaveLength(0)
+  expect(await storedText()).not.toContain(pastedKey)
+})
+
+test("with a model set, a message with a link and a long code but no key is answered, and the setup stays", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("It fits.")
+  const tried = keyChecks()
+
+  const sent = await sendMessage(
+    null,
+    words(
+      "Does https://jobs.example.com/123 fit me? Its reference is JR2024000123456ENGINEERX and it asks for design work.",
+    ),
+  )
+  await ended(sent)
+
+  expect(sent.taskId).toBeDefined()
+  expect((await said(sent.chat!)).at(-1)).toEqual(["agent", "It fits."])
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+})
+
 test("an edited message holding a key is stored shortened and sent to no model", async () => {
   await setSetting("provider", "anthropic")
   const { replies } = answering("Noted.")

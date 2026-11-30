@@ -22,6 +22,7 @@ import {
   type FormState,
 } from "@/app/forms"
 import { connectProvider, reasonFor } from "@/lib/ai/check"
+import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
@@ -214,7 +215,7 @@ export async function sendMessage(chat: string | null, form: FormData): Promise<
   const message = collapseBlankLines(text(form, "text"))
   if (!message) return {}
   const into = chatId.parse(chat)
-  if (!(await getSetting("provider"))) {
+  if (!(await getSetting("provider")) || replacesProvider(message)) {
     if (into && !(await findThread(into))) return { error: deleted }
     if (into && (await runningTask(into))) return { error: busy }
     const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))

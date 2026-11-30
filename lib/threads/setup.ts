@@ -17,10 +17,15 @@ For a model running on your own computer, send its address and the model's name 
 const askAgain =
   "I can't answer until a model is connected. Paste an API key from Anthropic, OpenAI or Google, or send the address and model name of a model on your computer."
 
-const connected = (provider: NonNullable<ProviderChoice["provider"]>, through = "") =>
-  `You're connected to ${providerLabels[provider]}.${through}
+const toStart = `
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
+
+const connected = (
+  provider: NonNullable<ProviderChoice["provider"]>,
+  through = "",
+  starting = true,
+) => `You're connected to ${providerLabels[provider]}.${through}${starting ? toStart : ""}`
 
 export async function greeting() {
   const provider = await getSetting("provider")
@@ -45,7 +50,8 @@ export async function connectFromMessage(threadId: string, text: string) {
     choice.provider === "anthropic" && choice.baseUrl && choice.models
       ? ` I'll use ${[...new Set(Object.values(choice.models))].join(", ")} through ${new URL(choice.baseUrl).host}.`
       : ""
-  return say(connected(choice.provider!, through))
+  const starting = (await openSetup()).includes("background")
+  return say(connected(choice.provider!, through, starting))
 }
 
 const asks: Record<SetupStep, string> = {

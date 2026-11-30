@@ -103,3 +103,15 @@ export function providerIn(
     }
   return { choice: { provider, apiKey, baseUrl: null, models: null } }
 }
+
+const fewWords = 8
+
+export function replacesProvider(text: string) {
+  const found = providerIn(text)
+  if (!found || "missing" in found) return false
+  const key = "gateway" in found ? found.gateway.apiKey : found.choice.apiKey
+  if (!key || githubToken.test(key)) return false
+  if (shapedKeys(key).length) return true
+  const rest = text.replace(address, " ").replace(key, " ").split(/\s+/).filter(Boolean)
+  return "gateway" in found && rest.length <= fewWords
+}
