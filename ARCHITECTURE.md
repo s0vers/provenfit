@@ -200,8 +200,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   misses eight copies at 0.87, since hiding a role costs more than showing one twice. It folds 84 rows into 68.
   Places a source writes differently, "Taipei, Taiwan" against "Taiwan", or a feed that drops the place, stay
   apart, since an empty place matching any would join one copy to each of a company's per-country posts.
-- **Grouping later:** jobs are grouped as `savePostings` stores them, and at start for the jobs stored before
-  groups. When a job joins a group, or the owner closes while another job is open, `settleGroupsOf` moves everything
+- **Grouping later:** jobs are grouped as `savePostings` stores them, and at start for any job with no key yet,
+  such as those stored before groups. Start does not wait for it, since a job with no key is its own row until it is
+  grouped: measured in #93, the first grouping took 2.6 s for 3,073 jobs and 39 s for 49,168, and every start after
+  that 2 ms and 22 ms. When a job joins a group, or the owner closes while another job is open, `settleGroupsOf` moves everything
   to the owner in one transaction: the best review (not stale, then newest), so none is paid for twice; the
   application with its stage history; the chat; the Not a fit verdict, one per role, keeping the later reason or
   the earlier when the later has none, with its learning; the pin; and which searches found it. Two jobs that

@@ -12,7 +12,7 @@ export async function register() {
     return
   }
   const { groupJobs } = await import("@/lib/jobs/group")
-  await groupJobs()
+  groupJobs().catch((error) => console.error("Grouping jobs:", error))
   const { refreshMap } = await import("@/lib/knowledge/map")
   await refreshMap()
   const { loadEmbedder } = await import("@/lib/knowledge/embed")
