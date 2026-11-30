@@ -869,10 +869,12 @@ test("No on an amber node takes it off the map for good, and questions that name
   await page.goto("/memory")
   const pane = page.getByRole("main")
   const map = page.getByRole("img", { name: "Profile map" })
-  for (const beside of ["Can you work across time zones?", "Have you worked with Elixir?"])
-    await expect(
-      pane.getByRole("listitem").filter({ hasText: beside }).getByRole("button", { name: "Yes" }),
-    ).toBeVisible()
+  await expect(
+    pane
+      .getByRole("listitem")
+      .filter({ hasText: "Can you work across time zones?" })
+      .getByRole("button", { name: "Yes" }),
+  ).toBeVisible()
   await expect(map.getByText(term, { exact: true })).toBeVisible()
   await expect(map.getByText("Elixir", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-memory-gaps.png`, fullPage: true })

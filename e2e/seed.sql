@@ -106,7 +106,7 @@ insert into learnings (statement, state, direction, terms) values
   ('Avoid on-call roles', 'proposed', 'avoid', '{on-call,pager}'),
   ('Prefer design system work', 'approved', 'prefer', '{"design system"}');
 insert into questions (requirement, asked_by) values ('Kubernetes', 3), ('Terraform', 2),
-  ('Experience with Kafka', 2), ('Experience with Rust', 2), ('Ability to work across time zones', 2),
+  ('Experience with Kafka', 2), ('Experience with Rust', 2), ('Ability to work across time zones', 12),
   ('Experience with Elixir', 1), ('Link to your LinkedIn profile', 5), ('Provide GitHub profile', 9),
   ('Submit a cover letter', 9);
 
