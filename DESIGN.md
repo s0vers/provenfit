@@ -177,7 +177,7 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   interview needs attention before a draft does.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
-- **Settings page.** "Where you can work" is a card of its own after Model: City and Country side by side, then
+- **Settings page.** "Where you can work" is a card of its own before Jobs: City and Country side by side, then
   "Jobs you can take" as checkboxes, remote anywhere, remote in each region, onsite or hybrid at home, and abroad
   with sponsorship or relocation, with one Save. A field with nothing saved says so: an empty budget reads "Not set", with a line under it
   saying that no job is reviewed without one, since a placeholder "2" was taken for a saved budget. An example
