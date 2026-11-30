@@ -875,6 +875,15 @@ own account reads their private repositories too.
 - The worker is the same image started with `ROLE=worker`, so there is no second build and no TypeScript to ship.
   It is a container of its own that publishes no port, so restarting the app never interrupts a run. `ROLE` is a
   deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
+- The app and the worker migrate before anything else, and a database still starting, such as Postgres in crash
+  recovery after a power loss, answers that it is starting up or refuses the connection. After a reboot Docker
+  starts every container by its restart policy and does not wait for `depends_on`. So `migrateWhenReady` in `lib/db/migrate.ts` tries again on just those answers, waiting
+  longer each time, for about two minutes. Any other failure, or one that outlasts the waits, ends the process
+  with an error and Compose's `restart: unless-stopped` starts it again. Next only logs a hook that throws and
+  goes on serving, so after one power loss every page answered 500 and the health check stayed unhealthy for 47
+  minutes, until a restart by hand. Waiting first spares a restart, which loads the embedding model again, in the
+  common case of a database a few seconds from ready; ending the process keeps a failed start from ever looking
+  like a running app.
 - Compose needs no `.env`: it reads no variables, and user settings come from the database.
 - Target: under 400 MB for the app image, checked in CI on every pull request and push to master. It is about
   351 MB with the embedding runtime.

@@ -35,3 +35,33 @@ export async function migrate({ pool = appPool, until }: { pool?: Pool; until?: 
     client.release()
   }
 }
+
+const notReadyCodes = new Set(["57P03", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN"])
+
+const notReady = (error: unknown): error is Error => {
+  if (!(error instanceof Error)) return false
+  const { code } = error as Error & { code?: string }
+  if (code && notReadyCodes.has(code)) return true
+  return error instanceof AggregateError && error.errors.some(notReady)
+}
+
+const startupWaits = [1, 2, 4, 8, 15, 15, 15, 15, 15, 15].map((seconds) => seconds * 1000)
+
+export async function migrateWhenReady({
+  pool = appPool,
+  waits = startupWaits,
+}: { pool?: Pool; waits?: number[] } = {}) {
+  for (const wait of waits) {
+    try {
+      return await migrate({ pool })
+    } catch (error) {
+      if (!notReady(error)) throw error
+      console.warn(
+        `The database is not ready yet, trying again in ${wait / 1000} s:`,
+        error.message,
+      )
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
+  }
+  return migrate({ pool })
+}

@@ -1,8 +1,8 @@
 import { Client, Pool } from "pg"
-import { afterAll, beforeAll, expect, test } from "vitest"
+import { afterAll, beforeAll, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
-import { migrate } from "@/lib/db/migrate"
+import { migrate, migrateWhenReady } from "@/lib/db/migrate"
 import { gapOf } from "@/lib/learning/gaps"
 
 test("the schema has every table in ARCHITECTURE.md", async () => {
@@ -440,4 +440,52 @@ test("applications stored before their history get only the stages their current
     { title: "Rejected", stages: ["rejected"], undated: true },
     { title: "Written", stages: ["written"], undated: true },
   ])
+})
+
+const failingFirst = (pool: Pool, ...errors: Error[]) =>
+  ({
+    connect: () => {
+      const error = errors.shift()
+      return error ? Promise.reject(error) : pool.connect()
+    },
+  }) as unknown as Pool
+
+const coded = (code: string, message: string) => Object.assign(new Error(message), { code })
+
+test("migrating waits while the database is starting up or refusing connections, then applies", async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    await migrateWhenReady({
+      pool: failingFirst(
+        pool,
+        coded("57P03", "the database system is starting up"),
+        coded("ECONNREFUSED", "connect ECONNREFUSED 127.0.0.1:5432"),
+      ),
+      waits: [0, 0, 0],
+    })
+    expect(warned).toHaveBeenCalledTimes(2)
+  } finally {
+    warned.mockRestore()
+    await pool.end()
+  }
+})
+
+test("migrating gives up once its waits run out, and never waits on any other error", async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const starting = coded("57P03", "the database system is starting up")
+    await expect(
+      migrateWhenReady({ pool: failingFirst(pool, starting, starting), waits: [0] }),
+    ).rejects.toBe(starting)
+    const denied = coded("28P01", "password authentication failed")
+    await expect(
+      migrateWhenReady({ pool: failingFirst(pool, denied), waits: [0, 0] }),
+    ).rejects.toBe(denied)
+    expect(warned).toHaveBeenCalledTimes(1)
+  } finally {
+    warned.mockRestore()
+    await pool.end()
+  }
 })
