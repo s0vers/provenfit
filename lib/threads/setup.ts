@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
+import { keepGithubToken } from "@/lib/github/token"
 import { listSearches } from "@/lib/jobs/searches"
 import { listFacts, shortenKeyInFacts } from "@/lib/knowledge/facts"
 import { clearSetting, getSetting, setSetting, type SetupStep } from "@/lib/settings"
@@ -40,14 +41,24 @@ export async function greeting() {
   return (await openSetup()).includes("background") ? connected(provider) : null
 }
 
+async function forgetReplaced(before: string | null, now: string | null) {
+  if (!before || before === now || before.length < savedKeyLength) return
+  await shortenKeyInThreads(before, shortened(before))
+  await shortenKeyInFacts(before, shortened(before))
+}
+
 export async function connectReplacing(choice: ProviderChoice) {
   const before = await getSetting("apiKey")
   const answered = await connectProvider(choice)
-  if (answered.ok && before && before !== choice.apiKey && before.length >= savedKeyLength) {
-    await shortenKeyInThreads(before, shortened(before))
-    await shortenKeyInFacts(before, shortened(before))
-  }
+  if (answered.ok) await forgetReplaced(before, choice.apiKey)
   return answered
+}
+
+export async function keepPastedToken(words: string) {
+  const before = await getSetting("githubToken")
+  const kept = await keepGithubToken(words)
+  if (kept.token === "saved") await forgetReplaced(before, await getSetting("githubToken"))
+  return kept
 }
 
 type Found = Exclude<ReturnType<typeof providerIn>, null>

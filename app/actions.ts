@@ -61,7 +61,6 @@ import {
   hasChosenRepositories,
   type SignInState,
 } from "@/lib/github/app"
-import { keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
 import {
   githubTarget,
@@ -93,7 +92,13 @@ import {
   toolOutput,
 } from "@/lib/threads"
 import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
-import { answerOffer, connectFromMessage, connectReplacing, openSetup } from "@/lib/threads/setup"
+import {
+  answerOffer,
+  connectFromMessage,
+  connectReplacing,
+  keepPastedToken,
+  openSetup,
+} from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
   lastEnd,
@@ -197,7 +202,7 @@ async function startInChat(
 }
 
 async function say(thread: string, said: string, file?: { name: string; type: string }) {
-  const { words, token } = await keepGithubToken(said)
+  const { words, token } = await keepPastedToken(said)
   await addMessage(thread, "user", words, undefined, { file })
   if (token !== "refused") return true
   await addMessage(

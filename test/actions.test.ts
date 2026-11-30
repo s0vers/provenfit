@@ -808,6 +808,31 @@ test("replacing the model shortens the old key wherever it was stored, so the mo
   expect(stored).toContain("Gateway key Gw7long…0key")
 })
 
+test("a pasted GitHub token that replaces the saved one shortens the old one wherever it was stored", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Saved.")
+  const oldToken = "0123456789abcdef0123456789abcdef01234567"
+  const newToken = `ghp_${"a1".repeat(18)}`
+  const chat = await newThread("general", "")
+  await query("insert into messages (thread_id, role, text) values ($1, 'user', $2)", [
+    chat,
+    `my old token ${oldToken}`,
+  ])
+  await addFact(`GitHub token ${oldToken}`)
+  await setSetting("githubToken", oldToken)
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ login: "jordan" }))
+
+  await ended(await sendMessage(chat, words(`use ${newToken} please`)))
+
+  expect(await getSetting("githubToken")).toBe(newToken)
+  const stored = JSON.stringify([
+    await query("select text from messages"),
+    (await listFacts()).map((fact) => fact.text),
+  ])
+  expect(stored).not.toContain(oldToken)
+  expect(stored).toContain("my old token 0123456…4567")
+})
+
 test("with a model set, a message with a link and a long code but no key is answered, and the setup stays", async () => {
   await setSetting("provider", "anthropic")
   await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
