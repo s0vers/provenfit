@@ -4,6 +4,7 @@ import { embed } from "@/lib/knowledge/embed"
 import { groupJobs, ownersOf, settleGroupsOf } from "./group"
 import { rankJobs } from "./matches"
 import type { Posting } from "./posting"
+import { judgeJobs } from "./apply"
 
 const embeddedChars = 2000
 
@@ -71,6 +72,7 @@ export async function savePostings(postings: Posting[]) {
     )
     stored.push(row.id)
   }
+  await judgeJobs(stored)
   await groupJobs()
   await settleChanged(seen.filter((row) => row.reopened).map((row) => row.id))
   const owners = await ownersOf(stored)

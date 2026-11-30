@@ -1,0 +1,32 @@
+import { query } from "@/lib/db/client"
+import { getSetting } from "@/lib/settings"
+
+import { eligibility } from "./eligibility"
+
+type Judged = { id: string; location: string; remote: boolean; description: string }
+
+export async function judgeJobs(jobIds?: string[]) {
+  const place = await getSetting("workPlace")
+  if (!place) return 0
+  const jobs = await query<Judged>(
+    `select id, coalesce(location, '') as location, coalesce((posting->>'remote')::boolean, false) as remote,
+            coalesce(posting->>'description', '') as description
+     from jobs where ($1::uuid[] is null or id = any($1)) and embedding is not null`,
+    [jobIds ?? null],
+  )
+  const judged = jobs.map((job) => ({ id: job.id, ...eligibility(job, place) }))
+  if (!judged.length) return 0
+  const changed = await query(
+    `update jobs j set can_apply = one.verdict, apply_reason = one.reason
+     from jsonb_to_recordset($1::jsonb) as one(id uuid, verdict text, reason text)
+     where j.id = one.id
+       and (j.can_apply is distinct from one.verdict or j.apply_reason is distinct from one.reason)
+     returning j.id`,
+    [JSON.stringify(judged)],
+  )
+  return changed.length
+}
+
+export async function keepJob(jobId: string) {
+  await query("update jobs set apply_kept = true where id = $1", [jobId])
+}

@@ -164,6 +164,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or with an application at any stage but rejected; Closed when its board, feed or own page closed it;
+  Can't apply when the rules say the user cannot apply to it from where they work and they have not moved it back;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
   otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A job first seen since
   the user last opened the Jobs page is marked New. The page reads that time as it is drawn and writes the time it
@@ -432,6 +433,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   jobs labelled by hand, three they can apply to, three that do not say and 94 they cannot: the rules got 95
   right, hid one the user might apply to (a London role whose posting says nothing more), and showed four they
   cannot. Without the team-works-from-anywhere rule they got 97 right but hid two.
+  A job is judged as it is stored, and every job again when the user changes where they can work, and the
+  verdict and its reason are kept on the job. A Can't apply job sits on a shelf of its own, Can't apply, beside
+  Older and Closed, and is never deleted; since only the listed shelf is ranked and reviewed, it is never ranked
+  into Today, reviewed by the daily run or paid for. The user can move one back, which keeps it listed whatever
+  later judging says. An Unclear job stays listed, marked "Doesn't say where". Until the user says where they can
+  work nothing is judged and every job stays listed. A trimmed job keeps the verdict it had, since its posting is
+  gone.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
@@ -915,7 +923,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `settings`             | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                        | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                        | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-|                        | and when the Jobs page was last opened                                                                                      |
+|                        | and when the Jobs page was last opened, and where the user can work                                                         |
 | `documents`            | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
 | `chunks`               | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
 | `entries`              | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
@@ -929,7 +937,8 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `boards`               | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings`       | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`                 | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
-|                        | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
+|                        | the key of the role it is one source of, whether the user can apply and why not, and whether they moved it back;            |
+|                        | a trimmed job has no description and no embedding                                                                           |
 | `matches`              | Which search found which posting                                                                                            |
 | `applications`         | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`        | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
