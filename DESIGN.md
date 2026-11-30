@@ -107,6 +107,11 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
 
+A button that runs a server action shows its spinner, and its row's buttons are disabled, the moment it is
+pressed, so a second press does nothing. The step pressed is set before the transition starts and shown while
+the transition is pending: state set inside an async transition shows only once the action ends, and a gap
+question's Yes, which ranks every job again, showed nothing for seconds.
+
 A control that goes somewhere is `ButtonLink` from `components/button-link.tsx`: a link that looks like a button,
 so a keyboard and a screen reader treat it as a link. One that leaves the app opens in a new tab.
 

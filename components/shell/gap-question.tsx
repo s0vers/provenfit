@@ -23,8 +23,9 @@ const linkNames: Record<LinkKind, string> = {
 export function GapQuestion({ question, framed = true }: { question: Question; framed?: boolean }) {
   const router = useRouter()
   const [saved, setSaved] = useState<string | null>(null)
-  const [answering, setAnswering] = useState<"yes" | "no" | "undo" | null>(null)
-  const [, startTransition] = useTransition()
+  const [pressed, setPressed] = useState<"yes" | "no" | "undo" | null>(null)
+  const [pending, startTransition] = useTransition()
+  const answering = pending ? pressed : null
 
   useEffect(() => {
     if (!saved) return
@@ -32,15 +33,16 @@ export function GapQuestion({ question, framed = true }: { question: Question; f
     return () => clearTimeout(timer)
   }, [saved, router])
 
-  const run = (step: "yes" | "no" | "undo") =>
+  const run = (step: "yes" | "no" | "undo") => {
+    if (pending) return
+    setPressed(step)
     startTransition(async () => {
-      setAnswering(step)
       if (step === "undo") {
         await undoGap(question.id)
         setSaved(null)
       } else setSaved(await answerGap(question.id, step === "yes"))
-      setAnswering(null)
     })
+  }
   const label = (step: "yes" | "no" | "undo") => (
     <>
       {answering === step && <Spinner data-icon="inline-start" />}
