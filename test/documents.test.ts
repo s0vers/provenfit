@@ -7,7 +7,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import { GET } from "@/app/api/documents/route"
 import { reasonFor } from "@/lib/ai/check"
 import * as provider from "@/lib/ai/provider"
-import { pdfPath, writtenDocument } from "@/lib/applications/document"
+import { documentFileName, pdfPath, writtenDocument } from "@/lib/applications/document"
 import { renderPdf } from "@/lib/applications/pdf"
 import { query } from "@/lib/db/client"
 import * as http from "@/lib/jobs/http"
@@ -197,7 +197,7 @@ test("a written document is served as a PDF, and one that is not written is not 
   expect(response.status).toBe(200)
   expect(response.headers.get("Content-Type")).toBe("application/pdf")
   expect(response.headers.get("Content-Disposition")).toBe(
-    'inline; filename="Jordan-Rivera-resume-Quillstack.pdf"',
+    `inline; filename="Resume - Frontend Engineer at Quillstack.pdf"; filename*=UTF-8''${encodeURIComponent("Resume - Frontend Engineer at Quillstack.pdf")}`,
   )
   const bytes = Buffer.from(await response.arrayBuffer())
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-")
@@ -304,4 +304,22 @@ test("a resume is drawn in the template: sections in order, links written out, b
   expect(text).toContain("Languages & Frontend: TypeScript")
   const { info } = await getMeta(new Uint8Array(pdf))
   expect(info.Creator).toContain("Jake's Resume")
+})
+
+test("a document's file name ends with its job, and is safe on every system", () => {
+  expect(documentFileName("resume", "Software Engineer", "Vaero")).toBe(
+    "Resume - Software Engineer at Vaero.pdf",
+  )
+  expect(documentFileName("cover_letter", "Full Stack Developer", "Vaero")).toBe(
+    "Cover letter - Full Stack Developer at Vaero.pdf",
+  )
+  expect(documentFileName("resume", "Software Engineer", "")).toBe("Resume - Software Engineer.pdf")
+  expect(documentFileName("cv", "", "")).toBe("CV.pdf")
+  expect(documentFileName("cv", 'Dev/Ops: Lead? <Remote> "now"', "Acme | Co.  ")).toBe(
+    "CV - Dev Ops Lead Remote now at Acme Co.pdf",
+  )
+  expect(documentFileName("resume", "Ingénieur	Logiciel", "Zoë")).toBe(
+    "Resume - Ingénieur Logiciel at Zoë.pdf",
+  )
+  expect(documentFileName("resume", "x".repeat(300), "Vaero").length).toBeLessThanOrEqual(150)
 })

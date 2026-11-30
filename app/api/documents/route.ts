@@ -1,18 +1,12 @@
 import { z } from "zod"
 
 import { findDocument } from "@/lib/applications"
-import { documentKinds } from "@/lib/applications/document"
+import { asciiFileName, documentFileName, documentKinds } from "@/lib/applications/document"
 import { renderPdf } from "@/lib/applications/pdf"
 import { findJob } from "@/lib/jobs/job"
 import { getSetting } from "@/lib/settings"
 
 const wanted = z.object({ jobId: z.uuid(), kind: z.enum(documentKinds) })
-
-const fileName = (parts: string[]) =>
-  parts
-    .join(" ")
-    .replace(/[^\w.-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
 
 export async function GET(request: Request) {
   const parsed = wanted.safeParse(Object.fromEntries(new URL(request.url).searchParams))
@@ -25,11 +19,11 @@ export async function GET(request: Request) {
 
   const contact = (await getSetting("contact")) ?? {}
   const pdf = await renderPdf(kind, document, contact)
-  const name_ = fileName([contact.name ?? "", kind, job.company]) || kind
+  const named = documentFileName(kind, job.title, job.company)
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${name_}.pdf"`,
+      "Content-Disposition": `inline; filename="${asciiFileName(named)}"; filename*=UTF-8''${encodeURIComponent(named)}`,
       "Cache-Control": "no-store",
     },
   })

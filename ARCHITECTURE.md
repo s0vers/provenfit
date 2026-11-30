@@ -541,6 +541,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   heading is never left at the foot of a page without what it heads.
 - **Written PDFs:** a link made before a job had one application also names a search, which is ignored so the link
   still opens. Links to them are made from the address the browser used, so they work however the app is reached.
+  A downloaded document is named for its job, `Resume - Software Engineer at Vaero.pdf`, or `Resume - Software
+  Engineer.pdf` when the posting names no company, so the user can tell their files apart; the characters Windows,
+  macOS or Linux refuse in a name are left out, and a browser that cannot take the name as written is sent it in
+  plain ASCII beside it.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding.ts`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's

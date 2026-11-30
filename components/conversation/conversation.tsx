@@ -36,7 +36,7 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { hideKnownKeys } from "@/lib/ai/connect"
 import { dollars } from "@/lib/ai/prices"
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import { documentFileName, pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Cursor, Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
@@ -246,20 +246,20 @@ type Shown = Pick<
 >
 type Part = Exclude<ThreadMessageLike["content"], string>[number]
 
-const written: Partial<Record<SkillResult["kind"], { kind: DocumentKind; name: string }>> = {
-  build_resume: { kind: "resume", name: "Resume" },
-  build_cv: { kind: "cv", name: "CV" },
-  write_cover_letter: { kind: "cover_letter", name: "Cover letter" },
+const written: Partial<Record<SkillResult["kind"], DocumentKind>> = {
+  build_resume: "resume",
+  build_cv: "cv",
+  write_cover_letter: "cover_letter",
 }
 
 function writtenFile(result: SkillResult, origin: string): Part | null {
-  const document = written[result.kind]
-  if (!document || !("jobId" in result)) return null
+  const kind = written[result.kind]
+  if (!kind || !("jobId" in result)) return null
   return {
     type: "file",
     mimeType: "application/pdf",
-    filename: `${document.name} for ${result.company}.pdf`,
-    data: new URL(pdfPath(result.jobId, document.kind), origin).href,
+    filename: documentFileName(kind, result.title, result.company),
+    data: new URL(pdfPath(result.jobId, kind), origin).href,
   }
 }
 

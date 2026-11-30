@@ -9,6 +9,27 @@ export const documentNames: Record<DocumentKind, string> = {
   cover_letter: "Cover letter",
 }
 
+const unsafeInFileName = /[\\/:*?"<>|\p{Cc}]+/gu
+const longestFileName = 150
+const fileNamePart = (text: string) =>
+  text
+    .replace(unsafeInFileName, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "")
+
+export function documentFileName(kind: DocumentKind, title: string, company: string) {
+  const job = [fileNamePart(title), fileNamePart(company)].filter(Boolean).join(" at ")
+  const name = [documentNames[kind], job].filter(Boolean).join(" - ")
+  return `${fileNamePart(name.slice(0, longestFileName - 4))}.pdf`
+}
+
+export const asciiFileName = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^ -~]/g, "_")
+
 export const pdfPath = (jobId: string, kind: DocumentKind) =>
   `/api/documents?${new URLSearchParams({ jobId, kind })}`
 
