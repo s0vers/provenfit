@@ -148,7 +148,7 @@ export async function joinRepositories(documentId: string) {
     ),
     query<{ id: string; link: string }>(
       `select e.id, e.link from entries e join documents d on d.id = e.document_id
-       where d.collection = 'github' and e.kind = 'project' and e.link <> ''`,
+       where ${isRepository} and e.link <> ''`,
     ),
   ])
   for (const project of projects)
