@@ -8,6 +8,28 @@ import type { Fact } from "./retrieve"
 
 export type NewEntry = EntryHeader & { facts: string[] }
 
+const placingRepositories = `
+with placed as (
+  select e.id, e.kind, e.position, e.hidden,
+         coalesce(d.collection = 'github', false) and e.kind = 'project' as repository
+  from entries e left join documents d on d.id = e.document_id
+),
+anchor as (
+  select coalesce(
+    (select max(position) from placed where not repository and not hidden and kind = 'project'),
+    (select max(position) from placed
+      where not repository and not hidden and kind in ('summary', 'skills', 'role')),
+    -1) as at
+),
+ordered as (
+  select id, (row_number() over (
+    order by case when repository then (select at from anchor) else position end,
+             repository, position, id) - 1)::int as next
+  from placed
+)
+update entries e set position = ordered.next from ordered
+where e.id = ordered.id and e.position <> ordered.next`
+
 export async function insertEntries(client: PoolClient, documentId: string, entries: NewEntry[]) {
   const ids: string[] = []
   const {
@@ -33,6 +55,7 @@ export async function insertEntries(client: PoolClient, documentId: string, entr
     )
     ids.push(rows[0].id)
   }
+  await client.query(placingRepositories)
   return ids
 }
 
@@ -143,6 +166,7 @@ export async function replaceBase(documentId: string) {
      returning id`,
     [documentId],
   )
+  await query(placingRepositories)
   return rows.map((row) => row.id)
 }
 
