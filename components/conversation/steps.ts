@@ -3,6 +3,7 @@ const notSkillsButShownOnTheirOwn = {
   spent: "What this reply used",
   held: "Waiting for your Go",
   map_node: "Opening",
+  connect_model: "Asking to connect",
 }
 
 export const skillSteps: Record<string, string> = {

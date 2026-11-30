@@ -142,6 +142,22 @@ test("a call still runs with links stored before they had kinds, and hides them"
   expect(JSON.stringify(mock.doGenerateCalls[0].prompt)).not.toContain("you.dev")
 })
 
+test("a key in a document or page is never sent to a model, the saved one whatever its shape", async () => {
+  const gatewayKey = "Gw7long0unshaped0gateway0secret"
+  await setSetting("apiKey", gatewayKey)
+  const mock = await useMock('{"greeting":"Hello"}')
+  const openaiKey = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+  const prompt = `Read this document: keys ${openaiKey}, AIza${"x9".repeat(18)} and ${gatewayKey}. Job 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed.`
+
+  await generate({ ...request, prompt, unattended: false })
+
+  const sent = JSON.stringify(mock.doGenerateCalls[0].prompt)
+  expect(sent).not.toContain(openaiKey.slice(7))
+  expect(sent).not.toContain("x9".repeat(18))
+  expect(sent).not.toContain(gatewayKey)
+  expect(sent).toContain("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed")
+})
+
 test("unattended work stops at the budget, and work the user asked for does not", async () => {
   await useMock('{"greeting":"Hello"}')
 

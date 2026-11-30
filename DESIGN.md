@@ -17,7 +17,7 @@ Three zones on a tinted canvas with a 10px gutter. Every screen is built with `P
 
 | Zone        | Width | Holds                                                                                                                                                                                                                                                                                                                                                             |
 | ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory; Settings at the bottom                                                                                                                                                                                                                                                                            |
+| Rail        | 52px  | Logo, then Chat, Jobs, Profile, Searches, Applications, Memory and Settings, each named by its tooltip                                                                                                                                                                                                                                                            |
 | Main        | fills | The conversation by default. A page from the rail replaces it                                                                                                                                                                                                                                                                                                     |
 | Today panel | 392px | Kept rate, responses and spend, and what each model cost today, fixed; under them Needs you, at most 30% of the panel and scrolling on its own; then Jobs (the five best listed jobs of each search, the rest on the Jobs page; the open job's card outlined once, under the first search that lists it) and Chats, three parts to two, each scrolling on its own |
 
@@ -79,6 +79,8 @@ Rules, checked by `test/design.test.ts`:
 - The focus ring is the text colour, so it never competes with the two colours that carry meaning.
 
 The theme follows the computer until the user picks Light or Dark under Settings → Appearance.
+Settings is a page like the others, in the rail's list with a gear, and no rail control changes the theme: its
+old icon, a circle with rays, read as a sun, so it was taken for the theme switch.
 The choice is kept in the browser and set on the page before React starts, so a page never flashes the wrong theme.
 
 ## Components
@@ -104,6 +106,11 @@ Compose from `components/ui/` (shadcn, on Base UI) before writing markup. Add on
 | Icons                           | `lucide-react`. The rail's own icons and the logo are in `components/icons.tsx` |
 
 A row or card that is not one of these uses `rounded-card bg-card shadow-card`.
+
+A button that runs a server action shows its spinner, and its row's buttons are disabled, the moment it is
+pressed, so a second press does nothing. The step pressed is set before the transition starts and shown while
+the transition is pending: state set inside an async transition shows only once the action ends, and a gap
+question's Yes, which ranks every job again, showed nothing for seconds.
 
 A control that goes somewhere is `ButtonLink` from `components/button-link.tsx`: a link that looks like a button,
 so a keyboard and a screen reader treat it as a link. One that leaves the app opens in a new tab.
@@ -167,9 +174,20 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   interview needs attention before a draft does.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
-- **Settings page.** The budget field is empty until a budget is saved, since a number there would read as one
-  already set. With no zone saved, the time zone shows UTC until the page loads, since only the
+- **Settings page.** A field with nothing saved says so: an empty budget reads "Not set", with a line under it
+  saying that no job is reviewed without one, since a placeholder "2" was taken for a saved budget. An example
+  value starts "For example", so it never reads as a saved one. With no zone saved, the time zone shows UTC until the page loads, since only the
   browser knows its zone.
+- **Connect card.** A key pasted beside an address once a model is set is answered by a card in the chat, marked
+  Needs you like a held step: "Connect to `<host>` with this key?", a line saying nothing is sent there until
+  Connect is pressed, and Connect and No. Answered, it shrinks to one muted line, "Tried `<host>` with this key." or
+  "Not connected. Nothing was sent to `<host>`.", and the reply to Connect follows it as the agent's message.
+- **Model form.** With a key saved, the key field's placeholder says so and that a new one replaces it, since
+  a bare "Saved" there was read as the new key saved. While the check runs, the button says Checking and a line
+  beside it says one short request is being sent. Then it says what it connected to and the models it uses, as
+  "Connected to Anthropic through api.example.com: …", or, in the error style, why it failed and what it tried.
+  The form starts again for the setup it saved, as a form keyed by what is stored does, and that line is kept
+  outside it, or it would go the moment it showed.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
   connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,

@@ -32,13 +32,13 @@ const destinations: Entry[] = [
   { id: "searches", href: "/searches", label: "Searches", icon: <SearchesIcon /> },
   { id: "applications", href: "/applications", label: "Applications", icon: <ApplicationsIcon /> },
   { id: "memory", href: "/memory", label: "Memory", icon: <MemoryIcon /> },
+  {
+    id: "settings",
+    href: "/settings",
+    label: "Settings",
+    icon: <SettingsIcon />,
+  },
 ]
-const settings: Entry = {
-  id: "settings",
-  href: "/settings",
-  label: "Settings",
-  icon: <SettingsIcon />,
-}
 
 function RailLink({ entry, current }: { entry: Entry; current: Destination }) {
   const active = entry.id === current
@@ -77,8 +77,6 @@ export function Rail({ current }: { current: Destination }) {
       {destinations.map((entry) => (
         <RailLink key={entry.id} entry={entry} current={current} />
       ))}
-      <span className="flex-1" />
-      <RailLink entry={settings} current={current} />
     </nav>
   )
 }

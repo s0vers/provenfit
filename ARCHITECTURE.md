@@ -870,11 +870,45 @@ shortened, and shown that way from the moment it is sent, so the key is in the s
 conversation, and is never part of what a model is sent. The browser's time zone arrives with the message, so it
 is never asked for.
 
-An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A key of a known shape is
-shortened wherever it is in a message, inside an address too, since a token is often pasted inside one; any
-other long, unbroken word with a digit is taken as a secret only outside an address, where a long path is not
-one. The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
-it tried and what came back, and so is a gateway's model list, never the key. A model on the user's computer
+An Anthropic key starts the way an OpenAI key does, so its shape is tried first. A message that connects a model,
+in onboarding or replacing one, is stored with every key in it shortened: a key of a known shape wherever it is,
+inside an address too, since a token is often pasted inside one, and any other long, unbroken word with a digit
+outside an address, where a long path is not one, and that is not a UUID. Every other user message, a reply, an
+edit or an upload's words, is stored with only the keys of a known shape and the saved key and GitHub tokens
+shortened, since a message about something else can still carry a key, and a commit's hash or a posting's
+reference code there is the user's words and kept whole. Before any model call, `lib/ai` shortens the same keys, so
+a key in a document, a page or a message stored whole before this rule never reaches a model. Migration
+0030-short-keys shortened the keys already stored, of a known shape or saved, in messages, with their tool calls,
+cards and reasoning, in chat titles and in facts, since a fact taken from a chat answer copies its words.
+
+A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
+with its key, in any chat. A message holding a key of a known shape and no address is read by the same rule as
+onboarding even when a model is set, and gets the same replies. It is tried with one call and saved only when it
+answers, so a key mentioned in passing replaces nothing that works unless it works too, and a failed try leaves the
+old setup as it was. A GitHub token is not a model key, so it goes to the agent.
+
+A key beside an address is never sent to that address by Provenfit on its own. Reading a gateway asks the address
+for its model list with the key, and no rule about how an address looks tells a gateway from any other site, so a
+key beside a job the user is reading, or beside a site that asks for keys, would be handed over. Once a model is set,
+such a message is stored with the key shortened and answered with a card asking "Connect to `<host>` with this
+key?", with Connect and No. The key waits in the settings, kept like a saved key, until the user answers: Connect
+reads the gateway as onboarding does, with the same replies, and No forgets the key and contacts nothing. A newer
+such message replaces the waiting one, whose card then reads as not connected. Before any model is set the user is
+plainly connecting one, so a short message, an address with a key and at most eight other words, is read at once as
+onboarding says; a longer one gets the card too. A key of no known shape counts only in a short message with an
+address, since a long code beside a link is the user's words.
+
+Connected again, the reply asks for the user's background only while that step is open. Once a new key answers, or a pasted GitHub token
+replaces the saved one, the old one is shortened wherever it was stored, in messages, chat titles and facts, since it is no longer a saved key
+the model's calls would hide. Here and in migration 0030-short-keys, a fact's vector is left as it was computed: a key's characters move a search by meaning
+by nothing a user would see, and a key cannot be read back out of a vector. A message edited into one that holds a
+key is read the same way, in place of the message it replaces. A model on the user's computer, which needs no key, is
+changed on Settings.
+
+The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
+it tried and what came back, and so is a gateway's model list, never the key: the address is logged without its
+query, which can hold a token, and the provider's error, logged and shown to the user as the reason, has the key
+tried, the saved keys and every key of a known shape shortened, since a provider can echo the key it refused. A model on the user's computer
 serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user

@@ -21,7 +21,8 @@ import {
   spellingsForm,
   type FormState,
 } from "@/app/forms"
-import { connectProvider, reasonFor } from "@/lib/ai/check"
+import { connectedTo, reasonFor, triedAt } from "@/lib/ai/check"
+import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
@@ -60,7 +61,6 @@ import {
   hasChosenRepositories,
   type SignInState,
 } from "@/lib/github/app"
-import { keepGithubToken } from "@/lib/github/token"
 import { changeLinks, clearSetting, getSetting, setSetting } from "@/lib/settings"
 import {
   githubTarget,
@@ -92,7 +92,13 @@ import {
   toolOutput,
 } from "@/lib/threads"
 import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
-import { connectFromMessage, openSetup } from "@/lib/threads/setup"
+import {
+  answerOffer,
+  connectFromMessage,
+  connectReplacing,
+  keepPastedToken,
+  openSetup,
+} from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
   lastEnd,
@@ -120,12 +126,16 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
   const gateway =
     provider === "anthropic" && baseUrl && apiKey ? await gatewayChoice({ baseUrl, apiKey }) : null
   if (gateway && "missing" in gateway) return { errors: { baseUrl: [gateway.missing] } }
-  const answered = await connectProvider(
-    gateway?.choice ?? { provider, apiKey, baseUrl: local ? baseUrl || null : null, models },
-  )
-  if (!answered.ok) return { error: answered.reason }
+  const choice = gateway?.choice ?? {
+    provider,
+    apiKey,
+    baseUrl: local ? baseUrl || null : null,
+    models,
+  }
+  const answered = await connectReplacing(choice)
+  if (!answered.ok) return { error: `${answered.reason}${triedAt(choice, answered.tried)}` }
   revalidatePath("/", "layout")
-  return { saved: true }
+  return { saved: true, said: connectedTo(choice) }
 }
 
 export async function saveJobAgeLimit(_: FormState, form: FormData): Promise<FormState> {
@@ -192,7 +202,7 @@ async function startInChat(
 }
 
 async function say(thread: string, said: string, file?: { name: string; type: string }) {
-  const { words, token } = await keepGithubToken(said)
+  const { words, token } = await keepPastedToken(said)
   await addMessage(thread, "user", words, undefined, { file })
   if (token !== "refused") return true
   await addMessage(
@@ -214,13 +224,14 @@ export async function sendMessage(chat: string | null, form: FormData): Promise<
   const message = collapseBlankLines(text(form, "text"))
   if (!message) return {}
   const into = chatId.parse(chat)
-  if (!(await getSetting("provider"))) {
+  const provider = await getSetting("provider")
+  if (!provider || replacesProvider(message)) {
     if (into && !(await findThread(into))) return { error: deleted }
     if (into && (await runningTask(into))) return { error: busy }
     const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))
     if (zone.success && !(await getSetting("timeZone"))) await setSetting("timeZone", zone.data)
     const thread = into ?? (await newThread("general", ""))
-    await connectFromMessage(thread, message)
+    await connectFromMessage(thread, message, { ask: Boolean(provider) })
     revalidatePath("/", "layout")
     return { chat: thread }
   }
@@ -520,6 +531,14 @@ export async function editMessage(chat: string, id: string, form: FormData): Pro
   if (!message) return {}
   const into = z.uuid().parse(chat)
   const source = z.uuid().parse(id)
+  if (replacesProvider(message)) {
+    if (!(await findThread(into))) return { error: deleted }
+    if (await runningTask(into)) return { error: busy }
+    if (!(await rewindTo(into, source))) return { error: "That message is gone." }
+    await connectFromMessage(into, message, { ask: Boolean(await getSetting("provider")) })
+    revalidatePath("/", "layout")
+    return { chat: into }
+  }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   return startInChat(
     into,
@@ -529,6 +548,25 @@ export async function editMessage(chat: string, id: string, form: FormData): Pro
     (thread, task) => reply(thread, task),
     reasonFor,
   )
+}
+
+const offerGone = "That is no longer waiting. Send the key again."
+
+async function answerConnect(chat: string, offer: string, connect: boolean): Promise<Sent> {
+  const [into, offerId] = z.tuple([z.uuid(), z.uuid()]).parse([chat, offer])
+  if (!(await findThread(into))) return { error: deleted }
+  if (await runningTask(into)) return { error: busy }
+  if (!(await answerOffer(into, offerId, connect))) return { error: offerGone }
+  revalidatePath("/", "layout")
+  return { chat: into }
+}
+
+export async function connectOffered(chat: string, offer: string) {
+  return answerConnect(chat, offer, true)
+}
+
+export async function declineOffered(chat: string, offer: string) {
+  return answerConnect(chat, offer, false)
 }
 
 export async function retryReply(chat: string): Promise<Sent> {

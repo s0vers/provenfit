@@ -40,7 +40,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("29")
+  expect(count).toBe("30")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -441,6 +441,59 @@ test("applications stored before their history get only the stages their current
     { title: "Rejected", stages: ["rejected"], undated: true },
     { title: "Written", stages: ["written"], undated: true },
   ])
+})
+
+test("keys stored whole before they were shortened are shortened in messages, titles and facts, and nothing else changes", async () => {
+  await migrate({ pool: old, until: "0029-job-groups" })
+  const openai = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+  const anthropic = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
+  const google = `AIza${"x9".repeat(17)}Ab`
+  const github = `ghp_${"a1".repeat(18)}`
+  const fineGrained = `github_pat_${"B2_".repeat(12)}zz`
+  const gateway = "Gw7long0unshaped0gateway0secret"
+  await old.query(`
+    insert into threads (id, kind, title) values ('77777777-7777-4777-8777-777777777701', 'general', 'Keys');
+    insert into messages (thread_id, role, text) values
+      ('77777777-7777-4777-8777-777777777701', 'user', '${openai} and https://api.gateway.example/'),
+      ('77777777-7777-4777-8777-777777777701', 'user', 'keys ${anthropic}, ${google}; ${github} ${fineGrained}'),
+      ('77777777-7777-4777-8777-777777777701', 'agent', 'Paste a token starting github_pat_… or ghp_…, at a task-runner.');
+    insert into settings (key, value) values ('apiKey', '"${gateway}"');
+    insert into threads (id, kind, title) values ('77777777-7777-4777-8777-777777777702', 'general', 'About ${gateway}');
+    insert into messages (thread_id, role, text, reasoning, tool, result) values
+      ('77777777-7777-4777-8777-777777777702', 'agent', 'Read it', 'saw ${gateway}',
+       '{"name": "fetch_page", "input": {"url": "https://x.example/?key=${gateway}"}, "output": "${openai}"}',
+       '{"skill": "import_document", "ok": true, "output": {"facts": ["Key ${gateway}"]}}');
+    insert into documents (id, collection, origin, name, content_hash)
+      values ('77777777-7777-4777-8777-777777777703', 'other', 'chat', 'answer', 'k1');
+    insert into chunks (document_id, collection, text, embedding)
+      values ('77777777-7777-4777-8777-777777777703', 'other', 'Uses gateway key ${gateway} and ${github}', ${vector}),
+             ('77777777-7777-4777-8777-777777777703', 'other', 'Commit 3f9a2b7c1d4e5f60718293a4b5c6d7e8f9012345 shipped', ${vector});
+  `)
+
+  await migrate({ pool: old, until: "0030-short-keys" })
+
+  const { rows } = await old.query(
+    "select text from messages where thread_id = '77777777-7777-4777-8777-777777777701' order by role, length(text)",
+  )
+  expect(rows.map((row) => row.text)).toEqual([
+    "Paste a token starting github_pat_… or ghp_…, at a task-runner.",
+    "sk-a1B2…5P6q and https://api.gateway.example/",
+    "keys sk-ant-…g5MA, AIzax9x…x9Ab; ghp_a1a…a1a1 github_…2_zz",
+  ])
+  const stored = JSON.stringify([
+    (await old.query("select text, reasoning, tool, result from messages")).rows,
+    (await old.query("select title from threads")).rows,
+    (await old.query("select text from chunks")).rows,
+  ])
+  expect(stored).not.toContain(gateway)
+  expect(stored).not.toContain(openai)
+  expect(stored).not.toContain(github)
+  expect(stored).toContain("About Gw7long…cret")
+  expect(stored).toContain("Uses gateway key Gw7long…cret and ghp_a1a…a1a1")
+  expect(stored).toContain("3f9a2b7c1d4e5f60718293a4b5c6d7e8f9012345")
+  expect(
+    (await old.query("select search from chunks where text like 'Uses%'")).rows[0].search,
+  ).not.toContain("gw7long0unshaped0gateway0secret")
 })
 
 const failingFirst = (pool: Pool, ...errors: Error[]) =>

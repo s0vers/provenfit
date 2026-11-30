@@ -33,11 +33,36 @@ const providers = [
 ]
 
 export function ProviderForm({ settings }: { settings: BrowserSettings }) {
+  const [told, setTold] = useState<string | undefined>()
+  return (
+    <ProviderFields
+      key={JSON.stringify([settings.provider, settings.baseUrl, settings.models])}
+      settings={settings}
+      told={told}
+      check={async (state, data) => {
+        setTold(undefined)
+        const answered = await saveProvider(state, data)
+        setTold(answered.said)
+        return answered
+      }}
+    />
+  )
+}
+
+function ProviderFields({
+  settings,
+  told,
+  check,
+}: {
+  settings: BrowserSettings
+  told: string | undefined
+  check: typeof saveProvider
+}) {
   const [provider, setProvider] = useState<string>(settings.provider ?? "anthropic")
   const local = provider === "openai-compatible"
 
   return (
-    <ValidatedForm rules={providerForm(settings.apiKey.set)} action={saveProvider}>
+    <ValidatedForm rules={providerForm(settings.apiKey.set)} action={check}>
       <FieldGroup>
         <FormField name="provider" label="AI provider">
           {({ id, name, ...control }) => (
@@ -75,7 +100,7 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
                 inputMode="url"
                 spellCheck={false}
                 defaultValue={settings.provider === provider ? (settings.baseUrl ?? "") : ""}
-                placeholder={local ? "http://host.docker.internal:11434/v1" : ""}
+                placeholder={local ? "For example, http://host.docker.internal:11434/v1" : ""}
               />
             )}
           </FormField>
@@ -88,7 +113,9 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
               type="password"
               autoComplete="off"
               spellCheck={false}
-              placeholder={settings.apiKey.set ? "Saved" : ""}
+              placeholder={
+                settings.apiKey.set ? "A key is saved. Paste a new one to replace it" : ""
+              }
             />
           )}
         </FormField>
@@ -100,13 +127,15 @@ export function ProviderForm({ settings }: { settings: BrowserSettings }) {
                 {...control}
                 spellCheck={false}
                 defaultValue={settings.models?.smart ?? ""}
-                placeholder="llama3.3"
+                placeholder="For example, llama3.3"
               />
             )}
           </FormField>
         )}
 
-        <FormSubmit saving="Checking">Check and save</FormSubmit>
+        <FormSubmit saving="Checking" working="Sending one short request to check it." told={told}>
+          Check and save
+        </FormSubmit>
       </FieldGroup>
     </ValidatedForm>
   )
@@ -170,13 +199,20 @@ export function BudgetForm({
     <ValidatedForm rules={budgetForm} action={saveBudget}>
       <FieldGroup>
         <div className="flex items-start gap-3">
-          <FormField name="dailyBudgetUsd" label="Daily budget (USD)" className="w-44">
+          <FormField
+            name="dailyBudgetUsd"
+            label="Daily budget (USD)"
+            className="w-44"
+            description={
+              settings.dailyBudgetUsd === null ? "Without a budget, no job is reviewed." : undefined
+            }
+          >
             {(control) => (
               <Input
                 {...control}
                 inputMode="decimal"
                 defaultValue={settings.dailyBudgetUsd ?? ""}
-                placeholder="2"
+                placeholder="Not set"
                 className="tabular-nums"
               />
             )}
@@ -224,7 +260,7 @@ export function NotifyForm({ settings }: { settings: BrowserSettings }) {
               inputMode="url"
               spellCheck={false}
               defaultValue={settings.pushUrl ?? ""}
-              placeholder="https://ntfy.sh/a-name-nobody-would-guess"
+              placeholder="Not set. For example, https://ntfy.sh/a-name-nobody-would-guess"
             />
           )}
         </FormField>

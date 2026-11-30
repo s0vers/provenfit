@@ -71,6 +71,17 @@ test("the theme follows the choice in Settings and is remembered", async ({ page
   await expect(page.locator("html")).not.toHaveClass(/dark/)
 })
 
+test("Check and save that fails says why and what it tried, in the form's error style", async ({
+  page,
+}, info) => {
+  await page.goto("/settings")
+  await page.getByRole("button", { name: "Check and save" }).click()
+  const failure = page.getByRole("alert").filter({ hasText: "I tried none at 127.0.0.1:9." })
+  await expect(failure).toBeVisible({ timeout: 60_000 })
+  await expect(failure).toHaveClass(/text-destructive/)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-settings-failed.png` })
+})
+
 test("every destination in the rail is reachable by keyboard and named", async ({ page }) => {
   await page.goto("/profile")
   const rail = page.getByRole("navigation", { name: "Main" })
@@ -193,6 +204,41 @@ test("Needs you has its own place above Jobs, short enough to leave both lists r
   ])
   expect(needsBox!.y + needsBox!.height).toBeLessThanOrEqual(jobsBox!.y + 1)
   expect(needsBox!.height).toBeLessThanOrEqual(panelBox!.height * 0.34)
+})
+
+test("Yes on a gap question shows it is working at once, and a second press sends nothing", async ({
+  page,
+}, info) => {
+  await page.goto("/chat/33333333-3333-4333-8333-333333333301")
+  const row = page
+    .getByRole("complementary", { name: "Today" })
+    .getByRole("region", { name: "Needs you" })
+    .getByRole("listitem")
+    .filter({ hasText: "Can you work across time zones?" })
+  const yes = row.getByRole("button", { name: "Yes" })
+  await expect(yes).toBeEnabled()
+
+  const { promise: checked, resolve: release } = Promise.withResolvers<void>()
+  let sent = 0
+  await page.route(
+    (url) => url.pathname.startsWith("/chat/"),
+    async (route) => {
+      if (route.request().method() !== "POST" || !route.request().headers()["next-action"])
+        return route.continue()
+      sent += 1
+      await checked
+      await route.abort()
+    },
+  )
+
+  await yes.click()
+  await expect(yes).toBeDisabled({ timeout: 1000 })
+  await expect(yes.locator("[data-slot=spinner]")).toBeVisible({ timeout: 1000 })
+  await expect(row.getByRole("button", { name: "No" })).toBeDisabled()
+  await yes.click({ force: true })
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-gap-answering.png` })
+  expect(sent).toBe(1)
+  release()
 })
 
 test("the cost meter sits wholly inside the Today panel, nothing in it cut off", async ({

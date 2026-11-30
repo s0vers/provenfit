@@ -81,3 +81,10 @@ export const addFact = (text: string) =>
     content: `fact: ${text.toLowerCase()}`,
     facts: [text],
   })
+
+export async function shortenKeyInFacts(key: string, short: string) {
+  await query("update chunks set text = replace(text, $1, $2) where strpos(text, $1) > 0", [
+    key,
+    short,
+  ])
+}

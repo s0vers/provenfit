@@ -1,9 +1,11 @@
 import { z } from "zod"
 
+import { hideKnownKeys } from "@/lib/ai/connect"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
+import { savedSecrets } from "@/lib/settings"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 
 export type Message = {
@@ -161,7 +163,7 @@ export async function addMessage(
     [
       threadId,
       role,
-      text,
+      role === "user" ? hideKnownKeys(text, await savedSecrets()) : text,
       json(result),
       json(parts.tool),
       parts.reasoning ?? null,
@@ -355,4 +357,26 @@ export async function documentUnread(threadId: string) {
     [threadId],
   )
   return last?.unread ?? false
+}
+
+export async function shortenKeyInThreads(key: string, short: string) {
+  await query(
+    `update messages set text = replace(text, $1, $2), reasoning = replace(reasoning, $1, $2),
+       tool = replace(tool::text, $1, $2)::jsonb, result = replace(result::text, $1, $2)::jsonb
+     where strpos(text, $1) > 0 or strpos(reasoning, $1) > 0
+        or strpos(tool::text, $1) > 0 or strpos(result::text, $1) > 0`,
+    [key, short],
+  )
+  await query("update threads set title = replace(title, $1, $2) where strpos(title, $1) > 0", [
+    key,
+    short,
+  ])
+}
+
+export async function markOffer(threadId: string, offerId: string, state: "tried" | "declined") {
+  await query(
+    `update messages set result = jsonb_set(result, '{state}', to_jsonb($3::text))
+     where thread_id = $1 and result->>'kind' = 'connect_model' and result->>'offer' = $2`,
+    [threadId, offerId, state],
+  )
 }

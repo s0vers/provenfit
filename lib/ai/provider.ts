@@ -22,6 +22,10 @@ const defaults: Record<"anthropic" | "openai" | "google", Record<Tier, string>> 
   google: { smart: "gemini-4-argon", mid: "gemini-3.8-flash", fast: "gemini-3.5-flash-lite" },
 }
 
+export const tierModels = (choice: ProviderChoice): Record<Tier, string> | null =>
+  choice.models ??
+  (choice.provider && choice.provider !== "openai-compatible" ? defaults[choice.provider] : null)
+
 export class NotConfigured extends PlainError {}
 
 export function buildModel(

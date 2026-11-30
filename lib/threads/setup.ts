@@ -1,12 +1,20 @@
 import { connectProvider } from "@/lib/ai/check"
-import { hideKeys, providerIn, providerLabels } from "@/lib/ai/connect"
+import {
+  fewWordsBeside,
+  hideKeys,
+  providerIn,
+  providerLabels,
+  savedKeyLength,
+  shortened,
+} from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
+import { keepGithubToken } from "@/lib/github/token"
 import { listSearches } from "@/lib/jobs/searches"
-import { listFacts } from "@/lib/knowledge/facts"
-import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
+import { listFacts, shortenKeyInFacts } from "@/lib/knowledge/facts"
+import { clearSetting, getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
-import { addMessage } from "./index"
+import { addMessage, markOffer, shortenKeyInThreads } from "./index"
 
 const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
 
@@ -17,10 +25,15 @@ For a model running on your own computer, send its address and the model's name 
 const askAgain =
   "I can't answer until a model is connected. Paste an API key from Anthropic, OpenAI or Google, or send the address and model name of a model on your computer."
 
-const connected = (provider: NonNullable<ProviderChoice["provider"]>, through = "") =>
-  `You're connected to ${providerLabels[provider]}.${through}
+const toStart = `
 
 To start, attach your resume with the paperclip below, or tell me about your work in your own words. A GitHub username works too.`
+
+const connected = (
+  provider: NonNullable<ProviderChoice["provider"]>,
+  through = "",
+  starting = true,
+) => `You're connected to ${providerLabels[provider]}.${through}${starting ? toStart : ""}`
 
 export async function greeting() {
   const provider = await getSetting("provider")
@@ -28,15 +41,44 @@ export async function greeting() {
   return (await openSetup()).includes("background") ? connected(provider) : null
 }
 
-export async function connectFromMessage(threadId: string, text: string) {
+async function forgetReplaced(before: string | null, now: string | null) {
+  if (!before || before === now || before.length < savedKeyLength) return
+  await shortenKeyInThreads(before, shortened(before))
+  await shortenKeyInFacts(before, shortened(before))
+}
+
+export async function connectReplacing(choice: ProviderChoice) {
+  const before = await getSetting("apiKey")
+  const answered = await connectProvider(choice)
+  if (answered.ok) await forgetReplaced(before, choice.apiKey)
+  return answered
+}
+
+export async function keepPastedToken(words: string) {
+  const before = await getSetting("githubToken")
+  const kept = await keepGithubToken(words)
+  if (kept.token === "saved") await forgetReplaced(before, await getSetting("githubToken"))
+  return kept
+}
+
+type Found = Exclude<ReturnType<typeof providerIn>, null>
+type Gateway = Extract<Found, { gateway: unknown }>["gateway"]
+
+export async function connectFromMessage(threadId: string, text: string, { ask = false } = {}) {
   await addMessage(threadId, "user", hideKeys(text))
   const found = providerIn(text)
+  if (!found) return addMessage(threadId, "agent", askAgain)
+  if ("gateway" in found && (ask || !fewWordsBeside(text, found.gateway.apiKey)))
+    return offerGateway(threadId, found.gateway)
+  return connectFound(threadId, found)
+}
+
+async function connectFound(threadId: string, found: Found) {
   const say = (words: string) => addMessage(threadId, "agent", words)
-  if (!found) return say(askAgain)
   const reached = "gateway" in found ? await gatewayChoice(found.gateway) : found
   if ("missing" in reached) return say(reached.missing)
   const { choice } = reached
-  const answered = await connectProvider(choice)
+  const answered = await connectReplacing(choice)
   if (!answered.ok) {
     const tried = choice.baseUrl && answered.tried ? ` I tried ${answered.tried}.` : ""
     return say(`${answered.reason}${tried} Check it and send it again.`)
@@ -45,7 +87,41 @@ export async function connectFromMessage(threadId: string, text: string) {
     choice.provider === "anthropic" && choice.baseUrl && choice.models
       ? ` I'll use ${[...new Set(Object.values(choice.models))].join(", ")} through ${new URL(choice.baseUrl).host}.`
       : ""
-  return say(connected(choice.provider!, through))
+  const starting = (await openSetup()).includes("background")
+  return say(connected(choice.provider!, through, starting))
+}
+
+async function offerGateway(threadId: string, gateway: Gateway) {
+  const before = await getSetting("modelOffer")
+  if (before) await markOffer(before.thread, before.id, "declined")
+  const id = crypto.randomUUID()
+  await setSetting("offeredKey", gateway.apiKey)
+  await setSetting("modelOffer", {
+    id,
+    thread: threadId,
+    baseUrl: gateway.baseUrl,
+    model: gateway.model,
+  })
+  const host = new URL(gateway.baseUrl).host
+  return addMessage(threadId, "agent", "", {
+    kind: "connect_model",
+    offer: id,
+    host,
+    state: "waiting",
+  })
+}
+
+export async function answerOffer(threadId: string, offerId: string, connect: boolean) {
+  const [offer, apiKey] = await Promise.all([getSetting("modelOffer"), getSetting("offeredKey")])
+  if (!offer || !apiKey || offer.id !== offerId || offer.thread !== threadId) return false
+  await clearSetting("modelOffer")
+  await clearSetting("offeredKey")
+  await markOffer(threadId, offerId, connect ? "tried" : "declined")
+  if (connect)
+    await connectFound(threadId, {
+      gateway: { baseUrl: offer.baseUrl, apiKey, model: offer.model },
+    })
+  return true
 }
 
 const asks: Record<SetupStep, string> = {

@@ -22,6 +22,16 @@ const definitions = {
     secret: false,
   },
   apiKey: { schema: z.string().min(1), secret: true },
+  modelOffer: {
+    schema: z.object({
+      id: z.uuid(),
+      thread: z.uuid(),
+      baseUrl: z.url(),
+      model: z.string().optional(),
+    }),
+    secret: false,
+  },
+  offeredKey: { schema: z.string().min(1), secret: true },
   baseUrl: { schema: z.url(), secret: false },
   models: {
     schema: z.object({ smart: z.string().min(1), mid: z.string().min(1), fast: z.string().min(1) }),
@@ -72,6 +82,17 @@ export type BrowserSettings = {
 }
 
 const keys = Object.keys(definitions) as SettingKey[]
+
+const secretKeys = (Object.keys(definitions) as SettingKey[]).filter(
+  (key) => definitions[key].secret,
+)
+
+export async function savedSecrets(): Promise<string[]> {
+  const rows = await query<{ value: unknown }>("select value from settings where key = any($1)", [
+    secretKeys,
+  ])
+  return rows.flatMap(({ value }) => (typeof value === "string" ? [value] : []))
+}
 
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K> | null> {
   const [row] = await query<{ value: unknown }>("select value from settings where key = $1", [key])

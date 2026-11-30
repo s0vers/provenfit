@@ -25,10 +25,7 @@ export default async function Settings() {
           <CardTitle>Model</CardTitle>
         </CardHeader>
         <CardContent>
-          <ProviderForm
-            key={JSON.stringify([settings.provider, settings.baseUrl, settings.models])}
-            settings={settings}
-          />
+          <ProviderForm settings={settings} />
         </CardContent>
       </Card>
       <Card>

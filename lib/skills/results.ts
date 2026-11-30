@@ -208,6 +208,14 @@ export const connectGithubResult = z.object({
   chooseUrl: z.string(),
 })
 
+export const connectModelResult = z.object({
+  kind: z.literal("connect_model"),
+  offer: z.string(),
+  host: z.string(),
+  state: z.enum(["waiting", "tried", "declined"]),
+})
+export type ConnectModelResult = z.infer<typeof connectModelResult>
+
 export const mapNodeResult = z.object({
   kind: z.literal("map_node"),
   key: z.string(),
@@ -238,5 +246,6 @@ export const skillResult = z.discriminatedUnion("kind", [
   trackApplicationResult,
   interviewPrepResult,
   mapNodeResult,
+  connectModelResult,
 ])
 export type SkillResult = z.infer<typeof skillResult>

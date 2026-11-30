@@ -34,7 +34,7 @@ import { formatTokenCount } from "@/components/assistant-ui/utils/tokens"
 import { ResultCard } from "@/components/results"
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { hideKeys } from "@/lib/ai/connect"
+import { hideKnownKeys } from "@/lib/ai/connect"
 import { dollars } from "@/lib/ai/prices"
 import { pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
@@ -515,7 +515,7 @@ export function Conversation({
     const data = new FormData()
     data.set("text", text)
     data.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone)
-    return begin({ id: "sending", role: "user", text: hideKeys(text), ...blank }, (id) =>
+    return begin({ id: "sending", role: "user", text: hideKnownKeys(text, []), ...blank }, (id) =>
       sendMessage(id, data),
     )
   }
@@ -627,6 +627,7 @@ export function Conversation({
                   say,
                   run: (text, start) =>
                     begin({ id: "sending", role: "user", text, ...blank }, start),
+                  act: (start) => begin(null, start),
                 }
           }
         >

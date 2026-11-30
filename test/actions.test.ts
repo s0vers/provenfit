@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import {
   askAboutNode,
+  connectOffered,
+  declineOffered,
   connectGithubInChat,
   declineHeld,
   deleteChat,
@@ -17,6 +19,7 @@ import {
   renameNode,
   retryFromHere,
   retireFacts,
+  saveProvider,
   moveEntryFact,
   showEntry,
   retryReply,
@@ -618,6 +621,333 @@ test("a key pasted as a new chat's first message is stored shortened, once", asy
   expect((await said(sent.chat!)).filter(([role]) => role === "user")).toEqual([
     ["user", "sk-ant-…g5MA"],
   ])
+})
+
+const pastedKey = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+
+function keyChecks() {
+  const tried = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new Error("refused")
+    },
+  })
+  vi.spyOn(provider, "buildModel").mockReturnValue({ model: tried, id: "claude-haiku-5-5" })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("no", { status: 404 }))
+  return tried
+}
+
+const sentToModels = (...models: MockLanguageModelV4[]) =>
+  JSON.stringify(models.map((model) => model.doStreamCalls.map((call) => call.prompt)))
+
+const storedText = async () =>
+  JSON.stringify(await query("select text, tool, result from messages"))
+
+for (const message of [
+  `My old key expired, here is a new one: ${pastedKey} https://api.gateway.example/`,
+  pastedKey,
+])
+  test(`a key pasted with a model already set is stored shortened and sent to no model: ${message.slice(0, 20)}`, async () => {
+    await setSetting("provider", "anthropic")
+    await setSetting("apiKey", "sk-ant-api03-old0key0that0expired0long")
+    const { replies } = answering("Noted.")
+    const tried = keyChecks()
+
+    const sent = await sendMessage(null, words(message))
+    await ended(sent)
+
+    expect(await storedText()).not.toContain(pastedKey)
+    expect(await storedText()).toContain("sk-a1B2…5P6q")
+    expect(sentToModels(replies, tried, ...namers)).not.toContain(pastedKey.slice(7))
+  })
+
+const offerIn = async (chat: string) => {
+  const card = (await messagesIn(chat)).at(-1)?.result
+  return card?.kind === "connect_model" ? card : undefined
+}
+
+test("with a model set, a key beside a link asks before contacting it, and Connect replaces the setup only once it answers", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-old0key0that0expired0long")
+  const { replies } = answering("Noted.")
+  const refused = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new Error("refused")
+    },
+  })
+  const accepted = new MockLanguageModelV4({ doStream: async () => streamOf("ok") })
+  vi.spyOn(provider, "buildModel")
+    .mockReturnValueOnce({ model: refused, id: "gw/claude-haiku-5.5" })
+    .mockReturnValueOnce({ model: accepted, id: "gw/claude-haiku-5.5" })
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () =>
+      Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
+    )
+  const message = `Here is my new key ${pastedKey} https://api.gateway.example/`
+
+  const first = await sendMessage(null, words(message))
+
+  expect(first).toEqual({ chat: expect.any(String) })
+  expect(fetched).not.toHaveBeenCalled()
+  const offered = await offerIn(first.chat!)
+  expect(offered).toEqual({
+    kind: "connect_model",
+    offer: expect.any(String),
+    host: "api.gateway.example",
+    state: "waiting",
+  })
+
+  await connectOffered(first.chat!, offered!.offer)
+
+  expect(fetched.mock.calls[0][0]).toBe("https://api.gateway.example/v1/models")
+  expect((await said(first.chat!)).at(-1)).toEqual([
+    "agent",
+    expect.stringMatching(/I tried gw\/claude-haiku-5\.5\. Check it and send it again\.$/),
+  ])
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-old0key0that0expired0long")
+  expect(await getSetting("baseUrl")).toBeNull()
+  expect(await connectOffered(first.chat!, offered!.offer)).toEqual({
+    error: "That is no longer waiting. Send the key again.",
+  })
+
+  await sendMessage(first.chat!, words(message))
+  await connectOffered(first.chat!, (await offerIn(first.chat!))!.offer)
+
+  expect(await getSetting("apiKey")).toBe(pastedKey)
+  expect(await getSetting("baseUrl")).toBe("https://api.gateway.example")
+  expect((await said(first.chat!)).at(-1)?.[1]).toContain(
+    "You're connected to Anthropic. I'll use gw/claude-sonnet-5.5, gw/claude-haiku-5.5 through api.gateway.example.",
+  )
+  expect(replies.doStreamCalls).toHaveLength(0)
+  expect(await storedText()).not.toContain(pastedKey)
+  expect(await getSetting("offeredKey")).toBeNull()
+})
+
+test("with a model set, a key beside any link contacts nothing, and No sends nothing", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("Let me look.")
+  const tried = keyChecks()
+  const fetched = vi.mocked(globalThis.fetch)
+  const mentioned = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
+
+  const sent = await sendMessage(null, words(`my key ${mentioned} why https://evil.com/v1`))
+  await ended(sent)
+  const offered = await offerIn(sent.chat!)
+
+  expect(fetched).not.toHaveBeenCalled()
+  expect(offered).toMatchObject({ host: "evil.com", state: "waiting" })
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(replies.doStreamCalls).toHaveLength(0)
+
+  await declineOffered(sent.chat!, offered!.offer)
+
+  expect(fetched).not.toHaveBeenCalled()
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(await offerIn(sent.chat!)).toMatchObject({ state: "declined" })
+  expect(await getSetting("offeredKey")).toBeNull()
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+  expect(await storedText()).not.toContain(mentioned)
+  expect(sentToModels(replies, ...namers)).not.toContain("Zm9v".repeat(8))
+})
+
+test("before a model is set, a short message with a key and an address is read at once, and a long one asks first", async () => {
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gw/claude-haiku-5.5",
+  })
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }] }))
+
+  const long = await sendMessage(
+    null,
+    words(
+      `I was reading https://jobs.lever.co/acme/123 and wondered whether my key ${pastedKey} would let you review it for me`,
+    ),
+  )
+  expect(fetched).not.toHaveBeenCalled()
+  expect(await offerIn(long.chat!)).toMatchObject({ host: "jobs.lever.co", state: "waiting" })
+  expect(await getSetting("provider")).toBeNull()
+
+  await sendMessage(long.chat!, words(`${pastedKey} https://api.gateway.example/`))
+  expect(fetched).toHaveBeenCalledTimes(1)
+  expect(await getSetting("provider")).toBe("anthropic")
+})
+
+test("replacing the model shortens the old key wherever it was stored, so the model never reads it", async () => {
+  const oldKey = "Gw7long0unshaped0old0gateway0key"
+  await setSetting("provider", "openai-compatible")
+  await setSetting("baseUrl", "https://old.gateway.example/v1")
+  await setSetting("models", { smart: "m", mid: "m", fast: "m" })
+  const chat = await newThread("general", "")
+  await query("update threads set title = $2 where id = $1", [chat, `Gateway ${oldKey}`])
+  await query("insert into messages (thread_id, role, text, tool) values ($1, 'user', $2, $3)", [
+    chat,
+    `my gateway key is ${oldKey}`,
+    JSON.stringify({ name: "fetch_page", input: { url: "u" }, output: oldKey }),
+  ])
+  await addFact(`Gateway key ${oldKey}`)
+  await setSetting("apiKey", oldKey)
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gpt-6-luna",
+  })
+
+  await sendMessage(chat, words(`new key ${pastedKey}`))
+
+  expect(await getSetting("apiKey")).toBe(pastedKey)
+  const stored = JSON.stringify([
+    await query("select text, tool from messages"),
+    await query("select title from threads"),
+    (await listFacts()).map((fact) => fact.text),
+  ])
+  expect(stored).not.toContain(oldKey)
+  expect(stored).toContain("my gateway key is Gw7long…0key")
+  expect(stored).toContain("Gateway Gw7long…0key")
+  expect(stored).toContain("Gateway key Gw7long…0key")
+})
+
+test("a pasted GitHub token that replaces the saved one shortens the old one wherever it was stored", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Saved.")
+  const oldToken = "0123456789abcdef0123456789abcdef01234567"
+  const newToken = `ghp_${"a1".repeat(18)}`
+  const chat = await newThread("general", "")
+  await query("insert into messages (thread_id, role, text) values ($1, 'user', $2)", [
+    chat,
+    `my old token ${oldToken}`,
+  ])
+  await addFact(`GitHub token ${oldToken}`)
+  await setSetting("githubToken", oldToken)
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ login: "jordan" }))
+
+  await ended(await sendMessage(chat, words(`use ${newToken} please`)))
+
+  expect(await getSetting("githubToken")).toBe(newToken)
+  const stored = JSON.stringify([
+    await query("select text from messages"),
+    (await listFacts()).map((fact) => fact.text),
+  ])
+  expect(stored).not.toContain(oldToken)
+  expect(stored).toContain("my old token 0123456…4567")
+})
+
+test("with a model set, a message with a link and a long code but no key is answered, and the setup stays", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("It fits.")
+  const tried = keyChecks()
+
+  const sent = await sendMessage(
+    null,
+    words(
+      "Does https://jobs.example.com/123 fit me? Its reference is JR2024000123456ENGINEERX and it asks for design work.",
+    ),
+  )
+  await ended(sent)
+
+  expect(sent.taskId).toBeDefined()
+  expect((await said(sent.chat!)).at(-1)).toEqual(["agent", "It fits."])
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+  expect(await storedText()).toContain("JR2024000123456ENGINEERX")
+})
+
+const providerFields = (fields: Record<string, string>) => {
+  const form = new FormData()
+  for (const [name, value] of Object.entries({ apiKey: "", baseUrl: "", model: "", ...fields }))
+    form.set(name, value)
+  return form
+}
+
+test("Check and save says what it connected to and which models it uses", async () => {
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gw/claude-haiku-5.5",
+  })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
+  )
+
+  const gateway = await saveProvider(
+    {},
+    providerFields({
+      provider: "anthropic",
+      apiKey: pastedKey,
+      baseUrl: "https://api.gateway.example/",
+    }),
+  )
+  expect(gateway).toEqual({
+    saved: true,
+    said: "Connected to Anthropic through api.gateway.example: gw/claude-sonnet-5.5, gw/claude-haiku-5.5.",
+  })
+
+  const hosted = await saveProvider({}, providerFields({ provider: "openai", apiKey: pastedKey }))
+  expect(hosted).toEqual({
+    saved: true,
+    said: "Connected to OpenAI: gpt-6-astra, gpt-6.1-sol, gpt-6-luna.",
+  })
+})
+
+test("Check and save that fails says why and what it tried, and keeps the setup", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  keyChecks()
+
+  const failed = await saveProvider(
+    {},
+    providerFields({
+      provider: "openai-compatible",
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "qwen3",
+    }),
+  )
+
+  expect(failed.saved).toBeUndefined()
+  expect(failed.error).toMatch(/I tried claude-haiku-5-5 at 127\.0\.0\.1:9\.$/)
+  expect(await getSetting("provider")).toBe("anthropic")
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+})
+
+test("an edited message holding a new key is tried like a sent one, stored shortened and sent to no model", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("Noted.")
+  const tried = keyChecks()
+  const chat = await newThread("general", "Keys")
+  await addMessage(chat, "user", "First question")
+  await addMessage(chat, "agent", "First answer")
+  const [asked] = await messagesIn(chat)
+
+  const sent = await editMessage(chat, asked.id, words(`Here is my new key ${pastedKey}`))
+  await ended(sent)
+
+  expect(sent).toEqual({ chat })
+  expect(await said(chat)).toEqual([
+    ["user", "Here is my new key sk-a1B2…5P6q"],
+    ["agent", expect.stringContaining("Check it and send it again.")],
+  ])
+  expect(tried.doStreamCalls).toHaveLength(1)
+  expect(replies.doStreamCalls).toHaveLength(0)
+  expect(await storedText()).not.toContain(pastedKey)
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+})
+
+test("a turn taken again over a key stored whole sends the model no key", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", pastedKey)
+  const { replies } = answering("Again.")
+  const chat = await newThread("general", "Keys")
+  await addMessage(chat, "user", `my key is ${pastedKey} and my token is ghp_${"a1".repeat(18)}`)
+  await addMessage(chat, "agent", "First answer")
+
+  await ended(await retryReply(chat))
+
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(sentToModels(replies)).not.toContain(pastedKey.slice(7))
+  expect(sentToModels(replies)).not.toContain("a1".repeat(18))
 })
 
 test("a turn a job's button starts is named too", async () => {
