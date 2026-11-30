@@ -720,7 +720,14 @@ It is built for any job seeker, and first for tech workers. It works in English.
    and through `ask_gaps`. Each is asked as a question about the user, worked out from the requirement's wording
    by rule with no model (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS
    in a project?". A yes becomes a fact with the user as its source, in the same words: "Has used AWS in a
-   project". The question's row shows what was saved, with Undo, which deletes the fact and asks the question
+   project". "Minimum 3 years of Ruby on Rails", "At least" and "Min." read as years, and a range such as
+   "2-3 years" as one, so it asks "Do you have 3 years of experience with Ruby on Rails?". One that starts with an
+   action, such as "Assume leadership of new projects", asks "Can you assume leadership of new projects?", from a
+   fixed list of such verbs. What no rule names is asked about by its kind: one that starts with a tool's name or
+   an acronym, "Have you worked with Ruby on Rails?", and any other, in lower case, "Do you have experience with
+   time management and meeting project deadlines?", so no question puts a verb after "worked with". A tool's
+   name counts only when it is one word or holds a second capital, since "Responsive design" on the term list
+   is a phrase, not a name. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
    again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is never asked. One
    that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
    once for the kind and only while they have none; No stops asking for it.
