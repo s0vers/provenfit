@@ -1053,6 +1053,7 @@ test("the job's title is exempt only as the job applied for, so a claim to have 
     { line: 1, verdict: "no_claim", reason: "It names the job." },
     { line: 2, verdict: "no_claim", reason: "It names the job." },
     { line: 3, verdict: "no_claim", reason: "It names the job." },
+    { line: 4, verdict: "no_claim", reason: "It names the job." },
   ])
   const { document, removed } = await checkClaims(
     placed({
@@ -1062,6 +1063,7 @@ test("the job's title is exempt only as the job applied for, so a claim to have 
           lines: [
             { text: "I am applying for the Senior Engineer role at Acme.", facts: [] },
             { text: "I would bring this to your Senior Engineer position.", facts: [] },
+            { text: "I would bring this to the Senior Engineer role.", facts: [] },
             { text: "I held the Senior Engineer role at Acme.", facts: [] },
           ],
         },
@@ -1074,6 +1076,7 @@ test("the job's title is exempt only as the job applied for, so a claim to have 
   expect(document.sections[0].lines.map((one) => one.text)).toEqual([
     "I am applying for the Senior Engineer role at Acme.",
     "I would bring this to your Senior Engineer position.",
+    "I would bring this to the Senior Engineer role.",
   ])
   expect(removed.map((one) => one.text)).toEqual(["I held the Senior Engineer role at Acme."])
 })

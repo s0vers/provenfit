@@ -77,13 +77,18 @@ const wholeWord = (text: string) =>
 const applyingFor =
   /\b(?:apply|applying|applied|application|candidacy|interest in|interested in|excited about|join|joining)\b/i
 
+const heldIt = /\b(?:held|hold|holding|served|serving|worked|working|was|were|been|am|as an?)\b/i
+
 function withoutJob(text: string, job?: Job) {
   const title = job?.title.trim()
   const company = job?.company.trim()
   const named = title
     ? text.replace(wholeWord(title), (found: string, at: number) => {
         const before = text.slice(0, at).split(/[.!?]/).at(-1) ?? ""
-        return applyingFor.test(before) || /\byour\s+$/i.test(before) ? " " : found
+        const after = text.slice(at + found.length)
+        const asTheJob = /^\s+(?:role|position|job|opening|vacancy)\b/i.test(after)
+        const offered = asTheJob || /\byour\s+$/i.test(before)
+        return applyingFor.test(before) || (offered && !heldIt.test(before)) ? " " : found
       })
     : text
   return company ? named.replace(wholeWord(company), " ") : named
