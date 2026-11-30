@@ -18,6 +18,8 @@ export function decodeEntities(text: string) {
   })
 }
 
+export const pageChars = 20_000
+
 const stripTags = (html: string) => html.replace(/<[^<>]+>/g, " ")
 
 export function htmlToText(html: string): string {

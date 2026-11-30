@@ -222,6 +222,34 @@ test("a page read in a chat offers its own address as a link, until it is one", 
   })
 })
 
+test("a page's profile links are offered though only their href holds the address", async () => {
+  vi.spyOn(publicFetchModule, "publicFetch").mockImplementation(
+    async () =>
+      new Response(
+        `<article><p>Rowan builds design systems for fintech teams at Ledgerly.</p>
+         <a href="https://github.com/rowan-example"><svg aria-hidden="true"></svg></a>
+         <a href="https://www.linkedin.com/in/rowan-example/">in</a>
+         <a href="/blog">Blog</a><a href="https://github.com/rowan-example/quill-ui">quill-ui</a></article>`,
+        { headers: { "content-type": "text/html" } },
+      ) as never,
+  )
+  answerWith(says(JSON.stringify(extracted)))
+
+  const read = await runSkill(
+    "import_document",
+    { name: "site", url: "https://rowan.example/", origin: "chat" },
+    { unattended: false },
+  )
+
+  expect(read).toMatchObject({
+    links: [
+      "https://rowan.example/",
+      "https://github.com/rowan-example",
+      "https://www.linkedin.com/in/rowan-example/",
+    ],
+  })
+})
+
 test("a resume offers the user's own profiles and not a project or someone else's site", () => {
   const text = `${resume}
 Profiles: https://www.linkedin.com/in/jordanrivera/ and github.com/jordanrivera.

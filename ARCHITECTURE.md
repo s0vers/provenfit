@@ -325,7 +325,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   document is cut at forty thousand characters, so one upload cannot fill the model's context. After it is read,
   its card offers as the user's own links the page's own address and the links in it that look like their
   profiles: a LinkedIn profile, a GitHub account but not a repository, which may be anyone's, or a site with no path on the email's domain or named for the
-  user. That is a guess, so nothing is added until the user clicks.
+  user. That is a guess, so nothing is added until the user clicks. A page's profile links are read from its
+  links' addresses too, since an icon or a word such as "GitHub" holds the address only in its `href`, and only
+  the LinkedIn and GitHub ones go beside its text, as a PDF's links do, so a site's menu never reaches the model.
   A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
   addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
   profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
