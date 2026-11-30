@@ -1,3 +1,4 @@
+import { withoutQuery } from "./connect"
 import type { ProviderChoice, Tier } from "./provider"
 
 const timeoutMs = 15_000
@@ -35,7 +36,7 @@ export async function gatewayChoice(gateway: {
 }): Promise<{ choice: ProviderChoice } | { missing: string }> {
   const root = gatewayRoot(gateway.baseUrl)
   const listed = await modelsAt(root, gateway.apiKey)
-  console.info("Gateway models", { address: root, listed })
+  console.info("Gateway models", { address: withoutQuery(root), listed })
   const plain = listed.filter((id) => !/\[[^\]]*\]$/.test(id))
   const claude = (plain.length ? plain : listed).filter((id) => /claude/i.test(id))
   const named =

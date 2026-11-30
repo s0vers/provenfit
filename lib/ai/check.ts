@@ -1,9 +1,9 @@
 import { APICallError, streamText } from "ai"
 
-import { clearSetting, setSetting } from "@/lib/settings"
+import { clearSetting, savedSecrets, setSetting } from "@/lib/settings"
 
 import { PlainError } from "./plain"
-import { providerLabels } from "./connect"
+import { hideKnownKeys, providerLabels, withoutQuery } from "./connect"
 import { buildModel, tierModels, type ProviderChoice } from "./provider"
 
 const timeoutMs = 45_000
@@ -60,15 +60,19 @@ export async function checkProvider(
     for await (const part of answer.stream) if (part.type === "error") throw part.error
     return { ok: true, tried: id }
   } catch (error) {
+    const saved = [...(await savedSecrets()), choice.apiKey ?? ""]
+    const hidden = (text: string | undefined) => text && hideKnownKeys(text, saved)
     console.error("Provider check failed", {
       provider: choice.provider,
-      address: choice.baseUrl,
+      address: choice.baseUrl && withoutQuery(choice.baseUrl),
       model: tried,
-      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+      error: hidden(error instanceof Error ? `${error.name}: ${error.message}` : String(error)),
       status: APICallError.isInstance(error) ? error.statusCode : undefined,
-      answer: APICallError.isInstance(error) ? error.responseBody?.slice(0, 500) : undefined,
+      answer: hidden(
+        APICallError.isInstance(error) ? error.responseBody?.slice(0, 500) : undefined,
+      ),
     })
-    return { ok: false, reason: reasonFor(error), tried }
+    return { ok: false, reason: hidden(reasonFor(error))!, tried }
   }
 }
 

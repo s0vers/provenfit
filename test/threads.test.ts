@@ -180,6 +180,38 @@ test("a provider choice is checked before saving, and what is wrong is named", a
   })
 })
 
+test("a failed check keeps keys out of its reason and its log, and an address's query out of its log", async () => {
+  const gatewayKey = "Gw7long0unshaped0gateway0secret"
+  const shaped = "sk-a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q"
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({
+      doStream: async () => {
+        throw new Error(`key ${gatewayKey} is not valid here, nor ${shaped}`)
+      },
+    }),
+    id: "gw-model",
+  })
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ data: [] }))
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+  const listed = vi.spyOn(console, "info").mockImplementation(() => {})
+  const address = "https://gw.example/v1?token=query0secret0value"
+
+  const checked = await checkProvider({
+    provider: "openai-compatible",
+    apiKey: gatewayKey,
+    baseUrl: address,
+    models: { smart: "gw-model", mid: "gw-model", fast: "gw-model" },
+  })
+  await gatewayChoice({ baseUrl: address, apiKey: gatewayKey, model: "gw-model" })
+
+  const written = JSON.stringify([checked, logged.mock.calls, listed.mock.calls])
+  expect(checked.ok).toBe(false)
+  expect(written).not.toContain(gatewayKey)
+  expect(written).not.toContain(shaped.slice(7))
+  expect(written).not.toContain("query0secret0value")
+  expect(written).toContain("https://gw.example/v1")
+})
+
 test("a tool the agent calls and the reasoning it shows are kept with the reply", async () => {
   const finish = (reason: "stop" | "tool-calls") => ({
     type: "finish" as const,

@@ -50,6 +50,8 @@ export function hideKeys(text: string) {
   return shorten(text, [...shapedKeys(text), ...unshaped])
 }
 
+export const withoutQuery = (address: string) => address.replace(/[?#].*$/, "")
+
 export const savedKeyLength = 12
 
 export function hideKnownKeys(text: string, saved: string[]) {

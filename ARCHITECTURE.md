@@ -894,7 +894,9 @@ since it is no longer a saved key the model's calls would hide. A message edited
 on the user's computer, which needs no key, is changed on Settings.
 
 The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
-it tried and what came back, and so is a gateway's model list, never the key. A model on the user's computer
+it tried and what came back, and so is a gateway's model list, never the key: the address is logged without its
+query, which can hold a token, and the provider's error, logged and shown to the user as the reason, has the key
+tried, the saved keys and every key of a known shape shortened, since a provider can echo the key it refused. A model on the user's computer
 serves one model, which stands in for all three tiers.
 
 A gateway is someone else's server that passes requests on to a provider under its own model names. The user
