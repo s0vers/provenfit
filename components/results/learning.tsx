@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui/badge"
 import type { z } from "zod"
 
 import { ProofCount, ProofStrip } from "@/components/proof"
+import { whoAsks } from "@/lib/learning/gaps"
 import type { askGapsResult, learnFromFeedbackResult, reevaluateResult } from "@/lib/skills/results"
 
 export function LearnFromFeedbackCard({
@@ -45,9 +46,7 @@ export function AskGapsCard({ result }: { result: z.infer<typeof askGapsResult> 
         >
           <span className="min-w-0 flex-1">{question.requirement}</span>
           <span className="text-[13px] text-muted-foreground tabular-nums">
-            {question.askedBy || !question.askedInChat
-              ? `${question.askedBy} ${question.askedBy === 1 ? "job" : "jobs"}`
-              : "From a chat"}
+            {whoAsks(question)}
           </span>
         </div>
       ))}
