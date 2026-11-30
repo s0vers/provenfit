@@ -27,6 +27,7 @@ type DraftLine = z.infer<typeof draft>["sections"][number]["lines"][number]
 export type PlacedDraft = {
   sections: (Omit<Section, "lines" | "entries"> & {
     lines: DraftLine[]
+    question?: string
     entries: (Omit<DocumentEntry, "lines"> & { id: string; lines: DraftLine[] })[]
   })[]
 }
@@ -48,7 +49,8 @@ under a role or project says so. Decide:
 - "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
   company taken from its posting, or one that only names the job applied for.
 A line of skills reads "Label: skill, skill": its label claims nothing, and each skill must be stated by a cited
-fact.
+fact. A line given with the question it answers must answer that question: a line that is true but answers
+something else, or that read as the answer suggests what no fact states, is unsupported.
 
 When unsure between supported and unsupported, answer unsupported. Give "reason" as one short sentence.`
 
@@ -74,11 +76,11 @@ export async function checkClaims(
   const cited = (labels: string[]) => labels.flatMap((label) => facts.get(label) ?? [])
   const removed: RemovedLine[] = []
 
-  const toCheck: { line: DraftLine; under?: string }[] = []
+  const toCheck: { line: DraftLine; under?: string; question?: string }[] = []
   const skillLines = new Set<DraftLine>()
   const misplaced = new Set<DraftLine>()
   for (const section of written.sections) {
-    for (const line of section.lines) toCheck.push({ line })
+    for (const line of section.lines) toCheck.push({ line, question: section.question })
     if (section.kind === "skills") for (const line of section.lines) skillLines.add(line)
     for (const entry of section.entries) {
       const here = nameOf(entry, section.kind)
@@ -105,10 +107,11 @@ export async function checkClaims(
   const listed = [...new Set(toCheck.flatMap(({ line }) => known(line.facts)))].map(
     (label) => `${label}: ${facts.get(label)!.text}`,
   )
-  const listing = toCheck.map(({ line, under }, index) =>
+  const listing = toCheck.map(({ line, under, question }, index) =>
     [
       `Line ${index + 1}: ${line.text}`,
       ...(under ? [`  under: ${under}`] : []),
+      ...(question ? [`  answers: ${question}`] : []),
       known(line.facts).length ? `  cites: ${known(line.facts).join(", ")}` : "  cites nothing",
     ].join("\n"),
   )

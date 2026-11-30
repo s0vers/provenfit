@@ -470,8 +470,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   term is still matched only in the posting's words, since a tracking system does not know the spellings are
   one thing. A term counts only as a whole spelling of a node, so React does not back "React Native". On 177
   terms from 15 of the user's postings, labelled by hand, the map's spellings raised the share of supported
-  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check; a question left with no
-  points is kept, to show the user where they have nothing proven to say.
+  terms found from 85% to 89% and kept 96% of those it named right. Interview prep puts its points through the same claim check, each with the question it answers, and a
+  point that is true but answers something else is unsupported: translating an interface into Spanish says nothing
+  of speaking it. A question left with no points is kept, to show the user where they have nothing proven to say.
   A term is matched the way an applicant tracking system matches it: by whole words, in any case, plural or not,
   and never by meaning.
 - **A resume is cut from the user's own:** an uploaded resume is read into entries, its summary, skill groups,
