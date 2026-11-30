@@ -19,4 +19,8 @@ test.each(boards)("%s answers a search with postings in the one shape", async (i
   for (const one of listed) posting.parse(one)
   expect(listed.every((one) => one.title && one.url.startsWith("http"))).toBe(true)
   expect(listed.length).toBeGreaterThan(0)
+  if (source.listing !== "whole") return
+  const wanted = listed[0]
+  const { postings: matched } = await searchSources({ titles: [wanted.title] }, [id])
+  expect(matched.map((one) => one.externalId)).toContain(wanted.externalId)
 })
