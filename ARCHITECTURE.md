@@ -566,11 +566,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
   and the map the whole text, and a map that cannot be read leaves the search's facts standing alone, so a reply
   is never left without facts. A lookup that fails does not stop a reply, since the model can ask for facts
   itself.
-- **Recording what retrieval found and used:** every lookup of facts for a chat turn, a requirement, a writer or
-  interview prep is kept in `retrievals`: its text, cut to 1,000 characters, the facts sent and sixteen more it
-  found, so the rank of a fact that just missed is known, and which of them were used. Used is what a review
-  cites as evidence, what a written line or a prep point that passed the claim check cites, and in a chat, where a
-  reply cites nothing, the facts of a node the agent recalled after the facts it was sent, kept apart as
+- **Recording what retrieval found and used:** every lookup of facts for a chat turn or a requirement is kept in
+  `retrievals`: its text, cut to 1,000 characters, the facts sent and sixteen more it found, so the rank of a
+  fact that just missed is known, and which of them were used. A writer's or interview prep's lookup is not
+  kept, since its text is a whole posting whose words say nothing about which fact a line needed, so nothing
+  learns from it. Used is what a review cites as evidence, and in a chat, where a reply cites nothing, the facts of a node the agent recalled after the facts it was sent, kept apart as
   `later`. A plain search the agent runs is not counted, since it says only what was looked at, not used.
   Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
   A chat's retrievals go with the chat, and a turn taken again or edited away takes its own with it, since its
@@ -709,8 +709,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
 6. **Use.** Any change to which facts reach a model is a learning like any other: proposed, then accepted or
    declined, and once accepted switched off, edited or deleted on Memory. A retrieval learning carries a few
    words and one fact: "Offer 'Ran the ECS and RDS estate' when a message mentions 'cloud infrastructure'". It is
-   proposed with no model from what retrievals recorded, read only from requirements and chat turns, whose
-   texts are short enough for their words to mean something. A phrase is a content word or two side by side,
+   proposed with no model from what retrievals recorded, requirements and chat turns, whose texts are short
+   enough for their words to mean something. A phrase is a content word or two side by side,
    with filler and posting boilerplate such as "experience" and "years" left out. A fact is proposed for a
    phrase when it was used for that phrase in two different jobs or chats, and in at least half of those that
    name the phrase, and at least once was not sent for it, since a learning for a fact that is always sent would

@@ -152,6 +152,7 @@ async function measure(profile: Profile) {
 
   const cited = new Map<string, number>()
   for (const one of learn) {
+    if (one.kind === "writer") continue
     const looked = await lookUp(one.kind, one.question, {
       limit: limits[one.kind],
       threadId: thread(one.subject),

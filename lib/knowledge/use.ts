@@ -4,7 +4,7 @@ import type { Collection } from "./collections"
 import type { Fact } from "./retrieve"
 import { route } from "./route"
 
-export type Site = "chat" | "requirement" | "writer" | "interview"
+export type Site = "chat" | "requirement"
 
 export const retrievalsKept = 2000
 const foundBeyondSent = 16
@@ -88,10 +88,6 @@ export async function markLater(id: string | null, factIds: string[]) {
     [id, factIds],
   ).catch(logged("marked used"))
 }
-
-export const citedIn = (lines: { evidence: { factId: string }[] }[]) => [
-  ...new Set(lines.flatMap((line) => line.evidence.map((one) => one.factId))),
-]
 
 export function recorder(
   site: Site,

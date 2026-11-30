@@ -5,7 +5,7 @@ export const retrievalUse: Migration = {
   sql: `
 create table retrievals (
   id uuid primary key default gen_random_uuid(),
-  site text not null check (site in ('chat', 'requirement', 'writer', 'interview')),
+  site text not null check (site in ('chat', 'requirement')),
   text text not null,
   found uuid[] not null,
   sent smallint not null,
@@ -34,7 +34,7 @@ alter table questions add column asked_in_chats uuid[] not null default '{}';
 
 create table retrieval_cases (
   id uuid primary key default gen_random_uuid(),
-  site text not null check (site in ('chat', 'requirement', 'writer', 'interview')),
+  site text not null check (site in ('chat', 'requirement')),
   text text not null,
   wrong uuid[] not null,
   needed uuid[] not null default '{}',

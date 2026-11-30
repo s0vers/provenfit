@@ -133,30 +133,19 @@ test("a resume keeps only lines proven by a fact they cite, and says what it rem
   ])
 })
 
-test("a document records its writer's retrieval with the facts its kept lines cite as used", async () => {
+test("a document records no retrieval, since nothing learns from a writer's", async () => {
   answerWith(
     {
-      summary: [
-        { text: "Led Ledgerly's design system.", facts: ["F1", "F2"] },
-        { text: "Won an industry award.", facts: [] },
-      ],
+      summary: [{ text: "Led Ledgerly's design system.", facts: ["F1", "F2"] }],
       skills: [],
       entries: [],
     },
-    [
-      { line: 1, verdict: "supported", reason: "Stated." },
-      { line: 2, verdict: "supported", reason: "Fine." },
-    ],
+    [{ line: 1, verdict: "supported", reason: "Stated." }],
   )
 
-  const result = await runSkill("build_resume", { jobId }, context)
+  await runSkill("build_resume", { jobId }, context)
 
-  if (result.kind !== "build_resume") throw new Error("wrong kind")
-  const cited = result.document.sections[0].lines[0].evidence.map((fact) => fact.factId).sort()
-  const [row] = await query<{ site: string; used: string[]; job: string }>(
-    "select site, used::text[] as used, job_id as job from retrievals",
-  )
-  expect({ ...row, used: row.used.sort() }).toEqual({ site: "writer", used: cited, job: jobId })
+  expect(await query("select site from retrievals")).toEqual([])
 })
 
 test("a cover letter keeps lines that claim nothing, and joins the resume on one application", async () => {

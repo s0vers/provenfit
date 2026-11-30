@@ -3,9 +3,7 @@ import path from "node:path"
 
 import { z } from "zod"
 
-import type { Site } from "@/lib/knowledge/use"
-
-export type Kind = Extract<Site, "chat" | "requirement" | "writer">
+export type Kind = "chat" | "requirement" | "writer"
 export type Half = "learn" | "held"
 
 export const limits: Record<Kind, number> = { chat: 6, requirement: 4, writer: 40 }
