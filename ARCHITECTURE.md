@@ -468,8 +468,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   A label copied from the resume's own groups is left out when a skill line is checked for names its facts do
   not state, since a label such as "Data and APIs" names words no skill in it claims; a label the writer names,
   for a user with no groups of their own, is checked like the rest of the line.
-  Only a user with no groups of their own has the writer name them. A line may name the job's own title and company without
-  a fact behind them, and the checker is told the job, so a line that only names it claims nothing. The ATS check suggests adding a missing term only when a fact states it, since otherwise
+  Only a user with no groups of their own has the writer name them. A line may name the job's company, and its title as the
+  job ("the Senior Engineer role", "Senior Engineer at Acme"), without a fact behind them. The checker is told the
+  job, and every line, one it says claims nothing too, is still checked for any other name or number, so "As a
+  Senior Engineer at heart" is removed. The ATS check suggests adding a missing term only when a fact states it, since otherwise
   adding it would be a lie. A fact states it in the posting's own words or under another spelling of the same
   node on the profile map, so a fact about Postgres backs "PostgreSQL"; whether the document already holds the
   term is still matched only in the posting's words, since a tracking system does not know the spellings are

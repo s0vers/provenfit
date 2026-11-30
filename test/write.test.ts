@@ -811,28 +811,35 @@ test("a label from the resume's own groups claims nothing: only the skills after
   expect(document.sections[0].lines.map((one) => one.text)).toEqual(["Data and APIs: GraphQL"])
 })
 
-test("the checker is told the job applied for, so a line that only names it claims nothing", async () => {
-  const model = checkerSays([{ line: 1, verdict: "no_claim", reason: "It names the job." }])
-  const { document } = await checkClaims(
+test("only the job's own title and company claim nothing; the rest of a line is checked", async () => {
+  checkerSays([
+    { line: 1, verdict: "no_claim", reason: "It names the job." },
+    { line: 2, verdict: "no_claim", reason: "It names the job." },
+    { line: 3, verdict: "supported", reason: "GraphQL is stated." },
+  ])
+  const { document, removed } = await checkClaims(
     placed({
       sections: [
         {
           heading: "",
           lines: [
-            { text: "I am applying for the Frontend Engineer role at Quillstack.", facts: [] },
+            { text: "I am applying for the Senior Engineer role at Acme.", facts: [] },
+            { text: "As a Senior Engineer at heart, I'd love to join Acme.", facts: [] },
+            { text: "At Ledgerly I built GraphQL data layers, as Acme asks.", facts: ["F1"] },
           ],
         },
       ],
     }),
     new Map([["F1", graphql]]),
     context,
-    { alsoKnown: "Frontend Engineer at Quillstack" },
+    { job: { title: "Senior Engineer", company: "Acme" } },
   )
-  const asked = JSON.stringify(model.doGenerateCalls[0].prompt)
-  expect(asked).toContain("The job applied for: Frontend Engineer at Quillstack")
-  expect(asked).toContain("only names the job applied for")
   expect(document.sections[0].lines.map((one) => one.text)).toEqual([
-    "I am applying for the Frontend Engineer role at Quillstack.",
+    "I am applying for the Senior Engineer role at Acme.",
+    "At Ledgerly I built GraphQL data layers, as Acme asks.",
+  ])
+  expect(removed.map((one) => one.text)).toEqual([
+    "As a Senior Engineer at heart, I'd love to join Acme.",
   ])
 })
 

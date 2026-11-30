@@ -66,6 +66,23 @@ const verdicts = z.object({
   ),
 })
 
+type Job = { title: string; company: string }
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+function withoutJob(text: string, job?: Job) {
+  const title = job?.title.trim()
+  const company = job?.company.trim()
+  const asTheJob = [
+    /\s+(?:role|position|job|opening|vacancy)\b/.source,
+    ...(company ? [`${/,?\s+at\s+/.source}${escaped(company)}`] : []),
+  ].join("|")
+  const named = title
+    ? text.replace(new RegExp(`${escaped(title)}(?=${asTheJob})`, "gi"), " ")
+    : text
+  return company ? named.replace(new RegExp(escaped(company), "gi"), " ") : named
+}
+
 const nameOf = (entry: { title: string; organisation: string }, kind: Section["kind"]) =>
   kind === "roles" && entry.organisation ? `${entry.title} at ${entry.organisation}` : entry.title
 
@@ -73,7 +90,7 @@ export async function checkClaims(
   written: PlacedDraft,
   facts: Map<string, Fact>,
   context: SkillContext,
-  { alsoKnown = "", entries = new Map<string, string>() } = {},
+  { job, entries = new Map<string, string>() }: { job?: Job; entries?: Map<string, string> } = {},
 ): Promise<{ document: WrittenDocument; removed: RemovedLine[] }> {
   const cited = (labels: string[]) => labels.flatMap((label) => facts.get(label) ?? [])
   const removed: RemovedLine[] = []
@@ -125,7 +142,7 @@ export async function checkClaims(
         schema: verdicts,
         system,
         prompt: [
-          alsoKnown ? `The job applied for: ${alsoKnown}` : "",
+          job ? `The job applied for: ${job.title} at ${job.company}` : "",
           listed.length ? `Facts:\n${listed.join("\n")}` : "",
           ...listing,
         ]
@@ -141,16 +158,22 @@ export async function checkClaims(
     if (misplaced.has(one)) return []
     const verdict = checked.verdicts.find((found) => found.line === numbered.get(one))
     const support = cited(one.facts)
-    if (verdict?.verdict === "no_claim") return [{ text: one.text, evidence: [] }]
-    const added =
-      verdict?.verdict === "supported" && support.length
+    const claimed = withoutJob(
+      one.ownLabel
+        ? one.text.replace(`${one.ownLabel}:`, "")
+        : skillLines.has(one)
+          ? `Uses ${one.text}`
+          : one.text,
+      job,
+    )
+    const named = verdict?.verdict === "no_claim" ? ungrounded(claimed, []) : []
+    if (verdict?.verdict === "no_claim" && !named.length) return [{ text: one.text, evidence: [] }]
+    const added = named.length
+      ? named
+      : verdict?.verdict === "supported" && support.length
         ? ungrounded(
-            one.ownLabel
-              ? one.text.replace(`${one.ownLabel}:`, "")
-              : skillLines.has(one)
-                ? `Uses ${one.text}`
-                : one.text,
-            [...support.map((fact) => fact.text), alsoKnown],
+            claimed,
+            support.map((fact) => fact.text),
           )
         : []
     if (verdict?.verdict === "supported" && support.length && !added.length)

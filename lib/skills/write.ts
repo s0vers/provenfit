@@ -434,7 +434,7 @@ async function cutFromBase(
   })
   const names = new Map(base.map((entry) => [entry.id, nameOf(entry)]))
   const checked = await checkClaims({ sections }, facts, context, {
-    alsoKnown: `${posting.title} at ${posting.company}`,
+    job: posting,
     entries: names,
   })
   return {
@@ -477,7 +477,7 @@ export async function writeDocument(
     ...context,
   })
   return checkClaims(placed(written), labelled, context, {
-    alsoKnown: `${posting.title} at ${posting.company}`,
+    job: posting,
   })
 }
 
