@@ -107,6 +107,7 @@ export function providerIn(
 }
 
 const fewWords = 8
+const apiRoot = /^https?:\/\/[^/?#\s]+(?:\/(?:[\w.-]+\/)*(?:v\d+|api))?\/?$/i
 
 export function replacesProvider(text: string) {
   const found = providerIn(text)
@@ -114,6 +115,7 @@ export function replacesProvider(text: string) {
   const key = "gateway" in found ? found.gateway.apiKey : found.choice.apiKey
   if (!key || githubToken.test(key)) return false
   if (!("gateway" in found)) return shapedKeys(key).length > 0
+  if (!apiRoot.test(found.gateway.baseUrl)) return false
   const rest = text.replace(address, " ").replace(key, " ").split(/\s+/).filter(Boolean)
   return rest.length <= fewWords
 }

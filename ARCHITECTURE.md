@@ -882,12 +882,13 @@ a key in a document, a page or a message stored whole before this rule never rea
 cards and reasoning, in chat titles and in facts, since a fact taken from a chat answer copies its words.
 
 A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
-with its key, in any chat. A message that holds a key of a known shape and no address, or an address with a key and
-at most eight other words, is read by the same rule as onboarding even when a model is set, and gets the same
+with its key, in any chat. A message that holds a key of a known shape and no address, or an address that looks like
+an API's root, with no path or one ending in a version such as `/v1` or in `/api`, a key and at most eight other
+words, is read by the same rule as onboarding even when a model is set, and gets the same
 replies. It is tried with one call and saved only when it answers, so a key mentioned in passing replaces nothing
 that works unless it works too, and a failed try leaves the old setup as it was. The address in such a message is
-taken for a gateway and sent the key to list its models, so a key beside a link in a longer message, such as a job
-the user is reading, goes to the agent with the key shortened, never to that link. A GitHub token is not a model
+taken for a gateway and sent the key to list its models, so a key beside a link to a page, such as a job the user is
+reading, goes to the agent with the key shortened, never to that link. A GitHub token is not a model
 key, so it goes to the agent too. Connected again, the reply asks for the user's background only while that step is
 open. Once a new key answers, the old one is shortened wherever it was stored, in messages, chat titles and facts,
 since it is no longer a saved key the model's calls would hide. A message edited into one that holds a key is read the same way, in place of the message it replaces. A model
