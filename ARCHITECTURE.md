@@ -714,6 +714,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
    proved in: Add makes it a spelling the user gave, which they can remove like any other, and Dismiss keeps it
    from being offered again. The panel also lists the retrieval learnings whose facts are the node's, with the
    same answers as on the list. These are what #86's node panel promised.
+   A chat message about the user that finds nothing becomes a gap question with no model: one that speaks of
+   them (I, my, me and the like) and names a term of `lib/jobs/technologies.ts` that no node on the map has,
+   hidden ones included, and no fact in use mentions. "I've used Terraform for years" with nothing about
+   Terraform asks "Have you worked with Terraform?" beside the questions reviews leave open, and through
+   `ask_gaps`, saying the user mentioned it in a chat. `asked_in_chat` counts those mentions apart from the
+   jobs that ask, so rebuilding the questions from the reviews keeps them, and only jobs draw a gap node on
+   Memory. The reply itself is unchanged.
    No cutoff is learned. A cutoff on a score would need a score that tells a needed fact from the rest, and #99
    found none, in the search's fused score or in any reranker it measured, so no reranker runs. A cutoff on the
    count was not asked for and would have nothing measured behind it.
@@ -802,7 +809,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `matches`              | Which search found which posting                                                                                            |
 | `applications`         | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`        | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
-| `questions`            | Gap questions: the requirement, how many jobs ask it, the answer                                                            |
+| `questions`            | Gap questions: the requirement, how many jobs ask it and how many chat messages named it, the answer                        |
 | `feedback`             | What it was about, the verdict, the reason, when                                                                            |
 | `learnings`            | The proposal, for a job's rank or for retrieval, its direction (avoid or prefer), the words that trigger it, the facts a    |
 |                        | retrieval learning offers and how many jobs or chats support it, its state, on or off                                       |

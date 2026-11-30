@@ -34,7 +34,9 @@ export function AskGapsCard({ result }: { result: z.infer<typeof askGapsResult> 
   return (
     <section className="rounded-card px-4 pt-3.5 pb-1.5 shadow-card">
       <h3 className="pb-1.5 text-sm font-medium">
-        {result.questions.length ? "Open in your reviews" : "Nothing is open in your reviews"}
+        {result.questions.length
+          ? "Open in your reviews and chats"
+          : "Nothing is open in your reviews"}
       </h3>
       {result.questions.map((question) => (
         <div
@@ -43,7 +45,9 @@ export function AskGapsCard({ result }: { result: z.infer<typeof askGapsResult> 
         >
           <span className="min-w-0 flex-1">{question.requirement}</span>
           <span className="text-[13px] text-muted-foreground tabular-nums">
-            {question.askedBy} {question.askedBy === 1 ? "job" : "jobs"}
+            {question.askedBy || !question.askedInChat
+              ? `${question.askedBy} ${question.askedBy === 1 ? "job" : "jobs"}`
+              : "From a chat"}
           </span>
         </div>
       ))}

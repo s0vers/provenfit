@@ -28,5 +28,7 @@ create table spelling_suggestions (
   state text not null default 'suggested' check (state in ('suggested', 'added', 'dismissed')),
   primary key (node_key, phrase)
 );
+
+alter table questions add column asked_in_chat integer not null default 0;
 `,
 }

@@ -7,6 +7,7 @@ import { answerGap, undoGap } from "@/app/actions"
 import { ButtonLink } from "@/components/button-link"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
+import { whoAsks } from "@/lib/learning/gaps"
 import type { Question } from "@/lib/learning/questions"
 import type { LinkKind } from "@/lib/settings/links"
 
@@ -57,7 +58,7 @@ export function GapQuestion({ question, framed = true }: { question: Question; f
       </AskRow>
     )
 
-  const detail = `${question.askedBy} ${question.askedBy === 1 ? "job asks" : "jobs ask"} for it`
+  const detail = whoAsks(question)
   const no = (
     <Button size="sm" variant="secondary" disabled={!!answering} onClick={() => run("no")}>
       {label("no")}

@@ -147,7 +147,14 @@ export const learnFromFeedbackResult = z.object({
 
 export const askGapsResult = z.object({
   kind: z.literal("ask_gaps"),
-  questions: z.array(z.object({ id: z.string(), requirement: z.string(), askedBy: z.number() })),
+  questions: z.array(
+    z.object({
+      id: z.string(),
+      requirement: z.string(),
+      askedBy: z.number(),
+      askedInChat: z.number().default(0),
+    }),
+  ),
 })
 
 export const reevaluateResult = z.object({

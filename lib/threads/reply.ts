@@ -2,6 +2,7 @@ import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { lookUp, markLater } from "@/lib/knowledge/use"
 import { learnFromUse } from "@/lib/learning/from-use"
+import { askFromChat } from "@/lib/learning/questions"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
 import { NotReady } from "@/lib/skills/define"
@@ -200,6 +201,9 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     ? await lookUp("chat", asked, { limit: factsGiven, threadId }).catch(() => null)
     : { id: null, facts: [] }
   const known = looked?.facts ?? null
+  await askFromChat(asked).catch((error) => {
+    console.error("A gap could not be asked:", error)
+  })
   run.step?.(null)
   const facts = !known
     ? "Known facts: not looked up. Call retrieve before saying anything about the user."

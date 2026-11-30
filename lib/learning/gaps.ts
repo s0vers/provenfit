@@ -5,6 +5,12 @@ export type Gap =
   | { kind: "link"; link: LinkKind }
   | { kind: "instruction" }
 
+export function whoAsks({ askedBy, askedInChat }: { askedBy: number; askedInChat: number }) {
+  const jobs = `${askedBy} ${askedBy === 1 ? "job asks" : "jobs ask"} for it`
+  if (!askedInChat) return jobs
+  return askedBy ? `${jobs}, and you mentioned it in a chat` : "You mentioned it in a chat"
+}
+
 const ask = (question: string, fact: string): Gap => ({ kind: "ask", question, fact })
 const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1)
 

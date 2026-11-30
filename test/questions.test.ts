@@ -1,11 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
-import { gapOf } from "@/lib/learning/gaps"
+import { gapOf, whoAsks } from "@/lib/learning/gaps"
 import { ingest } from "@/lib/knowledge/ingest"
 import { refreshMap } from "@/lib/knowledge/map"
 import {
   answerQuestion,
+  askFromChat,
   gapNodeJobs,
   gapNodes,
   openQuestions,
@@ -13,6 +14,7 @@ import {
   undoAnswer,
 } from "@/lib/learning/questions"
 import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
 
 vi.mock("@/lib/knowledge/embed", () => ({
   dimensions: 768,
@@ -311,4 +313,56 @@ test("a yes turns the amber node into an ordinary node on the next read, and a n
   await refreshQuestions()
   expect(await gapNodes()).toEqual([])
   expect(await query("select 1 from map_nodes where key = 'tool:terraform'")).toEqual([])
+})
+
+test("a chat message about the user naming a term nothing mentions becomes a question", async () => {
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Ran Docker images in production"],
+  })
+  await refreshMap()
+
+  expect(await askFromChat("I've used Terraform for years, and Docker too")).toEqual(["Terraform"])
+  expect(await askFromChat("Write my cover letter around my Terraform work")).toEqual(["Terraform"])
+  await refreshQuestions()
+
+  const [question] = await openQuestions(5)
+  expect(question).toMatchObject({
+    requirement: "Terraform",
+    kind: "ask",
+    question: "Have you worked with Terraform?",
+    askedBy: 0,
+    askedInChat: 2,
+  })
+  expect(whoAsks(question)).toBe("You mentioned it in a chat")
+  expect(await gapNodes()).toEqual([])
+  expect(await runSkill("ask_gaps", {}, { unattended: false })).toMatchObject({
+    questions: [{ requirement: "Terraform", askedBy: 0, askedInChat: 2 }],
+  })
+})
+
+test("a chat message not about the user, or naming what a fact or node already has, asks nothing", async () => {
+  await ingest({
+    collection: "other",
+    origin: "you",
+    name: "Added by you",
+    content: "tf",
+    facts: ["Wrote the Terraform modules for the staging estate"],
+  })
+  expect(await askFromChat("What is Kubernetes?")).toEqual([])
+  expect(await askFromChat("I know Terraform")).toEqual([])
+  await refreshMap()
+  await query("update chunks set retired_at = now()")
+  expect(await askFromChat("I know Terraform")).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("a question jobs and a chat both ask counts both", async () => {
+  await asked(["Terraform", 2])
+  await askFromChat("I have used Terraform")
+  const [question] = await openQuestions(5)
+  expect(whoAsks(question)).toBe("2 jobs ask for it, and you mentioned it in a chat")
 })

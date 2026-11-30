@@ -2,21 +2,22 @@ import { query } from "@/lib/db/client"
 import { rankJobs } from "@/lib/jobs/matches"
 import { technologies } from "@/lib/jobs/technologies"
 import { forget, ingest } from "@/lib/knowledge/ingest"
+import { mentioner } from "@/lib/jobs/terms"
 import { namer, spellingsOnMap } from "@/lib/knowledge/map"
 import { getSetting } from "@/lib/settings"
 import type { LinkKind } from "@/lib/settings/links"
 
 import { gapOf } from "./gaps"
 
-type Row = { id: string; requirement: string; askedBy: number }
+type Row = { id: string; requirement: string; askedBy: number; askedInChat: number }
 
 export type Question = Row & ({ kind: "ask"; question: string } | { kind: "link"; link: LinkKind })
 
 const unanswered = () =>
   query<Row>(
-    `select id, requirement, asked_by as "askedBy" from questions
-     where answer is null and asked_by > 0
-     order by asked_by desc, created_at, id`,
+    `select id, requirement, asked_by as "askedBy", asked_in_chat as "askedInChat" from questions
+     where answer is null and asked_by + asked_in_chat > 0
+     order by asked_by + asked_in_chat desc, created_at, id`,
   )
 
 export async function refreshQuestions() {
@@ -89,6 +90,27 @@ export async function gapNodes(): Promise<GapNode[]> {
     }
   }
   return [...nodes.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+
+const aboutThemself = /\b(i|i'm|i've|i'd|me|my|mine|myself)\b/i
+
+export async function askFromChat(said: string): Promise<string[]> {
+  if (!aboutThemself.test(said)) return []
+  const missing = missingTerms(said, await spellingsOnMap())
+  if (!missing.length) return []
+  const facts = await query<{ text: string }>("select text from chunks where retired_at is null")
+  const mentioners = facts.map((fact) => mentioner(fact.text))
+  const unknown = missing.filter(
+    (tech) => !mentioners.some((mentions) => spellingsOf(tech).some(mentions)),
+  )
+  for (const tech of unknown)
+    await query(
+      `insert into questions (requirement, asked_by, asked_in_chat) values ($1, 0, 1)
+       on conflict (requirement) do update set asked_in_chat = questions.asked_in_chat + 1
+       where questions.answer is null`,
+      [tech.name],
+    )
+  return unknown.map((tech) => tech.name)
 }
 
 export async function afterFactsChanged() {
