@@ -30,7 +30,7 @@ create table spelling_suggestions (
   primary key (node_key, phrase)
 );
 
-alter table questions add column asked_in_chat integer not null default 0;
+alter table questions add column asked_in_chats uuid[] not null default '{}';
 
 create table retrieval_cases (
   id uuid primary key default gen_random_uuid(),

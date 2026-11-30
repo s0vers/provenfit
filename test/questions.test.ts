@@ -21,6 +21,13 @@ vi.mock("@/lib/knowledge/embed", () => ({
   embed: async (texts: string[]) => texts.map(() => new Array<number>(768).fill(0.03)),
 }))
 
+const chat = async () =>
+  (
+    await query<{ id: string }>(
+      "insert into threads (kind, title) values ('general', '') returning id",
+    )
+  )[0].id
+
 const asked = (...rows: [string, number][]) =>
   query(
     `insert into questions (requirement, asked_by) select * from unnest($1::text[], $2::int[])`,
@@ -29,7 +36,7 @@ const asked = (...rows: [string, number][]) =>
 
 beforeEach(async () => {
   await query(
-    "truncate documents, questions, settings, jobs, searches, map_names, map_nodes, map_build cascade",
+    "truncate documents, questions, settings, jobs, searches, threads, map_names, map_nodes, map_build cascade",
   )
 })
 
@@ -325,8 +332,13 @@ test("a chat message about the user naming a term nothing mentions becomes a que
   })
   await refreshMap()
 
-  expect(await askFromChat("I've used Terraform for years, and Docker too")).toEqual(["Terraform"])
-  expect(await askFromChat("Write my cover letter around my Terraform work")).toEqual(["Terraform"])
+  const one = await chat()
+  expect(await askFromChat("I've used Terraform for years, and Docker too", one)).toEqual([
+    "Terraform",
+  ])
+  expect(await askFromChat("Write my cover letter around my Terraform work", await chat())).toEqual(
+    ["Terraform"],
+  )
   await refreshQuestions()
 
   const [question] = await openQuestions(5)
@@ -352,17 +364,47 @@ test("a chat message not about the user, or naming what a fact or node already h
     content: "tf",
     facts: ["Wrote the Terraform modules for the staging estate"],
   })
-  expect(await askFromChat("What is Kubernetes?")).toEqual([])
-  expect(await askFromChat("I know Terraform")).toEqual([])
+  const one = await chat()
+  expect(await askFromChat("What is Kubernetes?", one)).toEqual([])
+  expect(await askFromChat("I know Terraform", one)).toEqual([])
   await refreshMap()
   await query("update chunks set retired_at = now()")
-  expect(await askFromChat("I know Terraform")).toEqual([])
+  expect(await askFromChat("I know Terraform", one)).toEqual([])
   expect(await openQuestions(5)).toEqual([])
 })
 
 test("a question jobs and a chat both ask counts both", async () => {
   await asked(["Terraform", 2])
-  await askFromChat("I have used Terraform")
+  await askFromChat("I have used Terraform", await chat())
   const [question] = await openQuestions(5)
   expect(whoAsks(question)).toBe("2 jobs ask for it, and you mentioned it in a chat")
+})
+
+test("only the user's own sentences that name a term ask, never a posting they pasted", async () => {
+  const one = await chat()
+  expect(await askFromChat("What is Terraform? I am curious about it.", one)).toEqual([])
+  const posting = [
+    "Senior Platform Engineer at Northwind.",
+    "You will own our Terraform modules and run Kafka in production.",
+    ...Array.from(
+      { length: 12 },
+      (_, at) => `We ship platform work item ${at} with care every week.`,
+    ),
+    "My team will support you with Kubernetes.",
+  ].join("\n")
+  expect(await askFromChat(`I found this, is it a fit?\n\n${posting}`, one)).toEqual([])
+  expect(await openQuestions(5)).toEqual([])
+})
+
+test("one chat counts once however often its turns are taken again, and a deleted chat stops counting", async () => {
+  const one = await chat()
+  const two = await chat()
+  await askFromChat("I have used Terraform", one)
+  await askFromChat("I have used Terraform", one)
+  expect((await openQuestions(5))[0]).toMatchObject({ requirement: "Terraform", askedInChat: 1 })
+  await askFromChat("I have used Terraform at work", two)
+  expect((await openQuestions(5))[0]).toMatchObject({ askedInChat: 2 })
+  await query("delete from threads where id = $1", [two])
+  await query("delete from threads where id = $1", [one])
+  expect(await openQuestions(5)).toEqual([])
 })

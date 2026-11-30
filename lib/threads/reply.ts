@@ -204,7 +204,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     ? await lookUp("chat", asked, { limit: factsGiven, threadId }).catch(() => null)
     : { id: null, facts: [] }
   const known = looked?.facts ?? null
-  await askFromChat(asked).catch((error) => {
+  await askFromChat(asked, threadId).catch((error) => {
     console.error("A gap could not be asked:", error)
   })
   run.step?.(null)

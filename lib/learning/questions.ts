@@ -15,9 +15,13 @@ export type Question = Row & ({ kind: "ask"; question: string } | { kind: "link"
 
 const unanswered = () =>
   query<Row>(
-    `select id, requirement, asked_by as "askedBy", asked_in_chat as "askedInChat" from questions
-     where answer is null and asked_by + asked_in_chat > 0
-     order by asked_by + asked_in_chat desc, created_at, id`,
+    `select id, requirement, "askedBy", "askedInChat" from (
+       select q.id, q.requirement, q.asked_by as "askedBy", q.created_at,
+              (select count(*) from threads t where t.id = any(q.asked_in_chats))::int as "askedInChat"
+       from questions q where q.answer is null
+     ) asked
+     where "askedBy" + "askedInChat" > 0
+     order by "askedBy" + "askedInChat" desc, created_at, id`,
   )
 
 export async function refreshQuestions() {
@@ -105,10 +109,31 @@ export async function gapNodes(): Promise<GapNode[]> {
 }
 
 const aboutThemself = /\b(i|i'm|i've|i'd|me|my|mine|myself)\b/i
+const pastedOverLines = 3
+const pastedOverChars = 600
 
-export async function askFromChat(said: string): Promise<string[]> {
-  if (!aboutThemself.test(said)) return []
-  const missing = missingTerms(said, await spellingsOnMap())
+function ownSentences(said: string) {
+  const lines = said
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const pasted = lines.length > pastedOverLines || said.length > pastedOverChars
+  return (pasted ? lines.slice(0, 1) : lines)
+    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
+    .filter((sentence) => aboutThemself.test(sentence))
+}
+
+export async function askFromChat(said: string, threadId: string): Promise<string[]> {
+  const sentences = ownSentences(said)
+  if (!sentences.length) return []
+  const onMap = await spellingsOnMap()
+  const missing = [
+    ...new Map(
+      sentences
+        .flatMap((sentence) => missingTerms(sentence, onMap))
+        .map((tech) => [tech.name, tech]),
+    ).values(),
+  ]
   if (!missing.length) return []
   const facts = await query<{ text: string }>("select text from chunks where retired_at is null")
   const mentioners = facts.map((fact) => mentioner(fact.text))
@@ -117,10 +142,11 @@ export async function askFromChat(said: string): Promise<string[]> {
   )
   for (const tech of unknown)
     await query(
-      `insert into questions (requirement, asked_by, asked_in_chat) values ($1, 0, 1)
-       on conflict (requirement) do update set asked_in_chat = questions.asked_in_chat + 1
+      `insert into questions (requirement, asked_by, asked_in_chats) values ($1, 0, array[$2::uuid])
+       on conflict (requirement) do update
+       set asked_in_chats = array(select distinct unnest(questions.asked_in_chats || excluded.asked_in_chats))
        where questions.answer is null`,
-      [tech.name],
+      [tech.name, threadId],
     )
   return unknown.map((tech) => tech.name)
 }
