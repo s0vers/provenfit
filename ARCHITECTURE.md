@@ -878,7 +878,8 @@ edit or an upload's words, is stored with only the keys of a known shape and the
 shortened, since a message about something else can still carry a key, and a commit's hash or a posting's
 reference code there is the user's words and kept whole. Before any model call, `lib/ai` shortens the same keys, so
 a key in a document, a page or a message stored whole before this rule never reaches a model. Migration
-0030-short-keys shortened the keys of known shape already stored in messages.
+0030-short-keys shortened the keys already stored, of a known shape or saved, in messages, with their tool calls,
+cards and reasoning, in chat titles and in facts, since a fact taken from a chat answer copies its words.
 
 A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
 with its key, in any chat. A message that holds a key of a known shape and no address, or an address with a key and
