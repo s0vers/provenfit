@@ -3,8 +3,10 @@
 import { ChevronDownIcon } from "lucide-react"
 import { createContext, useContext, useState, type ReactNode } from "react"
 
+import { GapQuestion } from "@/components/shell/gap-question"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { NodeCard as Card, ShownNode } from "@/lib/knowledge/map"
+import type { GapNode } from "@/lib/learning/questions"
 import { cn } from "@/lib/utils"
 
 import { HideButton, NodeCard } from "./node-card"
@@ -89,13 +91,46 @@ function NodeRow({ node, card }: { node: ShownNode; card: Card }) {
   )
 }
 
+function GapRow({ gap }: { gap: GapNode }) {
+  const { node: open, toggleNode } = useOpened()
+  const expanded = open === gap.key
+  return (
+    <li id={rowId(gap.key)} className="border-b last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => toggleNode(gap.key)}
+        className="flex w-full min-w-0 flex-col px-5 py-2.5 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <span className="text-sm font-medium text-open-ink">{gap.name}</span>
+        {!expanded && (
+          <span className="w-full truncate text-[13px] text-muted-foreground">
+            {gap.questions[0].question}
+          </span>
+        )}
+      </button>
+      {expanded && (
+        <section aria-label={gap.name} className="px-5 pb-4">
+          <ul className="flex flex-col gap-3">
+            {gap.questions.map((question) => (
+              <GapQuestion key={question.id} question={question} framed={false} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </li>
+  )
+}
+
 function Cluster({
   name,
   nodes,
+  gaps = [],
   cards,
 }: {
   name: string
   nodes: ShownNode[]
+  gaps?: GapNode[]
   cards: Map<string, Card>
 }) {
   const { clusters, toggleCluster } = useOpened()
@@ -107,7 +142,9 @@ function Cluster({
     >
       <CollapsibleTrigger className="group flex w-full items-center gap-3 px-5 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
         <span className="min-w-0 flex-1 text-sm font-medium">{name}</span>
-        <span className="text-[13px] text-muted-foreground tabular-nums">{nodes.length}</span>
+        <span className="text-[13px] text-muted-foreground tabular-nums">
+          {nodes.length + gaps.length}
+        </span>
         <ChevronDownIcon
           aria-hidden="true"
           className="size-4 text-muted-foreground group-data-panel-open:rotate-180"
@@ -118,16 +155,27 @@ function Cluster({
           {nodes.map((node) => (
             <NodeRow key={node.key} node={node} card={cards.get(node.key)!} />
           ))}
+          {gaps.map((gap) => (
+            <GapRow key={gap.key} gap={gap} />
+          ))}
         </ul>
       </CollapsibleContent>
     </Collapsible>
   )
 }
 
-export function MapList({ nodes, cards }: { nodes: ShownNode[]; cards: Card[] }) {
+export function MapList({
+  nodes,
+  gaps,
+  cards,
+}: {
+  nodes: ShownNode[]
+  gaps: GapNode[]
+  cards: Card[]
+}) {
   const byKey = new Map(cards.map((card) => [card.key, card]))
   const shown = nodes.filter((node) => !node.hidden)
-  const clusters = [...new Set(shown.map((node) => node.cluster))]
+  const clusters = [...new Set([...shown, ...gaps].map((node) => node.cluster))]
   const hidden = nodes.filter((node) => node.hidden)
   return (
     <div className="rounded-card bg-card shadow-card">
@@ -136,6 +184,7 @@ export function MapList({ nodes, cards }: { nodes: ShownNode[]; cards: Card[] })
           key={cluster}
           name={cluster}
           nodes={shown.filter((node) => node.cluster === cluster)}
+          gaps={gaps.filter((gap) => gap.cluster === cluster)}
           cards={byKey}
         />
       ))}

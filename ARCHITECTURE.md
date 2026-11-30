@@ -595,7 +595,22 @@ It is built for any job seeker, and first for tech workers. It works in English.
    once for the kind and only while they have none; No stops asking for it.
    Migration 0021-question-facts copied these rules into SQL to reword the facts saved before them, so a change to
    the rules rewords nothing already stored. The questions are rebuilt from the reviews as they stand, with no
-   model, and one already answered, yes or no, stays answered, so it is never asked twice.
+   model, and one already answered, yes or no, stays answered, so it is never asked twice. A question counts the
+   jobs whose review leaves it open, each once however many searches found it, since a review is stored once per
+   job.
+   A question at least two jobs leave open whose requirement names a spelling from `lib/jobs/technologies.ts`
+   that no node on the map has, hidden ones included, is drawn on Memory as a gap node: amber, named for that
+   term, in the term's cluster, so the thinnest part of the profile sits beside the skills it is close to. A
+   term named only inside a longer one, such as React in "React Native", does not count, and a requirement that
+   names two missing terms is drawn under each. The node opens the same question with Yes and No; a yes saves
+   the fact, which names the term, so the next build of the map has a node for it, and a no answers the
+   question, so the node goes and does not come back. A question drawn as a node leaves the list beside the map,
+   and the rest, those that name no term, name one the user has, or are asked by one job, stay in it. Two is the
+   smallest number that keeps one posting's wording off the map, which is what the threshold is for. The user's
+   data could not set it higher: on 29 November their database held 2,615 jobs, one of them reviewed, with six
+   of its eight requirements open, and six questions, each asked by one job and all answered. Questions are
+   grouped by the requirement's own words, which a review copies from its posting, so two postings rarely share
+   one, and a higher number would draw nothing for most users.
 5. **Refresh.** `reevaluate` ranks every job again and, only when the user asks, runs up to five stale reviews
    again, because a review costs money.
 
@@ -871,6 +886,15 @@ own account reads their private repositories too.
 - The worker is the same image started with `ROLE=worker`, so there is no second build and no TypeScript to ship.
   It is a container of its own that publishes no port, so restarting the app never interrupts a run. `ROLE` is a
   deployment switch, not a setting, so `instrumentation.ts` reads it from `process.env`.
+- The app and the worker migrate before anything else, and a database still starting, such as Postgres in crash
+  recovery after a power loss, answers that it is starting up or refuses the connection. After a reboot Docker
+  starts every container by its restart policy and does not wait for `depends_on`. So `migrateWhenReady` in `lib/db/migrate.ts` tries again on just those answers, waiting
+  longer each time, for about two minutes. Any other failure, or one that outlasts the waits, ends the process
+  with an error and Compose's `restart: unless-stopped` starts it again. Next only logs a hook that throws and
+  goes on serving, so after one power loss every page answered 500 and the health check stayed unhealthy for 47
+  minutes, until a restart by hand. Waiting first spares a restart, which loads the embedding model again, in the
+  common case of a database a few seconds from ready; ending the process keeps a failed start from ever looking
+  like a running app.
 - Compose needs no `.env`: it reads no variables, and user settings come from the database.
 - Target: under 400 MB for the app image, checked in CI on every pull request and push to master. It is about
   351 MB with the embedding runtime.

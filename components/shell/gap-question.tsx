@@ -20,7 +20,7 @@ const linkNames: Record<LinkKind, string> = {
   site: "website",
 }
 
-export function GapQuestion({ question }: { question: Question }) {
+export function GapQuestion({ question, framed = true }: { question: Question; framed?: boolean }) {
   const router = useRouter()
   const [saved, setSaved] = useState<string | null>(null)
   const [answering, setAnswering] = useState<"yes" | "no" | "undo" | null>(null)
@@ -50,7 +50,7 @@ export function GapQuestion({ question }: { question: Question }) {
 
   if (saved)
     return (
-      <AskRow title={<span role="status">Saved to your profile: {saved}</span>}>
+      <AskRow framed={framed} title={<span role="status">Saved to your profile: {saved}</span>}>
         <Button size="sm" variant="secondary" disabled={!!answering} onClick={() => run("undo")}>
           {label("undo")}
         </Button>
@@ -65,7 +65,7 @@ export function GapQuestion({ question }: { question: Question }) {
   )
   if (question.kind === "link")
     return (
-      <AskRow title={`Add your ${linkNames[question.link]}`} detail={detail}>
+      <AskRow framed={framed} title={`Add your ${linkNames[question.link]}`} detail={detail}>
         <ButtonLink href="/profile#links" size="sm">
           Add
         </ButtonLink>
@@ -73,7 +73,7 @@ export function GapQuestion({ question }: { question: Question }) {
       </AskRow>
     )
   return (
-    <AskRow title={question.question} detail={detail}>
+    <AskRow framed={framed} title={question.question} detail={detail}>
       <Button size="sm" disabled={!!answering} onClick={() => run("yes")}>
         {label("yes")}
       </Button>

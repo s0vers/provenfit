@@ -14,7 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { nodeCards, readMap, refreshMap } from "@/lib/knowledge/map"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
-import { openQuestions } from "@/lib/learning/questions"
+import { gapNodes, openQuestions } from "@/lib/learning/questions"
 
 export const metadata = { title: "Memory · Provenfit" }
 
@@ -87,13 +87,27 @@ function Learnings({ title, learnings }: { title: string; learnings: Learning[] 
 export default async function Memory() {
   await connection()
   await refreshMap()
-  const [map, cards, questions, learnings] = await Promise.all([
+  const [map, cards, gaps, learnings] = await Promise.all([
     readMap(),
     nodeCards(),
-    openQuestions(questionsShown),
+    gapNodes(),
     listLearnings(),
   ])
-  const drawn = map.nodes.filter((node) => !node.hidden)
+  const questions = await openQuestions(
+    questionsShown,
+    gaps.flatMap((gap) => gap.questions.map((question) => question.id)),
+  )
+  const drawn = [
+    ...map.nodes.filter((node) => !node.hidden),
+    ...gaps.map(({ key, name, cluster }) => ({
+      key,
+      name,
+      cluster,
+      facts: 0,
+      proven: false,
+      gap: true,
+    })),
+  ]
   const of = (wanted: (learning: Learning) => boolean) => learnings.filter(wanted)
 
   return (
@@ -105,7 +119,7 @@ export default async function Memory() {
         bleed={
           drawn.length > 0 && (
             <MapDrawing
-              key={`${drawn.length} ${map.connections.length}`}
+              key={`${drawn.map((node) => node.key).join(" ")} ${map.connections.length}`}
               nodes={drawn}
               connections={map.connections}
             />
@@ -121,8 +135,8 @@ export default async function Memory() {
             </ul>
           </Group>
         )}
-        {map.nodes.length ? (
-          <MapList nodes={map.nodes} cards={cards} />
+        {map.nodes.length + gaps.length ? (
+          <MapList nodes={map.nodes} gaps={gaps} cards={cards} />
         ) : (
           <Empty>
             <EmptyHeader>

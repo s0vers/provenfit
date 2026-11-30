@@ -1,7 +1,16 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return
-  const { migrate } = await import("@/lib/db/migrate")
-  await migrate()
+  const { migrateWhenReady } = await import("@/lib/db/migrate")
+  try {
+    await migrateWhenReady()
+  } catch (error) {
+    console.error(
+      "Provenfit could not prepare its database, so it stops for Compose to start it again:",
+      error,
+    )
+    process.exit(1)
+    return
+  }
   const { refreshMap } = await import("@/lib/knowledge/map")
   await refreshMap()
   const { loadEmbedder } = await import("@/lib/knowledge/embed")

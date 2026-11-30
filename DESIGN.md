@@ -114,7 +114,11 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   every match card and on written documents, beside the count ("3 of 5"). It replaces a bare score.
 - **Profile map.** On Memory, the user's nodes drawn once by a force layout, each cluster pulled to a place of
   its own with its name over its nodes, labels flat, nothing animated. Wheel zooms and a drag pans. A proven node
-  is evergreen and every other node is in the text colour; amber and grey are left off the map. Under it the
+  is evergreen, a gap node is an amber dot with its name in `fill-open-ink`, since amber means waiting on the
+  user and the amber itself is too light to read as text, and every other node is in the text colour; grey is
+  left off the map. A gap node sits in the list too, in its cluster and counted with it, its name in
+  `text-open-ink` with its question under it, and opens to that question with Yes and No, the Needs-you row
+  without its card. Under it the
   same nodes as a list, one collapsed group per cluster, the hidden ones last. The map is drawn only from the
   narrow breakpoint up, once the browser knows the width, into a space the page keeps for it, so the list never
   moves; below it the map is never drawn, and the list opens each node with all the map's card can do. A hidden node has no Ask in chat.

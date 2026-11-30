@@ -366,6 +366,11 @@ export async function spelledOnMap() {
     )
 }
 
+export async function spellingsOnMap() {
+  const nodes = await query<{ spellings: string[] }>("select spellings from map_nodes")
+  return new Set(nodes.flatMap((node) => node.spellings.map(lower)))
+}
+
 const askable = technologies
   .filter((tech) => tech.kind !== "certification" && tech.category !== "Practices")
   .map((tech) => [tech.name, ...tech.spellings])

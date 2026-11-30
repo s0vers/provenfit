@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 
 import { useOpened } from "./map-list"
 
-type Drawable = Pick<ShownNode, "key" | "name" | "cluster" | "facts" | "proven">
+type Drawable = Pick<ShownNode, "key" | "name" | "cluster" | "facts" | "proven"> & { gap?: boolean }
 type Box = { x: number; y: number; w: number; h: number }
 type Placed = Drawable & SimulationNodeDatum & { x: number; y: number; r: number }
 
@@ -25,7 +25,8 @@ const fontSize = 11
 const textWidth = (text: string, size = fontSize) => text.length * size * 0.56
 const radius = (facts: number) => 3 + Math.sqrt(facts) * 1.3
 
-const tone = (node: Drawable) => (node.proven ? "fill-proof" : "fill-foreground")
+const tone = (node: Drawable) =>
+  node.gap ? "fill-open" : node.proven ? "fill-proof" : "fill-foreground"
 
 function fit(points: { x: number; y: number }[], pad: number): Box {
   const xs = points.map((point) => point.x)
@@ -49,7 +50,7 @@ function layout(nodes: Drawable[], connections: Connection[]) {
   const anchor = (node: Drawable) => anchors.get(node.cluster)!
   const placed: Placed[] = nodes.map((node) => ({
     ...node,
-    r: radius(node.facts),
+    r: radius(node.gap ? 1 : node.facts),
     ...anchor(node),
   }))
   forceSimulation(placed)
@@ -189,7 +190,11 @@ function Drawing({ nodes, connections }: Drawn) {
             textAnchor="middle"
             fontSize={fontSize}
             strokeWidth={3}
-            className={cn("stroke-card [paint-order:stroke]", node.proven && "font-medium")}
+            className={cn(
+              "stroke-card [paint-order:stroke]",
+              node.proven && "font-medium",
+              node.gap && "fill-open-ink",
+            )}
           >
             {node.name}
           </text>
