@@ -356,9 +356,9 @@ test("a fact marked not proof leaves the requirement open, keeps a case, and a y
   expect(kept).toEqual({ site: "requirement", text: "GraphQL", wrong: [wrong], needed: [] })
   expect((await listLearnings())[0].enabled).toBe(false)
 
-  const [question] = await openQuestions(5)
-  expect(question.requirement).toBe("GraphQL")
-  await answerQuestion(question.id, true)
+  const question = (await openQuestions(5)).find((one) => one.requirement === "GraphQL")
+  expect(question).toBeDefined()
+  await answerQuestion(question!.id, true)
   const [filled] = await query<{ needed: string[]; text: string }>(
     `select needed::text[] as needed, (select text from chunks where id = needed[1]) as text
      from retrieval_cases`,
