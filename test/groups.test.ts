@@ -23,7 +23,7 @@ import { jobRow, listJobs } from "@/lib/jobs/list"
 import { addMatches, rankAround, rankJobs } from "@/lib/jobs/matches"
 import type { Posting } from "@/lib/jobs/posting"
 import { currentReview, findReview, saveReview } from "@/lib/jobs/review"
-import { closeUnlisted, markClosed, savePostings } from "@/lib/jobs/save"
+import { markClosed, savePostings } from "@/lib/jobs/save"
 import { trimJobs } from "@/lib/jobs/trim"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import { jobThread } from "@/lib/threads"
@@ -289,7 +289,7 @@ test("when the owner closes everything moves to the next open job, and back when
   await savePostings([posting({ source: "companies", externalId: "ashby:quillstack:1" })])
   expect(await snapshot()).toEqual([held("companies", false), empty("remotive", false)])
 
-  await closeUnlisted("companies", ["ashby:quillstack:other"])
+  await markClosed(await idOf("companies"))
   const closedAgain = await snapshot()
   expect(closedAgain).toEqual([empty("companies", true), held("remotive", false)])
 

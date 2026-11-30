@@ -69,7 +69,7 @@ beforeEach(async () => {
   await query("truncate searches, jobs, settings, tasks cascade")
 })
 
-test("a feed read whole closes a job it no longer lists, and keeps one it lists under another title", async () => {
+test("a Remotive read closes nothing it does not list, since its feed shows only fifteen jobs", async () => {
   answerFeeds({
     remotive: [remotiveJob(1, "Frontend Engineer"), remotiveJob(2, "Product Designer")],
   })
@@ -78,21 +78,24 @@ test("a feed read whole closes a job it no longer lists, and keeps one it lists 
 
   answerFeeds({ remotive: [remotiveJob(2, "Product Designer"), remotiveJob(3, "Data Analyst")] })
   await find("Frontend")
-
-  expect(await closedJobs()).toEqual(["1"])
-})
-
-test.each([
-  ["fails", new Error("HTTP 503")],
-  ["lists nothing", []],
-])("a feed read that %s closes nothing", async (_, answer) => {
-  answerFeeds({ remotive: [remotiveJob(1, "Frontend Engineer")] })
-  await find("Frontend", ["Frontend Engineer"])
-
-  answerFeeds({ remotive: answer })
+  answerFeeds({ remotive: new Error("HTTP 503") })
   await find("Frontend")
 
   expect(await closedJobs()).toEqual([])
+})
+
+test("a Remotive job closes when its own page answers that it is gone", async () => {
+  await storeJob("remotive", "2091158", {
+    url: "https://remotive.com/remote-jobs/software-development/ai-coding-tasks-2091158",
+  })
+  await storeJob("remotive", "2091165", {
+    url: "https://remotive.com/remote-jobs/software-development/full-stack-developer-2091165",
+  })
+  answerStatuses({ "ai-coding-tasks-2091158": 404, "full-stack-developer-2091165": 200 })
+
+  await checkFeedPages()
+
+  expect(await closedJobs()).toEqual(["2091158"])
 })
 
 test("a paused search does not close its feed jobs when the daily run reads the feeds", async () => {
@@ -126,6 +129,7 @@ test("a closed feed job seen again is open again", async () => {
   await query("update jobs set closed_at = now()")
 
   await find("Frontend")
+  await find("Design")
 
   expect(await closedJobs()).toEqual([])
 })

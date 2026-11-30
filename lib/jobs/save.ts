@@ -86,14 +86,3 @@ export async function markClosed(jobId: string) {
   await query("update jobs set closed_at = coalesce(closed_at, now()) where id = $1", [jobId])
   await settleChanged([jobId])
 }
-
-export async function closeUnlisted(source: string, listed: string[]) {
-  if (!listed.length) return
-  const changed = await query<{ id: string }>(
-    `update jobs set closed_at = case when external_id = any($2) then null else now() end
-     where source = $1 and (closed_at is null) = not (external_id = any($2))
-     returning id`,
-    [source, listed],
-  )
-  await settleChanged(changed.map((row) => row.id))
-}

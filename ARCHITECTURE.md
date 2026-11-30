@@ -425,11 +425,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   and opens again those it lists once more; a failed or empty read closes nothing. A careers page's read stops at
   forty job pages, so a job missing from it has not closed: its job closes only when its own page says so, as any
   job does when `read_posting` reads that from its page. A job seen again is open again.
-  Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Remotive's is whole:
-  one request returns every job it has, and the search keeps the matching titles, so a read that succeeds and
-  lists something closes its stored jobs it no longer lists, whichever search found them, and opens again those
-  it lists, matching or not. The others are queried: Remote OK and Jobicy by tag, Himalayas by title, and
-  Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
+  Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Every feed is
+  queried: Remotive by its one public list, which since late November holds only its fifteen newest jobs, with a
+  paid API for the rest, so it once closed every Remotive job past those fifteen while its page still showed it;
+  Remote OK and Jobicy by tag, Himalayas by title, and Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
   older, or belong to a search that is paused, changed or deleted, or to days the machine was off. So a queried
   feed's job closes only when its page is gone: a source that names `pageOf` has the pages of its jobs that
   matter, listed, pinned or with an application, asked for once a day, two at a time per site, where
@@ -437,7 +436,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   answer, a redirect, a refusal, a page without its posting data or no answer, leaves it open, since a challenge
   page, a new layout or a bad moment look the same. Measured on five stored jobs of each feed and older closed
   ones: no feed says a job closed in its `JobPosting` data, whose `validThrough` is a date the board sets weeks
-  ahead. A closed Arbeitnow job answers 410, so its stored address is asked. A closed Remote OK job answers 200
+  ahead. A closed Arbeitnow job answers 410, so its stored address is asked, and so does a gone Remotive job, 404
+  or 410, while an open one answers 200 with its posting data. A closed Remote OK job answers 200
   at its stored address, with its data gone and a line saying so, but 404 at `remoteok.com/remote-jobs/<id>`,
   which redirects while the job is open, so that address is asked. Jobicy and Himalayas put a Cloudflare
   challenge in front of every page, a browser's user agent too, so their jobs are not asked for, and no feed's
