@@ -635,17 +635,20 @@ function given(entries: Given[], loose: string[] = []) {
   return { base, close: [...base.flatMap((entry) => entry.facts), ...unfiled] }
 }
 
-function cutWith(write: (labels: ReturnType<typeof labelsIn>) => unknown) {
+function cutWith(write: (labels: ReturnType<typeof labelsIn>) => unknown, rejects?: RegExp) {
   const model = new MockLanguageModelV4({
     doGenerate: async ({ prompt }) => {
       const text = JSON.stringify(prompt)
       if (!text.includes("Line 1:")) return says(write(labelsIn(text)))
       return says({
-        verdicts: text.match(/Line \d+:/g)!.map((_, at) => ({
-          line: at + 1,
-          verdict: "supported",
-          reason: "",
-        })),
+        verdicts: text
+          .split(/Line \d+:/)
+          .slice(1)
+          .map((line, at) => ({
+            line: at + 1,
+            verdict: rejects?.test(line.split("\\n")[0]) ? "unsupported" : "supported",
+            reason: rejects?.test(line.split("\\n")[0]) ? "Filed under the wrong role." : "",
+          })),
       })
     },
   })
@@ -1003,5 +1006,24 @@ test("a label the writer names that only says a kind of skill claims nothing", a
   expect(removed).toEqual([])
   expect(document.sections.find((section) => section.kind === "skills")?.lines).toMatchObject([
     { text: "Frontend and Tools: React" },
+  ])
+})
+
+test("a fact the floor adds goes through the claim check, and a line the check removes stays removed", async () => {
+  cutWith(() => ({ summary: [], skills: [], entries: [] }), /bakery/)
+  const { base, close } = given([
+    {
+      kind: "role",
+      title: "Engineer",
+      facts: ["Built ERP modules for retail clients", "Ran a bakery on weekends"],
+    },
+  ])
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const roles = document.sections.find((one) => one.kind === "roles")
+  expect(roles?.entries[0].lines.map((one) => one.text)).toEqual([
+    "Built ERP modules for retail clients",
+  ])
+  expect(removed).toEqual([
+    { text: "Ran a bakery on weekends", reason: "Filed under the wrong role." },
   ])
 })
