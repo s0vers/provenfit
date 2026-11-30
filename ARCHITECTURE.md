@@ -718,7 +718,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
    once, as when three links are added together, each found the fact unproposed and proposed it.
    Deleting one deletes the use it was learned from too, the fact taken out of every retrieval that used it, so
    deleted means gone: it is proposed again only if new turns use the fact the same way.
-   It is proposed after a review and after a chat turn's agent recalls a node whose facts it was not sent. An accepted,
+   Proposals and spelling suggestions are worked out once a task ends, and after the daily run, not awaited
+   and one at a time, so no turn waits on them: on 2,000 retrievals of 40 facts each over 300 facts, reading
+   them once and checking only the phrase and fact pairs that could qualify takes about 110 ms, and took 2.4 s
+   as first written, inside the turn. An accepted,
    enabled learning whose words a text mentions puts its fact right after the facts of the map's nodes the text
    names, before the search's own, in at most half of the facts sent. Put before the map's facts, or with the
    looser rules above, learnings pushed out facts later turns needed: on the measure below, the senior

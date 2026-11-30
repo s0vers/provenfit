@@ -4,8 +4,6 @@ import { finder, prepare } from "@/lib/jobs/terms"
 
 import { proposeLearning } from "./learnings"
 
-export const minedSites = ["requirement", "chat"] as const
-
 const fillers = new Set(
   `a about above after again against all also am an and any are as at be because been before being below between
   both but by can could did do does doing down during each few for from further had has have having he her here
@@ -40,65 +38,69 @@ type Used = {
   helped: string[]
 }
 
-export type Evidence = {
-  phrases: Map<string, Set<string>>
-  helpedBy: Map<string, Map<string, Set<string>>>
-  missedBy: Map<string, Map<string, Set<string>>>
+type Row = {
+  site: string
+  subject: string
+  phrases: string[]
+  sent: Set<string>
+  helped: string[]
 }
 
-const add = (map: Map<string, Map<string, Set<string>>>, a: string, b: string, subject: string) => {
-  const inner = map.get(a) ?? new Map<string, Set<string>>()
-  const set = inner.get(b) ?? new Set<string>()
-  set.add(subject)
-  inner.set(b, set)
-  map.set(a, inner)
-}
-
-export async function readUse(sites: readonly string[] = minedSites): Promise<Used[]> {
-  return query<Used>(
-    `select coalesce(job_id, thread_id, id)::text as subject, text,
+async function readUse(): Promise<Row[]> {
+  const rows = await query<Used & { site: string }>(
+    `select site, coalesce(job_id, thread_id, id)::text as subject, text,
             found[1:sent]::text[] as sent, array(select distinct unnest(used || later))::text[] as helped
-     from retrievals where site = any($1)
+     from retrievals
      order by created_at, id`,
-    [sites],
   )
+  return rows.map((row) => ({
+    site: row.site,
+    subject: row.subject,
+    phrases: phrasesOf(row.text),
+    sent: new Set(row.sent),
+    helped: row.helped,
+  }))
 }
 
-export function evidenceOf(rows: Used[]): Evidence {
-  const evidence: Evidence = {
-    phrases: new Map(),
-    helpedBy: new Map(),
-    missedBy: new Map(),
-  }
-  const helpedAnywhere = new Set(rows.flatMap((row) => row.helped))
-  for (const row of rows) {
-    const sent = new Set(row.sent)
-    for (const phrase of phrasesOf(row.text)) {
-      const subjects = evidence.phrases.get(phrase) ?? new Set<string>()
-      subjects.add(row.subject)
-      evidence.phrases.set(phrase, subjects)
-      for (const fact of row.helped) add(evidence.helpedBy, phrase, fact, row.subject)
-      for (const fact of helpedAnywhere)
-        if (!sent.has(fact)) add(evidence.missedBy, phrase, fact, row.subject)
+type Mined = {
+  naming: Map<string, Set<string>>
+  rowsOf: Map<string, Row[]>
+  helpedBy: Map<string, Map<string, Set<string>>>
+}
+
+function mine(rows: Row[]): Mined {
+  const mined: Mined = { naming: new Map(), rowsOf: new Map(), helpedBy: new Map() }
+  for (const row of rows)
+    for (const phrase of row.phrases) {
+      mined.naming.set(phrase, (mined.naming.get(phrase) ?? new Set<string>()).add(row.subject))
+      const named = mined.rowsOf.get(phrase)
+      if (named) named.push(row)
+      else mined.rowsOf.set(phrase, [row])
+      if (!row.helped.length) continue
+      const facts = mined.helpedBy.get(phrase) ?? new Map<string, Set<string>>()
+      for (const fact of row.helped)
+        facts.set(fact, (facts.get(fact) ?? new Set<string>()).add(row.subject))
+      mined.helpedBy.set(phrase, facts)
     }
-  }
-  return evidence
+  return mined
 }
 
-export const boostRule = { subjects: 2, share: 1 / 2, termsPerFact: 3 }
+const boostRule = { subjects: 2, share: 1 / 2, termsPerFact: 3 }
 
-export type Boost = { factId: string; terms: string[]; support: number }
+type Boost = { factId: string; terms: string[]; support: number }
 
-export function boostsFrom(evidence: Evidence, skip: (phrase: string) => boolean = () => false) {
+function boostsFrom(mined: Mined, skip: (phrase: string) => boolean): Boost[] {
   const byFact = new Map<string, { phrase: string; support: number; share: number }[]>()
-  for (const [phrase, facts] of evidence.helpedBy) {
-    if (skip(phrase)) continue
-    const naming = evidence.phrases.get(phrase)!.size
+  for (const [phrase, facts] of mined.helpedBy) {
+    const naming = mined.naming.get(phrase)!.size
+    let skipped: boolean | undefined
     for (const [fact, subjects] of facts) {
       if (subjects.size < boostRule.subjects) continue
-      if (!evidence.missedBy.get(phrase)?.get(fact)?.size) continue
       const share = subjects.size / naming
       if (share < boostRule.share) continue
+      if (!mined.rowsOf.get(phrase)!.some((row) => !row.sent.has(fact))) continue
+      skipped ??= skip(phrase)
+      if (skipped) break
       const list = byFact.get(fact) ?? []
       list.push({ phrase, support: subjects.size, share })
       byFact.set(fact, list)
@@ -125,11 +127,7 @@ export function boostsFrom(evidence: Evidence, skip: (phrase: string) => boolean
             ),
         )
         .slice(0, boostRule.termsPerFact)
-      return {
-        factId,
-        terms: best.map((one) => one.phrase),
-        support: best[0].support,
-      } satisfies Boost
+      return { factId, terms: best.map((one) => one.phrase), support: best[0].support }
     })
     .sort((a, b) => b.support - a.support || a.factId.localeCompare(b.factId))
 }
@@ -137,21 +135,46 @@ export function boostsFrom(evidence: Evidence, skip: (phrase: string) => boolean
 const shortened = (text: string) => (text.length > 90 ? `${text.slice(0, 87).trimEnd()}...` : text)
 const quoted = (terms: string[]) => terms.map((term) => `"${term}"`).join(" or ")
 
-export const commonInFacts = (facts: number) => Math.max(3, Math.ceil(facts / 20))
+const commonInFacts = (facts: number) => Math.max(3, Math.ceil(facts / 20))
 
-export async function proposeBoosts(leaveOut: Set<string> = new Set()) {
-  const [rows, nodes, facts] = await Promise.all([
-    readUse(),
-    mapNodes(),
-    query<{ text: string }>("select text from chunks where retired_at is null"),
-  ])
-  const routed = routedWords(nodes)
+type MapNode = { key: string; factIds: string[]; spellings: string[] }
+
+const listed = new Set(
+  technologies
+    .flatMap((tech) => [tech.name, ...tech.spellings])
+    .map((one) => prepare(one).spaced.trim()),
+)
+
+function routedWords(nodes: MapNode[]) {
+  const spelled = nodes.flatMap((node) => node.spellings.map((one) => prepare(one).spaced.trim()))
+  return new Set([...spelled, ...listed])
+}
+
+const isRouted = (phrase: string, routed: Set<string>) =>
+  routed.has(phrase) || phrase.split(" ").some((word) => routed.has(word))
+
+const mapNodes = () =>
+  query<MapNode>(
+    `select n.key, n.spellings, array_agg(f.fact_id::text) as "factIds"
+     from map_nodes n join map_node_facts f on f.node_key = n.key
+     where not n.hidden group by n.key`,
+  )
+
+type Use = { rows: Row[]; mined: Mined; nodes: MapNode[]; routed: Set<string> }
+
+async function readAll(): Promise<Use> {
+  const [rows, nodes] = await Promise.all([readUse(), mapNodes()])
+  return { rows, mined: mine(rows), nodes, routed: routedWords(nodes) }
+}
+
+async function proposeFrom(use: Use, leaveOut: Set<string>) {
+  const facts = await query<{ text: string }>("select text from chunks where retired_at is null")
   const prepared = facts.map((fact) => prepare(fact.text))
   const common = (phrase: string) =>
     prepared.filter((fact) => finder(phrase)(fact)).length > commonInFacts(facts.length)
   const boosts = boostsFrom(
-    evidenceOf(rows),
-    (phrase) => leaveOut.has(phrase) || isRouted(phrase, routed) || common(phrase),
+    use.mined,
+    (phrase) => leaveOut.has(phrase) || isRouted(phrase, use.routed) || common(phrase),
   )
   if (!boosts.length) return 0
   const known = new Set(
@@ -189,49 +212,34 @@ export async function proposeBoosts(leaveOut: Set<string> = new Set()) {
   return proposed
 }
 
-export const spellingRule = { subjects: 3, share: 1 / 2 }
-
-type MapNode = { key: string; factIds: string[]; spellings: string[] }
-
-const known = new Set(
-  technologies
-    .flatMap((tech) => [tech.name, ...tech.spellings])
-    .map((one) => prepare(one).spaced.trim()),
-)
-
-export type Spelling = { nodeKey: string; phrase: string; support: number }
-
-export function routedWords(nodes: MapNode[]) {
-  const spelled = nodes.flatMap((node) => node.spellings.map((one) => prepare(one).spaced.trim()))
-  return new Set([...spelled, ...known])
+export async function proposeBoosts() {
+  return proposeFrom(await readAll(), new Set())
 }
 
-const isRouted = (phrase: string, routed: Set<string>) =>
-  routed.has(phrase) || phrase.split(" ").some((word) => routed.has(word))
+const spellingRule = { subjects: 3, share: 1 / 2 }
 
-const mapNodes = () =>
-  query<MapNode>(
-    `select n.key, n.spellings, array_agg(f.fact_id::text) as "factIds"
-     from map_nodes n join map_node_facts f on f.node_key = n.key
-     where not n.hidden group by n.key`,
-  )
+type Spelling = { nodeKey: string; phrase: string; support: number }
 
-export function spellingsFrom(rows: Used[], nodes: MapNode[]): Spelling[] {
-  const words = routedWords(nodes)
+function spellingsFrom({ rows, nodes, routed }: Use): Spelling[] {
+  const asked = rows.filter((row) => row.site === "requirement")
   const naming = new Map<string, Set<string>>()
-  for (const row of rows)
-    for (const phrase of phrasesOf(row.text))
+  for (const row of asked)
+    for (const phrase of row.phrases)
       naming.set(phrase, (naming.get(phrase) ?? new Set<string>()).add(row.subject))
-  const holding = (facts: string[]) =>
-    nodes
-      .filter((node) => facts.every((fact) => node.factIds.includes(fact)))
-      .map((node) => node.key)
+  const nodesOf = new Map<string, Set<string>>()
+  for (const node of nodes)
+    for (const fact of node.factIds)
+      nodesOf.set(fact, (nodesOf.get(fact) ?? new Set<string>()).add(node.key))
+  const holding = (facts: string[]) => {
+    const [first, ...rest] = facts.map((fact) => nodesOf.get(fact) ?? new Set<string>())
+    return [...first].filter((key) => rest.every((set) => set.has(key)))
+  }
   const seen = new Map<string, { subjects: Set<string>; nodes: Set<string> | null }>()
-  for (const row of rows) {
+  for (const row of asked) {
     if (!row.helped.length) continue
     const covering = holding(row.helped)
-    for (const phrase of phrasesOf(row.text)) {
-      if (isRouted(phrase, words)) continue
+    for (const phrase of row.phrases) {
+      if (isRouted(phrase, routed)) continue
       const one = seen.get(phrase) ?? { subjects: new Set<string>(), nodes: null }
       one.subjects.add(row.subject)
       one.nodes = new Set(one.nodes ? covering.filter((key) => one.nodes!.has(key)) : covering)
@@ -259,9 +267,8 @@ export function spellingsFrom(rows: Used[], nodes: MapNode[]): Spelling[] {
     }))
 }
 
-export async function suggestSpellings() {
-  const [rows, nodes] = await Promise.all([readUse(["requirement"]), mapNodes()])
-  const found = spellingsFrom(rows, nodes)
+async function suggestFrom(use: Use) {
+  const found = spellingsFrom(use)
   for (const one of found)
     await query(
       `insert into spelling_suggestions (node_key, phrase, support) values ($1, $2, $3)
@@ -272,11 +279,36 @@ export async function suggestSpellings() {
   return found
 }
 
+export async function suggestSpellings() {
+  return suggestFrom(await readAll())
+}
+
 export async function learnFromUse() {
   try {
-    const spellings = await suggestSpellings()
-    await proposeBoosts(new Set(spellings.flatMap((one) => [one.phrase, ...one.phrase.split(" ")])))
+    const use = await readAll()
+    const spellings = await suggestFrom(use)
+    await proposeFrom(
+      use,
+      new Set(spellings.flatMap((one) => [one.phrase, ...one.phrase.split(" ")])),
+    )
   } catch (error) {
     console.error("Nothing could be learned from use:", error)
   }
+}
+
+const held = globalThis as { provenfitLearning?: Promise<void>; provenfitLearnAgain?: boolean }
+
+export function learnSoon() {
+  if (held.provenfitLearning) {
+    held.provenfitLearnAgain = true
+    return
+  }
+  held.provenfitLearning = (async () => {
+    do {
+      held.provenfitLearnAgain = false
+      await learnFromUse()
+    } while (held.provenfitLearnAgain)
+  })().finally(() => {
+    held.provenfitLearning = undefined
+  })
 }

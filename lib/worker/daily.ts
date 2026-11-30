@@ -1,5 +1,6 @@
 import { query } from "@/lib/db/client"
 import { getSetting } from "@/lib/settings"
+import { learnSoon } from "@/lib/learning/from-use"
 import { runSkill } from "@/lib/skills"
 import { addMessage, newThread } from "@/lib/threads"
 import { callTool } from "@/lib/tools"
@@ -43,7 +44,11 @@ export async function runDailyIfDue(now = new Date()) {
     "insert into tasks (kind, state, started_at) values ('daily_search', 'running', now()) returning id",
   )
   try {
-    const report = await runSkill("daily_search", {}, { unattended: true, taskId: task.id })
+    const report = await runSkill(
+      "daily_search",
+      {},
+      { unattended: true, taskId: task.id },
+    ).finally(learnSoon)
     if (report.kind !== "daily_search")
       throw new Error("The daily search returned the wrong result.")
     await query("update tasks set state = 'done', finished_at = now() where id = $1", [task.id])

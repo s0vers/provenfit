@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 import * as provider from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
+import * as fromUse from "@/lib/learning/from-use"
 import { addMessage, newThread, messagesIn } from "@/lib/threads"
 import { reply } from "@/lib/threads/reply"
 import {
@@ -276,4 +277,23 @@ test("a task whose first step declines is never started and leaves no row", asyn
   expect(id).toBeNull()
   expect(await query("select 1 from tasks")).toHaveLength(0)
   expect(await runningTask(thread)).toBeNull()
+})
+
+test("learning from use runs once a task has ended, not inside it", async () => {
+  const order: string[] = []
+  vi.spyOn(fromUse, "learnSoon").mockImplementation(() => {
+    order.push("learn")
+  })
+  const id = await startTask(
+    "reply",
+    null,
+    async () => {
+      order.push("work")
+    },
+    reason,
+  )
+  const { ended } = follow(id)
+  await ended
+  await vi.waitFor(() => expect(order).toEqual(["work", "learn"]))
+  expect((await taskRow(id)).state).toBe("done")
 })

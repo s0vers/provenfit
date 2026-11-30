@@ -9,7 +9,6 @@ import { findJob, trimmedPosting } from "@/lib/jobs/job"
 import { currentReview, saveReview } from "@/lib/jobs/review"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { recorder } from "@/lib/knowledge/use"
-import { learnFromUse } from "@/lib/learning/from-use"
 import { refreshQuestions } from "@/lib/learning/questions"
 
 import { defineSkill, type SkillContext } from "./define"
@@ -139,7 +138,6 @@ export async function reviewAndRecord(job: Posting & { id: string }, context: Sk
   const use = recorder("requirement", { limit: factsOffered, jobId: job.id })
   const found = await reviewPosting(job, use.lookup, context)
   await use.cited(citedFor(found))
-  await learnFromUse()
   return found
 }
 

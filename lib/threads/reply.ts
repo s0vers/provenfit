@@ -1,7 +1,6 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
 import { forgetTurnsFrom, lookUp, markLater } from "@/lib/knowledge/use"
-import { learnFromUse } from "@/lib/learning/from-use"
 import { askFromChat } from "@/lib/learning/questions"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
 import { brief } from "@/lib/skills/brief"
@@ -250,7 +249,6 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
             const recalled = name === "retrieve" ? recalledIn(output) : []
             if (recalled.length) {
               await markLater(looked?.id ?? null, recalled)
-              await learnFromUse()
             }
             await keep({ output })
             return output

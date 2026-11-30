@@ -1,4 +1,5 @@
 import { query } from "@/lib/db/client"
+import { learnSoon } from "@/lib/learning/from-use"
 
 export type TaskEvent =
   | { type: "text"; text: string }
@@ -304,6 +305,7 @@ export async function startTask(
       live.delete(id)
       tell({ type: "end", state: "failed", error: "The result could not be saved." })
     })
+    .finally(learnSoon)
   return id
 }
 

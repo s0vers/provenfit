@@ -9,6 +9,7 @@ import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
 import { reviewPosting } from "@/lib/skills/review-job"
 import { findReview } from "@/lib/jobs/review"
+import * as fromUse from "@/lib/learning/from-use"
 import { decideLearning, listLearnings, proposeLearning } from "@/lib/learning/learnings"
 import { markNotProof, notProofReason } from "@/lib/learning/proof"
 import { answerQuestion, openQuestions } from "@/lib/learning/questions"
@@ -364,4 +365,18 @@ test("a fact marked not proof leaves the requirement open, keeps a case, and a y
      from retrieval_cases`,
   )
   expect(filled).toEqual({ needed: [expect.any(String)], text: "Has worked with GraphQL" })
+})
+
+test("a review does not wait on learning from use", async () => {
+  answerWith({
+    summary: "One of three requirements is proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL data layers." },
+      { requirement: 2, status: "open", evidence: [], reason: "No fact." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact." },
+    ],
+  })
+  const learn = vi.spyOn(fromUse, "learnSoon")
+  await runSkill("review_job", { jobId }, context)
+  expect(learn).not.toHaveBeenCalled()
 })
