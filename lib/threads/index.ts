@@ -72,6 +72,19 @@ export async function jobThread(jobId: string) {
   return thread?.id ?? null
 }
 
+export async function adoptForJob(threadId: string, jobId: string) {
+  const adopted = await query(
+    `update threads t set kind = 'job', subject_id = j.id,
+       title = case when j.company = '' then j.title else j.title || ' at ' || j.company end
+     from jobs j
+     where t.id = $1 and j.id = $2
+       and not exists (select 1 from threads where kind = 'job' and subject_id = j.id)
+     returning t.id`,
+    [threadId, await ownerOf(jobId)],
+  )
+  return adopted.length > 0
+}
+
 export type Chat = {
   id: string
   kind: "general" | "report" | "job"

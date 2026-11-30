@@ -114,7 +114,7 @@ import {
   turnsSpent,
   type TaskHandle,
 } from "@/lib/worker/tasks"
-import { addJobs, linksIn, stopAdding as stopJobs, type Estimate } from "@/lib/worker/add-jobs"
+import { addJobs, linksIn, stopAdding as stopJobs, type Adding } from "@/lib/worker/add-jobs"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -296,10 +296,7 @@ export async function loadJobRow(jobId: string) {
   return named.success ? jobRow(named.data) : null
 }
 
-export async function addJob(
-  said: string,
-  agreed = false,
-): Promise<{ taskId?: string; error?: string; estimate?: Estimate }> {
+export async function addJob(said: string, agreed = false): Promise<Adding> {
   const asked = z.object({ said: z.string().max(50_000), agreed: z.boolean() }).safeParse({
     said,
     agreed,
@@ -309,7 +306,7 @@ export async function addJob(
   if (given.kind === "refused") return { error: given.error }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const answer = await addJobs(given, asked.data.agreed)
-  if (answer.taskId) revalidatePath("/jobs")
+  if (answer.taskId || answer.chat) revalidatePath("/", "layout")
   return answer
 }
 

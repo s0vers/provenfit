@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, useTransition } from "react"
 
 import { addJob, loadAdded, loadJobRow, stopAdding } from "@/app/actions"
 import { HeldActions, HeldCard } from "@/components/conversation/held"
-import { stepLabels } from "@/components/conversation/steps"
 import { JobRow } from "@/components/results/job-row"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -114,8 +113,6 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
   const [sent, setSent] = useState("")
   const [started, setStarted] = useState<string | null>(null)
   const [refused, setRefused] = useState<string>()
-  const [step, setStep] = useState<string | null>(null)
-  const [row, setRow] = useState<JobListRow | null>(null)
   const [links, setLinks] = useState<AddedRow[] | null>(null)
   const [estimate, setEstimate] = useState<(Estimate & { said: string }) | null>(null)
   const [stopping, setStopping] = useState(false)
@@ -139,15 +136,10 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
     }
     events.onmessage = async (message) => {
       const event = JSON.parse(message.data) as TaskEvent
-      if (event.type === "step") setStep(event.name)
-      else if (event.type === "result")
-        if ("jobId" in event.result) setRow(await loadJobRow(event.result.jobId))
-        else await load(event.result.links)
+      if (event.type === "result" && "links" in event.result) await load(event.result.links)
       else if (event.type === "end") {
         events.close()
         setStarted(null)
-        setStep(null)
-        setRow(null)
         setLinks(null)
         setStopping(false)
         rows.current.clear()
@@ -163,6 +155,7 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
       const answer = await addJob(said, agreed)
       setEstimate(answer.estimate ? { ...answer.estimate, said } : null)
       if (answer.error) setRefused(answer.error)
+      else if (answer.chat) router.push(`/chat/${answer.chat}`)
       else if (answer.taskId) {
         setStarted(answer.taskId)
         setSent(said)
@@ -173,7 +166,6 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
   const running = following !== null
   const before = estimate ? null : last
   const batch = running ? links : (before?.links ?? null)
-  const shown = running ? row : (before?.row ?? null)
   const failed = !running && !refused ? before?.error : null
   const done = batch?.filter(settled).length ?? 0
 
@@ -201,6 +193,7 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
           rows={1}
         />
         <Button type="submit" disabled={sending || running || !value.trim()}>
+          {sending && <Spinner data-icon="inline-start" />}
           Add
         </Button>
       </form>
@@ -234,25 +227,19 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
             className="flex flex-1 items-center gap-2 text-[13px] text-muted-foreground tabular-nums"
           >
             <Spinner className="size-3.5" />
-            {batch
-              ? stopping
-                ? "Stopping"
-                : `Adding ${done} of ${batch.length} links`
-              : ((step && stepLabels[step]) ?? "Adding the job")}
+            {stopping ? "Stopping" : `Adding ${done} of ${batch?.length ?? 0} links`}
           </p>
-          {batch && (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={stopping}
-              onClick={() => {
-                setStopping(true)
-                void stopAdding()
-              }}
-            >
-              Stop
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={stopping}
+            onClick={() => {
+              setStopping(true)
+              void stopAdding()
+            }}
+          >
+            Stop
+          </Button>
         </div>
       )}
       {refused && (
@@ -275,16 +262,6 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
       {batch && <AddedLinks links={batch} running={running} />}
       {!running && last && batch && (
         <p className="text-xs text-muted-foreground tabular-nums">{batchSummary(last, batch)}</p>
-      )}
-      {!batch && shown && shownRow(shown)}
-      {!running && last && !batch && !failed && shown && (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {last.calls === 0
-            ? "Already found, so nothing was spent"
-            : last.usd === null
-              ? "Read and reviewed"
-              : `Read and reviewed for ${dollars(last.usd)}`}
-        </p>
       )}
       <AddedByYou key={added.rows.map((row) => row.jobId).join()} first={added} />
     </section>

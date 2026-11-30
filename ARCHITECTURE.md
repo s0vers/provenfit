@@ -95,7 +95,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   check on it; Cancel runs neither; and if the first fails, the second does not run. Its job button holds
   them the same way, since together they cost more than the button named.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
-  A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
+  A task may report into no chat, as adding several jobs from the Jobs page does: it keeps what it made in
   `tasks.result` at once, so a page opened in the middle shows it, and says so as a `result` event, and its card
   reads the last such task, with its cost, on load.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
@@ -406,19 +406,21 @@ It is built for any job seeker, and first for tech workers. It works in English.
   when they last added it, so adding it again moves it to the top of what they added; a job grouped with another
   takes the later of the two. Migration 0033-added-jobs set it for the jobs added before it: those stored from a
   paste and those an add task kept as its result.
-  The Add card's task reads the posting and then reviews it. One runs at a time; Add pressed while one runs
-  says so and starts nothing.
+  One link or one pasted posting on the Add card takes the user to a chat where it is read, as they watch, and the
+  chat becomes the job's chat once the job is stored; the review then runs there. A link already stored opens the
+  job's chat at once, reading and spending nothing. A job whose read finds it already has a chat leaves this one as
+  a chat of its own. Each such add runs in its own chat, so two can run at once.
   The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two
   lines that are one posting without their tracking are read once. Text where any line is not a link is a pasted
   posting. Before anything is read, the links already stored are found and shown, and the rest wait for Go with
   their estimate, as a paid step on the user's say does: per link, the median of the last five adds divided by
   the links each read, or the usual size before any, priced at the models each tier uses now, or "Cost not
   known". Cancel reads nothing, and links that are all stored need no Go. One task of the same kind runs the
-  batch, so one add at a time still holds: the stored links first, pinned and costing nothing, then the rest
+  batch, and the user stays on the Jobs page to follow it, so one batch runs at a time: the stored links first, pinned and costing nothing, then the rest
   three at a time, each read and reviewed and kept in `tasks.result` as it finishes, so a page opened in the
   middle shows how far it got. A link that fails keeps its reason on the card and the others carry on. Stop
   ends the task as cancelled: what finished stays, a link cut off reads "Stopped.", and one never started reads
-  "Not read". The single link's task is told apart from a batch by its result, a job or a list of links.
+  "Not read". A batch's task reports into no chat; the card reads the last such task on load.
   Pasted text is kept as the description, up to twenty thousand characters as a page is, and the model returns
   only a few short header fields, so it cannot shorten or rewrite what the posting asks for. A page that states
   its posting as `JobPosting` data is read without a model, which cannot misread it.

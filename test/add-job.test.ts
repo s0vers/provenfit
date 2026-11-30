@@ -12,6 +12,7 @@ import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
 import { addedJobs } from "@/lib/jobs/added"
 import { jobRow } from "@/lib/jobs/list"
+import { messagesIn } from "@/lib/threads"
 import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
 import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
@@ -66,41 +67,56 @@ beforeEach(async () => {
   await setSetting("provider", "anthropic")
 })
 
-test("a link added on the Jobs page is read, kept as the task's result, and reviewed, with no chat", async () => {
+test("one link added on the Jobs page opens a chat where it is read and reviewed, which becomes the job's chat", async () => {
   serve()
   const model = reviewing()
 
-  const { taskId } = await addJob("https://example.com/jobs/1")
-  const events = await eventsOf(taskId!)
+  const sent = await addJob("https://example.com/jobs/1")
+  expect(sent).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  const events = await eventsOf(sent.taskId!)
 
   const [stored] = await query<{ id: string }>("select id from jobs")
   expect(events).toContainEqual({ type: "result", result: { jobId: stored.id } })
   expect(events.at(-1)).toEqual({ type: "end", state: "done" })
   expect(model.doGenerateCalls).toHaveLength(2)
-  expect(await query("select count(*)::int as threads from threads")).toEqual([{ threads: 0 }])
-  const last = await lastAddedJob()
-  expect(last).toMatchObject({ taskId, running: false, error: null, calls: 2 })
-  expect(last?.row).toMatchObject({
-    jobId: stored.id,
-    sourceLabel: "Added by you",
-    pinned: true,
-    proof: ["open"],
-  })
+  expect(
+    await query("select kind, subject_id, title from threads where id = $1", [sent.chat]),
+  ).toEqual([{ kind: "job", subject_id: stored.id, title: expect.stringMatching(/ at /) }])
+  const said = await messagesIn(sent.chat!)
+  expect(said.map((message) => [message.role, message.text, message.result?.kind])).toEqual([
+    ["user", "Add this job: https://example.com/jobs/1", undefined],
+    ["agent", "", "read_posting"],
+    ["agent", "", "review_job"],
+  ])
+  const added = await addedJobs(0)
+  expect(added.rows.map((row) => [row.jobId, row.added, row.proof])).toEqual([
+    [stored.id, true, ["open"]],
+  ])
 })
 
-test("a link already stored, however it is written, adds nothing and spends nothing", async () => {
+test("a link already stored opens its chat at once, spends nothing, and moves to the top of what was added", async () => {
   serve()
   reviewing()
   const first = await addJob("https://example.com/jobs/1")
   await eventsOf(first.taskId!)
+  const [{ id: other }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+     values ('pasted', 'x2', 'https://example.com/other', 'Data Engineer', 'Lumen', '{}',
+             array_fill(0.1::float8, array[768])::vector, now() + interval '1 minute')
+     returning id`,
+  )
+  expect((await addedJobs(0)).rows[0].jobId).toBe(other)
   const model = reviewing()
 
   const again = await addJob("https://example.com/jobs/1?utm_source=newsletter")
-  await eventsOf(again.taskId!)
 
+  expect(again).toEqual({ chat: first.chat })
   expect(model.doGenerateCalls).toHaveLength(0)
-  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 1 }])
-  expect(await lastAddedJob()).toMatchObject({ calls: 0, usd: null })
+  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 2 }])
+  expect((await addedJobs(0)).rows.map((row) => row.title)).toEqual([
+    expect.not.stringMatching(/Data Engineer/),
+    "Data Engineer",
+  ])
 })
 
 test("what was added shows five at a time, newest first, and a job a search also found says both", async () => {

@@ -3,9 +3,10 @@ import { reasonFor } from "@/lib/ai/check"
 import type { Tier } from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { samePage } from "@/lib/jobs/boards/site"
-import { findJobByLink } from "@/lib/jobs/job"
+import { findJobByLink, markAdded, pinJob, storedPosting } from "@/lib/jobs/job"
 import { jobRow, type JobListRow } from "@/lib/jobs/list"
 import { runSkill } from "@/lib/skills"
+import { addCard, addMessage, adoptForJob, deleteThread, jobThread, newThread } from "@/lib/threads"
 
 import {
   lastTaskOfKind,
@@ -102,13 +103,14 @@ async function estimateEach(): Promise<number | null> {
 
 export type Estimate = { found: JobListRow[]; reading: string[]; each: number | null }
 
+export type Adding = { taskId?: string; chat?: string; error?: string; estimate?: Estimate }
+
 export async function addJobs(
   given: Exclude<Given, { kind: "refused" }>,
   agreed: boolean,
-): Promise<{ taskId?: string; error?: string; estimate?: Estimate }> {
+): Promise<Adding> {
+  if (given.kind !== "links") return addInChat(given)
   if (await runningTaskOfKind(kind)) return { error: addingAlready }
-  if (given.kind !== "links")
-    return { taskId: await startTask(kind, null, addOne(given), reasonFor) }
   const known = await Promise.all(given.links.map(findJobByLink))
   const reading = given.links.filter((_, index) => !known[index])
   if (reading.length && !agreed) {
@@ -125,21 +127,66 @@ export async function addJobs(
   return { taskId: await startTask(kind, null, addMany(given.links, first), reasonFor) }
 }
 
-const addOne = (given: { kind: "one"; link: string } | { kind: "text"; text: string }) =>
+type One = { kind: "one"; link: string } | { kind: "text"; text: string }
+
+async function addInChat(given: One): Promise<Adding> {
+  const known = given.kind === "one" ? await findJobByLink(given.link) : null
+  if (known && (await storedPosting(known))) {
+    await pinJob(known, true)
+    await markAdded(known)
+    const chat = await jobThread(known)
+    if (chat) return { chat }
+  }
+  const chat = await newThread("general", "")
+  const said =
+    given.kind === "one"
+      ? `Add this job: ${given.link}`
+      : `Add this job:
+
+${given.text}`
+  const taskId = await startTask(kind, chat, addOne(chat, given), reasonFor, {
+    first: async () => {
+      await addMessage(chat, "user", said)
+      return true
+    },
+  })
+  if (!taskId) {
+    await deleteThread(chat)
+    return { error: addingAlready }
+  }
+  return { chat, taskId }
+}
+
+const addOne = (chat: string, given: One) =>
   async function (task: TaskHandle) {
     const context = { unattended: false, taskId: task.id, signal: task.signal }
-    const link = given.kind === "one" ? given.link : null
-    task.step("read_posting", link ?? "the pasted posting")
-    const read = await runSkill(
+    const run = async (name: string, input: Record<string, unknown>, detail: string) => {
+      task.step(name, detail)
+      try {
+        const result = await runSkill(name, input, context)
+        await addCard(chat, name, input, result)
+        return result
+      } catch (error) {
+        await addMessage(chat, "agent", "", undefined, {
+          tool: {
+            name,
+            input,
+            output: task.signal.aborted ? stopped : reasonFor(error),
+            failed: true,
+          },
+        })
+        throw error
+      }
+    }
+    const read = await run(
       "read_posting",
       given.kind === "one" ? { link: given.link } : { text: given.text },
-      context,
+      given.kind === "one" ? given.link : "the pasted posting",
     )
     if (read.kind !== "read_posting") return
     await task.result({ jobId: read.jobId })
-    if (read.found) return
-    task.step("review_job", read.title)
-    await runSkill("review_job", { jobId: read.jobId }, context)
+    await adoptForJob(chat, read.jobId)
+    if (!read.found) await run("review_job", { jobId: read.jobId }, read.title)
   }
 
 const addMany = (links: string[], order: number[]) =>
@@ -187,7 +234,6 @@ export type AddedRow = AddedLink & { row: JobListRow | null }
 export type AddedJob = {
   taskId: string
   running: boolean
-  row: JobListRow | null
   links: AddedRow[] | null
   error: string | null
   calls: number
@@ -206,7 +252,6 @@ export async function lastAddedJob(): Promise<AddedJob | null> {
   return {
     taskId: last.id,
     running: last.state === "running",
-    row: result && "jobId" in result ? await jobRow(result.jobId) : null,
     links: result && "links" in result ? await addedRows(result.links) : null,
     error: last.state === "failed" ? last.error : null,
     calls: last.calls,
