@@ -457,6 +457,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   machine. A board that fails is reported beside what the others found, so one board down never empties a search.
 - **The honesty line:** the writer may reword, reorder and emphasise facts. A line the claim check cannot trace to a
   fact is removed, and the document's card lists it with the reason.
+  So is every other line the writer wrote that is not drawn: a line past an entry's limit, a project past the
+  number shown, a line under education, a skill no cited fact states or none of the resume's groups holds, and a
+  line under an entry the resume lacks. The writer may give an entry by its label or by the name the prompt
+  printed for it: from 30 Nov the real model named entries, and every role and project line went with no word.
   The claim check is a second model call, not the one that wrote the line. A skill group's label claims nothing,
   but each skill in it must be stated by a fact it cites. A written resume's groups are the resume's own: a
   group the writer names that the resume lacks is not drawn, and each of its skills joins the resume's group

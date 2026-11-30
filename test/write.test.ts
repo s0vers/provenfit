@@ -828,3 +828,73 @@ test("the checker is told the job applied for, so a line that only names it clai
     "I am applying for the Frontend Engineer role at Quillstack.",
   ])
 })
+
+test("a role or project the writer gives by name or by its label line keeps its lines, beside a fact of no entry", async () => {
+  cutWith(({ entry, fact }) => ({
+    summary: [{ text: "Builds web products.", facts: [fact("Builds web products")] }],
+    skills: [],
+    entries: [
+      {
+        entry: "Engineer at Typetech, January 2026 to Present",
+        lines: [{ text: "Built ERP modules.", facts: [fact("Built ERP")] }],
+      },
+      {
+        entry: ` ${entry("Parish Inbox")}: project, Parish Inbox`,
+        lines: [{ text: "Built Parish Inbox.", facts: [fact("Built Parish")] }],
+      },
+    ],
+  }))
+  const { base, close } = given(
+    [
+      { kind: "summary", title: "Summary", facts: ["Builds web products"] },
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "project", title: "Parish Inbox", facts: ["Built Parish Inbox"] },
+    ],
+    ["Has worked with HTML, CSS, and JavaScript"],
+  )
+  base[1] = { ...base[1], organisation: "Typetech", starts: "January 2026", ends: "Present" }
+  const { document, removed } = await writeDocument("resume", posting, context, { base, close })
+  const lines = (kind: string) =>
+    document.sections
+      .filter((section) => section.kind === kind)
+      .flatMap((section) => section.entries.flatMap((entry) => entry.lines.map((one) => one.text)))
+  expect(lines("roles")).toEqual(["Built ERP modules."])
+  expect(lines("projects")).toEqual(["Built Parish Inbox."])
+  expect(removed).toEqual([])
+})
+
+test("a line dropped before the claim check is listed with its reason", async () => {
+  cutWith(({ entry, fact }) => ({
+    summary: [],
+    skills: [],
+    entries: [
+      {
+        entry: entry("Engineer"),
+        lines: ["one", "two", "three", "four"].map((at) => ({
+          text: `Built ERP module ${at}.`,
+          facts: [fact("Built ERP")],
+        })),
+      },
+      { entry: "Somewhere else", lines: [{ text: "Ran a bakery.", facts: [] }] },
+      { entry: entry("State University"), lines: [{ text: "Studied hard.", facts: [] }] },
+    ],
+  }))
+  const { removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([
+      { kind: "role", title: "Engineer", facts: ["Built ERP modules"] },
+      { kind: "education", title: "State University", facts: [] },
+    ]),
+  )
+  expect(removed).toEqual([
+    { text: "Built ERP module four.", reason: "Only 3 lines are kept under one entry." },
+    {
+      text: "Ran a bakery.",
+      reason:
+        'Couldn\'t tell which entry this line belongs to: it was written under "Somewhere else".',
+    },
+    { text: "Studied hard.", reason: "Education shows its school, degree and dates only." },
+  ])
+})
