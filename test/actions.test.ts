@@ -28,6 +28,7 @@ import {
 } from "@/app/actions"
 import { PlainError } from "@/lib/ai/plain"
 import * as provider from "@/lib/ai/provider"
+import * as dbClient from "@/lib/db/client"
 import { query } from "@/lib/db/client"
 import * as githubRead from "@/lib/github/read"
 import * as skillsModule from "@/lib/skills"
@@ -961,4 +962,67 @@ test("Not proof corrects the review's cards in the chats too, so a reload shows 
   expect(card.result).toMatchObject({
     requirements: [{ text: "GraphQL", status: "open", evidence: [] }],
   })
+})
+
+test("Not proof reads only the review cards of that job, not every card stored", async () => {
+  const jobId = await unwrittenJob()
+  const [{ id: other }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '2', 'https://example.com/2', 'Backend Engineer', 'Ledgerly', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  const fact = "44444444-4444-4444-8444-444444444498"
+  const review = {
+    summary: "Proven.",
+    requirements: [
+      {
+        text: "GraphQL",
+        must: true,
+        status: "proven",
+        reason: "Built it.",
+        evidence: [
+          { factId: fact, text: "Built GraphQL APIs", source: { name: "cv", origin: "upload" } },
+        ],
+      },
+    ],
+  }
+  await query("update jobs set review = $2 where id = $1", [jobId, JSON.stringify(review)])
+  const thread = await newThread("general", "")
+  for (const [id, title] of [
+    [jobId, "Frontend Engineer"],
+    [other, "Backend Engineer"],
+  ])
+    await addMessage(thread, "agent", "", {
+      kind: "review_job",
+      jobId: id,
+      title,
+      company: "Quillstack",
+      location: "",
+      url: "https://example.com/1",
+      ...review,
+    } as never)
+  const read: unknown[] = []
+  const real = dbClient.query
+  vi.spyOn(dbClient, "query").mockImplementation(async (text, values) => {
+    const rows = await real(text, values)
+    read.push(...rows)
+    return rows
+  })
+
+  await notProof(jobId, "GraphQL", fact)
+
+  const cardsOf = (rows: unknown[]) =>
+    rows.flatMap((row) => {
+      const result = (row as { result?: { kind?: string; jobId?: string } }).result
+      return result?.kind === "review_job" ? [result.jobId] : []
+    })
+  expect(cardsOf(read)).toEqual([jobId])
+  vi.restoreAllMocks()
+  const cards = (await messagesIn(thread)).filter((message) => message.result)
+  expect(
+    cards.map(
+      (card) => (card.result as { requirements: { status: string }[] }).requirements[0].status,
+    ),
+  ).toEqual(["open", "proven"])
 })

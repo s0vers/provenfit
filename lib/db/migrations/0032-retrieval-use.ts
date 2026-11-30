@@ -16,6 +16,7 @@ create table retrievals (
   created_at timestamptz not null default clock_timestamp()
 );
 create index retrievals_created on retrievals (created_at);
+create index messages_review_job on messages ((result->>'jobId')) where result->>'kind' = 'review_job';
 
 alter table learnings add column kind text not null default 'job' check (kind in ('job', 'retrieval'));
 alter table learnings add column fact_ids uuid[] not null default '{}';
