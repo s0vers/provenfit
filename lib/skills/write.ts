@@ -14,7 +14,7 @@ import {
   type Section,
   type WrittenDocument,
 } from "@/lib/applications/document"
-import { technologies } from "@/lib/jobs/technologies"
+import { categories, technologies } from "@/lib/jobs/technologies"
 import { readBase, type Entry } from "@/lib/knowledge/entries"
 import { names as namesIn } from "@/lib/knowledge/map"
 import type { Fact } from "@/lib/knowledge/retrieve"
@@ -135,6 +135,21 @@ function sectionOrder(base: Entry[]) {
     order.splice(after ? order.indexOf(after) + 1 : 0, 0, section)
   }
   return order
+}
+
+const kindsOfSkill = new Set([
+  ...categories.map((category) => category.toLowerCase()),
+  "and",
+  "tools",
+  "skills",
+  "frameworks",
+  "libraries",
+  "other",
+])
+
+const namesOnlyAKind = (label: string) => {
+  const words = label.toLowerCase().match(/\p{L}+/gu) ?? []
+  return words.length > 0 && words.every((word) => kindsOfSkill.has(word))
 }
 
 type SkillGroup = { group: string; items: string[]; facts: string[] }
@@ -361,7 +376,7 @@ async function cutFromBase(
           {
             text: `${group.group}: ${group.items.join(", ")}`,
             facts: group.facts,
-            ...(ownGroups ? { ownLabel: group.group } : {}),
+            ...(ownGroups || namesOnlyAKind(group.group) ? { quietLabel: group.group } : {}),
           },
         ]
       : [],

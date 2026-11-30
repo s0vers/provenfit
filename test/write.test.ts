@@ -799,7 +799,7 @@ test("a label from the resume's own groups claims nothing: only the skills after
         {
           heading: "Technical Skills",
           kind: "skills",
-          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"], ownLabel: "Data and APIs" }],
+          lines: [{ text: "Data and APIs: GraphQL", facts: ["F1"], quietLabel: "Data and APIs" }],
           entries: [],
         },
       ],
@@ -985,5 +985,23 @@ test("a skill group the writer names is checked whole, label too", async () => {
   expect(document.sections.find((section) => section.kind === "skills")).toBeUndefined()
   expect(removed.map((one) => one.reason)).toEqual([
     "It states Kubernetes, which the facts it cites do not.",
+  ])
+})
+
+test("a label the writer names that only says a kind of skill claims nothing", async () => {
+  cutWith(({ fact }) => ({
+    summary: [],
+    skills: [{ group: "Frontend and Tools", items: ["React"], facts: [fact("Built the booking")] }],
+    entries: [],
+  }))
+  const { document, removed } = await writeDocument(
+    "resume",
+    posting,
+    context,
+    given([], ["Built the booking flow in React"]),
+  )
+  expect(removed).toEqual([])
+  expect(document.sections.find((section) => section.kind === "skills")?.lines).toMatchObject([
+    { text: "Frontend and Tools: React" },
   ])
 })

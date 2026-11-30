@@ -23,7 +23,7 @@ export const draft = z.object({
   ),
 })
 type DraftLine = z.infer<typeof draft>["sections"][number]["lines"][number]
-type PlacedLine = DraftLine & { ownLabel?: string }
+type PlacedLine = DraftLine & { quietLabel?: string }
 
 export type PlacedDraft = {
   sections: (Omit<Section, "lines" | "entries"> & {
@@ -51,7 +51,8 @@ under a role or project says so. Decide:
 - "no_claim": the line says nothing about the candidate, such as a greeting, a sign-off, a sentence about the
   company taken from its posting, or one that only names the job applied for.
 A line of skills reads "Label: skill, skill", and each skill must be stated by a cited fact. A label the line says
-is a group from the candidate's resume claims nothing; any other label is checked like the rest of the line. A line given with the question it answers must answer that question: a line that is true but answers
+claims nothing, a group from the candidate's resume or a kind of skill, is not checked; any other label is checked
+like the rest of the line. A line given with the question it answers must answer that question: a line that is true but answers
 something else, or that read as the answer suggests what no fact states, is unsupported.
 
 When unsure between supported and unsupported, answer unsupported. Give "reason" as one short sentence.`
@@ -131,7 +132,7 @@ export async function checkClaims(
       `Line ${index + 1}: ${line.text}`,
       ...(under ? [`  under: ${under}`] : []),
       ...(question ? [`  answers: ${question}`] : []),
-      ...(line.ownLabel ? [`  its label is a group from the candidate's resume`] : []),
+      ...(line.quietLabel ? [`  its label claims nothing`] : []),
       known(line.facts).length ? `  cites: ${known(line.facts).join(", ")}` : "  cites nothing",
     ].join("\n"),
   )
@@ -159,8 +160,8 @@ export async function checkClaims(
     const verdict = checked.verdicts.find((found) => found.line === numbered.get(one))
     const support = cited(one.facts)
     const claimed = withoutJob(
-      one.ownLabel
-        ? one.text.replace(`${one.ownLabel}:`, "")
+      one.quietLabel
+        ? one.text.replace(`${one.quietLabel}:`, "")
         : skillLines.has(one)
           ? `Uses ${one.text}`
           : one.text,
