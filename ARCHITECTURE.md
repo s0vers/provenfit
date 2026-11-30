@@ -183,7 +183,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   as New. It stays trimmed when it is listed again. A job is trimmed once it has sat under Older or Closed for 90
   days, counted from whichever came first, and has no application, no chat and no pin and is not Not a fit, since a
   rejected job's vector is what makes postings like it rank lower. The page check trims once a day after it reads
-  the feeds' pages. Ranking and likeness skip a trimmed job, which keeps the rank it had. Measured in #94 on a copy
+  the feeds' pages. Ranking and likeness skip a trimmed job, which keeps the rank it had. A review, a document or
+  interview prep asked for a trimmed job says it was trimmed and asks no model, a chat about it is told so in
+  place of the posting, and its page and its opened row say so beside a link to the posting. Measured in #94 on a copy
   of the user's database: a job takes 12.3 KB with its indexes, 4.1 KB of it the vector index and about 7 KB its
   posting and vector, so 50,000 jobs made a database of 723 MB. The user's install found 3,073 jobs in its first 17
   days, 66,000 a year at that rate and twice that on a machine that never sleeps, so without trimming a year

@@ -76,6 +76,11 @@ from (values
   ('22222222-2222-4222-8222-222222222206', 6, 'Staff Frontend Engineer', 'Kestrel', now())
 ) as job(id, n, title, company, closed);
 
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, first_seen_at, posted_at)
+values ('22222222-2222-4222-8222-222222222207', 'remotive', '22222222-2222-4222-8222-222222222207',
+        'https://example.com/jobs/7', 'Backend Engineer', 'Tidewater', 'Remote, EU', '{}', null,
+        now() - interval '200 days', now() - interval '200 days');
+
 update jobs set first_seen_at = now() - interval '2 hours'
 where id in ('22222222-2222-4222-8222-222222222202', '22222222-2222-4222-8222-222222222204');
 

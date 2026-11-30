@@ -1,10 +1,14 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
+import * as provider from "@/lib/ai/provider"
+import { loadJob } from "@/app/actions"
+import { jobById, jobNote } from "@/lib/jobs/job"
 import { rankAround, rankJobs } from "@/lib/jobs/matches"
 import { savePostings } from "@/lib/jobs/save"
 import { trimJobs } from "@/lib/jobs/trim"
 import { setSetting } from "@/lib/settings"
+import { runSkill } from "@/lib/skills"
 import { runPageCheckIfDue } from "@/lib/worker/page-check"
 
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -133,6 +137,39 @@ test("ranking skips a trimmed job and keeps the rank it had", async () => {
     [id],
   )
   expect(row.rank).toBeCloseTo(0.42, 5)
+})
+
+test("a trimmed job says so where it is shown", async () => {
+  const id = await storeJob("trimmed", { firstSeen: daysAgo(200) })
+  const kept = await storeJob("kept")
+  await trimJobs()
+
+  expect(await jobById(id)).toMatchObject({ trimmed: true, job: { description: "" } })
+  expect(await jobById(kept)).toMatchObject({ trimmed: false })
+  expect(await loadJob(id)).toMatchObject({
+    trimmed: true,
+    url: "https://www.arbeitnow.com/jobs/trimmed",
+  })
+  expect(await jobNote(id)).toContain("This job was trimmed")
+  expect(await jobNote(id)).not.toContain("The posting, cut short")
+})
+
+test("a skill that needs the posting says a trimmed job was trimmed, and asks no model", async () => {
+  const asked = vi
+    .spyOn(provider, "modelFor")
+    .mockRejectedValue(new Error("No model may be asked."))
+  const id = await storeJob("trimmed", { firstSeen: daysAgo(200) })
+  await trimJobs()
+
+  for (const [name, input] of [
+    ["review_job", { jobId: id }],
+    ["build_resume", { jobId: id }],
+    ["interview_prep", { jobId: id }],
+  ] as const)
+    await expect(runSkill(name, input, { unattended: false })).rejects.toThrow(
+      "This job was trimmed",
+    )
+  expect(asked).not.toHaveBeenCalled()
 })
 
 test("the daily page check trims", async () => {

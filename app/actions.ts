@@ -244,7 +244,7 @@ export async function loadJob(jobId: string) {
   if (!named.success) return null
   const found = await jobById(named.data)
   if (!found) return null
-  const { job, review, written, stage, pinned, shelf } = found
+  const { job, review, written, stage, pinned, shelf, trimmed } = found
   return {
     title: job.title,
     company: job.company,
@@ -255,6 +255,7 @@ export async function loadJob(jobId: string) {
     stage,
     pinned,
     shelf,
+    trimmed,
   }
 }
 
