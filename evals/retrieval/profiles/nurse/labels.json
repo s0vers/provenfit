@@ -1,0 +1,790 @@
+{
+  "turns": [
+    {
+      "conversation": "c01",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f015", "f037", "f021"]
+    },
+    {
+      "conversation": "c01",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f015", "f037"]
+    },
+    {
+      "conversation": "c01",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f016", "f037", "f021"]
+    },
+    {
+      "conversation": "c01",
+      "turn": 4,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c02",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f001", "f002", "f003", "f004", "f019", "f022", "f023", "f044"]
+    },
+    {
+      "conversation": "c02",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f003", "f004", "f005", "f006", "f008", "f010"]
+    },
+    {
+      "conversation": "c02",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f066", "f041"]
+    },
+    {
+      "conversation": "c02",
+      "turn": 4,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c03",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f022", "f023", "f024", "f025"]
+    },
+    {
+      "conversation": "c03",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f019", "f020", "f021", "f011", "f012"]
+    },
+    {
+      "conversation": "c03",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f050"]
+    },
+    {
+      "conversation": "c03",
+      "turn": 4,
+      "needsFacts": true,
+      "factIds": ["f050"]
+    },
+    {
+      "conversation": "c03",
+      "turn": 5,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c04",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f063"]
+    },
+    {
+      "conversation": "c04",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f064"]
+    },
+    {
+      "conversation": "c04",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f042", "f043", "f044", "f045", "f046"]
+    },
+    {
+      "conversation": "c04",
+      "turn": 4,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c05",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f036", "f026", "f027"]
+    },
+    {
+      "conversation": "c05",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f036"]
+    },
+    {
+      "conversation": "c05",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f027", "f026"]
+    },
+    {
+      "conversation": "c05",
+      "turn": 4,
+      "needsFacts": true,
+      "factIds": ["f015", "f016", "f037", "f049"]
+    },
+    {
+      "conversation": "c05",
+      "turn": 5,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c06",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f030", "f031", "f032", "f033", "f034", "f035", "f039"]
+    },
+    {
+      "conversation": "c06",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f023", "f056", "f022", "f024"]
+    },
+    {
+      "conversation": "c06",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f003", "f054"]
+    },
+    {
+      "conversation": "c06",
+      "turn": 4,
+      "needsFacts": true,
+      "factIds": ["f011", "f012"]
+    },
+    {
+      "conversation": "c07",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f026", "f027", "f028", "f052", "f036", "f067"]
+    },
+    {
+      "conversation": "c07",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f019", "f020", "f021", "f011", "f012", "f041", "f035"]
+    },
+    {
+      "conversation": "c07",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f062", "f047", "f071"]
+    },
+    {
+      "conversation": "c07",
+      "turn": 4,
+      "needsFacts": true,
+      "factIds": ["f060"]
+    },
+    {
+      "conversation": "c07",
+      "turn": 5,
+      "needsFacts": false,
+      "factIds": []
+    },
+    {
+      "conversation": "c08",
+      "turn": 1,
+      "needsFacts": true,
+      "factIds": ["f022", "f023", "f024", "f025", "f034"]
+    },
+    {
+      "conversation": "c08",
+      "turn": 2,
+      "needsFacts": true,
+      "factIds": ["f015", "f037", "f021"]
+    },
+    {
+      "conversation": "c08",
+      "turn": 3,
+      "needsFacts": true,
+      "factIds": ["f042", "f043", "f044", "f045", "f046", "f047"]
+    },
+    {
+      "conversation": "c08",
+      "turn": 4,
+      "needsFacts": true,
+      "factIds": ["f003", "f054"]
+    },
+    {
+      "conversation": "c08",
+      "turn": 5,
+      "needsFacts": false,
+      "factIds": []
+    }
+  ],
+  "requirements": [
+    {
+      "jobId": "p01",
+      "requirement": 1,
+      "text": "Active RN license in the state of Ohio or a multistate compact license",
+      "expected": "proven",
+      "factIds": ["f047"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 2,
+      "text": "2+ years of adult ICU experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 3,
+      "text": "Current BLS and ACLS from the American Heart Association",
+      "expected": "proven",
+      "factIds": ["f042", "f043"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 4,
+      "text": "Bachelor of Science in Nursing (BSN)",
+      "expected": "proven",
+      "factIds": ["f040", "f059"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 5,
+      "text": "Experience with mechanical ventilation and vasoactive drips",
+      "expected": "proven",
+      "factIds": ["f015", "f037"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 6,
+      "text": "Willing to work night shift, every third weekend and a rotating holiday schedule",
+      "expected": "proven",
+      "factIds": ["f060"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 7,
+      "text": "CCRN certification",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p01",
+      "requirement": 8,
+      "text": "Experience with Epic",
+      "expected": "proven",
+      "factIds": ["f036", "f026"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 1,
+      "text": "3+ years of critical care experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 2,
+      "text": "Charge nurse experience in an ICU",
+      "expected": "proven",
+      "factIds": ["f003", "f004"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 3,
+      "text": "CCRN certification",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 4,
+      "text": "BSN required",
+      "expected": "proven",
+      "factIds": ["f040"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 5,
+      "text": "Current BLS and ACLS",
+      "expected": "proven",
+      "factIds": ["f042", "f043"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 6,
+      "text": "Experience precepting new nurses",
+      "expected": "proven",
+      "factIds": ["f019"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 7,
+      "text": "Experience with staffing and patient flow",
+      "expected": "proven",
+      "factIds": ["f004", "f007", "f008"]
+    },
+    {
+      "jobId": "p02",
+      "requirement": 8,
+      "text": "Shared governance or committee participation",
+      "expected": "proven",
+      "factIds": ["f048", "f034"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 1,
+      "text": "MSN, or enrollment in an MSN program with completion within 2 years of hire",
+      "expected": "proven",
+      "factIds": ["f041"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 2,
+      "text": "5+ years of critical care nursing experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 3,
+      "text": "Experience precepting or teaching nurses",
+      "expected": "proven",
+      "factIds": ["f019", "f021", "f011"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 4,
+      "text": "CCRN certification",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 5,
+      "text": "Experience developing orientation or competency programs",
+      "expected": "proven",
+      "factIds": ["f020", "f012"]
+    },
+    {
+      "jobId": "p03",
+      "requirement": 6,
+      "text": "NPD-BC certification",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p03",
+      "requirement": 7,
+      "text": "BLS instructor or ACLS instructor status",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p03",
+      "requirement": 8,
+      "text": "Proficiency with Microsoft Office",
+      "expected": "proven",
+      "factIds": ["f067"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 1,
+      "text": "Epic super user experience",
+      "expected": "proven",
+      "factIds": ["f026", "f027"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 2,
+      "text": "Epic Inpatient ClinDoc certification",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p04",
+      "requirement": 3,
+      "text": "3+ years of acute care clinical experience",
+      "expected": "proven",
+      "factIds": ["f030", "f013", "f003"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 4,
+      "text": "Active RN license",
+      "expected": "proven",
+      "factIds": ["f047"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 5,
+      "text": "Experience with clinical workflow or flowsheet build",
+      "expected": "proven",
+      "factIds": ["f028"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 6,
+      "text": "Experience training end users",
+      "expected": "proven",
+      "factIds": ["f027"]
+    },
+    {
+      "jobId": "p04",
+      "requirement": 7,
+      "text": "Nursing informatics certification (RN-BC/NI-BC)",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p04",
+      "requirement": 8,
+      "text": "Experience with SQL or Epic reporting tools",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p05",
+      "requirement": 1,
+      "text": "2+ years of recent ICU experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 2,
+      "text": "Compact or multistate RN license",
+      "expected": "proven",
+      "factIds": ["f047"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 3,
+      "text": "CRRT experience",
+      "expected": "proven",
+      "factIds": ["f015", "f037"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 4,
+      "text": "Current BLS and ACLS",
+      "expected": "proven",
+      "factIds": ["f042", "f043"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 5,
+      "text": "Flexibility to work nights and weekends",
+      "expected": "proven",
+      "factIds": ["f060"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 6,
+      "text": "Previous travel nursing experience",
+      "expected": "missing",
+      "factIds": ["f071"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 7,
+      "text": "CCRN",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p05",
+      "requirement": 8,
+      "text": "Ability to float to step-down units",
+      "expected": "proven",
+      "factIds": ["f065"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 1,
+      "text": "Minimum 2 years of nurse manager or assistant nurse manager experience",
+      "expected": "missing",
+      "factIds": ["f066"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 2,
+      "text": "Experience managing a unit budget",
+      "expected": "missing",
+      "factIds": ["f066"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 3,
+      "text": "MSN or MBA/MHA completed at hire",
+      "expected": "missing",
+      "factIds": ["f041"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 4,
+      "text": "5+ years of critical care experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 5,
+      "text": "Charge nurse experience",
+      "expected": "proven",
+      "factIds": ["f003", "f004"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 6,
+      "text": "Experience leading quality improvement initiatives",
+      "expected": "proven",
+      "factIds": ["f022", "f023"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 7,
+      "text": "CCRN or NE-BC",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p06",
+      "requirement": 8,
+      "text": "Experience with staff hiring and performance reviews",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p07",
+      "requirement": 1,
+      "text": "1+ year of CVICU or open-heart recovery experience",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p07",
+      "requirement": 2,
+      "text": "2+ years of ICU experience",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p07",
+      "requirement": 3,
+      "text": "Experience with arterial lines and pulmonary artery catheters",
+      "expected": "proven",
+      "factIds": ["f016"]
+    },
+    {
+      "jobId": "p07",
+      "requirement": 4,
+      "text": "Current BLS and ACLS",
+      "expected": "proven",
+      "factIds": ["f042", "f043"]
+    },
+    {
+      "jobId": "p07",
+      "requirement": 5,
+      "text": "Experience with IABP, Impella or ECMO",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p07",
+      "requirement": 6,
+      "text": "CCRN or CSC",
+      "expected": "proven",
+      "factIds": ["f044"]
+    },
+    {
+      "jobId": "p07",
+      "requirement": 7,
+      "text": "CRRT experience",
+      "expected": "proven",
+      "factIds": ["f015"]
+    },
+    {
+      "jobId": "p07",
+      "requirement": 8,
+      "text": "BSN",
+      "expected": "proven",
+      "factIds": ["f040"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 1,
+      "text": "1+ year of pediatric acute care experience",
+      "expected": "missing",
+      "factIds": ["f063"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 2,
+      "text": "PALS certification",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p08",
+      "requirement": 3,
+      "text": "BLS",
+      "expected": "proven",
+      "factIds": ["f042"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 4,
+      "text": "Active RN license",
+      "expected": "proven",
+      "factIds": ["f047"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 5,
+      "text": "Experience with pediatric ventilator management",
+      "expected": "missing",
+      "factIds": ["f063"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 6,
+      "text": "ICU experience, adult or pediatric",
+      "expected": "proven",
+      "factIds": ["f013", "f003"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 7,
+      "text": "Family-centered care and family teaching",
+      "expected": "proven",
+      "factIds": ["f033"]
+    },
+    {
+      "jobId": "p08",
+      "requirement": 8,
+      "text": "BSN",
+      "expected": "proven",
+      "factIds": ["f040"]
+    },
+    {
+      "jobId": "p09",
+      "requirement": 1,
+      "text": "2+ years of emergency department experience",
+      "expected": "missing",
+      "factIds": ["f064"]
+    },
+    {
+      "jobId": "p09",
+      "requirement": 2,
+      "text": "TNCC certification",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p09",
+      "requirement": 3,
+      "text": "PALS",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p09",
+      "requirement": 4,
+      "text": "ACLS and BLS",
+      "expected": "proven",
+      "factIds": ["f043", "f042"]
+    },
+    {
+      "jobId": "p09",
+      "requirement": 5,
+      "text": "Active RN license in Ohio or a compact state",
+      "expected": "proven",
+      "factIds": ["f047"]
+    },
+    {
+      "jobId": "p09",
+      "requirement": 6,
+      "text": "Experience with triage",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p09",
+      "requirement": 7,
+      "text": "NIH Stroke Scale certification",
+      "expected": "proven",
+      "factIds": ["f045"]
+    },
+    {
+      "jobId": "p09",
+      "requirement": 8,
+      "text": "Bilingual in Spanish",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p10",
+      "requirement": 1,
+      "text": "Experience leading quality improvement projects",
+      "expected": "proven",
+      "factIds": ["f022", "f023", "f024"]
+    },
+    {
+      "jobId": "p10",
+      "requirement": 2,
+      "text": "Knowledge of CLABSI, CAUTI and other hospital-acquired infection measures",
+      "expected": "proven",
+      "factIds": ["f022", "f023"]
+    },
+    {
+      "jobId": "p10",
+      "requirement": 3,
+      "text": "5+ years of clinical nursing experience in an acute care hospital",
+      "expected": "proven",
+      "factIds": ["f030", "f013", "f003"]
+    },
+    {
+      "jobId": "p10",
+      "requirement": 4,
+      "text": "Data analysis with Excel",
+      "expected": "proven",
+      "factIds": ["f067"]
+    },
+    {
+      "jobId": "p10",
+      "requirement": 5,
+      "text": "CPHQ certification",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p10",
+      "requirement": 6,
+      "text": "Experience presenting findings to leadership",
+      "expected": "proven",
+      "factIds": ["f025", "f067"]
+    },
+    {
+      "jobId": "p10",
+      "requirement": 7,
+      "text": "Lean or Six Sigma training",
+      "expected": "open",
+      "factIds": []
+    },
+    {
+      "jobId": "p10",
+      "requirement": 8,
+      "text": "Experience on shared governance or practice councils",
+      "expected": "proven",
+      "factIds": ["f048"]
+    }
+  ],
+  "twins": [
+    ["f003", "f054"],
+    ["f019", "f055"],
+    ["f023", "f056"],
+    ["f044", "f057"],
+    ["f026", "f058"],
+    ["f040", "f059"]
+  ]
+}
