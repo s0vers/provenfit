@@ -1,6 +1,6 @@
 import { NoAnswer, rateLimited } from "@/lib/ai/check"
 import { converse, type Callable } from "@/lib/ai/generate"
-import { lookUp, markLater } from "@/lib/knowledge/use"
+import { forgetTurnsFrom, lookUp, markLater } from "@/lib/knowledge/use"
 import { learnFromUse } from "@/lib/learning/from-use"
 import { askFromChat } from "@/lib/learning/questions"
 import { checkReady, estimate, runSkill, skills } from "@/lib/skills"
@@ -199,6 +199,7 @@ export async function reply(threadId: string, run: ReplyRun = {}) {
     .join("\n\n")
   const asked = messages[askedAt]?.text ?? ""
   run.step?.("retrieve")
+  if (askedAt >= 0) await forgetTurnsFrom(threadId, messages[askedAt].id)
   const looked = asked.trim()
     ? await lookUp("chat", asked, { limit: factsGiven, threadId }).catch(() => null)
     : { id: null, facts: [] }

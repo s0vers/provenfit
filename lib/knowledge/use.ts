@@ -95,3 +95,11 @@ export function recorder(
       Promise.all(uses.map((one) => markUsed(ids.get(one.text) ?? null, one.factIds))),
   }
 }
+
+export async function forgetTurnsFrom(threadId: string, messageId: string) {
+  await query(
+    `delete from retrievals where thread_id = $1 and created_at >=
+       (select created_at from messages where id = $2 and thread_id = $1)`,
+    [threadId, messageId],
+  )
+}

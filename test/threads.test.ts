@@ -1211,3 +1211,46 @@ test("the 2,000-message chat of the fixture opens on a page small enough to send
   expect(page.earlier).not.toBeNull()
   expect(JSON.stringify(page).length).toBeLessThan(150_000)
 })
+
+test("a chat's retrievals go with it, and a turn taken again or edited away leaves none behind", async () => {
+  await query("truncate documents, chunks, retrievals cascade")
+  await ingest({
+    collection: "resume",
+    origin: "upload",
+    name: "resume.pdf",
+    content: "resume",
+    facts: ["Wrote design notes for the payments team"],
+  })
+  const replies = () => {
+    const model = new MockLanguageModelV4({
+      doStream: [stream("One."), stream("Two."), stream("Three.")],
+    })
+    vi.spyOn(provider, "modelFor").mockResolvedValue({ model, id: "claude-sonnet-5-5" })
+  }
+  const rows = async (thread: string) =>
+    (
+      await query<{ text: string }>(
+        "select text from retrievals where thread_id = $1 order by created_at",
+        [thread],
+      )
+    ).map((row) => row.text)
+
+  replies()
+  const thread = await newThread("general", "")
+  const first = await addMessage(thread, "user", "What did I write?")
+  await reply(thread)
+  await addMessage(thread, "user", "And for whom?")
+  await reply(thread)
+  await dropLastReply(thread)
+  await reply(thread)
+  expect(await rows(thread)).toEqual(["What did I write?", "And for whom?"])
+
+  await rewindTo(thread, first)
+  await addMessage(thread, "user", "What notes did I write?")
+  replies()
+  await reply(thread)
+  expect(await rows(thread)).toEqual(["What notes did I write?"])
+
+  await deleteThread(thread)
+  expect(await query("select 1 from retrievals")).toEqual([])
+})

@@ -5,6 +5,7 @@ import { untrusted } from "@/lib/ai/untrusted"
 import { query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
+import { forgetTurnsFrom } from "@/lib/knowledge/use"
 
 export type Message = {
   id: string
@@ -266,6 +267,7 @@ export async function toolOutput(threadId: string, messageId: string): Promise<u
 }
 
 export async function rewindTo(threadId: string, messageId: string) {
+  await forgetTurnsFrom(threadId, messageId)
   const removed = await query(
     `delete from messages where thread_id = $1 and created_at >=
        (select created_at from messages where id = $2 and thread_id = $1)

@@ -12,7 +12,7 @@ create table retrievals (
   used uuid[] not null default '{}',
   later uuid[] not null default '{}',
   job_id uuid references jobs (id) on delete set null,
-  thread_id uuid references threads (id) on delete set null,
+  thread_id uuid references threads (id) on delete cascade,
   created_at timestamptz not null default clock_timestamp()
 );
 create index retrievals_created on retrievals (created_at);

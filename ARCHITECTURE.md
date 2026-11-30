@@ -573,6 +573,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   reply cites nothing, the facts of a node the agent recalled after the facts it was sent, kept apart as
   `later`. A plain search the agent runs is not counted, since it says only what was looked at, not used.
   Only the newest 2,000 are kept, about 2.5 MB, and a lookup that cannot be recorded still sends its facts.
+  A chat's retrievals go with the chat, and a turn taken again or edited away takes its own with it, since its
+  text is the user's words and would keep proposing learnings after the user removed them.
   Opening a node on Memory is not recorded: its text would be
   the node's own name, which routing already matches, so nothing could be learned from it.
 - **Embedding:** each text is embedded in a call of its own, since the quantized model's output for a text shifts
