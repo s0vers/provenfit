@@ -8,6 +8,10 @@ import { ingest } from "@/lib/knowledge/ingest"
 import type { Fact } from "@/lib/knowledge/retrieve"
 import { runSkill } from "@/lib/skills"
 import { reviewPosting } from "@/lib/skills/review-job"
+import { findReview } from "@/lib/jobs/review"
+import { decideLearning, listLearnings, proposeLearning } from "@/lib/learning/learnings"
+import { markNotProof, notProofReason } from "@/lib/learning/proof"
+import { answerQuestion, openQuestions } from "@/lib/learning/questions"
 
 vi.mock("@/lib/knowledge/embed", () => {
   const dimensions = 768
@@ -52,7 +56,9 @@ let jobId: string
 
 beforeEach(async () => {
   vi.restoreAllMocks()
-  await query("truncate searches, jobs, documents, model_calls, retrievals cascade")
+  await query(
+    "truncate searches, jobs, documents, model_calls, retrievals, retrieval_cases cascade",
+  )
   await ingest({
     collection: "resume",
     origin: "upload",
@@ -305,4 +311,57 @@ test("a fact offered for two requirements is sent once, and proves only the requ
     ["b", "a"],
     [],
   ])
+})
+
+test("a fact marked not proof leaves the requirement open, keeps a case, and a yes fills the case", async () => {
+  answerWith({
+    summary: "Two of three requirements are proven.",
+    verdicts: [
+      { requirement: 1, status: "proven", evidence: ["F1"], reason: "Built GraphQL data layers." },
+      { requirement: 2, status: "proven", evidence: ["F2"], reason: "Mentored three engineers." },
+      { requirement: 3, status: "open", evidence: [], reason: "No fact mentions Kubernetes." },
+    ],
+  })
+  const reviewed = await runSkill("review_job", { jobId }, context)
+  if (reviewed.kind !== "review_job") throw new Error("wrong kind")
+  const wrong = reviewed.requirements[0].evidence[0].factId
+  await query("truncate questions, learnings")
+  await proposeLearning(
+    {
+      kind: "retrieval",
+      statement: "Offer the data layers for GraphQL",
+      direction: "prefer",
+      terms: ["graphql"],
+      factIds: [wrong],
+    },
+    null,
+  )
+  const [{ id: learning }] = await listLearnings()
+  await decideLearning(learning, true)
+
+  expect(await markNotProof(jobId, "GraphQL", wrong)).toBe(true)
+  expect(await markNotProof(jobId, "GraphQL", wrong)).toBe(false)
+
+  const review = await findReview(jobId)
+  expect(review?.requirements[0]).toMatchObject({
+    text: "GraphQL",
+    status: "open",
+    reason: notProofReason,
+    evidence: [],
+  })
+  expect(review?.requirements[1].status).toBe("proven")
+  const [kept] = await query<{ site: string; text: string; wrong: string[]; needed: string[] }>(
+    "select site, text, wrong::text[] as wrong, needed::text[] as needed from retrieval_cases",
+  )
+  expect(kept).toEqual({ site: "requirement", text: "GraphQL", wrong: [wrong], needed: [] })
+  expect((await listLearnings())[0].enabled).toBe(false)
+
+  const [question] = await openQuestions(5)
+  expect(question.requirement).toBe("GraphQL")
+  await answerQuestion(question.id, true)
+  const [filled] = await query<{ needed: string[]; text: string }>(
+    `select needed::text[] as needed, (select text from chunks where id = needed[1]) as text
+     from retrieval_cases`,
+  )
+  expect(filled).toEqual({ needed: [expect.any(String)], text: "Has worked with GraphQL" })
 })

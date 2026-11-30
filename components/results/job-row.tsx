@@ -36,7 +36,11 @@ function JobDetails({
     <div className="flex flex-col gap-3">
       {job.review ? (
         <div>
-          <ReviewFindings summary={job.review.summary} requirements={job.review.requirements} />
+          <ReviewFindings
+            jobId={jobId}
+            summary={job.review.summary}
+            requirements={job.review.requirements}
+          />
         </div>
       ) : job.trimmed ? null : (
         <p className="text-[13px] text-muted-foreground">

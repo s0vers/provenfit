@@ -2,14 +2,16 @@ import type { z } from "zod"
 
 import { ProofCount, ProofStrip, StatusTag } from "@/components/proof"
 import { JobActions } from "@/components/results/job-actions"
+import { NotProof } from "@/components/results/not-proof"
 import type { reviewJobResult } from "@/lib/skills/results"
 
 type Review = z.infer<typeof reviewJobResult>
 
 export function ReviewFindings({
+  jobId,
   summary,
   requirements,
-}: Pick<Review, "summary" | "requirements">) {
+}: Pick<Review, "jobId" | "summary" | "requirements">) {
   return (
     <>
       <p className="py-2 text-sm">{summary}</p>
@@ -21,9 +23,14 @@ export function ReviewFindings({
               <p className="text-sm font-medium">{one.text}</p>
               {one.evidence.length ? (
                 one.evidence.map((fact) => (
-                  <p key={fact.factId} className="text-[13px] text-muted-foreground">
-                    {fact.text} <span className="whitespace-nowrap">· {fact.source.name}</span>
-                  </p>
+                  <div key={fact.factId} className="flex items-start gap-2">
+                    <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">
+                      {fact.text} <span className="whitespace-nowrap">· {fact.source.name}</span>
+                    </p>
+                    {one.status === "proven" && (
+                      <NotProof jobId={jobId} requirement={one.text} factId={fact.factId} />
+                    )}
+                  </div>
                 ))
               ) : (
                 <p className="text-[13px] text-muted-foreground">{one.reason}</p>
@@ -60,7 +67,7 @@ export function ReviewJobCard({ result }: { result: Review }) {
           </>
         )}
       </header>
-      <ReviewFindings summary={summary} requirements={requirements} />
+      <ReviewFindings jobId={jobId} summary={summary} requirements={requirements} />
       <div className="border-t border-border py-2.5">
         <JobActions job={{ id: jobId, title, company }} reviewed />
       </div>

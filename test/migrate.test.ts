@@ -29,6 +29,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
     "migrations",
     "model_calls",
     "questions",
+    "retrieval_cases",
     "retrievals",
     "searches",
     "settings",

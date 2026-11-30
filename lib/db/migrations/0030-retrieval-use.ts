@@ -30,5 +30,15 @@ create table spelling_suggestions (
 );
 
 alter table questions add column asked_in_chat integer not null default 0;
+
+create table retrieval_cases (
+  id uuid primary key default gen_random_uuid(),
+  site text not null check (site in ('chat', 'requirement', 'writer', 'interview')),
+  text text not null,
+  wrong uuid[] not null,
+  needed uuid[] not null default '{}',
+  job_id uuid references jobs (id) on delete set null,
+  created_at timestamptz not null default now()
+);
 `,
 }

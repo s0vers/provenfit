@@ -662,6 +662,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
    node comes back without its old rename or hide. A hidden node is not drawn or routed to, but its facts are
    still facts; to keep a fact from every model the user removes the fact. A name another node uses is refused,
    and so is an edit to a node no longer on the map, so a card stored before a merge cannot write to it.
+   A fact cited as proof that does not prove its requirement is marked Not proof beside it, wherever the review
+   is shown. It leaves that requirement's evidence, and a requirement left with none is open, saying the user
+   said so, so it can come back as a gap question. The correction is kept in `retrieval_cases` as a case for the
+   retrieval measure: the requirement's words and the fact that must not prove them, joined by the fact a yes to
+   that question saves. The cases hold the user's facts, so they stay in their database, on their machine, and
+   the measure reads them from a copy into the git-ignored `.retrieval/`. A retrieval learning that offers the
+   fact for words the requirement mentions is switched off, since it offered a wrong proof.
 3. **New input.** Saving a fact marks stale only the reviews that leave something open, since new facts can only
    help a review by proving what was open.
 4. **Questions.** The open requirements the reviews of most jobs share become questions, shown five at a time
@@ -818,6 +825,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `tasks`                | Long-running work: kind, state, the thread it reports into, or for one with none, what it made                              |
 | `model_calls`          | Every model call: what it was for, the skill it ran in, tier, model, tokens, cost, the task it ran in                       |
 | `retrievals`           | Each lookup of facts: where, its text, the facts found and how many were sent, which were used, its job or chat             |
+| `retrieval_cases`      | A proof the user corrected: the requirement's words, the fact that does not prove them, the one that does once answered     |
 
 Collections are a fixed, typed list, checked by the database too, so adding one needs a migration. Every fact
 belongs to exactly one, and retrieval can filter by any set of them.

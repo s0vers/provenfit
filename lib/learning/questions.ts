@@ -142,6 +142,15 @@ export async function afterFactRetired(factId: string) {
   )
 }
 
+async function proveCases(requirement: string, factIds: string[]) {
+  if (!factIds.length) return
+  await query(
+    `update retrieval_cases set needed = array(select distinct unnest(needed || $2::uuid[]))
+     where lower(text) = lower($1)`,
+    [requirement, factIds],
+  )
+}
+
 const answerDocument = (id: string, requirement: string) => `question ${id}: ${requirement}`
 
 export async function answerQuestion(id: string, yes: boolean): Promise<string | null> {
@@ -168,13 +177,14 @@ export async function answerQuestion(id: string, yes: boolean): Promise<string |
     [id, yes ? "yes" : "no"],
   )
   if (!question || !yes || gap.kind !== "ask") return null
-  await ingest({
+  const stored = await ingest({
     collection: "other",
     origin: "question",
     name: `Your answer: ${question.requirement}`,
     content: answerDocument(id, question.requirement),
     facts: [gap.fact],
   })
+  await proveCases(question.requirement, stored.factIds ?? [])
   await afterFactsChanged()
   return gap.fact
 }

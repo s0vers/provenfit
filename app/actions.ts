@@ -44,6 +44,7 @@ import {
 } from "@/lib/knowledge/map"
 import { changeAgeLimit, rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
+import { markNotProof } from "@/lib/learning/proof"
 import {
   decideLearning,
   deleteLearning,
@@ -725,6 +726,15 @@ export async function setHidden(key: string, hidden: boolean): Promise<{ error?:
   if (!change.ok) return { error: change.reason }
   revalidatePath("/", "layout")
   return {}
+}
+
+export async function notProof(jobId: string, requirement: string, factId: string) {
+  const asked = z
+    .object({ jobId: z.uuid(), requirement: z.string().min(1).max(500), factId: z.uuid() })
+    .parse({ jobId, requirement, factId })
+  const changed = await markNotProof(asked.jobId, asked.requirement, asked.factId)
+  revalidatePath("/", "layout")
+  return changed
 }
 
 const suggestion = z.object({ key: nodeKey, phrase: z.string().min(1).max(200) })
