@@ -1,12 +1,12 @@
 import { connectProvider } from "@/lib/ai/check"
-import { hideKeys, providerIn, providerLabels } from "@/lib/ai/connect"
+import { hideKeys, providerIn, providerLabels, savedKeyLength, shortened } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
-import { listFacts } from "@/lib/knowledge/facts"
+import { listFacts, shortenKeyInFacts } from "@/lib/knowledge/facts"
 import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
-import { addMessage } from "./index"
+import { addMessage, shortenKeyInThreads } from "./index"
 
 const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
 
@@ -33,6 +33,16 @@ export async function greeting() {
   return (await openSetup()).includes("background") ? connected(provider) : null
 }
 
+export async function connectReplacing(choice: ProviderChoice) {
+  const before = await getSetting("apiKey")
+  const answered = await connectProvider(choice)
+  if (answered.ok && before && before !== choice.apiKey && before.length >= savedKeyLength) {
+    await shortenKeyInThreads(before, shortened(before))
+    await shortenKeyInFacts(before, shortened(before))
+  }
+  return answered
+}
+
 export async function connectFromMessage(threadId: string, text: string) {
   await addMessage(threadId, "user", hideKeys(text))
   const found = providerIn(text)
@@ -41,7 +51,7 @@ export async function connectFromMessage(threadId: string, text: string) {
   const reached = "gateway" in found ? await gatewayChoice(found.gateway) : found
   if ("missing" in reached) return say(reached.missing)
   const { choice } = reached
-  const answered = await connectProvider(choice)
+  const answered = await connectReplacing(choice)
   if (!answered.ok) {
     const tried = choice.baseUrl && answered.tried ? ` I tried ${answered.tried}.` : ""
     return say(`${answered.reason}${tried} Check it and send it again.`)

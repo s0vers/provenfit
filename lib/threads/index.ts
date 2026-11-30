@@ -358,3 +358,17 @@ export async function documentUnread(threadId: string) {
   )
   return last?.unread ?? false
 }
+
+export async function shortenKeyInThreads(key: string, short: string) {
+  await query(
+    `update messages set text = replace(text, $1, $2), reasoning = replace(reasoning, $1, $2),
+       tool = replace(tool::text, $1, $2)::jsonb, result = replace(result::text, $1, $2)::jsonb
+     where strpos(text, $1) > 0 or strpos(reasoning, $1) > 0
+        or strpos(tool::text, $1) > 0 or strpos(result::text, $1) > 0`,
+    [key, short],
+  )
+  await query("update threads set title = replace(title, $1, $2) where strpos(title, $1) > 0", [
+    key,
+    short,
+  ])
+}

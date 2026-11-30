@@ -700,6 +700,39 @@ test("a new key pasted with a model already set is tried, and replaces the setup
   expect(await storedText()).not.toContain(pastedKey)
 })
 
+test("replacing the model shortens the old key wherever it was stored, so the model never reads it", async () => {
+  const oldKey = "Gw7long0unshaped0old0gateway0key"
+  await setSetting("provider", "openai-compatible")
+  await setSetting("baseUrl", "https://old.gateway.example/v1")
+  await setSetting("models", { smart: "m", mid: "m", fast: "m" })
+  const chat = await newThread("general", "")
+  await query("update threads set title = $2 where id = $1", [chat, `Gateway ${oldKey}`])
+  await query("insert into messages (thread_id, role, text, tool) values ($1, 'user', $2, $3)", [
+    chat,
+    `my gateway key is ${oldKey}`,
+    JSON.stringify({ name: "fetch_page", input: { url: "u" }, output: oldKey }),
+  ])
+  await addFact(`Gateway key ${oldKey}`)
+  await setSetting("apiKey", oldKey)
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gpt-6-luna",
+  })
+
+  await sendMessage(chat, words(`new key ${pastedKey}`))
+
+  expect(await getSetting("apiKey")).toBe(pastedKey)
+  const stored = JSON.stringify([
+    await query("select text, tool from messages"),
+    await query("select title from threads"),
+    (await listFacts()).map((fact) => fact.text),
+  ])
+  expect(stored).not.toContain(oldKey)
+  expect(stored).toContain("my gateway key is Gw7long…0key")
+  expect(stored).toContain("Gateway Gw7long…0key")
+  expect(stored).toContain("Gateway key Gw7long…0key")
+})
+
 test("with a model set, a message with a link and a long code but no key is answered, and the setup stays", async () => {
   await setSetting("provider", "anthropic")
   await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")

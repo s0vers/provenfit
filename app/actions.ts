@@ -21,7 +21,7 @@ import {
   spellingsForm,
   type FormState,
 } from "@/app/forms"
-import { connectedTo, connectProvider, reasonFor, triedAt } from "@/lib/ai/check"
+import { connectedTo, reasonFor, triedAt } from "@/lib/ai/check"
 import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
@@ -93,7 +93,7 @@ import {
   toolOutput,
 } from "@/lib/threads"
 import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
-import { connectFromMessage, openSetup } from "@/lib/threads/setup"
+import { connectFromMessage, connectReplacing, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
   lastEnd,
@@ -127,7 +127,7 @@ export async function saveProvider(_: FormState, form: FormData): Promise<FormSt
     baseUrl: local ? baseUrl || null : null,
     models,
   }
-  const answered = await connectProvider(choice)
+  const answered = await connectReplacing(choice)
   if (!answered.ok) return { error: `${answered.reason}${triedAt(choice, answered.tried)}` }
   revalidatePath("/", "layout")
   return { saved: true, said: connectedTo(choice) }

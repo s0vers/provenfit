@@ -889,7 +889,8 @@ that works unless it works too, and a failed try leaves the old setup as it was.
 taken for a gateway and sent the key to list its models, so a key beside a link in a longer message, such as a job
 the user is reading, goes to the agent with the key shortened, never to that link. A GitHub token is not a model
 key, so it goes to the agent too. Connected again, the reply asks for the user's background only while that step is
-open. A message edited into one that holds a key is read the same way, in place of the message it replaces. A model
+open. Once a new key answers, the old one is shortened wherever it was stored, in messages, chat titles and facts,
+since it is no longer a saved key the model's calls would hide. A message edited into one that holds a key is read the same way, in place of the message it replaces. A model
 on the user's computer, which needs no key, is changed on Settings.
 
 The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what

@@ -32,7 +32,7 @@ const keyIn = (text: string) =>
 
 const every = (shape: RegExp, text: string) => text.match(new RegExp(shape.source, "g")) ?? []
 
-const shortened = (key: string) => `${key.slice(0, 7)}…${key.slice(-4)}`
+export const shortened = (key: string) => `${key.slice(0, 7)}…${key.slice(-4)}`
 
 const shorten = (text: string, keys: string[]) =>
   [...new Set(keys)]
@@ -50,7 +50,7 @@ export function hideKeys(text: string) {
   return shorten(text, [...shapedKeys(text), ...unshaped])
 }
 
-const savedKeyLength = 12
+export const savedKeyLength = 12
 
 export function hideKnownKeys(text: string, saved: string[]) {
   const known = saved.filter((key) => key.length >= savedKeyLength)
