@@ -109,6 +109,8 @@ export function brief(result: SkillResult): unknown {
       }
     case "track_application":
       return { title: result.title, company: result.company, stage: result.stage }
+    case "connect_model":
+      return { askedToConnectTo: result.host, answer: result.state }
     case "map_node":
       return {
         node: result.name,

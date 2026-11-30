@@ -372,3 +372,11 @@ export async function shortenKeyInThreads(key: string, short: string) {
     short,
   ])
 }
+
+export async function markOffer(threadId: string, offerId: string, state: "tried" | "declined") {
+  await query(
+    `update messages set result = jsonb_set(result, '{state}', to_jsonb($3::text))
+     where thread_id = $1 and result->>'kind' = 'connect_model' and result->>'offer' = $2`,
+    [threadId, offerId, state],
+  )
+}

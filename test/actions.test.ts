@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 import {
   askAboutNode,
+  connectOffered,
+  declineOffered,
   connectGithubInChat,
   declineHeld,
   deleteChat,
@@ -658,7 +660,12 @@ for (const message of [
     expect(sentToModels(replies, tried, ...namers)).not.toContain(pastedKey.slice(7))
   })
 
-test("a new key pasted with a model already set is tried, and replaces the setup only once it answers", async () => {
+const offerIn = async (chat: string) => {
+  const card = (await messagesIn(chat)).at(-1)?.result
+  return card?.kind === "connect_model" ? card : undefined
+}
+
+test("with a model set, a key beside a link asks before contacting it, and Connect replaces the setup only once it answers", async () => {
   await setSetting("provider", "anthropic")
   await setSetting("apiKey", "sk-ant-api03-old0key0that0expired0long")
   const { replies } = answering("Noted.")
@@ -671,25 +678,40 @@ test("a new key pasted with a model already set is tried, and replaces the setup
   vi.spyOn(provider, "buildModel")
     .mockReturnValueOnce({ model: refused, id: "gw/claude-haiku-5.5" })
     .mockReturnValueOnce({ model: accepted, id: "gw/claude-haiku-5.5" })
-  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-    Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
-  )
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () =>
+      Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }, { id: "gw/claude-haiku-5.5" }] }),
+    )
   const message = `Here is my new key ${pastedKey} https://api.gateway.example/`
 
   const first = await sendMessage(null, words(message))
 
   expect(first).toEqual({ chat: expect.any(String) })
-  expect(await said(first.chat!)).toEqual([
-    ["user", "Here is my new key sk-a1B2…5P6q https://api.gateway.example/"],
-    [
-      "agent",
-      expect.stringMatching(/I tried gw\/claude-haiku-5\.5\. Check it and send it again\.$/),
-    ],
+  expect(fetched).not.toHaveBeenCalled()
+  const offered = await offerIn(first.chat!)
+  expect(offered).toEqual({
+    kind: "connect_model",
+    offer: expect.any(String),
+    host: "api.gateway.example",
+    state: "waiting",
+  })
+
+  await connectOffered(first.chat!, offered!.offer)
+
+  expect(fetched.mock.calls[0][0]).toBe("https://api.gateway.example/v1/models")
+  expect((await said(first.chat!)).at(-1)).toEqual([
+    "agent",
+    expect.stringMatching(/I tried gw\/claude-haiku-5\.5\. Check it and send it again\.$/),
   ])
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-old0key0that0expired0long")
   expect(await getSetting("baseUrl")).toBeNull()
+  expect(await connectOffered(first.chat!, offered!.offer)).toEqual({
+    error: "That is no longer waiting. Send the key again.",
+  })
 
   await sendMessage(first.chat!, words(message))
+  await connectOffered(first.chat!, (await offerIn(first.chat!))!.offer)
 
   expect(await getSetting("apiKey")).toBe(pastedKey)
   expect(await getSetting("baseUrl")).toBe("https://api.gateway.example")
@@ -698,6 +720,59 @@ test("a new key pasted with a model already set is tried, and replaces the setup
   )
   expect(replies.doStreamCalls).toHaveLength(0)
   expect(await storedText()).not.toContain(pastedKey)
+  expect(await getSetting("offeredKey")).toBeNull()
+})
+
+test("with a model set, a key beside any link contacts nothing, and No sends nothing", async () => {
+  await setSetting("provider", "anthropic")
+  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
+  const { replies } = answering("Let me look.")
+  const tried = keyChecks()
+  const fetched = vi.mocked(globalThis.fetch)
+  const mentioned = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
+
+  const sent = await sendMessage(null, words(`my key ${mentioned} why https://evil.com/v1`))
+  await ended(sent)
+  const offered = await offerIn(sent.chat!)
+
+  expect(fetched).not.toHaveBeenCalled()
+  expect(offered).toMatchObject({ host: "evil.com", state: "waiting" })
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(replies.doStreamCalls).toHaveLength(0)
+
+  await declineOffered(sent.chat!, offered!.offer)
+
+  expect(fetched).not.toHaveBeenCalled()
+  expect(tried.doStreamCalls).toHaveLength(0)
+  expect(await offerIn(sent.chat!)).toMatchObject({ state: "declined" })
+  expect(await getSetting("offeredKey")).toBeNull()
+  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
+  expect(await storedText()).not.toContain(mentioned)
+  expect(sentToModels(replies, ...namers)).not.toContain("Zm9v".repeat(8))
+})
+
+test("before a model is set, a short message with a key and an address is read at once, and a long one asks first", async () => {
+  vi.spyOn(provider, "buildModel").mockReturnValue({
+    model: new MockLanguageModelV4({ doStream: async () => streamOf("ok") }),
+    id: "gw/claude-haiku-5.5",
+  })
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => Response.json({ data: [{ id: "gw/claude-sonnet-5.5" }] }))
+
+  const long = await sendMessage(
+    null,
+    words(
+      `I was reading https://jobs.lever.co/acme/123 and wondered whether my key ${pastedKey} would let you review it for me`,
+    ),
+  )
+  expect(fetched).not.toHaveBeenCalled()
+  expect(await offerIn(long.chat!)).toMatchObject({ host: "jobs.lever.co", state: "waiting" })
+  expect(await getSetting("provider")).toBeNull()
+
+  await sendMessage(long.chat!, words(`${pastedKey} https://api.gateway.example/`))
+  expect(fetched).toHaveBeenCalledTimes(1)
+  expect(await getSetting("provider")).toBe("anthropic")
 })
 
 test("replacing the model shortens the old key wherever it was stored, so the model never reads it", async () => {
@@ -753,30 +828,6 @@ test("with a model set, a message with a link and a long code but no key is answ
   expect(replies.doStreamCalls).toHaveLength(1)
   expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
   expect(await storedText()).toContain("JR2024000123456ENGINEERX")
-})
-
-test("a key mentioned beside a link in a longer message is never sent to that link, and the agent answers", async () => {
-  await setSetting("provider", "anthropic")
-  await setSetting("apiKey", "sk-ant-api03-working0key0long0enough")
-  const { replies } = answering("Let me look.")
-  const tried = keyChecks()
-  const fetched = vi.mocked(globalThis.fetch)
-  const mentioned = `sk-ant-api03-${"Zm9v".repeat(8)}g5MA`
-
-  const sent = await sendMessage(
-    null,
-    words(`my key ${mentioned} broke while I read https://jobs.lever.co/acme/123, why?`),
-  )
-  await ended(sent)
-
-  expect(fetched.mock.calls.map(([address]) => String(address))).not.toContainEqual(
-    expect.stringContaining("lever.co"),
-  )
-  expect(tried.doStreamCalls).toHaveLength(0)
-  expect((await said(sent.chat!)).at(-1)).toEqual(["agent", "Let me look."])
-  expect(await storedText()).not.toContain(mentioned)
-  expect(sentToModels(replies)).not.toContain("Zm9v".repeat(8))
-  expect(await getSetting("apiKey")).toBe("sk-ant-api03-working0key0long0enough")
 })
 
 const providerFields = (fields: Record<string, string>) => {

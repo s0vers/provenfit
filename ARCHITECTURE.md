@@ -882,17 +882,28 @@ a key in a document, a page or a message stored whole before this rule never rea
 cards and reasoning, in chat titles and in facts, since a fact taken from a chat answer copies its words.
 
 A user whose key expired, or who moves to another provider or gateway, pastes the new key, or a gateway's address
-with its key, in any chat. A message that holds a key of a known shape and no address, or an address that looks like
-an API's root, with no path or one ending in a version such as `/v1` or in `/api`, a key and at most eight other
-words, is read by the same rule as onboarding even when a model is set, and gets the same
-replies. It is tried with one call and saved only when it answers, so a key mentioned in passing replaces nothing
-that works unless it works too, and a failed try leaves the old setup as it was. The address in such a message is
-taken for a gateway and sent the key to list its models, so a key beside a link to a page, such as a job the user is
-reading, goes to the agent with the key shortened, never to that link. A GitHub token is not a model
-key, so it goes to the agent too. Connected again, the reply asks for the user's background only while that step is
-open. Once a new key answers, the old one is shortened wherever it was stored, in messages, chat titles and facts,
-since it is no longer a saved key the model's calls would hide. A message edited into one that holds a key is read the same way, in place of the message it replaces. A model
-on the user's computer, which needs no key, is changed on Settings.
+with its key, in any chat. A message holding a key of a known shape and no address is read by the same rule as
+onboarding even when a model is set, and gets the same replies. It is tried with one call and saved only when it
+answers, so a key mentioned in passing replaces nothing that works unless it works too, and a failed try leaves the
+old setup as it was. A GitHub token is not a model key, so it goes to the agent.
+
+A key beside an address is never sent to that address by Provenfit on its own. Reading a gateway asks the address
+for its model list with the key, and no rule about how an address looks tells a gateway from any other site, so a
+key beside a job the user is reading, or beside a site that asks for keys, would be handed over. Once a model is set,
+such a message is stored with the key shortened and answered with a card asking "Connect to `<host>` with this
+key?", with Connect and No. The key waits in the settings, kept like a saved key, until the user answers: Connect
+reads the gateway as onboarding does, with the same replies, and No forgets the key and contacts nothing. A newer
+such message replaces the waiting one, whose card then reads as not connected. Before any model is set the user is
+plainly connecting one, so a short message, an address with a key and at most eight other words, is read at once as
+onboarding says; a longer one gets the card too. A key of no known shape counts only in a short message with an
+address, since a long code beside a link is the user's words.
+
+Connected again, the reply asks for the user's background only while that step is open. Once a new key answers, the
+old one is shortened wherever it was stored, in messages, chat titles and facts, since it is no longer a saved key
+the model's calls would hide. A fact's vector is left as it was computed: a key's characters move a search by meaning
+by nothing a user would see, and a key cannot be read back out of a vector. A message edited into one that holds a
+key is read the same way, in place of the message it replaces. A model on the user's computer, which needs no key, is
+changed on Settings.
 
 The call that tries a choice uses the fast tier. A try that fails is written to the server's log with what
 it tried and what came back, and so is a gateway's model list, never the key: the address is logged without its

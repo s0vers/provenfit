@@ -22,6 +22,16 @@ const definitions = {
     secret: false,
   },
   apiKey: { schema: z.string().min(1), secret: true },
+  modelOffer: {
+    schema: z.object({
+      id: z.uuid(),
+      thread: z.uuid(),
+      baseUrl: z.url(),
+      model: z.string().optional(),
+    }),
+    secret: false,
+  },
+  offeredKey: { schema: z.string().min(1), secret: true },
   baseUrl: { schema: z.url(), secret: false },
   models: {
     schema: z.object({ smart: z.string().min(1), mid: z.string().min(1), fast: z.string().min(1) }),

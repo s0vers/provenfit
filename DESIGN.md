@@ -178,6 +178,10 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   saying that no job is reviewed without one, since a placeholder "2" was taken for a saved budget. An example
   value starts "For example", so it never reads as a saved one. With no zone saved, the time zone shows UTC until the page loads, since only the
   browser knows its zone.
+- **Connect card.** A key pasted beside an address once a model is set is answered by a card in the chat, marked
+  Needs you like a held step: "Connect to `<host>` with this key?", a line saying nothing is sent there until
+  Connect is pressed, and Connect and No. Answered, it shrinks to one muted line, "Tried `<host>` with this key." or
+  "Not connected. Nothing was sent to `<host>`.", and the reply to Connect follows it as the agent's message.
 - **Model form.** With a key saved, the key field's placeholder says so and that a new one replaces it, since
   a bare "Saved" there was read as the new key saved. While the check runs, the button says Checking and a line
   beside it says one short request is being sent. Then it says what it connected to and the models it uses, as

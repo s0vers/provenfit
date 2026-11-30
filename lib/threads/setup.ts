@@ -1,12 +1,19 @@
 import { connectProvider } from "@/lib/ai/check"
-import { hideKeys, providerIn, providerLabels, savedKeyLength, shortened } from "@/lib/ai/connect"
+import {
+  fewWordsBeside,
+  hideKeys,
+  providerIn,
+  providerLabels,
+  savedKeyLength,
+  shortened,
+} from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import type { ProviderChoice } from "@/lib/ai/provider"
 import { listSearches } from "@/lib/jobs/searches"
 import { listFacts, shortenKeyInFacts } from "@/lib/knowledge/facts"
-import { getSetting, setSetting, type SetupStep } from "@/lib/settings"
+import { clearSetting, getSetting, setSetting, type SetupStep } from "@/lib/settings"
 
-import { addMessage, shortenKeyInThreads } from "./index"
+import { addMessage, markOffer, shortenKeyInThreads } from "./index"
 
 const opening = `I'm Provenfit. I find jobs that fit you, show the proof from your own background, and write the applications.
 
@@ -43,11 +50,20 @@ export async function connectReplacing(choice: ProviderChoice) {
   return answered
 }
 
-export async function connectFromMessage(threadId: string, text: string) {
+type Found = Exclude<ReturnType<typeof providerIn>, null>
+type Gateway = Extract<Found, { gateway: unknown }>["gateway"]
+
+export async function connectFromMessage(threadId: string, text: string, { ask = false } = {}) {
   await addMessage(threadId, "user", hideKeys(text))
   const found = providerIn(text)
+  if (!found) return addMessage(threadId, "agent", askAgain)
+  if ("gateway" in found && (ask || !fewWordsBeside(text, found.gateway.apiKey)))
+    return offerGateway(threadId, found.gateway)
+  return connectFound(threadId, found)
+}
+
+async function connectFound(threadId: string, found: Found) {
   const say = (words: string) => addMessage(threadId, "agent", words)
-  if (!found) return say(askAgain)
   const reached = "gateway" in found ? await gatewayChoice(found.gateway) : found
   if ("missing" in reached) return say(reached.missing)
   const { choice } = reached
@@ -62,6 +78,39 @@ export async function connectFromMessage(threadId: string, text: string) {
       : ""
   const starting = (await openSetup()).includes("background")
   return say(connected(choice.provider!, through, starting))
+}
+
+async function offerGateway(threadId: string, gateway: Gateway) {
+  const before = await getSetting("modelOffer")
+  if (before) await markOffer(before.thread, before.id, "declined")
+  const id = crypto.randomUUID()
+  await setSetting("offeredKey", gateway.apiKey)
+  await setSetting("modelOffer", {
+    id,
+    thread: threadId,
+    baseUrl: gateway.baseUrl,
+    model: gateway.model,
+  })
+  const host = new URL(gateway.baseUrl).host
+  return addMessage(threadId, "agent", "", {
+    kind: "connect_model",
+    offer: id,
+    host,
+    state: "waiting",
+  })
+}
+
+export async function answerOffer(threadId: string, offerId: string, connect: boolean) {
+  const [offer, apiKey] = await Promise.all([getSetting("modelOffer"), getSetting("offeredKey")])
+  if (!offer || !apiKey || offer.id !== offerId || offer.thread !== threadId) return false
+  await clearSetting("modelOffer")
+  await clearSetting("offeredKey")
+  await markOffer(threadId, offerId, connect ? "tried" : "declined")
+  if (connect)
+    await connectFound(threadId, {
+      gateway: { baseUrl: offer.baseUrl, apiKey, model: offer.model },
+    })
+  return true
 }
 
 const asks: Record<SetupStep, string> = {

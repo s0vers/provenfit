@@ -93,7 +93,7 @@ import {
   toolOutput,
 } from "@/lib/threads"
 import { carryOn, holdWithFirst, reply } from "@/lib/threads/reply"
-import { connectFromMessage, connectReplacing, openSetup } from "@/lib/threads/setup"
+import { answerOffer, connectFromMessage, connectReplacing, openSetup } from "@/lib/threads/setup"
 import { callTool } from "@/lib/tools"
 import {
   lastEnd,
@@ -219,13 +219,14 @@ export async function sendMessage(chat: string | null, form: FormData): Promise<
   const message = collapseBlankLines(text(form, "text"))
   if (!message) return {}
   const into = chatId.parse(chat)
-  if (!(await getSetting("provider")) || replacesProvider(message)) {
+  const provider = await getSetting("provider")
+  if (!provider || replacesProvider(message)) {
     if (into && !(await findThread(into))) return { error: deleted }
     if (into && (await runningTask(into))) return { error: busy }
     const zone = z.string().refine(isTimeZone).safeParse(text(form, "timeZone"))
     if (zone.success && !(await getSetting("timeZone"))) await setSetting("timeZone", zone.data)
     const thread = into ?? (await newThread("general", ""))
-    await connectFromMessage(thread, message)
+    await connectFromMessage(thread, message, { ask: Boolean(provider) })
     revalidatePath("/", "layout")
     return { chat: thread }
   }
@@ -529,7 +530,7 @@ export async function editMessage(chat: string, id: string, form: FormData): Pro
     if (!(await findThread(into))) return { error: deleted }
     if (await runningTask(into)) return { error: busy }
     if (!(await rewindTo(into, source))) return { error: "That message is gone." }
-    await connectFromMessage(into, message)
+    await connectFromMessage(into, message, { ask: Boolean(await getSetting("provider")) })
     revalidatePath("/", "layout")
     return { chat: into }
   }
@@ -542,6 +543,25 @@ export async function editMessage(chat: string, id: string, form: FormData): Pro
     (thread, task) => reply(thread, task),
     reasonFor,
   )
+}
+
+const offerGone = "That is no longer waiting. Send the key again."
+
+async function answerConnect(chat: string, offer: string, connect: boolean): Promise<Sent> {
+  const [into, offerId] = z.tuple([z.uuid(), z.uuid()]).parse([chat, offer])
+  if (!(await findThread(into))) return { error: deleted }
+  if (await runningTask(into)) return { error: busy }
+  if (!(await answerOffer(into, offerId, connect))) return { error: offerGone }
+  revalidatePath("/", "layout")
+  return { chat: into }
+}
+
+export async function connectOffered(chat: string, offer: string) {
+  return answerConnect(chat, offer, true)
+}
+
+export async function declineOffered(chat: string, offer: string) {
+  return answerConnect(chat, offer, false)
 }
 
 export async function retryReply(chat: string): Promise<Sent> {

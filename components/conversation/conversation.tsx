@@ -627,6 +627,7 @@ export function Conversation({
                   say,
                   run: (text, start) =>
                     begin({ id: "sending", role: "user", text, ...blank }, start),
+                  act: (start) => begin(null, start),
                 }
           }
         >
