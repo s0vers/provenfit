@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { nodeCards, readMap, refreshMap } from "@/lib/knowledge/map"
+import { readMemory, refreshMap } from "@/lib/knowledge/map"
 import { listLearnings, type Learning } from "@/lib/learning/learnings"
 import { gapNodes, openQuestions } from "@/lib/learning/questions"
 
@@ -87,9 +87,8 @@ function Learnings({ title, learnings }: { title: string; learnings: Learning[] 
 export default async function Memory() {
   await connection()
   await refreshMap()
-  const [map, cards, gaps, learnings] = await Promise.all([
-    readMap(),
-    nodeCards(),
+  const [{ map, cards }, gaps, learnings] = await Promise.all([
+    readMemory(),
     gapNodes(),
     listLearnings(),
   ])

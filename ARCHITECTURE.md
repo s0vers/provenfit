@@ -481,6 +481,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   repository, role or personal detail holds its facts by where they came from, so its own spellings link nothing
   more. A node's proof counts a job's latest review even when it is stale, so proof does not vanish when a new
   fact marks the review stale.
+  Memory reads the nodes, their connections, proof and cards in one read-only transaction at repeatable read, since
+  a build that commits between two separate reads left a node with no card, and the page failed to draw.
 - **Finding the facts for a text:** `retrieve` merges a search by meaning with a search by words, forty candidates
   each, so an exact term like "GraphQL" is found even when the wording around it differs. The search by words
   matches any of the words, since a question rarely shares every word with the fact that answers it. A fact's

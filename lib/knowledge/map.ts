@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import type { PoolClient } from "pg"
+import type { PoolClient, QueryResultRow } from "pg"
 
 import { pool, query } from "@/lib/db/client"
 import { mentioner, mentions } from "@/lib/jobs/terms"
@@ -420,15 +420,17 @@ const proofByNode = `
   where one.requirement->>'status' = 'proven' and ($1::text is null or f.node_key = $1)
   group by f.node_key`
 
-export async function readMap() {
+type Run = <Row extends QueryResultRow>(text: string, values?: unknown[]) => Promise<Row[]>
+
+async function readMap(run: Run) {
   const [nodes, connections, proofOf] = await Promise.all([
-    query<Omit<ShownNode, "proven">>(
+    run<Omit<ShownNode, "proven">>(
       `select n.key, n.name, n.cluster, n.gist, n.hidden,
               (select count(*)::int from map_node_facts f where f.node_key = n.key) as facts
        from map_nodes n
        order by n.cluster, lower(n.name)`,
     ),
-    query<Connection>(
+    run<Connection>(
       `select a.node_key as source, b.node_key as target, count(*)::int as facts
        from map_node_facts a
        join map_node_facts b on b.fact_id = a.fact_id and b.node_key > a.node_key
@@ -437,7 +439,7 @@ export async function readMap() {
        group by a.node_key, b.node_key
        order by a.node_key, b.node_key`,
     ),
-    nodeProof(null),
+    nodeProof(null, run),
   ])
   return {
     nodes: nodes.map((node): ShownNode => ({
@@ -448,8 +450,8 @@ export async function readMap() {
   }
 }
 
-export async function nodeProof(key: string | null) {
-  const rows = await query<{ key: string; requirements: number; jobs: number }>(proofByNode, [key])
+export async function nodeProof(key: string | null, run: Run = query) {
+  const rows = await run<{ key: string; requirements: number; jobs: number }>(proofByNode, [key])
   const proofs = new Map(rows.map(({ key, ...proof }) => [key, proof]))
   return (node: string) => proofs.get(node) ?? { requirements: 0, jobs: 0 }
 }
@@ -464,21 +466,21 @@ export type NodeCard = {
   proof: { requirements: number; jobs: number }
 }
 
-export async function nodeCards(key: string | null = null): Promise<NodeCard[]> {
+export async function nodeCards(key: string | null = null, run: Run = query): Promise<NodeCard[]> {
   const [nodes, facts, connections, proofOf] = await Promise.all([
-    query<Pick<NodeCard, "key" | "name" | "spellings" | "hidden">>(
+    run<Pick<NodeCard, "key" | "name" | "spellings" | "hidden">>(
       `select key, name, spellings, hidden from map_nodes where $1::text is null or key = $1
        order by key`,
       [key],
     ),
-    query<{ node: string; id: string; text: string }>(
+    run<{ node: string; id: string; text: string }>(
       `select f.node_key as node, c.id, c.text
        from map_node_facts f join chunks c on c.id = f.fact_id
        where $1::text is null or f.node_key = $1
        order by c.created_at, c.id`,
       [key],
     ),
-    query<{ node: string; key: string; name: string; facts: number }>(
+    run<{ node: string; key: string; name: string; facts: number }>(
       `select a.node_key as node, b.node_key as key, n.name, count(*)::int as facts
        from map_node_facts a
        join map_node_facts b on b.fact_id = a.fact_id and b.node_key <> a.node_key
@@ -488,7 +490,7 @@ export async function nodeCards(key: string | null = null): Promise<NodeCard[]> 
        order by facts desc, lower(n.name)`,
       [key],
     ),
-    nodeProof(key),
+    nodeProof(key, run),
   ])
   return nodes.map((node) => ({
     ...node,
@@ -602,4 +604,21 @@ export async function setHidden(key: string, hidden: boolean): Promise<Change> {
   )
   await refreshMap()
   return { ok: true }
+}
+
+export async function readMemory() {
+  const client = await pool.connect()
+  const run: Run = async (text, values = []) => (await client.query(text, values)).rows
+  try {
+    await client.query("begin isolation level repeatable read read only")
+    const map = await readMap(run)
+    const cards = await nodeCards(null, run)
+    await client.query("commit")
+    return { map, cards }
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
 }
