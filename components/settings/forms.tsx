@@ -255,7 +255,7 @@ export function JobsForm({ days }: { days: number }) {
 function Choice({ name, label, checked }: { name: string; label: string; checked: boolean }) {
   return (
     <label className="flex items-center gap-2.5 text-sm">
-      <Checkbox name={name} defaultChecked={checked} />
+      <Checkbox name={name} defaultChecked={checked} aria-label={label} />
       {label}
     </label>
   )
