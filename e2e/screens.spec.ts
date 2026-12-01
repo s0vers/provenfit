@@ -880,7 +880,10 @@ test("a next step that names a card's job runs in that job's chat and goes there
     page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole("main").getByText(/Write a resume for "Senior Frontend Engineer" at Quillstack/),
+    page
+      .getByRole("main")
+      .getByText(/Write a resume for "Senior Frontend Engineer" at Quillstack/)
+      .last(),
   ).toBeVisible()
   await page.screenshot({ path: `e2e/shots/${info.project.name}-chip-in-job-chat.png` })
 })
