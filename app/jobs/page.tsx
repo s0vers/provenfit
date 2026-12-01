@@ -44,6 +44,7 @@ const empty: Record<Shelf, string> = {
   listed: "Jobs appear here once a search runs or you add one.",
   older: "Jobs first seen longer ago than the limit in Settings move here.",
   closed: "Jobs whose board stopped listing them move here.",
+  elsewhere: "Jobs that don't take applicants from where you can work move here.",
   unfit: "Jobs you said are not a fit move here.",
 }
 

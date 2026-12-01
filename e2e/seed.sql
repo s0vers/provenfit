@@ -114,6 +114,16 @@ from (values
 ) as seeded(id, rank, review, reviewed_at, note)
 where jobs.id = seeded.id;
 
+insert into jobs (id, source, external_id, url, title, company, location, posting, embedding, can_apply, apply_reason)
+values ('22222222-2222-4222-8222-222222222208', 'jobicy', '22222222-2222-4222-8222-222222222208',
+        'https://example.com/jobs/8', 'Data Engineer', 'Prairie Freight', 'United States',
+        jsonb_build_object('description', 'Own our design system.', 'remote', true),
+        ('[' || array_to_string(array_fill(0.03::float8, array[768]), ',') || ']')::vector,
+        'cannot', 'Remote, United States only');
+update jobs set can_apply = 'unclear' where id = '22222222-2222-4222-8222-222222222202';
+insert into settings (key, value) values ('workPlace',
+  '{"city":"Dhaka","country":"Bangladesh","remoteAnywhere":true,"remoteRegions":["Asia","APAC"],"onsiteHome":true,"abroadWithSponsorship":true}');
+
 insert into matches (search_id, job_id)
 select '11111111-1111-4111-8111-111111111111', id from jobs;
 

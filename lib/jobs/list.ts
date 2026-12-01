@@ -5,11 +5,11 @@ import { query } from "@/lib/db/client"
 import { getSetting, setSetting } from "@/lib/settings"
 
 import { systemApis, type System } from "./boards/systems"
-import { isOwner, ownerOf } from "./group"
+import { canApplyOf, isOwner, ownerOf } from "./group"
 import type { Status } from "./requirement"
 import { sourceNames, type SourceId } from "./sources"
 
-export const shelves = ["listed", "older", "closed", "unfit"] as const
+export const shelves = ["listed", "older", "closed", "elsewhere", "unfit"] as const
 export type Shelf = (typeof shelves)[number]
 
 const ageLimitWhenUnset = 21
@@ -33,6 +33,7 @@ export const shelfOf = (age: string) => `case
                where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit') then 'unfit'
   when j.pinned_at is not null or a.stage <> 'rejected' then 'listed'
   when j.closed_at is not null then 'closed'
+  when ${canApplyOf("j")} = 'cannot' then 'elsewhere'
   when j.first_seen_at < now() - make_interval(days => ${age}) then 'older'
   else 'listed' end`
 
@@ -75,6 +76,8 @@ export type JobListRow = {
   added: boolean
   addedAt: string | null
   alsoOn: Credit[]
+  canApply: "can" | "cannot" | "unclear" | null
+  applyReason: string | null
 }
 
 export type Credit = { label: string; url: string }
@@ -212,6 +215,8 @@ async function selectRows(rest: string, values: unknown[]) {
     pinned: boolean
     added_at: Date | null
     members: Member[]
+    can_apply: JobListRow["canApply"]
+    apply_reason: string | null
   }>(
     `select j.id, j.title, j.company, coalesce(j.location, '') as location, j.url, j.source,
             b.system, b.name as board, j.rank::float8 as rank, j.note, ${proofOf} as proof, a.stage,
@@ -219,7 +224,8 @@ async function selectRows(rest: string, values: unknown[]) {
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             j.posted_at, j.posted_at::text as posted_key, j.first_seen_at, ${shelfOf("$1")} as shelf,
             j.closed_at is not null as closed, j.pinned_at is not null as pinned, j.added_at,
-            ${membersOf("j")} as members
+            ${membersOf("j")} as members, ${canApplyOf("j")} as can_apply,
+            case when ${canApplyOf("j")} = 'cannot' then j.apply_reason end as apply_reason
      from jobs j
      left join applications a on a.job_id = j.id
      left join boards b on j.source = 'companies'
@@ -250,6 +256,8 @@ async function selectRows(rest: string, values: unknown[]) {
       added: row.added_at !== null,
       addedAt: row.added_at?.toISOString() ?? null,
       alsoOn: creditsOf(row.members, sourceLabel(row)),
+      canApply: row.can_apply,
+      applyReason: row.apply_reason,
     } satisfies JobListRow,
   }))
 }

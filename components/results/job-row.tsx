@@ -57,9 +57,9 @@ function JobDetails({
       )}
       {job.trimmed ? (
         <p className="text-[13px] text-muted-foreground">{trimmedNotice}</p>
-      ) : job.shelf === "unfit" ? (
+      ) : job.shelf === "unfit" || job.shelf === "elsewhere" ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <MoveBack jobId={jobId} changed={changed} />
+          <MoveBack jobId={jobId} changed={changed} elsewhere={job.shelf === "elsewhere"} />
         </div>
       ) : (
         <JobActions
@@ -182,6 +182,7 @@ export function JobRow({
       {job.fresh && <Badge variant="secondary">New</Badge>}
       {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
       {job.closed && <Badge variant="secondary">Closed</Badge>}
+      {job.canApply === "unclear" && <Badge variant="outline">Doesn&rsquo;t say where</Badge>}
       {job.stage && <Badge variant="outline">{stageNames[job.stage]}</Badge>}
     </>
   )
@@ -240,6 +241,11 @@ export function JobRow({
                 )}
                 {job.note && (
                   <span className="block truncate text-xs text-muted-foreground">{job.note}</span>
+                )}
+                {job.applyReason && (
+                  <span className="block truncate text-xs text-muted-foreground">
+                    Can&rsquo;t apply: {job.applyReason}
+                  </span>
                 )}
               </span>
               {marks}

@@ -75,6 +75,7 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
           </Badge>
         ))}
         {shelf === "unfit" && <Badge variant="secondary">Not a fit</Badge>}
+        {shelf === "elsewhere" && <Badge variant="secondary">Can&rsquo;t apply</Badge>}
         {note && <Badge variant="outline">{note}</Badge>}
         {reviewStale && <Badge variant="outline">Your facts changed since this review</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
@@ -91,9 +92,9 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
           <Card>
             <CardContent className="text-sm text-muted-foreground">{trimmedNotice}</CardContent>
           </Card>
-        ) : shelf === "unfit" ? (
+        ) : shelf === "unfit" || shelf === "elsewhere" ? (
           <div>
-            <MoveBack jobId={job.id} />
+            <MoveBack jobId={job.id} elsewhere={shelf === "elsewhere"} />
           </div>
         ) : (
           <JobActions

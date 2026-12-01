@@ -635,6 +635,51 @@ test("a job on the Jobs page opens in place with what matches and what can be do
   ).toEqual([])
 })
 
+test("a job the user can't apply to is on its own shelf with its reason, and one that doesn't say is marked", async ({
+  page,
+}, info) => {
+  await page.goto("/jobs")
+  const list = page.getByRole("region", { name: "Job list" })
+  await expect(
+    list.getByRole("button", { name: /Design Systems Engineer/ }).getByText("Doesn’t say where"),
+  ).toBeVisible()
+  await expect(list.getByRole("button", { name: /Data Engineer/ })).toBeHidden()
+
+  await page.goto("/jobs?show=elsewhere")
+  const elsewhere = list.getByRole("button", { name: /Data Engineer/ })
+  await expect(elsewhere).toContainText("Can’t apply: Remote, United States only")
+  await expect(page.getByRole("combobox", { name: "Show" })).toHaveText(/Can.t apply/)
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-cant-apply.png` })
+  if (info.project.name !== "dark") return
+
+  await elsewhere.click()
+  await list.getByRole("button", { name: "Move back", exact: true }).click()
+  await expect(list.getByRole("button", { name: "Move back", exact: true })).toBeHidden()
+  await page.goto("/jobs")
+  await expect(list.getByRole("button", { name: /Data Engineer/ })).toBeVisible()
+})
+
+test("a job the user can't apply to says so on its page, with Move back and no model buttons", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "light", "the dark project moves it back")
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222208")
+  const pane = page.getByRole("main")
+  await expect(pane.getByText("Can’t apply", { exact: true })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Move back" })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toHaveCount(0)
+  await expect(pane.getByRole("button", { name: /^Review/ })).toHaveCount(0)
+})
+
+test("Settings keeps where the user can work", async ({ page }, info) => {
+  await page.goto("/settings")
+  const card = page.getByRole("group", { name: "Jobs you can take" })
+  await expect(page.getByRole("textbox", { name: "Country" })).toHaveValue("Bangladesh")
+  await expect(card.getByRole("checkbox", { name: "Remote jobs open to APAC" })).toBeChecked()
+  await card.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-settings-place.png` })
+})
+
 test("the Jobs page lists every job by shelf, and each filter is in the address", async ({
   page,
 }, info) => {

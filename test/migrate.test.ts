@@ -43,7 +43,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("33")
+  expect(count).toBe("36")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -529,6 +529,90 @@ test("repositories placed ahead of the resume move among its projects, and nothi
     { title: "tide-tables", hidden: true },
     { title: "State University", hidden: false },
   ])
+})
+
+test("Remotive jobs its short list closed open again, for their own pages to decide", async () => {
+  await migrate({ pool: old, until: "0032-retrieval-use" })
+  await old.query(`
+    delete from jobs;
+    insert into jobs (source, external_id, url, title, company, posting, embedding, closed_at) values
+      ('remotive', '1', 'https://remotive.com/1', 'Frontend', 'Co', '{}', ${vector}, now()),
+      ('remotive', '2', 'https://remotive.com/2', 'Backend', 'Co', '{}', ${vector}, null),
+      ('arbeitnow', '3', 'https://www.arbeitnow.com/3', 'Design', 'Co', '{}', ${vector}, now());
+    insert into jobs (source, external_id, url, title, company, posting, embedding, closed_at, group_key) values
+      ('remotive', '4', 'https://remotive.com/4', 'Data', 'Co', '{}', ${vector}, now(), 'co data'),
+      ('arbeitnow', '5', 'https://www.arbeitnow.com/5', 'Data', 'Co', '{}', ${vector}, null, 'co data');
+  `)
+
+  await migrate({ pool: old, until: "0033-remotive-reopened" })
+
+  const { rows } = await old.query(
+    "select external_id, closed_at is not null as closed from jobs order by external_id",
+  )
+  expect(rows).toEqual([
+    { external_id: "1", closed: false },
+    { external_id: "2", closed: false },
+    { external_id: "3", closed: true },
+    { external_id: "4", closed: true },
+    { external_id: "5", closed: false },
+  ])
+})
+
+test("facts saved from gap questions that read as nonsense are reworded, and the rest kept", async () => {
+  await migrate({ pool: old, until: "0033-remotive-reopened" })
+  const saved = [
+    "Assume leadership of new projects",
+    "Minimum 3 years of Ruby on Rails",
+    "At least 2 years of experience in Go",
+    "Based in Latin America",
+    "Advanced English and Spanish proficiency (C1 - C2)",
+    "Ruby on Rails",
+    "Algorithms and data structures",
+    "Test automation",
+    "Design systems",
+    "Use of Kubernetes",
+    "Lead generation",
+    "Support experience",
+    "English proficiency",
+  ]
+  await old.query("delete from documents")
+  for (const requirement of saved)
+    await old.query(
+      `with doc as (
+         insert into documents (collection, origin, name, content_hash)
+         values ('other', 'question', 'Your answer: ' || $1, md5($1)) returning id
+       )
+       insert into chunks (document_id, collection, text, embedding)
+       select id, 'other', 'Has worked with ' || $1, ${vector} from doc`,
+      [requirement],
+    )
+
+  await migrate({ pool: old, until: "0034-gap-facts" })
+
+  const { rows } = await old.query<{ requirement: string; text: string }>(
+    `select substring(d.name from 14) as requirement, c.text from chunks c
+     join documents d on d.id = c.document_id where c.retired_at is null order by 1`,
+  )
+  expect(Object.fromEntries(rows.map((row) => [row.requirement, row.text]))).toEqual({
+    "Advanced English and Spanish proficiency (C1 - C2)":
+      "Has advanced English and Spanish proficiency (C1 - C2)",
+    "Algorithms and data structures": "Has worked with Algorithms and data structures",
+    "Assume leadership of new projects": "Can assume leadership of new projects",
+    "At least 2 years of experience in Go": "Has 2 years of experience in Go",
+    "Based in Latin America": "Is based in Latin America",
+    "Minimum 3 years of Ruby on Rails": "Has 3 years of experience with Ruby on Rails",
+    "Ruby on Rails": "Has worked with Ruby on Rails",
+    "Test automation": "Has worked with Test automation",
+    "Design systems": "Has worked with Design systems",
+    "Use of Kubernetes": "Has worked with Use of Kubernetes",
+    "Lead generation": "Has worked with Lead generation",
+    "Support experience": "Has worked with Support experience",
+    "English proficiency": "Has English proficiency",
+  })
+  const { rows: replaced } = await old.query(
+    "select count(*)::int as n from chunks where replaces is not null",
+  )
+  expect(replaced).toEqual([{ n: 6 }])
 })
 
 test("jobs added before added_at are marked: a paste, and what an add task kept", async () => {

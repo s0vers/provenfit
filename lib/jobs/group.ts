@@ -83,6 +83,12 @@ export const isOwner = (alias: string) => `(${alias}.group_key is null or not ex
   select 1 from jobs o where o.group_key = ${alias}.group_key
     and (${ownerFirst("o")}) < (${ownerFirst(alias)})))`
 
+export const canApplyOf = (alias: string) => `(select case
+    when bool_or(g.apply_kept or g.can_apply = 'can') then 'can'
+    when bool_or(g.can_apply = 'unclear') then 'unclear'
+    when bool_or(g.can_apply = 'cannot') then 'cannot' end
+  from jobs g where g.id = ${alias}.id or g.group_key = ${alias}.group_key)`
+
 export async function ownersOf(jobIds: string[]): Promise<Map<string, string>> {
   if (!jobIds.length) return new Map()
   const rows = await query<{ id: string; owner: string }>(
@@ -231,6 +237,15 @@ async function moveToOwner(client: PoolClient, owner: string, others: string[]) 
   )
   await client.query(
     "update jobs set added_at = null where id = any($1::uuid[]) and added_at is not null",
+    [others],
+  )
+  await client.query(
+    `update jobs set apply_kept = true
+     where id = $1 and not apply_kept and exists (select 1 from jobs where id = any($2::uuid[]) and apply_kept)`,
+    [owner, all],
+  )
+  await client.query(
+    "update jobs set apply_kept = false where id = any($1::uuid[]) and apply_kept",
     [others],
   )
 

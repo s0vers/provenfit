@@ -7,7 +7,7 @@ import { namer, spellingsOnMap } from "@/lib/knowledge/map"
 import { getSetting } from "@/lib/settings"
 import type { LinkKind } from "@/lib/settings/links"
 
-import { gapOf } from "./gaps"
+import { gapOf, sameTerm, yearsOf } from "./gaps"
 
 type Row = { id: string; requirement: string; askedBy: number; askedInChat: number }
 
@@ -50,11 +50,25 @@ export async function refreshQuestion(requirement: string) {
 }
 
 export async function openQuestions(limit: number, leaveOut: string[] = []): Promise<Question[]> {
-  const [rows, contact] = await Promise.all([unanswered(), getSetting("contact")])
+  const [rows, contact, answered] = await Promise.all([
+    unanswered(),
+    getSetting("contact"),
+    query<{ requirement: string; answer: "yes" | "no" }>(
+      "select requirement, answer from questions where answer is not null",
+    ),
+  ])
   const had = new Set<LinkKind>(contact?.links?.map((link) => link.kind))
+  const plain = new Map<string, "yes" | "no" | null>([
+    ...rows.map((row) => [sameTerm(row.requirement), null] as const),
+    ...answered.map((row) => [sameTerm(row.requirement), row.answer] as const),
+  ])
+  const waits = (requirement: string) => {
+    const about = yearsOf(requirement)
+    return about !== null && plain.has(about) && plain.get(about) !== "yes"
+  }
   const questions: Question[] = []
   for (const row of rows) {
-    if (leaveOut.includes(row.id)) continue
+    if (leaveOut.includes(row.id) || waits(row.requirement)) continue
     const gap = gapOf(row.requirement)
     if (gap.kind === "ask") questions.push({ ...row, kind: "ask", question: gap.question })
     else if (gap.kind === "link" && !had.has(gap.link)) {

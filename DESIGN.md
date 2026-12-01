@@ -167,13 +167,16 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   before reports kept each job's id shows its jobs as plain rows that do not open.
   A trimmed job, opened, says in muted text that it was trimmed and why, in place of its buttons, since each of
   them needs the posting, and keeps Open the posting; its page says the same under Do next. A job's page shows a
-  Not a fit job the way its row does, a "Not a fit" badge and Move back in place of the buttons, and its stage
+  Not a fit or Can't apply job the way its row does, a "Not a fit" or "Can't apply" badge and Move back in place of
+  the buttons, since neither is a job to spend a model on, and its stage
   menu follows I applied at once, so a button that asks no model always shows what it changed. A posting that names no company reads "Company not named" where the
   company would be, on its row, its page, its chat's header and Applications, so the place is not read as the
   employer, and the messages its buttons send name the job without a dangling "at".
-- **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
+- **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Can't apply, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
-  list is one card of job rows, fifty at a time, with More under it.
+  list is one card of job rows, fifty at a time, with More under it. A row whose posting doesn't say where it
+  takes applicants carries an outline "Doesn't say where" badge beside New and Closed; a row on Can't apply says
+  why on a line of its own, "Can't apply: Remote, United States only", and opens with Move back, as Not a fit does.
   A filter in the address that does not parse is dropped and the rest kept, so an old or edited link still opens.
   Several links in the Add a job card show the stored ones as job rows under "Already found", then the Waiting
   for Go card with one "Read and review" row per new link. While the batch runs, a status line counts the links
@@ -190,7 +193,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   interview needs attention before a draft does. A job's title opens its chat.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
-- **Settings page.** A field with nothing saved says so: an empty budget reads "Not set", with a line under it
+- **Settings page.** "Where you can work" is a card of its own before Jobs: City and Country side by side, then
+  "Jobs you can take" as checkboxes, remote anywhere, remote in each region, onsite or hybrid at home, and abroad
+  with sponsorship or relocation, with one Save. A field with nothing saved says so: an empty budget reads "Not set", with a line under it
   saying that no job is reviewed without one, since a placeholder "2" was taken for a saved budget. An example
   value starts "For example", so it never reads as a saved one. With no zone saved, the time zone shows UTC until the page loads, since only the
   browser knows its zone.

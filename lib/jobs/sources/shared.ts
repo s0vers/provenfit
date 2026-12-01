@@ -1,15 +1,18 @@
 import type { Posting } from "../posting"
 import { titleWords } from "../titles"
 
-export type JobQuery = { titles: string[]; country?: string }
+export type JobQuery = {
+  titles: string[]
+  country?: string
+  regions?: string[]
+  anywhere?: boolean
+}
 
-export type JobSource =
-  | { listing: "whole"; read: () => Promise<Posting[]> }
-  | {
-      listing: "queried" | "boards"
-      search: (query: JobQuery) => Promise<Posting[]>
-      pageOf?: (job: { externalId: string; url: string }) => string
-    }
+export type JobSource = {
+  listing: "queried" | "boards"
+  search: (query: JobQuery) => Promise<Posting[]>
+  pageOf?: (job: { externalId: string; url: string }) => string
+}
 
 const queriesAtOnce = 3
 

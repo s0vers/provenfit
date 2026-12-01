@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
 import { query } from "@/lib/db/client"
+import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { boardFromLink, boardInPage } from "@/lib/jobs/boards/find"
 import { parseBoardList } from "@/lib/jobs/boards/list"
 import { refreshBoards, saveBoard } from "@/lib/jobs/boards/refresh"
@@ -418,4 +419,22 @@ test("a careers page closes nothing by leaving a job out, since it reads only so
   expect(
     await query("select count(*)::int as closed from jobs where closed_at is not null"),
   ).toEqual([{ closed: 0 }])
+})
+
+test("a remote posting's applicant locations stand for it, not its office's address", () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: "Frontend Engineer",
+    hiringOrganization: { name: "Acme Robotics" },
+    jobLocationType: "TELECOMMUTE",
+    jobLocation: { address: { addressLocality: "San Francisco", addressCountry: "US" } },
+    applicantLocationRequirements: [
+      { "@type": "Country", name: "Bangladesh" },
+      { "@type": "Country", name: "India" },
+    ],
+    datePosted: "2026-11-01",
+    description: "<p>Frontend Engineer at Acme.</p>",
+  })}</script>`
+  expect(jobPostingFromJsonLd(html)?.posting.location).toBe("Remote (Bangladesh, India)")
 })
