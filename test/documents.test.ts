@@ -321,5 +321,15 @@ test("a document's file name ends with its job, and is safe on every system", ()
   expect(documentFileName("resume", "Ingénieur	Logiciel", "Zoë")).toBe(
     "Resume - Ingénieur Logiciel at Zoë.pdf",
   )
-  expect(documentFileName("resume", "x".repeat(300), "Vaero").length).toBeLessThanOrEqual(150)
+  const bytes = (name: string) => new TextEncoder().encode(name).length
+  const long = documentFileName("resume", "x".repeat(300), "Vaero")
+  expect(long.endsWith(" at Vaero.pdf")).toBe(true)
+  expect(bytes(long)).toBeLessThanOrEqual(255)
+  const emoji = documentFileName("resume", `Rocket ${"\u{1F680}".repeat(120)}`, "Zoë Labs")
+  expect(emoji.endsWith(" at Zoë Labs.pdf")).toBe(true)
+  expect(bytes(emoji)).toBeLessThanOrEqual(255)
+  expect(() => encodeURIComponent(emoji)).not.toThrow()
+  expect(documentFileName("cv", "Engineer‮evil⁦", "Acme‏")).toBe("CV - Engineerevil at Acme.pdf")
+  expect(documentFileName("resume", "", "Vaero")).toBe("Resume - Vaero.pdf")
+  expect(documentFileName("resume", "  ", "")).toBe("Resume.pdf")
 })
