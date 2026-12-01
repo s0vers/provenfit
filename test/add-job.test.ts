@@ -11,6 +11,7 @@ import * as skills from "@/lib/skills"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
 import { addedJobs } from "@/lib/jobs/added"
+import { pastedKey } from "@/lib/skills/read-posting"
 import { jobRow } from "@/lib/jobs/list"
 import { messagesIn } from "@/lib/threads"
 import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
@@ -124,6 +125,12 @@ test("a link already stored opens its chat at once, spends nothing, and moves to
 
   const again = await addJob("https://example.com/jobs/1?utm_source=newsletter")
 
+  console.log(
+    "AGAIN",
+    JSON.stringify(again),
+    JSON.stringify(first),
+    JSON.stringify(await query("select source, title from jobs")),
+  )
   expect(again).toEqual({ chat: first.chat })
   expect(model.doGenerateCalls).toHaveLength(0)
   expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 2 }])
@@ -131,6 +138,68 @@ test("a link already stored opens its chat at once, spends nothing, and moves to
     expect.not.stringMatching(/Data Engineer/),
     "Data Engineer",
   ])
+})
+
+test("adding a job that already has a chat opens that chat, and never leaves a second one", async () => {
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', 'r1', 'https://boards.example.com/7', 'Data Engineer', 'Lumen', '{"description":"x"}',
+             array_fill(0.1::float8, array[768])::vector)
+     returning id`,
+  )
+  const known = await addJob("https://boards.example.com/7")
+  await query("insert into messages (thread_id, role, text) values ($1, 'user', 'Earlier words')", [
+    known.chat,
+  ])
+  expect(known).toEqual({ chat: expect.any(String) })
+
+  vi.spyOn(skills, "runSkill").mockImplementation(async (name) => {
+    if (name !== "read_posting") throw new Error(`unexpected ${name}`)
+    return {
+      kind: "read_posting",
+      jobId: id,
+      title: "Data Engineer",
+      company: "Lumen",
+      location: "",
+      remote: false,
+      salary: "",
+      found: { by: [] },
+    } as never
+  })
+  const sent = await addJob("https://elsewhere.example.com/data-engineer")
+  await eventsOf(sent.taskId!)
+
+  expect(
+    await query("select id, kind, subject_id from threads where id = any($1::uuid[])", [
+      [known.chat, sent.chat],
+    ]),
+  ).toEqual([{ id: sent.chat, kind: "job", subject_id: id }])
+  expect((await messagesIn(sent.chat!)).map((message) => message.text)).toEqual([
+    "Earlier words",
+    "Add this job: https://elsewhere.example.com/data-engineer",
+    "",
+  ])
+})
+
+test("pasted text already stored opens the job's chat at once and reads nothing", async () => {
+  const text = `Data Engineer at Lumen. ${"Build and run data pipelines in Python and SQL. ".repeat(8)}`
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('pasted', $1, '', 'Data Engineer', 'Lumen', jsonb_build_object('description', $2::text),
+             array_fill(0.1::float8, array[768])::vector)
+     returning id`,
+    [pastedKey(text), text],
+  )
+  const model = reviewing()
+
+  const added = await addJob(text)
+
+  expect(added).toEqual({ chat: expect.any(String) })
+  expect(await query("select subject_id from threads where id = $1", [added.chat])).toEqual([
+    { subject_id: id },
+  ])
+  expect(model.doGenerateCalls).toHaveLength(0)
+  expect((await addedJobs(0)).rows.map((row) => row.jobId)).toEqual([id])
 })
 
 test("what was added shows five at a time, newest first, and a job a search also found says both", async () => {

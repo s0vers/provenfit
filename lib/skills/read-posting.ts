@@ -85,7 +85,7 @@ async function fromLink(link: string, context: SkillContext): Promise<Read> {
   }
 }
 
-const pastedKey = (text: string) =>
+export const pastedKey = (text: string) =>
   createHash("sha256").update(text.trim()).digest("hex").slice(0, 32)
 
 async function fromText(text: string, context: SkillContext): Promise<Read> {

@@ -411,9 +411,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   takes the later of the two. Migration 0036-added-jobs set it for the jobs added before it: those stored from a
   paste and those an add task kept as its result, on the role's owner, so a role shows once in what was added.
   One link or one pasted posting on the Add card takes the user to a chat where it is read, as they watch, and the
-  chat becomes the job's chat once the job is stored; the review then runs there. A link already stored opens the
-  job's chat at once, reading and spending nothing. A job whose read finds it already has a chat leaves this one as
-  a chat of its own. Each such add runs in its own chat, so two can run at once.
+  chat becomes the job's chat once the job is stored; the review then runs there. A link already stored, or pasted text
+  already stored word for word, opens the job's chat at once, reading and spending nothing. A job the read finds
+  already stored, by the rule of One role, one row, may already have a chat: that chat's messages and tasks move
+  into the one the user is watching, which becomes the job's chat, so the user never has a second chat about one
+  job, and an old link to the moved chat no longer opens. A job chat that is busy is left as it is. Each such add
+  runs in its own chat, so two can run at once.
   The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two
   lines that are one posting without their tracking are read once. Text where any line is not a link is a pasted
   posting. Before anything is read, the links already stored are found and shown, and the rest wait for Go with

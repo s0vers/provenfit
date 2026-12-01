@@ -3,9 +3,10 @@ import { reasonFor } from "@/lib/ai/check"
 import type { Tier } from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { samePage } from "@/lib/jobs/boards/site"
-import { findJobByLink, markAdded, pinJob, storedPosting } from "@/lib/jobs/job"
+import { findJobByLink, findPastedJob, markAdded, pinJob, storedPosting } from "@/lib/jobs/job"
 import { jobRow, type JobListRow } from "@/lib/jobs/list"
 import { runSkill } from "@/lib/skills"
+import { pastedKey } from "@/lib/skills/read-posting"
 import { addCard, addMessage, adoptForJob, deleteThread, jobThread, newThread } from "@/lib/threads"
 
 import {
@@ -130,7 +131,10 @@ export async function addJobs(
 type One = { kind: "one"; link: string } | { kind: "text"; text: string }
 
 async function addInChat(given: One): Promise<Adding> {
-  const known = given.kind === "one" ? await findJobByLink(given.link) : null
+  const known =
+    given.kind === "one"
+      ? await findJobByLink(given.link)
+      : await findPastedJob(pastedKey(given.text))
   if (known && (await storedPosting(known))) {
     await pinJob(known, true)
     await markAdded(known)
