@@ -680,7 +680,7 @@ test.describe.serial("adding on the Jobs page", () => {
     await card
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://example.com/jobs/2?utm_source=newsletter")
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
     await expect(
       page.getByRole("heading", { level: 1, name: "Design Systems Engineer", exact: true }),
@@ -714,10 +714,10 @@ test.describe.serial("adding on the Jobs page", () => {
     await card
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://localhost/jobs/88")
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
     await expect(
-      page.getByRole("main").getByText("Add this job: https://localhost/jobs/88"),
+      page.getByRole("main").getByText("Add this job: https://localhost/jobs/88").last(),
     ).toBeVisible()
     await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 60_000 })
     await page.screenshot({ path: `e2e/shots/${info.project.name}-chat-add-failed.png` })
@@ -732,7 +732,7 @@ test.describe.serial("adding on the Jobs page", () => {
     await card
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://example.com/jobs/2?utm_source=friend\nhttps://localhost/jobs/77")
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     const waiting = card.getByRole("region", { name: "Waiting for your Go" })
     await expect(waiting.getByText("localhost/jobs/77")).toBeVisible({ timeout: 30_000 })
     await expect(waiting.getByText("Cost not known")).toBeVisible()
@@ -763,7 +763,7 @@ test("several links wait for Go, and Cancel reads nothing", async ({ page }, inf
   const links = `https://localhost/${info.project.name}/1\nhttps://localhost/${info.project.name}/2`
   await expect(async () => {
     await field.fill(links)
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     await expect(waiting).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 60_000 })
   await expect(waiting.getByRole("listitem")).toHaveCount(2)
