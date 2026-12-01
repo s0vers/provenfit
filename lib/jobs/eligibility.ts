@@ -21,7 +21,7 @@ const anywhereWords = new Set([
 ])
 
 const workModes =
-  /\b(?:fully|100|remote(?:ly)?|hybrid|on-?site|in-?office|work from home|wfh|only|first|friendly|based|position|role|job)\b|%/gi
+  /\b(?:fully|100|remote(?:ly)?|hybrid|on-?site|in-?office|work from home|wfh|only|first|friendly|based|position|role|job|hq|headquarters|head office|main office)\b|%/gi
 
 const countryNames = (() => {
   const named = new Intl.DisplayNames(["en"], { type: "region" })
