@@ -809,7 +809,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
    things. "Use of Kubernetes" asks "Have you used Kubernetes?", "Work authorization in the US" "Are you authorized
    to work in the US?", "Own transportation" "Do you have your own transportation?", and "Design systems
    experience" asks about design systems. A language or a country keeps its capital, so "English proficiency" asks
-   "Do you have English proficiency?". What no rule names is asked about by its kind: one that starts with a tool's name or
+   "Do you have English proficiency?". A quality, one that starts with a word such as Good, Strong or Excellent or
+   ends in "skills", is asked as the user having it, "Do you have good spoken and written English communication
+   skills?", and saved as "Has good spoken and written English communication skills". What no rule names is asked about by its kind: one that starts with a tool's name or
    an acronym, "Have you worked with Ruby on Rails?", and any other, in lower case, "Do you have experience with
    time management and meeting project deadlines?", so no question puts a verb after "worked with". A tool's
    name counts only when it is one word or holds a second capital, since "Responsive design" on the term list

@@ -659,3 +659,31 @@ test("a term is asked once however its requirements word it", async () => {
     "Ruby on Rails experience",
   ])
 })
+
+test.each([
+  [
+    "Good spoken and written English communication skills",
+    "Do you have good spoken and written English communication skills?",
+    "Has good spoken and written English communication skills",
+  ],
+  [
+    "Excellent communication skills",
+    "Do you have excellent communication skills?",
+    "Has excellent communication skills",
+  ],
+  [
+    "Strong problem-solving skills",
+    "Do you have strong problem-solving skills?",
+    "Has strong problem-solving skills",
+  ],
+  [
+    "Strong understanding of web performance",
+    "Do you have a strong understanding of web performance?",
+    "Has a strong understanding of web performance",
+  ],
+  ["Leadership skills", "Do you have leadership skills?", "Has leadership skills"],
+  ["Python skills", "Do you have Python skills?", "Has Python skills"],
+  ["Strong experience with React", "Have you worked with React?", "Has worked with React"],
+])("a quality, %s, is asked as %s", (requirement, question, fact) => {
+  expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})

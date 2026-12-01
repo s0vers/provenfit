@@ -159,6 +159,17 @@ export function gapOf(requirement: string): Gap {
   if (experienceOf)
     return ask(`Do you have experience ${experienceOf[1]}?`, `Has experience ${experienceOf[1]}`)
 
+  const quality =
+    /^(?:excellent|strong|good|solid|great|exceptional|outstanding|effective)\s/i.test(text) ||
+    /\bskills$/i.test(text)
+  if (quality) {
+    const said = startsWithName(text) ? text : lower(text)
+    const article = /^\S+ (?:understanding|grasp|command|background|foundation|eye)\b/i.test(said)
+      ? "a "
+      : ""
+    return ask(`Do you have ${article}${said}?`, `Has ${article}${said}`)
+  }
+
   const useOf = text.match(/^(?:the\s+)?use of (.+)$/i)
   if (useOf) return ask(`Have you used ${useOf[1]}?`, `Has used ${useOf[1]}`)
   const authorized = text.match(/^work authori[sz]ation (?:in|for) (.+)$/i)

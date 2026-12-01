@@ -160,3 +160,9 @@ test("anywhere within one place is that place, not anywhere", () => {
   ).toBe("cannot")
   expect(judge("Ireland", true, "You can work from anywhere in the world.").verdict).toBe("unclear")
 })
+
+test("an office's label is not a place", () => {
+  expect(judge("San Francisco (HQ), New York, Remote", true).reason).toBe(
+    "Remote, San Francisco, New York only",
+  )
+})
