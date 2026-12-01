@@ -1119,6 +1119,26 @@ test("words about a job said from another chat are answered in the job's own cha
   })
 })
 
+test("a job button pressed while the job's chat is busy goes to that chat, where the work is", async () => {
+  await setSetting("provider", "anthropic")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  const { chat } = await discuss(id)
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const taskId = await startTask("skill", chat!, () => held, String)
+
+  const busy = { chat, error: "Provenfit is still working on the last message." }
+  expect(await doWithJob(null, "resume", id)).toEqual(busy)
+  expect(await sayInJobChat(id, "Rewrite the resume")).toEqual(busy)
+  release()
+  await ended({ taskId })
+})
+
 test("Not a fit pressed on a page is recorded at once, with no chat and no model", async () => {
   await setSetting("provider", "anthropic")
   const { replies } = answering("")

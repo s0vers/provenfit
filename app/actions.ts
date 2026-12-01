@@ -366,6 +366,7 @@ export async function doWithJob(
   const { title, company } = found.job
   const into = asked.data.chat ?? (await jobThread(jobId))
   if (!into) return { error: "That job could not be found." }
+  if (!asked.data.chat && (await runningTask(into))) return { chat: into, error: busy }
   const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
   const words = `${chosen.words} ${jobName(title, company)}.`
   const unready = await checkReady(chosen.skill, given).then(
@@ -460,6 +461,7 @@ export async function sayInJobChat(jobId: string, said: string): Promise<Sent> {
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const chat = await jobThread(named.data)
   if (!chat) return { error: "That job could not be found." }
+  if (await runningTask(chat)) return { chat, error: busy }
   return startInChat(
     chat,
     "reply",

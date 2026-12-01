@@ -159,7 +159,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   amber mean proven and open. It shows only there, since only that page knows when the user last looked.
   Discuss is among the buttons everywhere but in that job's own chat. A button that asks a model, pressed outside
   the job's own chat, shows a spinner on itself and the buttons go disabled until the job's chat opens, where the
-  step runs; a failure to start, such as the chat being busy, shows under the buttons.
+  step runs. When that chat is still busy with earlier work, the button opens it anyway, where that work is
+  running, and the press starts nothing; any other failure to start shows under the buttons.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
   the title shares the first line with the proof count, or with the source before a review, and where the job
   is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored

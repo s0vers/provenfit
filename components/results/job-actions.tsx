@@ -52,8 +52,8 @@ export function JobActions({
     setRefused(undefined)
     work(async () => {
       const sent = await start()
-      if (sent?.error) setRefused(sent.error)
-      else if (sent?.chat) router.push(`/chat/${sent.chat}`)
+      if (sent?.chat) router.push(`/chat/${sent.chat}`)
+      else if (sent?.error) setRefused(sent.error)
       else reread()
     })
   }

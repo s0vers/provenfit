@@ -285,7 +285,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   that asks a model, or by opening the job from the Today panel or Applications. It is named "Title at Company"
   and never renamed, since its header shows the job; deleted, it is made again when next needed. The chat is made
   and the step started before the browser moves there, so the press is never lost and the chat opens on the step
-  running. Every reply in it is told the job's id, rank, review, documents and stage, and the start of its posting
+  running. A press while that chat is busy with earlier work starts nothing and opens the chat, where the
+  running work is, since one task runs per chat and the work the user is waiting on is there. Every reply in it is told the job's id, rank, review, documents and stage, and the start of its posting
   fenced off as someone else's text (`jobNote`), beside the facts, so the instructions and tool list stay the same
   and cached.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
