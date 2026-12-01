@@ -13,7 +13,28 @@ export function whoAsks({ askedBy, askedInChat }: { askedBy: number; askedInChat
 }
 
 const ask = (question: string, fact: string): Gap => ({ kind: "ask", question, fact })
-const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1)
+
+const properNames = (() => {
+  const found = new Set<string>()
+  const letters = "abcdefghijklmnopqrstuvwxyz"
+  for (const type of ["language", "region"] as const) {
+    const named = new Intl.DisplayNames(["en"], { type })
+    for (const first of letters)
+      for (const second of letters) {
+        const code = type === "region" ? (first + second).toUpperCase() : first + second
+        try {
+          const name = named.of(code)
+          if (name && name !== code && !name.includes(" ")) found.add(name)
+        } catch {
+          continue
+        }
+      }
+  }
+  return found
+})()
+
+const lower = (text: string) =>
+  properNames.has(text.split(/[\s,]/)[0]) ? text : text.charAt(0).toLowerCase() + text.slice(1)
 
 const linkNamed = /\b(github|gitlab|bitbucket|git hosting|linkedin|website)\b/i
 const asksForLink =
@@ -23,13 +44,33 @@ const instructionVerb =
 const applicationThing =
   /\b(resume|cv|cover letter|references?|transcripts?|samples?|salary|application|form|availability|notice period)\b/i
 
-export const actionVerbs = new Set(
-  `assume build collaborate communicate contribute create debug define deliver deploy design develop document drive
-  ensure establish identify implement improve lead maintain manage mentor migrate monitor optimize own partner plan
-  prioritize review scale ship solve support take test translate troubleshoot use work write`.split(
-    /\s+/,
+const actionVerbs = new Set(
+  `assume build collaborate communicate contribute create debug define deliver deploy develop ensure establish
+  identify implement improve maintain manage mentor migrate optimize prioritize solve take translate troubleshoot
+  write`.split(/\s+/),
+)
+
+const verbOrNoun = new Set(
+  "design document drive lead monitor own partner plan review scale ship support test use work".split(
+    " ",
   ),
 )
+
+const objectStarts = new Set(
+  `a an the and our your their its this these those new existing complex large multiple all every
+  cross-functional end-to-end high-quality scalable reliable clean with across on in for closely effectively
+  independently directly ownership`.split(/\s+/),
+)
+
+const nounEnding = /(?:tion|sion|ment|ing|ance|ence|ity|ship)$/
+
+function isVerbPhrase(text: string) {
+  const [first, second, ...rest] = text.toLowerCase().split(" ")
+  if (actionVerbs.has(first)) return second !== "of"
+  if (!verbOrNoun.has(first) || !second) return false
+  if (objectStarts.has(second) || /ly$/.test(second)) return true
+  return rest.length > 0 && second !== "of" && !nounEnding.test(second)
+}
 
 const yearsFirst = /^(?:minimum(?:\s+of)?|min\.?|at\s+least|over|more\s+than)\s+(?=\d)/i
 
@@ -118,6 +159,28 @@ export function gapOf(requirement: string): Gap {
   if (experienceOf)
     return ask(`Do you have experience ${experienceOf[1]}?`, `Has experience ${experienceOf[1]}`)
 
+  const useOf = text.match(/^(?:the\s+)?use of (.+)$/i)
+  if (useOf) return ask(`Have you used ${useOf[1]}?`, `Has used ${useOf[1]}`)
+  const authorized = text.match(/^work authori[sz]ation (?:in|for) (.+)$/i)
+  if (authorized)
+    return ask(
+      `Are you authorized to work in ${authorized[1]}?`,
+      `Is authorized to work in ${authorized[1]}`,
+    )
+  const owned = text.match(
+    /^own (transportation|transport|vehicle|car|laptop|computer|equipment|tools)$/i,
+  )
+  if (owned)
+    return ask(
+      `Do you have your own ${owned[1].toLowerCase()}?`,
+      `Has their own ${owned[1].toLowerCase()}`,
+    )
+  const noun = text.match(/^(.+?)\s+experience$/i)?.[1]
+  if (noun && !/(?:years?|of|with|in)/i.test(noun)) {
+    if (startsWithName(noun)) return ask(`Have you worked with ${noun}?`, `Has worked with ${noun}`)
+    return ask(`Do you have experience with ${lower(noun)}?`, `Has experience with ${lower(noun)}`)
+  }
+
   const based = text.match(/^based in (.+)$/i)
   if (based) return ask(`Are you based in ${based[1]}?`, `Is based in ${based[1]}`)
   if (
@@ -137,8 +200,7 @@ export function gapOf(requirement: string): Gap {
   if (/^(?:[A-Za-z]+ly\s+)?[A-Za-z]{2,}ing(?:\s+[a-z]|,|$)/.test(text))
     return ask(`Do you have experience ${lower(text)}?`, `Has experience ${lower(text)}`)
 
-  if (actionVerbs.has(text.split(" ")[0].toLowerCase()))
-    return ask(`Can you ${lower(text)}?`, `Can ${lower(text)}`)
+  if (isVerbPhrase(text)) return ask(`Can you ${lower(text)}?`, `Can ${lower(text)}`)
   if (startsWithName(text)) return ask(`Have you worked with ${text}?`, `Has worked with ${text}`)
   return ask(`Do you have experience with ${lower(text)}?`, `Has experience with ${lower(text)}`)
 }

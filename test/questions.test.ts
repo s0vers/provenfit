@@ -597,6 +597,62 @@ test("a term is asked once: its years only after a yes to the plain question, an
   expect(await shown()).toEqual(["Kubernetes"])
 })
 
+test.each([
+  [
+    "Test automation",
+    "Do you have experience with test automation?",
+    "Has experience with test automation",
+  ],
+  [
+    "Design systems experience",
+    "Do you have experience with design systems?",
+    "Has experience with design systems",
+  ],
+  ["Use of Kubernetes", "Have you used Kubernetes?", "Has used Kubernetes"],
+  [
+    "Work authorization in the US",
+    "Are you authorized to work in the US?",
+    "Is authorized to work in the US",
+  ],
+  [
+    "Lead generation",
+    "Do you have experience with lead generation?",
+    "Has experience with lead generation",
+  ],
+  ["Support experience", "Do you have experience with support?", "Has experience with support"],
+  ["Own transportation", "Do you have your own transportation?", "Has their own transportation"],
+  [
+    "Partner management",
+    "Do you have experience with partner management?",
+    "Has experience with partner management",
+  ],
+  [
+    "Review of code",
+    "Do you have experience with review of code?",
+    "Has experience with review of code",
+  ],
+  [
+    "Ruby on Rails experience",
+    "Have you worked with Ruby on Rails?",
+    "Has worked with Ruby on Rails",
+  ],
+  ["English proficiency", "Do you have English proficiency?", "Has English proficiency"],
+  [
+    "Lead a team of five engineers",
+    "Can you lead a team of five engineers?",
+    "Can lead a team of five engineers",
+  ],
+  ["Design scalable APIs", "Can you design scalable APIs?", "Can design scalable APIs"],
+  [
+    "Work closely with designers",
+    "Can you work closely with designers?",
+    "Can work closely with designers",
+  ],
+  ["Review pull requests", "Can you review pull requests?", "Can review pull requests"],
+])("a noun that could be a verb, %s, is asked as %s", (requirement, question, fact) => {
+  expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})
+
 test("a term is asked once however its requirements word it", async () => {
   await asked(["Minimum 3 years of Ruby on Rails", 2], ["Ruby on Rails experience", 1])
   expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
