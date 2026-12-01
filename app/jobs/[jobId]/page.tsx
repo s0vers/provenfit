@@ -5,6 +5,7 @@ import { z } from "zod"
 import { moveApplication } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { JobActions } from "@/components/results/job-actions"
+import { MoveBack } from "@/components/results/move-back"
 import { trimmedNotice, whereOf } from "@/components/results/job-path"
 import { ReviewJobCard } from "@/components/results/review"
 import { Group, Page } from "@/components/shell/page"
@@ -27,8 +28,19 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
   const found = await jobById(jobId)
   if (!found) notFound()
   if (found.job.id !== jobId) redirect(jobPath(found.job.id))
-  const { job, review, reviewStale, stage, written, hasPrep, note, searches, alsoOn, trimmed } =
-    found
+  const {
+    job,
+    review,
+    reviewStale,
+    stage,
+    written,
+    hasPrep,
+    note,
+    searches,
+    alsoOn,
+    trimmed,
+    shelf,
+  } = found
 
   return (
     <Page
@@ -62,10 +74,12 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
             {name}
           </Badge>
         ))}
+        {shelf === "unfit" && <Badge variant="secondary">Not a fit</Badge>}
         {note && <Badge variant="outline">{note}</Badge>}
         {reviewStale && <Badge variant="outline">Your facts changed since this review</Badge>}
         {hasPrep && <Badge variant="outline">Interview prep ready</Badge>}
         <StageSelect
+          key={stage ?? "reviewed"}
           stage={stage ?? "reviewed"}
           stages={stageItems}
           move={moveApplication.bind(null, job.id)}
@@ -77,6 +91,10 @@ export default async function Job({ params }: { params: Promise<{ jobId: string 
           <Card>
             <CardContent className="text-sm text-muted-foreground">{trimmedNotice}</CardContent>
           </Card>
+        ) : shelf === "unfit" ? (
+          <div>
+            <MoveBack jobId={job.id} />
+          </div>
         ) : (
           <JobActions
             job={{ id: job.id, title: job.title, company: job.company }}

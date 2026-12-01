@@ -563,6 +563,23 @@ test("choosing a stage moves the application there, with no second button", asyn
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible(moved)
 })
 
+test("on a job's page, a button that asks no model stays and shows what changed", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "dark", "adds an application the light project counts")
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222202")
+  const pane = page.getByRole("main")
+  await pane.getByRole("button", { name: "I applied", exact: true }).click()
+  await expect(pane.getByRole("combobox", { name: "Stage" })).toHaveText(/Applied/)
+  await pane.getByRole("button", { name: "Not a fit", exact: true }).click()
+  await expect(pane.getByText("Not a fit", { exact: true })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-page-unfit.png` })
+  await pane.getByRole("button", { name: "Move back" }).click()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/jobs\/22222222-2222-4222-8222-222222222202$/)
+})
+
 test("a job in the Today panel opens its chat", async ({ page }) => {
   await page.goto("/")
   const panel = page.getByRole("complementary", { name: "Today" })

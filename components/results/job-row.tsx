@@ -5,14 +5,7 @@ import { useState, useTransition } from "react"
 
 import { useRouter } from "next/navigation"
 
-import {
-  discuss,
-  loadJob,
-  moveApplication,
-  moveBack,
-  setPinned,
-  type LoadedJob,
-} from "@/app/actions"
+import { discuss, loadJob, moveApplication, setPinned, type LoadedJob } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ButtonLink } from "@/components/button-link"
 import { ProofCount, ProofStrip } from "@/components/proof"
@@ -25,6 +18,7 @@ import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
+import { MoveBack } from "./move-back"
 import { addedBy, dayOf, jobPath, trimmedNotice, whereOf, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
 
@@ -39,7 +33,6 @@ function JobDetails({
   job: LoadedJob
   changed: () => void
 }) {
-  const [moving, move] = useTransition()
   if (!job)
     return <p className="text-[13px] text-muted-foreground">This job is no longer stored.</p>
   return (
@@ -66,19 +59,7 @@ function JobDetails({
         <p className="text-[13px] text-muted-foreground">{trimmedNotice}</p>
       ) : job.shelf === "unfit" ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            size="xs"
-            variant="secondary"
-            disabled={moving}
-            onClick={() =>
-              move(async () => {
-                await moveBack(jobId)
-                changed()
-              })
-            }
-          >
-            Move back
-          </Button>
+          <MoveBack jobId={jobId} changed={changed} />
         </div>
       ) : (
         <JobActions
@@ -107,6 +88,7 @@ function JobDetails({
           Open as a page
         </ButtonLink>
         <StageSelect
+          key={job.stage ?? "reviewed"}
           stage={job.stage ?? "reviewed"}
           stages={stageItems}
           move={async (form) => {

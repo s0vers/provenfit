@@ -165,7 +165,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored
   before reports kept each job's id shows its jobs as plain rows that do not open.
   A trimmed job, opened, says in muted text that it was trimmed and why, in place of its buttons, since each of
-  them needs the posting, and keeps Open the posting; its page says the same under Do next. A posting that names no company reads "Company not named" where the
+  them needs the posting, and keeps Open the posting; its page says the same under Do next. A job's page shows a
+  Not a fit job the way its row does, a "Not a fit" badge and Move back in place of the buttons, and its stage
+  menu follows I applied at once, so a button that asks no model always shows what it changed. A posting that names no company reads "Company not named" where the
   company would be, on its row, its page, its chat's header and Applications, so the place is not read as the
   employer, and the messages its buttons send name the job without a dangling "at".
 - **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Not a fit), Search, Stage, Proof,
