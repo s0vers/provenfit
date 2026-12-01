@@ -794,17 +794,50 @@ test("several links wait for Go, and Cancel reads nothing", async ({ page }, inf
   await expect(field).toHaveValue(links)
 })
 
-test("a morning report's job opens in place, and one from an older report is a plain row", async ({
+test("a morning report's job opens its chat, and one from an older report is a plain row", async ({
   page,
 }) => {
   await page.goto("/chat/33333333-3333-4333-8333-333333333302")
   const report = page.getByRole("main")
-  const row = report.getByRole("button", { name: /Senior Frontend Engineer/ })
-  await row.click()
-  await expect(row).toHaveAttribute("aria-expanded", "true")
-  await expect(report.getByText("Design system ownership")).toBeVisible()
   await expect(report.getByText("Design Systems Engineer")).toBeVisible()
   await expect(report.getByRole("button", { name: /Design Systems Engineer/ })).toHaveCount(0)
+  await report
+    .getByRole("button", { name: /Senior Frontend Engineer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+})
+
+test("a job in a chat's card opens its chat", async ({ page }) => {
+  await page.goto(seededChat)
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /React Developer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "React Developer", exact: true }),
+  ).toBeVisible()
+})
+
+test("a next step that names a card's job runs in that job's chat and goes there", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  await page.goto(seededChat)
+  await page.getByRole("button", { name: "Write a resume for it" }).click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("main").getByText(/Write a resume for "Senior Frontend Engineer" at Quillstack/),
+  ).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-chip-in-job-chat.png` })
 })
 
 test("a job's old address, under the search that found it, moves for good to the job's own", async ({

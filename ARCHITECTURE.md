@@ -278,7 +278,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   anywhere else, the Today panel, Applications, a card in a chat or the morning report, opens its chat, since the
   user expects a job named outside that list to lead to its conversation. A job also has
   a page of its own, as another way in, never the only one. Under a reply the usual next steps are offered as one
-  click.
+  click. A next step that names the job of the card above it, such as "Write a resume for it" or "Rewrite the
+  resume to cover what is absent", runs in that job's chat and takes the user there when this chat is not the
+  job's own: one a button also offers runs as that button does, and the rest are said to the agent there.
 - **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, by a button
   that asks a model, or by opening the job from the Today panel or Applications. It is named "Title at Company"
   and never renamed, since its header shows the job; deleted, it is made again when next needed. The chat is made

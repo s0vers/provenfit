@@ -16,14 +16,17 @@ import {
   connectGithubInChat,
   editMessage,
   declineHeld,
+  doWithJob,
   earlierMessages,
   goAhead,
   retryFromHere,
   retryReply,
+  sayInJobChat,
   sendMessage,
   stopWork,
   toolOutputOf,
   uploadDocument,
+  type JobAction,
   type Sent,
 } from "@/app/actions"
 import { RunActivity, type RunActivityEntry } from "@/components/assistant-ui/elements/run-activity"
@@ -74,6 +77,21 @@ const asksToConnect = (text: string) =>
   /\b(?:connect|link|log ?in|sign ?in|login|add)\b.*\bgit ?hub\b|\bgit ?hub\b.*\b(?:connect|log ?in|sign ?in|login)\b/i.test(
     text,
   )
+
+const onAJob: Record<string, JobAction | null> = {
+  "Write a resume for it": "resume",
+  "Write a cover letter for it": "cover_letter",
+  "Write a cover letter too": "cover_letter",
+  "Run the ATS check on it": "ats",
+  "Prepare me for the interview": "prep",
+  "Rewrite the resume to cover what is absent": null,
+}
+
+const cardJob = (messages: Shown[]) => {
+  const turn = messages.slice(messages.findLastIndex((message) => message.role === "user") + 1)
+  const card = turn.findLast((message) => message.result)?.result
+  return card && "jobId" in card ? card.jobId : null
+}
 
 function nextSteps(messages: Shown[]) {
   const turn = messages.slice(messages.findLastIndex((message) => message.role === "user") + 1)
@@ -508,6 +526,13 @@ export function Conversation({
   }
 
   const say = (text: string) => {
+    const named = cardJob(shown)
+    if (text in onAJob && named && named !== jobId) {
+      const action = onAJob[text]
+      return begin({ id: "sending", role: "user", text, ...blank }, () =>
+        action ? doWithJob(null, action, named) : sayInJobChat(named, text),
+      )
+    }
     if (asksToConnect(text))
       return begin({ id: "sending", role: "user", text: connectGithub, ...blank }, (id) =>
         connectGithubInChat(id),

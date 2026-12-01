@@ -201,7 +201,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   The form starts again for the setup it saved, as a form keyed by what is stored does, and that line is kept
   outside it, or it would go the moment it showed.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
-  connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
+  connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent. A step that names the job of the card above it, pressed in a chat that is not that job's,
+  shows as the user's message and then opens the job's chat, where it runs.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
   each one editable and unticked with a click, a field to add more, and one button to search. Enter in that
   field adds the position as a row and stays in the field; only the button starts the search. The button

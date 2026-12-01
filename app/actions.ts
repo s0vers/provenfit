@@ -453,6 +453,22 @@ export async function discuss(jobId: string): Promise<Sent> {
   return { chat }
 }
 
+export async function sayInJobChat(jobId: string, said: string): Promise<Sent> {
+  const named = jobNamed.safeParse(jobId)
+  const words = z.string().trim().min(1).max(50_000).safeParse(said)
+  if (!named.success || !words.success) return { error: "That job could not be found." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const chat = await jobThread(named.data)
+  if (!chat) return { error: "That job could not be found." }
+  return startInChat(
+    chat,
+    "reply",
+    (thread) => say(thread, words.data),
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
+}
+
 export async function notAFit(jobId: string) {
   const job = jobNamed.parse(jobId)
   await rejectJob(job, null)

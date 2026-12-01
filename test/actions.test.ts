@@ -25,6 +25,7 @@ import {
   moveEntryFact,
   showEntry,
   retryReply,
+  sayInJobChat,
   sendMessage,
   stopWork,
   setHidden,
@@ -1090,6 +1091,32 @@ test("Discuss and a job opened from the Today panel give the job's one chat to g
   expect(second).toEqual(first)
   expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
   expect(await discuss(crypto.randomUUID())).toEqual({ error: "That job could not be found." })
+})
+
+test("words about a job said from another chat are answered in the job's own chat", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Rewriting it.")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  const sent = await sayInJobChat(id, "Rewrite the resume to cover what is absent")
+  await ended(sent)
+
+  expect(sent).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  expect(await titleOf(sent.chat!)).toBe("Frontend Engineer at Quillstack")
+  expect(await said(sent.chat!)).toEqual([
+    ["user", "Rewrite the resume to cover what is absent"],
+    ["agent", "Rewriting it."],
+  ])
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(await sayInJobChat(crypto.randomUUID(), "Hello")).toEqual({
+    error: "That job could not be found.",
+  })
 })
 
 test("Not a fit pressed on a page is recorded at once, with no chat and no model", async () => {
