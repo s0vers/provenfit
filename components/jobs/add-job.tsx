@@ -21,18 +21,17 @@ const shownRow = (row: JobListRow & { state?: AddState }) => (
 )
 
 function AddedByYou({ first }: { first: Added }) {
-  const [shown, setShown] = useState(first)
+  const [later, setLater] = useState<Added | null>(null)
   const [loading, load] = useTransition()
+  const seen = new Set(first.rows.map((row) => row.jobId))
+  const shown = {
+    rows: [...first.rows, ...(later?.rows ?? []).filter((row) => !seen.has(row.jobId))],
+    more: later ? later.more : first.more,
+  }
   const more = () =>
     load(async () => {
       const page = await loadAdded(shown.rows.length)
-      setShown((before) => {
-        const seen = new Set(before.rows.map((row) => row.jobId))
-        return {
-          rows: [...before.rows, ...page.rows.filter((row) => !seen.has(row.jobId))],
-          more: page.more,
-        }
-      })
+      setLater((before) => ({ rows: [...(before?.rows ?? []), ...page.rows], more: page.more }))
     })
   if (!shown.rows.length) return null
   return (
@@ -263,7 +262,7 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
       {!running && last && batch && (
         <p className="text-xs text-muted-foreground tabular-nums">{batchSummary(last, batch)}</p>
       )}
-      <AddedByYou key={added.rows.map((row) => row.jobId).join()} first={added} />
+      <AddedByYou first={added} />
     </section>
   )
 }

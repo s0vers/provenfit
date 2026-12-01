@@ -181,7 +181,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   failed. When it ends, one quiet line says how many were read, found and not added, and what was spent.
   One link or a pasted posting opens the chat where it is read, so Add shows a spinner until that chat opens.
   Under the box, "Added by you" lists every job the user added, newest first, as job rows that open their chat:
-  five, then More for five more. Each row says "Added by you" and the day in the place where other rows name
+  five, then More for five more, and what More showed stays when the page refreshes,
+  as it does when a review ends. Each row says "Added by you" and the day in the place where other rows name
   their search, after the search's name when a search found it too, and the main list says the same. A row there
   also says what is happening to it: "Reviewing" with a spinner while work runs in its chat, "Failed" when its add
   failed and it has no review, and once reviewed, the proof strip and count every reviewed row shows.
