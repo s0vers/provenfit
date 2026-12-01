@@ -160,8 +160,8 @@ export function JobRow({
   const added = job.addedAt ? addedBy(job.addedAt) : null
   const about = [
     job.postedAt && `Posted ${dayOf(job.postedAt)}`,
-    job.searches?.length && job.searches.join(", "),
-    added ?? (!job.searches?.length && job.sourceLabel),
+    added,
+    job.searches?.length ? job.searches.join(", ") : !added && job.sourceLabel,
     job.alsoOn?.length && `Also on ${job.alsoOn.map((credit) => credit.label).join(", ")}`,
   ]
     .filter(Boolean)

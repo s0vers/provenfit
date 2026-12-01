@@ -757,7 +757,7 @@ test.describe.serial("adding on the Jobs page", () => {
         .getByRole("region", { name: "Job list" })
         .getByRole("button", { name: /Design Systems Engineer/ })
         .first(),
-    ).toContainText("Added by you")
+    ).toContainText(/Posted \d+ \w+ · Added by you, \d+ \w+ · Frontend/)
     await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
 
     await added
