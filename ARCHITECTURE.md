@@ -164,6 +164,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
 - **Jobs, a shelf at a time:** every job found is on the Jobs page, once, whichever searches found it. Each
   sits on one shelf, worked out when it is read (`shelfOf` in `lib/jobs/list.ts`): Not a fit when the user said
   so; listed when pinned or with an application at any stage but rejected; Closed when its board, feed or own page closed it;
+  Can't apply when the rules say the user cannot apply to it from where they work and they have not moved it back;
   Older when it was first seen longer ago than the age limit in Settings, 21 days unless changed; listed
   otherwise. Today's cards and the daily run's reviews take only listed jobs that are open. A job first seen since
   the user last opened the Jobs page is marked New. The page reads that time as it is drawn and writes the time it
@@ -325,7 +326,9 @@ It is built for any job seeker, and first for tech workers. It works in English.
   document is cut at forty thousand characters, so one upload cannot fill the model's context. After it is read,
   its card offers as the user's own links the page's own address and the links in it that look like their
   profiles: a LinkedIn profile, a GitHub account but not a repository, which may be anyone's, or a site with no path on the email's domain or named for the
-  user. That is a guess, so nothing is added until the user clicks.
+  user. That is a guess, so nothing is added until the user clicks. A page's profile links are read from its
+  links' addresses too, since an icon or a word such as "GitHub" holds the address only in its `href`, and only
+  the LinkedIn and GitHub ones go beside its text, as a PDF's links do, so a site's menu never reaches the model.
   A link is known by its core: lower case, without its scheme, `www.`, query, fragment or trailing slash. Two
   addresses with one core are one link, so a link is never kept twice and a profile with a tracking query is the
   profile. A stored row is changed or removed whatever its address looks like, so an odd one from an old list can
@@ -416,20 +419,72 @@ It is built for any job seeker, and first for tech workers. It works in English.
   one company shares. A date a posting states that has not
   come yet is taken as the day it was first seen, so its age and the date sort never run ahead. A description
   shorter than three hundred characters is a teaser or a page shell, not the posting.
+- **Where the user can apply:** every job is judged by rule, with no model, against where the user can work
+  (`lib/jobs/eligibility.ts`): their country and city, whether they take remote work open to anywhere or to the
+  regions they chose, such as Asia or APAC, onsite work at home, and onsite work abroad that sponsors a visa or
+  helps with relocation. A job is Can apply when its location names their home, or is anywhere or one of their
+  regions, or its text says it is globally remote, "remote, any location", open to candidates anywhere and the
+  like, or it is onsite abroad and offers sponsorship or relocation without saying it does not. "Anywhere in the world"
+  alone does not count, since a posting says it of its product's users as often as of the role: on the user's
+  copy it opened a Europe-only role about tools technicians use from anywhere. A place named with "and", such as
+  Bosnia and Herzegovina, is one place. It is Can't apply,
+  with a reason such as "Remote, United States only" or "In Berlin, with no visa sponsorship", when its location
+  names only other places, or its text limits it to a place the rules know, "must be located in the United
+  States", "authorized to work in the US" and the like. A location is read however a board writes it: emoji,
+  brackets, "100%", "Fully", "Remote" and "Hybrid" are set aside, so "Remote (Worldwide)" and "🌏 Worldwide" are
+  anywhere, and plain "Remote" or "Hybrid" names no place. A remote posting's `applicantLocationRequirements`
+  stand for its location in place of its office's address. Known places are every country name the runtime's
+  `Intl.DisplayNames` gives, the usual regions, and US, UK, EU, EMEA, LATAM and the like written in capitals, so
+  "us" in "join us" is not a place. A limit is read from its own words onward, so "APAC coverage" earlier in a
+  sentence never answers it, and a limit to the user's home or a region they chose lets them apply. A time zone
+  is never a limit: a window that holds the user's offset, read from their time zone, such as "UTC+5 to UTC+8"
+  for Dhaka, lets them apply, and any other says nothing. Visa sponsorship offered is enough, whatever is said of
+  relocation. It is Unclear when it names no place, when its limit names no place the rules know, and when a
+  remote job's location names other places but its text says the team works from anywhere and nothing limits
+  it: when a rule is unsure the job stays listed, since hiding a job the user could apply to costs more than
+  showing one they cannot. Measured in #128 on 100 of the user's stored
+  jobs labelled by hand, three they can apply to, three that do not say and 94 they cannot: the rules got 95
+  right, hid one the user might apply to (a London role whose posting says nothing more), and showed four they
+  cannot. Without the team-works-from-anywhere rule they got 97 right but hid two. A second 60 were then picked
+  for naming worldwide, anywhere, APAC, Asia or Bangladesh in their location, or anywhere, sponsorship or
+  relocation in their text, and labelled by reading: 32 Can apply, three Unclear and 25 Can't apply. The rules got
+  49 right, hid none the user can apply to, and showed ten they cannot, most of them a remote job in one country
+  whose text says the team works from anywhere; one Unclear they called Can apply. Over all 160: one wrongly
+  hidden, fourteen wrongly shown. "Anywhere in Brazil" or "anywhere within the EU" is that place, not anywhere.
+  A job is judged as it is stored, and every job again when the user changes where they can work, and the
+  verdict and its reason are kept on the job. A Can't apply job sits on a shelf of its own, Can't apply, beside
+  Older and Closed, and is never deleted; since only the listed shelf is ranked and reviewed, it is never ranked
+  into Today, reviewed by the daily run or paid for. The user can move one back, which keeps it listed whatever
+  later judging says. A role is judged by all its sources, and the most open answer wins: one source that can
+  be applied to, or one the user moved back, keeps the role listed, since a feed and a company board often say
+  where differently. Move back marks the role's owner, and grouping carries the mark to the owner as a pin is
+  carried. An Unclear job stays listed, marked "Doesn't say where". Until the user says where they can
+  work nothing is judged and every job stays listed. A trimmed job keeps the verdict it had, since its posting is
+  gone.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and
   company job boards on Greenhouse, Lever and Ashby. The user can connect a company by giving any address of
   it: its website, its careers page or one of its postings.
   Every posting shows a link to the board it came from, as the boards ask, and a role on several shows each.
+  A search sends where the user can work to every source that takes it: Himalayas their country, which it reads
+  as jobs that take applicants from there, and Jobicy `geo=apac` when they take Asia or APAC and `geo=anywhere`
+  when they take anywhere, both when they take both, merged, since Jobicy has no Bangladesh: for "react" on 1
+  December `apac` returned 16 of the 50 jobs, the 34 it left out nearly all in the US or Europe, but it stops at a
+  page of 50, and for "engineer" 46 of the 50 Anywhere jobs were not on it.
+  The other feeds take no place, so the rules above judge what they return.
   A Greenhouse, Lever or Ashby board lists every job it has, so a read that succeeds and lists something
   closes the board's stored jobs it no longer lists, so one dropped while the board was failing still closes,
   and opens again those it lists once more; a failed or empty read closes nothing. A careers page's read stops at
   forty job pages, so a job missing from it has not closed: its job closes only when its own page says so, as any
   job does when `read_posting` reads that from its page. A job seen again is open again.
-  Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Remotive's is whole:
-  one request returns every job it has, and the search keeps the matching titles, so a read that succeeds and
-  lists something closes its stored jobs it no longer lists, whichever search found them, and opens again those
-  it lists, matching or not. The others are queried: Remote OK and Jobicy by tag, Himalayas by title, and
-  Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
+  Each source declares its `listing` in `lib/jobs/sources`, which says how its jobs close. Every feed is
+  queried: Remotive by its one public list, which since late November holds only its fifteen newest jobs, with a
+  paid API for the rest, so it once closed every Remotive job past those fifteen while its page still showed it,
+  and migration 0033 opened those again for their pages to decide, leaving closed only one grouped with another
+  source's job, whose owner a reopening would change without moving its review. One reopened under Older is never
+  asked about, since only the jobs that matter are, so it stays open there until it is trimmed; that leaves it on
+  Older instead of Closed, both shelves the user rarely opens, and asking for every old page would ask a site for
+  hundreds of pages nobody will read;
+  Remote OK and Jobicy by tag, Himalayas by title, and Arbeitnow by its three newest pages of a feed that runs past thirty, so a job missing from a read may only be
   older, or belong to a search that is paused, changed or deleted, or to days the machine was off. So a queried
   feed's job closes only when its page is gone: a source that names `pageOf` has the pages of its jobs that
   matter, listed, pinned or with an application, asked for once a day, two at a time per site, where
@@ -437,7 +492,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   answer, a redirect, a refusal, a page without its posting data or no answer, leaves it open, since a challenge
   page, a new layout or a bad moment look the same. Measured on five stored jobs of each feed and older closed
   ones: no feed says a job closed in its `JobPosting` data, whose `validThrough` is a date the board sets weeks
-  ahead. A closed Arbeitnow job answers 410, so its stored address is asked. A closed Remote OK job answers 200
+  ahead. A closed Arbeitnow job answers 410, so its stored address is asked, and so does a gone Remotive job, 404
+  or 410, while an open one answers 200 with its posting data. A closed Remote OK job answers 200
   at its stored address, with its data gone and a line saying so, but 404 at `remoteok.com/remote-jobs/<id>`,
   which redirects while the job is open, so that address is asked. Jobicy and Himalayas put a Cloudflare
   challenge in front of every page, a browser's user agent too, so their jobs are not asked for, and no feed's
@@ -716,12 +772,38 @@ It is built for any job seeker, and first for tech workers. It works in English.
    and through `ask_gaps`. Each is asked as a question about the user, worked out from the requirement's wording
    by rule with no model (`lib/learning/gaps.ts`): "Project experience using AWS" is asked as "Have you used AWS
    in a project?". A yes becomes a fact with the user as its source, in the same words: "Has used AWS in a
-   project". The question's row shows what was saved, with Undo, which deletes the fact and asks the question
+   project". "Minimum 3 years of Ruby on Rails", "At least" and "Min." read as years, and a range such as
+   "2-3 years" as one, so it asks "Do you have 3 years of experience with Ruby on Rails?". One that starts with an
+   action, such as "Assume leadership of new projects", asks "Can you assume leadership of new projects?", from a
+   fixed list of verbs that are rarely nouns. A word that is often a noun too, such as test, design, lead, support
+   or use, is read as a verb only when an object follows it, "Lead a team" or "Review pull requests", and not when
+   a noun ending or "of" does, so "Test automation", "Lead generation" and "Review of code" are asked about as
+   things. "Use of Kubernetes" asks "Have you used Kubernetes?", "Work authorization in the US" "Are you authorized
+   to work in the US?", "Own transportation" "Do you have your own transportation?", and "Design systems
+   experience" asks about design systems. A language or a country keeps its capital, so "English proficiency" asks
+   "Do you have English proficiency?". A quality, one that starts with a word such as Good, Strong or Excellent or
+   ends in "skills", is asked as the user having it, "Do you have good spoken and written English communication
+   skills?", and saved as "Has good spoken and written English communication skills". What no rule names is asked about by its kind: one that starts with a tool's name or
+   an acronym, "Have you worked with Ruby on Rails?", and any other, in lower case, "Do you have experience with
+   time management and meeting project deadlines?", so no question puts a verb after "worked with". A tool's
+   name counts only when it is one word or holds a second capital, since "Responsive design" on the term list
+   is a phrase, not a name. A term is asked once: while "Ruby on Rails" is unanswered, "Minimum 3 years of Ruby on
+   Rails" waits, however the plain one is worded, since "Ruby on Rails experience" and "Experience with Ruby on
+   Rails" are one term, and it is asked after a yes and never after a no, since years of a thing the user has not
+   done are not worth asking. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
    again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is never asked. One
    that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
    once for the kind and only while they have none; No stops asking for it.
    Migration 0021-question-facts copied these rules into SQL to reword the facts saved before them, so a change to
-   the rules rewords nothing already stored. The questions are rebuilt from the reviews as they stand, with no
+   the rules rewords nothing already stored. Migration 0034-gap-facts did the same for the facts that read as
+   nonsense under the old fallback, "Has worked with Assume leadership…" or "Has worked with Minimum 3 years…":
+   verbs, years after "Minimum" or "At least", "Based in" and proficiency are reworded, keeping the old fact as
+   history. It rewords a verb only from the list of verbs that are rarely nouns, with an object after it, so a fact
+   that already reads as English, "Has worked with Test automation", stays, and none is made to claim more than
+   the user said yes to: "Has worked with Design systems" never becomes "Can design systems". The new fact keeps
+   the old one's vector, since a migration runs no model and the words it is found by, the term itself, are the
+   same; only "Has worked with" becomes "Can" or "Has". A noun phrase saved as "Has worked with Algorithms and data structures" stays, since it reads as
+   English and SQL cannot hold the term list that tells a tool's name from a phrase. The questions are rebuilt from the reviews as they stand, with no
    model, and one already answered, yes or no, stays answered, so it is never asked twice. A question counts the
    jobs whose review leaves it open, each once however many searches found it, since a review is stored once per
    job.
@@ -884,7 +966,7 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `settings`             | One row per key: provider, API keys, models, budget, time zone, how long jobs stay listed, push address, contact details,   |
 |                        | the user's links, each with its kind (LinkedIn, GitHub or website) and whether it goes on the resume,                       |
 |                        | GitHub access, its renewal and whose it is, a sign-in in progress, and the getting-started steps skipped and already raised |
-|                        | and when the Jobs page was last opened                                                                                      |
+|                        | and when the Jobs page was last opened, and where the user can work                                                         |
 | `documents`            | Each thing the user gave us: its collection, origin, content hash, time added, whether its entries were read                |
 | `chunks`               | Facts: collection, text, embedding, full-text vector, the version they replace, and their entry                             |
 | `entries`              | The user's background in their resume's order: kind, title, organisation, place, dates, link,                               |
@@ -898,7 +980,8 @@ as `jobPath` and `dayOf`, lives in a plain file beside it (`components/results/j
 | `boards`               | Company job boards, hosted or a company's own careers page: system, slug, name, last read                                   |
 | `board_postings`       | The jobs each board lists: title, place, link, and the description once a search fetched it                                 |
 | `jobs`                 | Postings, one shape for every source, with embedding, the date stated, rank and why it moved, review and stale marker, pin, |
-|                        | the key of the role it is one source of; a trimmed job has no description and no embedding                                  |
+|                        | the key of the role it is one source of, whether the user can apply and why not, and whether they moved it back;            |
+|                        | a trimmed job has no description and no embedding                                                                           |
 | `matches`              | Which search found which posting                                                                                            |
 | `applications`         | One per job: its documents, claim check and the lines left out to fit, ATS result, interview prep, stage, stale marker      |
 | `stage_changes`        | Each stage an application reached, and when: a row per change, so each keeps its own date                                   |
@@ -951,20 +1034,20 @@ trust what it is given and its caller can trust what comes back, and a tool it d
 Moving a fact to another entry with `edit_entry` marks stale every review and written document that cites it,
 since a line under an entry may rest only on that entry's facts.
 
-| Tool            | Does                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                              |
-| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                             |
-| `search_jobs`   | Query the job sources                                                                                           |
-| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                         |
-| `ingest`        | Store a document and its facts in one collection                                                                |
-| `read_github`   | Read a user's repositories, private too with a token, and READMEs                                               |
-| `save_jobs`     | Store postings, skipping ones already seen                                                                      |
-| `connect_board` | Find a company's jobs from any address of it and read them at once                                              |
-| `make_pdf`      | Give the link to a written document's PDF, which is drawn with the user's contact details when opened           |
-| `notify`        | Send a push notification through ntfy                                                                           |
-| `save_settings` | Save the budget, job age limit, notification address, skipped steps or a change to the user's links from a chat |
-| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat      |
+| Tool            | Does                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `fetch_page`    | Fetch a URL and return its readable text, in the browser if needed                                                |
+| `scrape`        | Extract structured fields from a page (job posting fields, JSON-LD)                                               |
+| `search_jobs`   | Query the job sources                                                                                             |
+| `retrieve`      | Search the knowledge collections, or recall one node of the profile map                                           |
+| `ingest`        | Store a document and its facts in one collection                                                                  |
+| `read_github`   | Read a user's repositories, private too with a token, and READMEs                                                 |
+| `save_jobs`     | Store postings, skipping ones already seen                                                                        |
+| `connect_board` | Find a company's jobs from any address of it and read them at once                                                |
+| `make_pdf`      | Give the link to a written document's PDF, which is drawn with the user's contact details when opened             |
+| `notify`        | Send a push notification through ntfy                                                                             |
+| `save_settings` | Save the budget, job age limit, notification address, where the user can work, skipped steps or links from a chat |
+| `edit_entry`    | Change, hide or show an entry of the user's resume, or move one of its facts to another entry, from a chat        |
 
 ## Skills
 
@@ -1065,7 +1148,10 @@ unless it lists only one. A tier whose family a Claude gateway lacks uses the mi
 tier it lacks uses Opus.
 
 From there the agent asks for the rest one step at a time, as part of ordinary replies: the user's background (a
-resume, their own words or a GitHub username), a first search, the daily budget, and notifications. Which steps
+resume, their own words or a GitHub username), where they can work, a first search, the daily budget, and
+notifications. Where they can work comes before the search, so the first jobs found are judged at once; it is
+asked in one message, their city and country and which kinds of job they can take, saved with `save_settings`,
+and kept in Settings as "Where you can work", whose Save judges every job again. Which steps
 are open is worked out from what is stored (`lib/threads/setup.ts`) and told to the model with the facts, so a
 step done on a page is not asked for, and a step the user turns down is recorded and not raised again. Each open
 step is brought up in one reply and then left alone unless the user returns to it.

@@ -2,8 +2,9 @@ import { z } from "zod"
 
 import { PlainError } from "@/lib/ai/plain"
 import { addMatches, rankJobs } from "@/lib/jobs/matches"
-import { closeUnlisted, savePostings } from "@/lib/jobs/save"
+import { savePostings } from "@/lib/jobs/save"
 import { findSearch, saveSearch } from "@/lib/jobs/searches"
+import { getSetting } from "@/lib/settings"
 import { searchSources, sourceIds } from "@/lib/jobs/sources"
 
 import { defineSkill } from "./define"
@@ -21,7 +22,7 @@ export const findJobs = defineSkill({
     country: z.string().min(1).optional(),
   }),
   run: async ({ search: name, titles, country }): Promise<z.infer<typeof findJobsResult>> => {
-    const known = await findSearch(name)
+    const [known, place] = await Promise.all([findSearch(name), getSetting("workPlace")])
     if (!known && !titles)
       throw new NoSuchSearch(
         `There is no search called "${name}". Give the job titles to start one.`,
@@ -34,12 +35,16 @@ export const findJobs = defineSkill({
         })
       : known!
 
-    const { postings, failed, listings } = await searchSources(
-      { titles: search.criteria.titles, country: search.criteria.country },
+    const { postings, failed } = await searchSources(
+      {
+        titles: search.criteria.titles,
+        country: search.criteria.country ?? place?.country,
+        regions: place?.remoteRegions,
+        anywhere: place?.remoteAnywhere,
+      },
       search.criteria.sources,
     )
     const { saved, jobIds } = await savePostings(postings)
-    for (const listing of listings) await closeUnlisted(listing.source, listing.externalIds)
     await addMatches(search.id, jobIds)
     await rankJobs(jobIds)
     return {

@@ -3,6 +3,7 @@ import { z } from "zod"
 import { query } from "@/lib/db/client"
 
 import { linkAddress, linkList, newLink, sameLinkAt, type LinkKind } from "./links"
+import { workPlace } from "./work-place"
 
 const isTimeZone = (value: string) => {
   try {
@@ -13,7 +14,7 @@ const isTimeZone = (value: string) => {
   }
 }
 
-export const setupSteps = ["background", "search", "budget", "notifications"] as const
+export const setupSteps = ["background", "place", "search", "budget", "notifications"] as const
 export type SetupStep = (typeof setupSteps)[number]
 
 const definitions = {
@@ -57,6 +58,7 @@ const definitions = {
     }),
     secret: true,
   },
+  workPlace: { schema: workPlace, secret: false },
   setupSkipped: { schema: z.array(z.enum(setupSteps)), secret: false },
   setupRaised: { schema: z.array(z.enum(setupSteps)), secret: false },
   contact: {

@@ -23,22 +23,34 @@ type JobicyJob = {
 
 export const jobicy: JobSource = {
   listing: "queried",
-  search: ({ titles }) =>
+  search: ({ titles, regions, anywhere }) =>
     perTitle(titles, async (title) => {
+      const geos = [
+        ...(regions?.some((region) => /^(asia|apac)$/i.test(region)) ? ["&geo=apac"] : []),
+        ...(anywhere ? ["&geo=anywhere"] : []),
+      ]
       const tag = titleWords(title).join(" ")
-      const jobs = await readPages(
-        async (cursor) => {
-          const data = await getJson<{
-            jobs?: JobicyJob[]
-            hasMore?: boolean
-            nextCursor?: string | null
-          }>(
-            `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-          )
-          return { items: data.jobs ?? [], next: (data.hasMore && data.nextCursor) || null }
-        },
-        (job) => matchesTitle(htmlToText(job.jobTitle), [title]),
-      )
+      const read = async (geo: string) =>
+        readPages(
+          async (cursor) => {
+            const data = await getJson<{
+              jobs?: JobicyJob[]
+              hasMore?: boolean
+              nextCursor?: string | null
+            }>(
+              `https://jobicy.com/api/v2/remote-jobs?count=50&tag=${encodeURIComponent(tag)}${geo}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+            )
+            return { items: data.jobs ?? [], next: (data.hasMore && data.nextCursor) || null }
+          },
+          (job) => matchesTitle(htmlToText(job.jobTitle), [title]),
+        )
+      const jobs = [
+        ...new Map(
+          (await Promise.all((geos.length ? geos : [""]).map(read)))
+            .flat()
+            .map((job) => [job.id, job]),
+        ).values(),
+      ]
       return mapItems(jobs, (job) => ({
         source: "jobicy",
         externalId: String(job.id),

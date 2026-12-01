@@ -446,3 +446,244 @@ test("a posting pasted as one long line asks nothing, and nothing after a postin
     ),
   ).toEqual(["Rust"])
 })
+
+test("every requirement the user's reviews left open is asked and saved as English", () => {
+  const asked = Object.fromEntries(
+    [
+      "5+ years of experience",
+      "Ability to quickly troubleshoot and fix issues",
+      "Advanced English and Spanish proficiency (C1 - C2)",
+      "Algorithms and data structures",
+      "Assume leadership of new projects",
+      "Based in Latin America",
+      "Build reproducible environments and deterministic verifiers",
+      "Codebase refactoring",
+      "Debugging application codes",
+      "Experience with large codebase refactoring and legacy modernization",
+      "HTML, CSS, and JavaScript",
+      "Improving front-end performance",
+      "Minimum 3 years of Ruby on Rails",
+      "At least 2 years of experience in Go",
+      "Min. 4 years of React",
+      "2-3 years of professional software engineering experience",
+      "Project experience using AWS",
+      "Proactively growing and expanding role",
+      "Removing unnecessary coding, creating innovation",
+      "Responsive design and cross-browser compatibility",
+      "Ruby on Rails",
+      "Time management and meeting project deadlines",
+      "Troubleshooting interface software",
+      "Write reference solutions",
+      "Collaborate with designers",
+      "Write clean, testable code",
+      "Own features end to end",
+    ].map((requirement) => {
+      const gap = gapOf(requirement)
+      return [requirement, gap.kind === "ask" ? [gap.question, gap.fact] : gap.kind]
+    }),
+  )
+  expect(asked).toEqual({
+    "5+ years of experience": ["Do you have 5+ years of experience?", "Has 5+ years of experience"],
+    "Ability to quickly troubleshoot and fix issues": [
+      "Can you quickly troubleshoot and fix issues?",
+      "Can quickly troubleshoot and fix issues",
+    ],
+    "Advanced English and Spanish proficiency (C1 - C2)": [
+      "Do you have advanced English and Spanish proficiency (C1 - C2)?",
+      "Has advanced English and Spanish proficiency (C1 - C2)",
+    ],
+    "Algorithms and data structures": [
+      "Do you have experience with algorithms and data structures?",
+      "Has experience with algorithms and data structures",
+    ],
+    "Assume leadership of new projects": [
+      "Can you assume leadership of new projects?",
+      "Can assume leadership of new projects",
+    ],
+    "Based in Latin America": ["Are you based in Latin America?", "Is based in Latin America"],
+    "Build reproducible environments and deterministic verifiers": [
+      "Can you build reproducible environments and deterministic verifiers?",
+      "Can build reproducible environments and deterministic verifiers",
+    ],
+    "Codebase refactoring": [
+      "Do you have experience with codebase refactoring?",
+      "Has experience with codebase refactoring",
+    ],
+    "Debugging application codes": [
+      "Do you have experience debugging application codes?",
+      "Has experience debugging application codes",
+    ],
+    "Experience with large codebase refactoring and legacy modernization": [
+      "Have you worked with large codebase refactoring and legacy modernization?",
+      "Has worked with large codebase refactoring and legacy modernization",
+    ],
+    "HTML, CSS, and JavaScript": [
+      "Have you worked with HTML, CSS, and JavaScript?",
+      "Has worked with HTML, CSS, and JavaScript",
+    ],
+    "Improving front-end performance": [
+      "Do you have experience improving front-end performance?",
+      "Has experience improving front-end performance",
+    ],
+    "Minimum 3 years of Ruby on Rails": [
+      "Do you have 3 years of experience with Ruby on Rails?",
+      "Has 3 years of experience with Ruby on Rails",
+    ],
+    "At least 2 years of experience in Go": [
+      "Do you have 2 years of experience in Go?",
+      "Has 2 years of experience in Go",
+    ],
+    "Min. 4 years of React": [
+      "Do you have 4 years of experience with React?",
+      "Has 4 years of experience with React",
+    ],
+    "2-3 years of professional software engineering experience": [
+      "Do you have 2-3 years of experience with software engineering?",
+      "Has 2-3 years of experience with software engineering",
+    ],
+    "Project experience using AWS": [
+      "Have you used AWS in a project?",
+      "Has used AWS in a project",
+    ],
+    "Proactively growing and expanding role": [
+      "Do you have experience proactively growing and expanding role?",
+      "Has experience proactively growing and expanding role",
+    ],
+    "Removing unnecessary coding, creating innovation": [
+      "Do you have experience removing unnecessary coding, creating innovation?",
+      "Has experience removing unnecessary coding, creating innovation",
+    ],
+    "Responsive design and cross-browser compatibility": [
+      "Do you have experience with responsive design and cross-browser compatibility?",
+      "Has experience with responsive design and cross-browser compatibility",
+    ],
+    "Ruby on Rails": ["Have you worked with Ruby on Rails?", "Has worked with Ruby on Rails"],
+    "Time management and meeting project deadlines": [
+      "Do you have experience with time management and meeting project deadlines?",
+      "Has experience with time management and meeting project deadlines",
+    ],
+    "Troubleshooting interface software": [
+      "Do you have experience troubleshooting interface software?",
+      "Has experience troubleshooting interface software",
+    ],
+    "Write reference solutions": [
+      "Can you write reference solutions?",
+      "Can write reference solutions",
+    ],
+    "Collaborate with designers": [
+      "Can you collaborate with designers?",
+      "Can collaborate with designers",
+    ],
+    "Write clean, testable code": [
+      "Can you write clean, testable code?",
+      "Can write clean, testable code",
+    ],
+    "Own features end to end": ["Can you own features end to end?", "Can own features end to end"],
+  })
+})
+
+test("a term is asked once: its years only after a yes to the plain question, and never after a no", async () => {
+  await asked(["Minimum 3 years of Ruby on Rails", 2], ["Ruby on Rails", 1], ["Kubernetes", 1])
+  const shown = async () => (await openQuestions(5)).map((one) => one.requirement).sort()
+
+  expect(await shown()).toEqual(["Kubernetes", "Ruby on Rails"])
+
+  const plain = (await openQuestions(5)).find((one) => one.requirement === "Ruby on Rails")!
+  await answerQuestion(plain.id, true)
+  expect(await shown()).toEqual(["Kubernetes", "Minimum 3 years of Ruby on Rails"])
+
+  await undoAnswer(plain.id)
+  await answerQuestion(plain.id, false)
+  expect(await shown()).toEqual(["Kubernetes"])
+})
+
+test.each([
+  [
+    "Test automation",
+    "Do you have experience with test automation?",
+    "Has experience with test automation",
+  ],
+  [
+    "Design systems experience",
+    "Do you have experience with design systems?",
+    "Has experience with design systems",
+  ],
+  ["Use of Kubernetes", "Have you used Kubernetes?", "Has used Kubernetes"],
+  [
+    "Work authorization in the US",
+    "Are you authorized to work in the US?",
+    "Is authorized to work in the US",
+  ],
+  [
+    "Lead generation",
+    "Do you have experience with lead generation?",
+    "Has experience with lead generation",
+  ],
+  ["Support experience", "Do you have experience with support?", "Has experience with support"],
+  ["Own transportation", "Do you have your own transportation?", "Has their own transportation"],
+  [
+    "Partner management",
+    "Do you have experience with partner management?",
+    "Has experience with partner management",
+  ],
+  [
+    "Review of code",
+    "Do you have experience with review of code?",
+    "Has experience with review of code",
+  ],
+  [
+    "Ruby on Rails experience",
+    "Have you worked with Ruby on Rails?",
+    "Has worked with Ruby on Rails",
+  ],
+  ["English proficiency", "Do you have English proficiency?", "Has English proficiency"],
+  [
+    "Lead a team of five engineers",
+    "Can you lead a team of five engineers?",
+    "Can lead a team of five engineers",
+  ],
+  ["Design scalable APIs", "Can you design scalable APIs?", "Can design scalable APIs"],
+  [
+    "Work closely with designers",
+    "Can you work closely with designers?",
+    "Can work closely with designers",
+  ],
+  ["Review pull requests", "Can you review pull requests?", "Can review pull requests"],
+])("a noun that could be a verb, %s, is asked as %s", (requirement, question, fact) => {
+  expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})
+
+test("a term is asked once however its requirements word it", async () => {
+  await asked(["Minimum 3 years of Ruby on Rails", 2], ["Ruby on Rails experience", 1])
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Ruby on Rails experience",
+  ])
+})
+
+test.each([
+  [
+    "Good spoken and written English communication skills",
+    "Do you have good spoken and written English communication skills?",
+    "Has good spoken and written English communication skills",
+  ],
+  [
+    "Excellent communication skills",
+    "Do you have excellent communication skills?",
+    "Has excellent communication skills",
+  ],
+  [
+    "Strong problem-solving skills",
+    "Do you have strong problem-solving skills?",
+    "Has strong problem-solving skills",
+  ],
+  [
+    "Strong understanding of web performance",
+    "Do you have a strong understanding of web performance?",
+    "Has a strong understanding of web performance",
+  ],
+  ["Leadership skills", "Do you have leadership skills?", "Has leadership skills"],
+  ["Python skills", "Do you have Python skills?", "Has Python skills"],
+  ["Strong experience with React", "Have you worked with React?", "Has worked with React"],
+])("a quality, %s, is asked as %s", (requirement, question, fact) => {
+  expect(gapOf(requirement)).toEqual({ kind: "ask", question, fact })
+})

@@ -83,8 +83,9 @@ function fields(job: Node): PostingFields {
   const places = [...new Set(list(job.jobLocation).map(place).filter(Boolean))]
   const eligible = list(job.applicantLocationRequirements).map(str).filter(Boolean)
   const location =
-    places.join("; ") ||
-    (remote ? `Remote${eligible.length ? ` (${eligible.join(", ")})` : ""}` : "")
+    remote && eligible.length
+      ? `Remote (${eligible.join(", ")})`
+      : places.join("; ") || (remote ? "Remote" : "")
   return {
     title: str(job.title) || str(job.name),
     company: list(job.hiringOrganization).map(str).find(Boolean) ?? "",

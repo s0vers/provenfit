@@ -1,11 +1,9 @@
 import { z } from "zod"
 
-import { pageText } from "@/lib/web/html"
+import { pageChars, pageText } from "@/lib/web/html"
 import { readPage } from "@/lib/web/read"
 
 import { defineTool } from "./define"
-
-const textLimit = 20_000
 
 export const fetchPage = defineTool({
   name: "fetch_page",
@@ -15,6 +13,6 @@ export const fetchPage = defineTool({
   output: z.object({ url: z.string(), text: z.string() }),
   run: async ({ url }) => {
     const page = await readPage(url)
-    return { url: page.url.href, text: pageText(page.html, textLimit) }
+    return { url: page.url.href, text: pageText(page.html, pageChars) }
   },
 })

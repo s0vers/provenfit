@@ -31,6 +31,9 @@ import { jobGroups } from "./0029-job-groups"
 import { shortKeys } from "./0030-short-keys"
 import { repositoryPlaces } from "./0031-repository-places"
 import { retrievalUse } from "./0032-retrieval-use"
+import { remotiveReopened } from "./0033-remotive-reopened"
+import { gapFacts } from "./0034-gap-facts"
+import { canApply } from "./0035-can-apply"
 
 export const migrations: Migration[] = [
   initial,
@@ -65,4 +68,7 @@ export const migrations: Migration[] = [
   shortKeys,
   repositoryPlaces,
   retrievalUse,
+  remotiveReopened,
+  gapFacts,
+  canApply,
 ]

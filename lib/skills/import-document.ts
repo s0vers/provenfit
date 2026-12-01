@@ -15,7 +15,8 @@ import {
 import { afterFactsChanged } from "@/lib/learning/questions"
 import { getSetting, setSetting, type Contact } from "@/lib/settings"
 import { githubTarget, linkCore, linkKind, newLink, sameLinkAt } from "@/lib/settings/links"
-import { callTool } from "@/lib/tools"
+import { links as linksOn, pageChars, pageText } from "@/lib/web/html"
+import { readPage } from "@/lib/web/read"
 
 import { defineSkill, type SkillContext } from "./define"
 import type { importDocumentResult } from "./results"
@@ -166,12 +167,18 @@ export const importDocument = defineSkill({
     { name, text: given, url, links: behind = [], origin },
     context,
   ): Promise<z.infer<typeof importDocumentResult>> => {
-    const text = given ?? (url ? (await callTool("fetch_page", { url })).text : "")
+    const page = !given && url ? await readPage(url) : null
+    const text = given ?? (page ? pageText(page.html, pageChars) : "")
+    const profiles = page
+      ? linksOn(page.html, page.url)
+          .map((one) => one.url.href)
+          .filter((one) => linkKind(one) === "linkedin" || "username" in githubTarget(one))
+      : []
     if (!text.trim()) throw new Error("There was nothing to read.")
     const rows = (await getSetting("contact"))?.links ?? []
     const link = rows[sameLinkAt(rows, url ?? name)]?.url ?? url
     if (link) name = link
-    const shown = withLinks({ text, links: behind })
+    const shown = withLinks({ text, links: [...new Set([...behind, ...profiles])] })
     const found = linksIn(shown)
     const offer = async () => ownLinks(shown, (await getSetting("contact")) ?? {}, url)
     const stored = await storedCollection(text)

@@ -11,6 +11,7 @@ import {
   entryForm,
   factForm,
   jobsForm,
+  workPlaceForm,
   learningForm,
   linkForm,
   mergeForm,
@@ -43,6 +44,7 @@ import {
   setHidden as hideOnMap,
   setSpellings as spellOnMap,
 } from "@/lib/knowledge/map"
+import { keepJob, saveWorkPlace } from "@/lib/jobs/apply"
 import { changeAgeLimit, rankAround, rankJobs } from "@/lib/jobs/matches"
 import { rejectJob, withdrawRejection } from "@/lib/learning/feedback"
 import { markNotProof, withoutFact } from "@/lib/learning/proof"
@@ -148,6 +150,22 @@ export async function saveJobAgeLimit(_: FormState, form: FormData): Promise<For
   await changeAgeLimit(checked.values.jobAgeLimitDays)
   revalidatePath("/", "layout")
   return { saved: true }
+}
+
+export async function saveWhereICanWork(_: FormState, form: FormData): Promise<FormState> {
+  const checked = check(workPlaceForm, form)
+  if (!checked.ok) return { errors: checked.errors }
+  await saveWorkPlace(checked.values)
+  revalidatePath("/", "layout")
+  return { saved: true }
+}
+
+export async function keepListed(jobId: string) {
+  const job = jobNamed.parse(jobId)
+  await keepJob(job)
+  await rankJobs([job])
+  await rankAround(job)
+  revalidatePath("/", "layout")
 }
 
 export async function saveBudget(_: FormState, form: FormData): Promise<FormState> {

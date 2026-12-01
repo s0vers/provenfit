@@ -1,6 +1,7 @@
 import { htmlToText } from "@/lib/web/html"
 
 import { getJson } from "../http"
+import { matchesTitle } from "../titles"
 import { boardDate, mapItems, type JobSource } from "./shared"
 
 type RemotiveJob = {
@@ -16,10 +17,12 @@ type RemotiveJob = {
 }
 
 export const remotive: JobSource = {
-  listing: "whole",
-  async read() {
+  listing: "queried",
+  pageOf: (job) => job.url,
+  async search({ titles }) {
     const data = await getJson<{ jobs: RemotiveJob[] }>("https://remotive.com/api/remote-jobs")
-    return mapItems(data.jobs, (job) => ({
+    const wanted = data.jobs.filter((job) => matchesTitle(job.title, titles))
+    return mapItems(wanted, (job) => ({
       source: "remotive",
       externalId: String(job.id),
       title: job.title,

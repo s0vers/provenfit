@@ -32,6 +32,8 @@ export type JobRowData = {
   pinned?: boolean
   unfit?: boolean
   fresh?: boolean
+  canApply?: "can" | "cannot" | "unclear" | null
+  applyReason?: string | null
 }
 
 export const fromMatch = (match: {

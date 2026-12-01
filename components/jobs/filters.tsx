@@ -73,6 +73,7 @@ export function JobFilters({ searches, sources }: { searches: Option[]; sources:
           { value: any, label: "Listed" },
           { value: "older", label: "Older" },
           { value: "closed", label: "Closed" },
+          { value: "elsewhere", label: "Can't apply" },
           { value: "unfit", label: "Not a fit" },
         ]}
       />
