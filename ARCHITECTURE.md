@@ -429,10 +429,20 @@ It is built for any job seeker, and first for tech workers. It works in English.
   copy it opened a Europe-only role about tools technicians use from anywhere. A place named with "and", such as
   Bosnia and Herzegovina, is one place. It is Can't apply,
   with a reason such as "Remote, United States only" or "In Berlin, with no visa sponsorship", when its location
-  names only other places, or its text limits it, "must be located in", "authorized to work in the US", "US
-  citizen" and the like. It is Unclear when it names no place, such as plain "Remote", and when a remote job's
-  location names other places but its text says the team works from anywhere and nothing limits it: hiding a job
-  the user could apply to costs more than showing one they cannot. Measured in #128 on 100 of the user's stored
+  names only other places, or its text limits it to a place the rules know, "must be located in the United
+  States", "authorized to work in the US" and the like. A location is read however a board writes it: emoji,
+  brackets, "100%", "Fully", "Remote" and "Hybrid" are set aside, so "Remote (Worldwide)" and "🌏 Worldwide" are
+  anywhere, and plain "Remote" or "Hybrid" names no place. A remote posting's `applicantLocationRequirements`
+  stand for its location in place of its office's address. Known places are every country name the runtime's
+  `Intl.DisplayNames` gives, the usual regions, and US, UK, EU, EMEA, LATAM and the like written in capitals, so
+  "us" in "join us" is not a place. A limit is read from its own words onward, so "APAC coverage" earlier in a
+  sentence never answers it, and a limit to the user's home or a region they chose lets them apply. A time zone
+  is never a limit: a window that holds the user's offset, read from their time zone, such as "UTC+5 to UTC+8"
+  for Dhaka, lets them apply, and any other says nothing. Visa sponsorship offered is enough, whatever is said of
+  relocation. It is Unclear when it names no place, when its limit names no place the rules know, and when a
+  remote job's location names other places but its text says the team works from anywhere and nothing limits
+  it: when a rule is unsure the job stays listed, since hiding a job the user could apply to costs more than
+  showing one they cannot. Measured in #128 on 100 of the user's stored
   jobs labelled by hand, three they can apply to, three that do not say and 94 they cannot: the rules got 95
   right, hid one the user might apply to (a London role whose posting says nothing more), and showed four they
   cannot. Without the team-works-from-anywhere rule they got 97 right but hid two.

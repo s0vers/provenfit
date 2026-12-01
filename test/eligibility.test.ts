@@ -13,7 +13,7 @@ const dhaka: WorkPlace = {
 }
 
 const judge = (location: string, remote: boolean, description = "", place = dhaka) =>
-  eligibility({ location, remote, description }, place)
+  eligibility({ location, remote, description }, place, 6)
 
 test("a job open where the user lives, anywhere, or in a region they chose can be applied to", () => {
   expect(judge("Bangladesh", true).verdict).toBe("can")
@@ -80,4 +80,66 @@ test("a place named with and stays one place, and anywhere said of the product's
       "Medical Technicians will be able to organize their jobs from anywhere in the world.",
     ).verdict,
   ).toBe("cannot")
+})
+
+test("anywhere is read however a board writes it", () => {
+  for (const location of [
+    "Remote (Worldwide)",
+    "Worldwide (Remote)",
+    "100% Remote, Worldwide",
+    "Fully Remote - Anywhere",
+    "Anywhere in the world",
+    "🌏 Worldwide",
+    "Remote, Global",
+  ])
+    expect([location, judge(location, true).verdict]).toEqual([location, "can"])
+  for (const location of ["100% Remote", "Fully Remote", "Remote 🌍", "Hybrid", "Remote / Hybrid"])
+    expect([location, judge(location, false)]).toEqual([
+      location,
+      { verdict: "unclear", reason: null },
+    ])
+})
+
+test("prose about working in a fast-paced place limits nothing", () => {
+  expect(
+    judge(
+      "",
+      true,
+      "You must be able to work in a fast-paced environment with shifting priorities.",
+    ).verdict,
+  ).toBe("unclear")
+})
+
+test("a time zone is never a place limit, and a window that holds the user's is a yes", () => {
+  expect(judge("Remote", true, "You will work in the CET time zone with the team.").verdict).toBe(
+    "unclear",
+  )
+  expect(
+    judge("Remote", true, "Candidates must overlap with UTC+5 to UTC+8 working hours.").verdict,
+  ).toBe("can")
+  expect(judge("Remote", true, "Working hours: GMT+6.").verdict).toBe("can")
+})
+
+test("a limit to one of the user's regions lets them apply", () => {
+  expect(judge("Remote", true, "Candidates must be based in Asia.").verdict).toBe("can")
+  expect(judge("Remote", true, "Candidates must be located in Bangladesh or India.").verdict).toBe(
+    "can",
+  )
+})
+
+test("a limit that names no place the rules know is unclear, and one that does says where", () => {
+  expect(judge("Remote", true, "Candidates must be located in our hiring regions.").verdict).toBe(
+    "unclear",
+  )
+  expect(judge("Remote", true, "Candidates must be located in the United States.")).toEqual({
+    verdict: "cannot",
+    reason: "Only for candidates located in the United States",
+  })
+})
+
+test("visa sponsorship offered is enough, whatever is said of relocation", () => {
+  expect(
+    judge("Berlin", false, "Visa sponsorship is available. Relocation will not be provided.")
+      .verdict,
+  ).toBe("can")
 })

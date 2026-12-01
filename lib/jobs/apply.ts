@@ -7,16 +7,27 @@ import { rankJobs } from "./matches"
 
 type Judged = { id: string; location: string; remote: boolean; description: string }
 
+function offsetOf(timeZone: string | null) {
+  if (!timeZone) return undefined
+  const named = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+    .formatToParts(new Date())
+    .find((part) => part.type === "timeZoneName")?.value
+  const found = named?.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/)
+  if (!found) return named === "GMT" ? 0 : undefined
+  return (found[1] === "+" ? 1 : -1) * (Number(found[2]) + Number(found[3] ?? 0) / 60)
+}
+
 export async function judgeJobs(jobIds?: string[]) {
-  const place = await getSetting("workPlace")
+  const [place, timeZone] = await Promise.all([getSetting("workPlace"), getSetting("timeZone")])
   if (!place) return 0
+  const offset = offsetOf(timeZone)
   const jobs = await query<Judged>(
     `select id, coalesce(location, '') as location, coalesce((posting->>'remote')::boolean, false) as remote,
             coalesce(posting->>'description', '') as description
      from jobs where ($1::uuid[] is null or id = any($1)) and embedding is not null`,
     [jobIds ?? null],
   )
-  const judged = jobs.map((job) => ({ id: job.id, ...eligibility(job, place) }))
+  const judged = jobs.map((job) => ({ id: job.id, ...eligibility(job, place, offset) }))
   if (!judged.length) return 0
   const changed = await query(
     `update jobs j set can_apply = one.verdict, apply_reason = one.reason
