@@ -1,7 +1,7 @@
 import type { Migration } from "../migrate"
 
 export const addedJobs: Migration = {
-  id: "0033-added-jobs",
+  id: "0036-added-jobs",
   sql: String.raw`
 alter table jobs add column added_at timestamptz;
 
@@ -18,6 +18,24 @@ with added as (
 update jobs j set added_at = greatest(j.added_at, latest.at)
 from (select job_id, max(created_at) as at from added group by job_id) as latest
 where j.id = latest.job_id;
+
+with owners as (
+  select distinct on (group_key) group_key, id from jobs
+  where group_key is not null
+  order by group_key, closed_at is not null, first_seen_at, id
+),
+latest as (
+  select group_key, max(added_at) as at from jobs
+  where group_key is not null group by group_key having max(added_at) is not null
+)
+update jobs j set added_at = latest.at
+from owners, latest
+where j.id = owners.id and owners.group_key = latest.group_key;
+
+update jobs j set added_at = null
+where j.group_key is not null and j.added_at is not null
+  and j.id not in (select distinct on (group_key) id from jobs where group_key is not null
+                   order by group_key, closed_at is not null, first_seen_at, id);
 
 create index jobs_added on jobs (added_at desc) where added_at is not null;
 `,

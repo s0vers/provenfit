@@ -538,7 +538,11 @@ test("jobs added before added_at are marked: a paste, and what an add task kept"
       ('88888888-8888-4888-8888-888888888801', 'pasted', 'p1', 'u', 'Pasted', 'A', '{}', ${vector}, '2026-11-01'),
       ('88888888-8888-4888-8888-888888888802', 'remotive', 'r1', 'u', 'Linked', 'B', '{}', ${vector}, '2026-11-01'),
       ('88888888-8888-4888-8888-888888888803', 'remotive', 'r2', 'u', 'In a batch', 'C', '{}', ${vector}, '2026-11-01'),
-      ('88888888-8888-4888-8888-888888888804', 'remotive', 'r3', 'u', 'Found by a search', 'D', '{}', ${vector}, '2026-11-01');
+      ('88888888-8888-4888-8888-888888888804', 'remotive', 'r3', 'u', 'Found by a search', 'D', '{}', ${vector}, '2026-11-01'),
+      ('88888888-8888-4888-8888-888888888805', 'remotive', 'r4', 'u', 'Owner of a role', 'E', '{}', ${vector}, '2026-10-01'),
+      ('88888888-8888-4888-8888-888888888806', 'pasted', 'p2', 'u', 'Pasted copy of a role', 'E', '{}', ${vector}, '2026-11-02');
+    update jobs set group_key = 'e|role|place|1'
+    where id in ('88888888-8888-4888-8888-888888888805', '88888888-8888-4888-8888-888888888806');
     insert into tasks (kind, state, created_at, result) values
       ('add_job', 'done', '2026-11-20', '{"jobId": "88888888-8888-4888-8888-888888888802"}'),
       ('add_job', 'done', '2026-11-21',
@@ -546,7 +550,7 @@ test("jobs added before added_at are marked: a paste, and what an add task kept"
                    {"link": "y", "state": "failed"}]}');
   `)
 
-  await migrate({ pool: old, until: "0033-added-jobs" })
+  await migrate({ pool: old, until: "0036-added-jobs" })
 
   const { rows } = await old.query(
     "select title, added_at::date::text as added from jobs where id::text like '88888888%' order by title",
@@ -555,7 +559,9 @@ test("jobs added before added_at are marked: a paste, and what an add task kept"
     { title: "Found by a search", added: null },
     { title: "In a batch", added: "2026-11-21" },
     { title: "Linked", added: "2026-11-20" },
+    { title: "Owner of a role", added: "2026-11-02" },
     { title: "Pasted", added: "2026-11-01" },
+    { title: "Pasted copy of a role", added: null },
   ])
 })
 

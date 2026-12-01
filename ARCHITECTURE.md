@@ -405,8 +405,8 @@ It is built for any job seeker, and first for tech workers. It works in English.
   header and then found by the rule of One role, one row, and shown the same way. A new one is stored pinned,
   filed under no search, and ranked at once. Every job the user adds, new or found, has `jobs.added_at` set to
   when they last added it, so adding it again moves it to the top of what they added; a job grouped with another
-  takes the later of the two. Migration 0033-added-jobs set it for the jobs added before it: those stored from a
-  paste and those an add task kept as its result.
+  takes the later of the two. Migration 0036-added-jobs set it for the jobs added before it: those stored from a
+  paste and those an add task kept as its result, on the role's owner, so a role shows once in what was added.
   One link or one pasted posting on the Add card takes the user to a chat where it is read, as they watch, and the
   chat becomes the job's chat once the job is stored; the review then runs there. A link already stored opens the
   job's chat at once, reading and spending nothing. A job whose read finds it already has a chat leaves this one as

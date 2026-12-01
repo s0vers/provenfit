@@ -31,7 +31,7 @@ import { jobGroups } from "./0029-job-groups"
 import { shortKeys } from "./0030-short-keys"
 import { repositoryPlaces } from "./0031-repository-places"
 import { retrievalUse } from "./0032-retrieval-use"
-import { addedJobs } from "./0033-added-jobs"
+import { addedJobs } from "./0036-added-jobs"
 
 export const migrations: Migration[] = [
   initial,
