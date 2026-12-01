@@ -11,12 +11,12 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { dollars } from "@/lib/ai/prices"
 import type { JobListRow } from "@/lib/jobs/list"
-import type { AddedJob, AddedRow, Estimate } from "@/lib/worker/add-jobs"
+import type { AddedJob, AddedRow, AddState, Estimate } from "@/lib/worker/add-jobs"
 import type { AddedLink, TaskEvent } from "@/lib/worker/tasks"
 
-const shownRow = (row: JobListRow) => (
+const shownRow = (row: JobListRow & { state?: AddState }) => (
   <div className="px-2">
-    <JobRow job={{ ...row, unfit: row.shelf === "unfit" }} opensChat />
+    <JobRow job={{ ...row, unfit: row.shelf === "unfit", addState: row.state }} opensChat />
   </div>
 )
 

@@ -182,7 +182,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   One link or a pasted posting opens the chat where it is read, so Add shows a spinner until that chat opens.
   Under the box, "Added by you" lists every job the user added, newest first, as job rows that open their chat:
   five, then More for five more. Each row says "Added by you" and the day in the place where other rows name
-  their search, after the search's name when a search found it too, and the main list says the same.
+  their search, after the search's name when a search found it too, and the main list says the same. A row there
+  also says what is happening to it: "Reviewing" with a spinner while work runs in its chat, "Failed" when its add
+  failed and it has no review, and once reviewed, the proof strip and count every reviewed row shows.
 - **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
   interview needs attention before a draft does. A job's title opens its chat.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the

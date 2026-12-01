@@ -4,6 +4,7 @@ import type { Tier } from "@/lib/ai/provider"
 import { query } from "@/lib/db/client"
 import { samePage } from "@/lib/jobs/boards/site"
 import { findJobByLink, findPastedJob, markAdded, pinJob, storedPosting } from "@/lib/jobs/job"
+import { addedJobs } from "@/lib/jobs/added"
 import { jobRow, type JobListRow } from "@/lib/jobs/list"
 import { runSkill } from "@/lib/skills"
 import { pastedKey } from "@/lib/skills/read-posting"
@@ -260,5 +261,32 @@ export async function lastAddedJob(): Promise<AddedJob | null> {
     error: last.state === "failed" ? last.error : null,
     calls: last.calls,
     usd: last.usd,
+  }
+}
+
+export type AddState = "reviewing" | "failed" | null
+
+export async function addedWithState(from: number) {
+  const page = await addedJobs(from)
+  const states = await query<{ job_id: string; running: boolean; failed: boolean }>(
+    `select t.subject_id as job_id,
+            exists (select 1 from tasks k where k.thread_id = t.id and k.state = 'running') as running,
+            coalesce((select k.state = 'failed' from tasks k where k.thread_id = t.id and k.kind = $2
+                      order by k.created_at desc limit 1), false) as failed
+     from threads t where t.kind = 'job' and t.subject_id = any($1::uuid[])`,
+    [page.rows.map((row) => row.jobId), kind],
+  )
+  const of = new Map(states.map((one) => [one.job_id, one]))
+  return {
+    more: page.more,
+    rows: page.rows.map((row) => {
+      const known = of.get(row.jobId)
+      const state: AddState = known?.running
+        ? "reviewing"
+        : known?.failed && row.proof === null
+          ? "failed"
+          : null
+      return { ...row, state }
+    }),
   }
 }

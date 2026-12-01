@@ -39,6 +39,7 @@ export type JobRowData = {
   unfit?: boolean
   fresh?: boolean
   addedAt?: string | null
+  addState?: "reviewing" | "failed" | null
 }
 
 export const addedBy = (addedAt: string) => `Added by you, ${dayOf(addedAt)}`

@@ -1,7 +1,6 @@
 import { connection } from "next/server"
 
-import { addedJobs } from "@/lib/jobs/added"
-import { lastAddedJob } from "@/lib/worker/add-jobs"
+import { addedWithState, lastAddedJob } from "@/lib/worker/add-jobs"
 import { AddJob } from "@/components/jobs/add-job"
 import { JobFilters } from "@/components/jobs/filters"
 import { JobList, NewSince } from "@/components/jobs/job-list"
@@ -57,7 +56,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Par
     listSearches(),
     sourceOptions(),
     lastAddedJob(),
-    addedJobs(0),
+    addedWithState(0),
     jobsSeenAt(),
   ])
   const { shelf } = filters

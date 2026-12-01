@@ -26,7 +26,6 @@ import { replacesProvider } from "@/lib/ai/connect"
 import { gatewayChoice } from "@/lib/ai/gateway"
 import { setStage } from "@/lib/applications"
 import { stages } from "@/lib/applications/stages"
-import { addedJobs } from "@/lib/jobs/added"
 import { jobById, pinJob } from "@/lib/jobs/job"
 import { jobCursor, jobFilters, jobRow, listJobs, markJobsSeen } from "@/lib/jobs/list"
 import { deleteSearch, saveSearch, setSearchDaily } from "@/lib/jobs/searches"
@@ -114,7 +113,13 @@ import {
   turnsSpent,
   type TaskHandle,
 } from "@/lib/worker/tasks"
-import { addJobs, linksIn, stopAdding as stopJobs, type Adding } from "@/lib/worker/add-jobs"
+import {
+  addedWithState,
+  addJobs,
+  linksIn,
+  stopAdding as stopJobs,
+  type Adding,
+} from "@/lib/worker/add-jobs"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -312,7 +317,7 @@ export async function addJob(said: string, agreed = false): Promise<Adding> {
 
 export async function loadAdded(from: unknown) {
   const at = z.int().min(0).safeParse(from)
-  return addedJobs(at.success ? at.data : 0)
+  return addedWithState(at.success ? at.data : 0)
 }
 
 export async function stopAdding() {

@@ -13,9 +13,9 @@ import * as page from "@/lib/web/page"
 import { addedJobs } from "@/lib/jobs/added"
 import { pastedKey } from "@/lib/skills/read-posting"
 import { jobRow } from "@/lib/jobs/list"
-import { messagesIn } from "@/lib/threads"
-import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
-import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
+import { jobThread, messagesIn } from "@/lib/threads"
+import { addedWithState, lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
+import { startTask, watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -200,6 +200,41 @@ test("pasted text already stored opens the job's chat at once and reads nothing"
   ])
   expect(model.doGenerateCalls).toHaveLength(0)
   expect((await addedJobs(0)).rows.map((row) => row.jobId)).toEqual([id])
+})
+
+test("each job the user added says whether it is being reviewed or its add failed", async () => {
+  const ids: string[] = []
+  for (const [n, title] of ["Running", "Failed", "Reviewed"].entries()) {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+       values ('pasted', $1, '', $2, 'Lumen', '{}', array_fill(0.1::float8, array[768])::vector,
+               now() - ($1 || ' minutes')::interval)
+       returning id`,
+      [String(n), title],
+    )
+    ids.push(id)
+  }
+  const chats = await Promise.all(ids.map((id) => jobThread(id)))
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const running = await startTask("skill", chats[0]!, () => held, String)
+  await query(
+    "insert into tasks (kind, state, thread_id, error, started_at) values ('add_job', 'failed', $1, 'The page answered 403.', now())",
+    [chats[1]],
+  )
+  await query("update jobs set review = $2, reviewed_at = now() where id = $1", [
+    ids[2],
+    JSON.stringify({ summary: "Checked.", requirements: [] }),
+  ])
+
+  const { rows } = await addedWithState(0)
+
+  expect(rows.map((row) => [row.title, row.state])).toEqual([
+    ["Running", "reviewing"],
+    ["Failed", "failed"],
+    ["Reviewed", null],
+  ])
+  release()
+  await eventsOf(running!)
 })
 
 test("what was added shows five at a time, newest first, and a job a search also found says both", async () => {

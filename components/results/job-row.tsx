@@ -168,6 +168,17 @@ export function JobRow({
     .join(" · ")
   const marks = (
     <>
+      {job.addState === "reviewing" && (
+        <Badge variant="secondary">
+          <Spinner className="size-3" />
+          Reviewing
+        </Badge>
+      )}
+      {job.addState === "failed" && (
+        <Badge variant="outline" className="text-destructive">
+          Failed
+        </Badge>
+      )}
       {job.fresh && <Badge variant="secondary">New</Badge>}
       {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
       {job.closed && <Badge variant="secondary">Closed</Badge>}
