@@ -41,7 +41,7 @@ export function PickJobsCard({ result }: { result: z.infer<typeof pickJobsResult
         </span>
       </header>
       {matches.map((match) => (
-        <JobRow key={match.jobId} job={fromMatch(match)} />
+        <JobRow key={match.jobId} job={fromMatch(match)} opensChat />
       ))}
     </section>
   )
@@ -59,6 +59,7 @@ export function ReadPostingCard({ result }: { result: z.infer<typeof readPosting
         </p>
       )}
       <JobRow
+        opensChat
         job={{
           jobId,
           title,

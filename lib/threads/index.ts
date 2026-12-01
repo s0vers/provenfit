@@ -3,7 +3,7 @@ import { z } from "zod"
 import { hideKnownKeys } from "@/lib/ai/connect"
 import { generate } from "@/lib/ai/generate"
 import { untrusted } from "@/lib/ai/untrusted"
-import { query } from "@/lib/db/client"
+import { pool, query } from "@/lib/db/client"
 import { ownerOf } from "@/lib/jobs/group"
 import { savedSecrets } from "@/lib/settings"
 import type { Review } from "@/lib/jobs/requirement"
@@ -21,7 +21,11 @@ export type Message = {
   createdAt: string
 }
 
-export type Held = { usd: number | null; about: string; state: "waiting" | "approved" | "declined" }
+export type Held = {
+  usd: number | null
+  about: string
+  state: "waiting" | "approved" | "declined" | "stopped"
+}
 type ToolUse = {
   name: string
   input: unknown
@@ -42,7 +46,7 @@ const toolUse = z.object({
     .object({
       usd: z.number().nullable(),
       about: z.string(),
-      state: z.enum(["waiting", "approved", "declined"]),
+      state: z.enum(["waiting", "approved", "declined", "stopped"]),
     })
     .optional(),
 })
@@ -66,6 +70,40 @@ export async function jobThread(jobId: string) {
     [await ownerOf(jobId)],
   )
   return thread?.id ?? null
+}
+
+export async function adoptForJob(threadId: string, jobId: string) {
+  const owner = await ownerOf(jobId)
+  const client = await pool.connect()
+  try {
+    await client.query("begin")
+    const { rows: before } = await client.query<{ id: string }>(
+      `select id from threads where kind = 'job' and subject_id = $1 and id <> $2
+       and not exists (select 1 from tasks where thread_id = threads.id and state = 'running')
+       for update`,
+      [owner, threadId],
+    )
+    for (const { id } of before) {
+      await client.query("update messages set thread_id = $2 where thread_id = $1", [id, threadId])
+      await client.query("update tasks set thread_id = $2 where thread_id = $1", [id, threadId])
+      await client.query("delete from threads where id = $1", [id])
+    }
+    const { rowCount } = await client.query(
+      `update threads t set kind = 'job', subject_id = j.id,
+         title = case when j.company = '' then j.title else j.title || ' at ' || j.company end
+       from jobs j
+       where t.id = $1 and j.id = $2
+         and not exists (select 1 from threads where kind = 'job' and subject_id = j.id)`,
+      [threadId, owner],
+    )
+    await client.query("commit")
+    return (rowCount ?? 0) > 0
+  } catch (error) {
+    await client.query("rollback")
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 export type Chat = {
@@ -304,7 +342,8 @@ export async function approvedHeld(threadId: string) {
   return query<{ id: string; name: string; input: unknown; about: string }>(
     `select id, tool->>'name' as name, tool->'input' as input, tool->'held'->>'about' as about
      from messages
-     where thread_id = $1 and result is null and tool->'held'->>'state' = 'approved' and ${thisTurn}
+     where thread_id = $1 and result is null and tool->'held'->>'state' in ('approved', 'stopped')
+       and ${thisTurn}
      order by created_at, ctid`,
     [threadId],
   )

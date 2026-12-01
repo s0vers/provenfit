@@ -9,6 +9,7 @@ import {
   connectGithubInChat,
   declineHeld,
   deleteChat,
+  discuss,
   doWithJob,
   editMessage,
   goAhead,
@@ -25,7 +26,9 @@ import {
   showEntry,
   retryReply,
   saveWhereICanWork,
+  sayInJobChat,
   sendMessage,
+  stopWork,
   setHidden,
   setSpellings,
   type Sent,
@@ -288,6 +291,76 @@ test("a Go cut off before its step ran is finished by Try again from here", asyn
   expect(ran).toHaveBeenCalledOnce()
   const [, written] = await messagesIn(chat)
   expect(written.result).toEqual(card)
+})
+
+test("a step stopped after Go reads Stopped, and Continue runs it again with no second Go", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Done.")
+  const { chat, card, ran } = await waitingForGo()
+  const { promise: started, resolve: begun } = Promise.withResolvers<void>()
+  ran.mockImplementationOnce(async (_name, _input, context) => {
+    begun()
+    await new Promise((_, refuse) =>
+      context?.signal?.addEventListener("abort", () => refuse(context.signal!.reason)),
+    )
+    throw new Error("unreachable")
+  })
+
+  const sent = await goAhead(chat)
+  await started
+  await stopWork(sent.taskId!)
+  await ended(sent)
+
+  const [, stopped] = await messagesIn(chat)
+  expect(stopped.tool?.held?.state).toBe("stopped")
+  expect(stopped.result).toBeNull()
+
+  await ended(await retryFromHere(chat))
+  expect(ran).toHaveBeenCalledTimes(2)
+  const [, written] = await messagesIn(chat)
+  expect(written.result).toEqual(card)
+})
+
+test("Stop after Go stops every step that waited on that Go, and Continue runs them all", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Done.")
+  const { chat, jobId, card, ran } = await waitingForGo()
+  await addMessage(chat, "agent", "", undefined, {
+    tool: {
+      name: "ats_check",
+      input: { jobId },
+      held: { usd: 0.01, about: "Frontend Engineer at Quillstack", state: "waiting" },
+    },
+  })
+  const { promise: started, resolve: begun } = Promise.withResolvers<void>()
+  ran.mockImplementationOnce(async (_name, _input, context) => {
+    begun()
+    await new Promise((_, refuse) =>
+      context?.signal?.addEventListener("abort", () => refuse(context.signal!.reason)),
+    )
+    throw new Error("unreachable")
+  })
+
+  const sent = await goAhead(chat)
+  await started
+  await stopWork(sent.taskId!)
+  await ended(sent)
+
+  const held = (await messagesIn(chat)).flatMap((message) =>
+    message.tool?.held ? [[message.tool.name, message.tool.held.state]] : [],
+  )
+  expect(held).toEqual([
+    ["build_resume", "stopped"],
+    ["ats_check", "stopped"],
+  ])
+
+  await ended(await retryFromHere(chat))
+  expect(ran.mock.calls.map(([name]) => name)).toEqual([
+    "build_resume",
+    "build_resume",
+    "ats_check",
+  ])
+  expect((await messagesIn(chat))[1].result).toEqual(card)
 })
 
 const unwrittenJob = async () => {
@@ -1000,6 +1073,71 @@ test("a job's button pressed on a page runs in the job's own chat, which is not 
   expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
   expect(await namings()).toBe(0)
   expect(await query("select stage from applications")).toEqual([{ stage: "applied" }])
+})
+
+test("Discuss and a job opened from the Today panel give the job's one chat to go to, made once", async () => {
+  await setSetting("provider", "anthropic")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  const first = await discuss(id)
+  const second = await discuss(id)
+
+  expect(first).toEqual({ chat: expect.any(String) })
+  expect(second).toEqual(first)
+  expect(await titleOf(first.chat!)).toBe("Frontend Engineer at Quillstack")
+  expect(await discuss(crypto.randomUUID())).toEqual({ error: "That job could not be found." })
+})
+
+test("words about a job said from another chat are answered in the job's own chat", async () => {
+  await setSetting("provider", "anthropic")
+  const { replies } = answering("Rewriting it.")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+
+  const sent = await sayInJobChat(id, "Rewrite the resume to cover what is absent")
+  await ended(sent)
+
+  expect(sent).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  expect(await titleOf(sent.chat!)).toBe("Frontend Engineer at Quillstack")
+  expect(await said(sent.chat!)).toEqual([
+    ["user", "Rewrite the resume to cover what is absent"],
+    ["agent", "Rewriting it."],
+  ])
+  expect(replies.doStreamCalls).toHaveLength(1)
+  expect(await sayInJobChat(crypto.randomUUID(), "Hello")).toEqual({
+    error: "That job could not be found.",
+  })
+})
+
+test("a job button pressed while the job's chat is busy goes to that chat, where the work is", async () => {
+  await setSetting("provider", "anthropic")
+  await query("truncate searches, jobs cascade")
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', '1', 'https://example.com/1', 'Frontend Engineer', 'Quillstack', '{}',
+             array_fill(0.03::float8, array[768])::vector)
+     returning id`,
+  )
+  const { chat } = await discuss(id)
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const taskId = await startTask("skill", chat!, () => held, String)
+
+  const busy = { chat, error: "Provenfit is still working on the last message." }
+  expect(await doWithJob(null, "resume", id)).toEqual(busy)
+  expect(await sayInJobChat(id, "Rewrite the resume")).toEqual(busy)
+  release()
+  await ended({ taskId })
 })
 
 test("Not a fit pressed on a page is recorded at once, with no chat and no model", async () => {

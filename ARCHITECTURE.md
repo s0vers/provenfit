@@ -95,7 +95,7 @@ It is built for any job seeker, and first for tech workers. It works in English.
   check on it; Cancel runs neither; and if the first fails, the second does not run. Its job button holds
   them the same way, since together they cost more than the button named.
 - **Replies:** a reply and an import each run as a task in the app, not inside the request that asked for it.
-  A task may report into no chat, as adding a job from the Jobs page does: it keeps the job it made in
+  A task may report into no chat, as adding several jobs from the Jobs page does: it keeps what it made in
   `tasks.result` at once, so a page opened in the middle shows it, and says so as a `result` event, and its card
   reads the last such task, with its cost, on load.
   The conversation follows the task as events: the reply as it is written, the tool or skill running, and each
@@ -104,7 +104,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   Stop ends it and keeps what was written and stored so far; a skill it cut off is kept as a failed step that
   reads "Stopped". Continue goes on from there as from here does, which runs that skill again with what it
   already stored coming back from storage, since a "carry on" message cost twice as much, read pages again and
-  once wrote a resume for a different job.
+  once wrote a resume for a different job. A step the user said Go to that Stop cuts off keeps its Go and reads
+  "Stopped" on its card, and so does every step held behind it on the same Go, such as the ATS check after its
+  resume, and Continue runs it again without asking for Go a second time, since the user has seen
+  its cost; until then it stayed "Needs you" with no buttons.
   A task that fails says why under the message it was answering and offers to try again from there or whole,
   and a page opened after the failure says the same until something more is said. One task runs per thread at a time, a rule the database holds, since checking for a running task and
   then starting one let two sends that arrived together both pass; tasks in several chats run at once. Each step
@@ -263,20 +266,30 @@ It is built for any job seeker, and first for tech workers. It works in English.
   spread over a year, about 5,200 of them listed, ranking takes 6.5 seconds, and 7.5 when every rank changes; on
   today's 3,073, 2.9. The time follows how many jobs are listed, so an age limit three times the default would go over
   the budget; storing each job's likeness to the facts would then be the next step.
-- **In the conversation first:** everything about a job is reachable where it is shown. A job in a list opens in
-  place with what matches, what is written for it and buttons for every next step. A button that names a job and
-  a skill runs that skill at once as a task, with no model asked what was meant, and shows in the conversation
-  as the user's message and the agent's card. A button that only saves what the user clicked, such as Add to
-  links on a card that read a page or a resume, saves it at once and sends no message, since no model is needed;
-  any other button is the user's next message. A job also has a page of its own, as another way in, never the
-  only one. Under a reply the usual next steps are offered as one click.
-- **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, the one
-  job button that leaves the page, or by a button on a page that asks a model. It is named "Title at Company"
-  and never renamed, since its header shows the job; deleted, it is made again when next needed. Every reply in it is told the job's id, rank,
-  review, documents and stage, and the start of its posting fenced off as someone else's text (`jobNote`),
-  beside the facts, so the instructions and tool list stay the same and cached. A button pressed on a page
-  that asks a model runs in the job's chat and the page stays, its row following the task. "Not a fit", "I
-  applied", Pin and Move back ask no model and are written straight to the job, with no chat made.
+- **In the conversation first:** a job's work happens in its chat. Every button on a job that asks a model, Review,
+  Resume, Cover letter, CV, ATS check and Interview prep, takes the user to that job's chat and runs there,
+  wherever it was pressed: a row on the Jobs page, a job's page, or a card in another chat. It shows there as the
+  user's message and the agent's card, with the step running in view, and a paid step's Go waits there. Pressed in
+  the job's own chat, it runs where it is. A button that names a job and a skill runs that skill at once as a task,
+  with no model asked what was meant. A button that asks no model stays where it is and saves at once: Not a fit,
+  I applied, Pin, Move back and the stage menu; in the job's own chat, Not a fit and I applied are the user's next
+  message there, so the agent can ask why. Add to links on a card that read a page or a resume also saves at once
+  and sends no message. Any other button is the user's next message. A job on the Jobs page opens in place with what
+  matches, what is written for it and its buttons, since that page is where the user sorts through jobs; a job
+  anywhere else, the Today panel, Applications, a card in a chat or the morning report, opens its chat, since the
+  user expects a job named outside that list to lead to its conversation. A job also has
+  a page of its own, as another way in, never the only one. Under a reply the usual next steps are offered as one
+  click. A next step that names the job of the card above it, such as "Write a resume for it" or "Rewrite the
+  resume to cover what is absent", runs in that job's chat and takes the user there when this chat is not the
+  job's own: one a button also offers runs as that button does, and the rest are said to the agent there.
+- **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, by a button
+  that asks a model, or by opening the job from the Today panel or Applications. It is named "Title at Company"
+  and never renamed, since its header shows the job; deleted, it is made again when next needed. The chat is made
+  and the step started before the browser moves there, so the press is never lost and the chat opens on the step
+  running. A press while that chat is busy with earlier work starts nothing and opens the chat, where the
+  running work is, since one task runs per chat and the work the user is waiting on is there. Every reply in it is told the job's id, rank, review, documents and stage, and the start of its posting
+  fenced off as someone else's text (`jobNote`), beside the facts, so the instructions and tool list stay the same
+  and cached.
 - **Many things, a few at a time:** work over many items, such as a user's repositories, asks the model about
   a few items per call, a few calls at once. Each is saved as its call is answered and the step shown names
   the ones being read. A call that fails is tried again one item at a time, and an item that still fails is
@@ -397,20 +410,28 @@ It is built for any job seeker, and first for tech workers. It works in English.
   stores it under; text by its hash. A job found that way is pinned and shown with when and by what it was
   found, and nothing is read or spent. Pasted text that is nearly, not exactly, a stored posting is read for its
   header and then found by the rule of One role, one row, and shown the same way. A new one is stored pinned,
-  filed under no search, and ranked at once.
-  The Add card's task reads the posting and then reviews it. One runs at a time; Add pressed while one runs
-  says so and starts nothing.
+  filed under no search, and ranked at once. Every job the user adds, new or found, has `jobs.added_at` set to
+  when they last added it, so adding it again moves it to the top of what they added; a job grouped with another
+  takes the later of the two. Migration 0036-added-jobs set it for the jobs added before it: those stored from a
+  paste and those an add task kept as its result, on the role's owner, so a role shows once in what was added.
+  One link or one pasted posting on the Add card takes the user to a chat where it is read, as they watch, and the
+  chat becomes the job's chat once the job is stored; the review then runs there. A link already stored, or pasted text
+  already stored word for word, opens the job's chat at once, reading and spending nothing. A job the read finds
+  already stored, by the rule of One role, one row, may already have a chat: that chat's messages and tasks move
+  into the one the user is watching, which becomes the job's chat, so the user never has a second chat about one
+  job, and an old link to the moved chat no longer opens. A job chat that is busy is left as it is. Each such add
+  runs in its own chat, so two can run at once.
   The card also takes up to ten links, one per line, in `lib/worker/add-jobs.ts`; an eleventh is refused, and two
   lines that are one posting without their tracking are read once. Text where any line is not a link is a pasted
   posting. Before anything is read, the links already stored are found and shown, and the rest wait for Go with
   their estimate, as a paid step on the user's say does: per link, the median of the last five adds divided by
   the links each read, or the usual size before any, priced at the models each tier uses now, or "Cost not
   known". Cancel reads nothing, and links that are all stored need no Go. One task of the same kind runs the
-  batch, so one add at a time still holds: the stored links first, pinned and costing nothing, then the rest
+  batch, and the user stays on the Jobs page to follow it, so one batch runs at a time: the stored links first, pinned and costing nothing, then the rest
   three at a time, each read and reviewed and kept in `tasks.result` as it finishes, so a page opened in the
   middle shows how far it got. A link that fails keeps its reason on the card and the others carry on. Stop
   ends the task as cancelled: what finished stays, a link cut off reads "Stopped.", and one never started reads
-  "Not read". The single link's task is told apart from a batch by its result, a job or a list of links.
+  "Not read". A batch's task reports into no chat; the card reads the last such task on load.
   Pasted text is kept as the description, up to twenty thousand characters as a page is, and the model returns
   only a few short header fields, so it cannot shorten or rewrite what the posting asks for. A page that states
   its posting as `JobPosting` data is read without a model, which cannot misread it.
@@ -595,6 +616,13 @@ It is built for any job seeker, and first for tech workers. It works in English.
   heading is never left at the foot of a page without what it heads.
 - **Written PDFs:** a link made before a job had one application also names a search, which is ignored so the link
   still opens. Links to them are made from the address the browser used, so they work however the app is reached.
+  A downloaded document is named for its job, `Resume - Software Engineer at Vaero.pdf`, or `Resume - Software
+  Engineer.pdf` when the posting names no company, `Resume - Vaero.pdf` when it names no title and `Resume.pdf` when it
+  names neither, so the user can tell their files apart; the characters Windows, macOS or Linux refuse in a name, and
+  the controls that reverse text direction, are left out. A name is held to 255 bytes, the most Linux takes, by
+  shortening the title a whole character at a time, so it always ends with the company and never splits an emoji,
+  which made the address unencodable. A browser that cannot take the name as written is sent it in plain ASCII
+  beside it.
 - **Grounding:** what a model writes is checked against what it was given, without a model, in `lib/ai/grounding.ts`.
   A fact taken from a document or a repository is saved only if every number and name in it appears in that
   source, and so is each field of an entry's header; the rest are shown to the user as left out. A posting's

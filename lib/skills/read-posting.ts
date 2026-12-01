@@ -8,7 +8,7 @@ import { untrusted } from "@/lib/ai/untrusted"
 import { stated } from "@/lib/ai/grounding"
 import { jobPostingFromJsonLd } from "@/lib/jobs/json-ld"
 import { samePage } from "@/lib/jobs/boards/site"
-import { findJobByLink, findPastedJob, pinJob, storedPosting } from "@/lib/jobs/job"
+import { findJobByLink, findPastedJob, markAdded, pinJob, storedPosting } from "@/lib/jobs/job"
 import { rankJobs } from "@/lib/jobs/matches"
 import { isComplete, mentionsRemote, type PostingFields } from "@/lib/jobs/posting"
 import { markClosed, savePostings } from "@/lib/jobs/save"
@@ -85,7 +85,7 @@ async function fromLink(link: string, context: SkillContext): Promise<Read> {
   }
 }
 
-const pastedKey = (text: string) =>
+export const pastedKey = (text: string) =>
   createHash("sha256").update(text.trim()).digest("hex").slice(0, 32)
 
 async function fromText(text: string, context: SkillContext): Promise<Read> {
@@ -113,6 +113,7 @@ export const readPosting = defineSkill({
     const stored = known && (await storedPosting(known))
     if (known && stored) {
       await pinJob(known, true)
+      await markAdded(known)
       return { kind: "read_posting", jobId: known, ...stored }
     }
 
@@ -133,6 +134,7 @@ export const readPosting = defineSkill({
       },
     ])
     await pinJob(jobIds[0], true)
+    await markAdded(jobIds[0])
     if (!saved) {
       const found = await storedPosting(jobIds[0])
       if (found) return { kind: "read_posting", jobId: jobIds[0], ...found }

@@ -113,6 +113,7 @@ export async function Today({ chat, job }: { chat: string | null; job: string | 
                   key={match.jobId}
                   job={fromMatch(match)}
                   card
+                  opensChat
                   current={match === outlined}
                 />
               ))}

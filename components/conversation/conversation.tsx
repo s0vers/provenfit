@@ -16,14 +16,17 @@ import {
   connectGithubInChat,
   editMessage,
   declineHeld,
+  doWithJob,
   earlierMessages,
   goAhead,
   retryFromHere,
   retryReply,
+  sayInJobChat,
   sendMessage,
   stopWork,
   toolOutputOf,
   uploadDocument,
+  type JobAction,
   type Sent,
 } from "@/app/actions"
 import { RunActivity, type RunActivityEntry } from "@/components/assistant-ui/elements/run-activity"
@@ -36,7 +39,7 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { hideKnownKeys } from "@/lib/ai/connect"
 import { dollars } from "@/lib/ai/prices"
-import { pdfPath, type DocumentKind } from "@/lib/applications/document"
+import { documentFileName, pdfPath, type DocumentKind } from "@/lib/applications/document"
 import { skillResult, type SkillResult } from "@/lib/skills/results"
 import type { Cursor, Message as Stored } from "@/lib/threads"
 import { workingOn } from "@/lib/threads/working-on"
@@ -74,6 +77,21 @@ const asksToConnect = (text: string) =>
   /\b(?:connect|link|log ?in|sign ?in|login|add)\b.*\bgit ?hub\b|\bgit ?hub\b.*\b(?:connect|log ?in|sign ?in|login)\b/i.test(
     text,
   )
+
+const onAJob: Record<string, JobAction | null> = {
+  "Write a resume for it": "resume",
+  "Write a cover letter for it": "cover_letter",
+  "Write a cover letter too": "cover_letter",
+  "Run the ATS check on it": "ats",
+  "Prepare me for the interview": "prep",
+  "Rewrite the resume to cover what is absent": null,
+}
+
+const cardJob = (messages: Shown[]) => {
+  const turn = messages.slice(messages.findLastIndex((message) => message.role === "user") + 1)
+  const card = turn.findLast((message) => message.result)?.result
+  return card && "jobId" in card ? card.jobId : null
+}
 
 function nextSteps(messages: Shown[]) {
   const turn = messages.slice(messages.findLastIndex((message) => message.role === "user") + 1)
@@ -246,20 +264,20 @@ type Shown = Pick<
 >
 type Part = Exclude<ThreadMessageLike["content"], string>[number]
 
-const written: Partial<Record<SkillResult["kind"], { kind: DocumentKind; name: string }>> = {
-  build_resume: { kind: "resume", name: "Resume" },
-  build_cv: { kind: "cv", name: "CV" },
-  write_cover_letter: { kind: "cover_letter", name: "Cover letter" },
+const written: Partial<Record<SkillResult["kind"], DocumentKind>> = {
+  build_resume: "resume",
+  build_cv: "cv",
+  write_cover_letter: "cover_letter",
 }
 
 function writtenFile(result: SkillResult, origin: string): Part | null {
-  const document = written[result.kind]
-  if (!document || !("jobId" in result)) return null
+  const kind = written[result.kind]
+  if (!kind || !("jobId" in result)) return null
   return {
     type: "file",
     mimeType: "application/pdf",
-    filename: `${document.name} for ${result.company}.pdf`,
-    data: new URL(pdfPath(result.jobId, document.kind), origin).href,
+    filename: documentFileName(kind, result.title, result.company),
+    data: new URL(pdfPath(result.jobId, kind), origin).href,
   }
 }
 
@@ -508,6 +526,13 @@ export function Conversation({
   }
 
   const say = (text: string) => {
+    const named = cardJob(shown)
+    if (text in onAJob && named && named !== jobId) {
+      const action = onAJob[text]
+      return begin({ id: "sending", role: "user", text, ...blank }, () =>
+        action ? doWithJob(null, action, named) : sayInJobChat(named, text),
+      )
+    }
     if (asksToConnect(text))
       return begin({ id: "sending", role: "user", text: connectGithub, ...blank }, (id) =>
         connectGithubInChat(id),

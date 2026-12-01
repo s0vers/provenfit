@@ -231,6 +231,15 @@ async function moveToOwner(client: PoolClient, owner: string, others: string[]) 
     [others],
   )
   await client.query(
+    `update jobs set added_at = (select max(added_at) from jobs where id = any($2::uuid[]))
+     where id = $1 and added_at is distinct from (select max(added_at) from jobs where id = any($2::uuid[]))`,
+    [owner, all],
+  )
+  await client.query(
+    "update jobs set added_at = null where id = any($1::uuid[]) and added_at is not null",
+    [others],
+  )
+  await client.query(
     `update jobs set apply_kept = true
      where id = $1 and not apply_kept and exists (select 1 from jobs where id = any($2::uuid[]) and apply_kept)`,
     [owner, all],

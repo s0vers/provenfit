@@ -10,8 +10,12 @@ import { setSetting } from "@/lib/settings"
 import * as skills from "@/lib/skills"
 import { runSkill } from "@/lib/skills"
 import * as page from "@/lib/web/page"
-import { lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
-import { watchTask, type TaskEvent } from "@/lib/worker/tasks"
+import { addedJobs } from "@/lib/jobs/added"
+import { pastedKey } from "@/lib/skills/read-posting"
+import { jobRow } from "@/lib/jobs/list"
+import { jobThread, messagesIn } from "@/lib/threads"
+import { addedWithState, lastAddedJob, linksIn } from "@/lib/worker/add-jobs"
+import { startTask, watchTask, type TaskEvent } from "@/lib/worker/tasks"
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }))
 vi.mock("@/lib/knowledge/embed", () => ({
@@ -64,41 +68,203 @@ beforeEach(async () => {
   await setSetting("provider", "anthropic")
 })
 
-test("a link added on the Jobs page is read, kept as the task's result, and reviewed, with no chat", async () => {
+test("one link added on the Jobs page opens a chat where it is read and reviewed, which becomes the job's chat", async () => {
   serve()
   const model = reviewing()
 
-  const { taskId } = await addJob("https://example.com/jobs/1")
-  const events = await eventsOf(taskId!)
+  const sent = await addJob("https://example.com/jobs/1")
+  expect(sent).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  const events = await eventsOf(sent.taskId!)
 
   const [stored] = await query<{ id: string }>("select id from jobs")
   expect(events).toContainEqual({ type: "result", result: { jobId: stored.id } })
   expect(events.at(-1)).toEqual({ type: "end", state: "done" })
   expect(model.doGenerateCalls).toHaveLength(2)
-  expect(await query("select count(*)::int as threads from threads")).toEqual([{ threads: 0 }])
-  const last = await lastAddedJob()
-  expect(last).toMatchObject({ taskId, running: false, error: null, calls: 2 })
-  expect(last?.row).toMatchObject({
-    jobId: stored.id,
-    sourceLabel: "Added by you",
-    pinned: true,
-    proof: ["open"],
-  })
+  expect(
+    await query("select kind, subject_id, title from threads where id = $1", [sent.chat]),
+  ).toEqual([{ kind: "job", subject_id: stored.id, title: expect.stringMatching(/ at /) }])
+  const said = await messagesIn(sent.chat!)
+  expect(said.map((message) => [message.role, message.text, message.result?.kind])).toEqual([
+    ["user", "Add this job: https://example.com/jobs/1", undefined],
+    ["agent", "", "read_posting"],
+    ["agent", "", "review_job"],
+  ])
+  const added = await addedJobs(0)
+  expect(added.rows.map((row) => [row.jobId, row.added, row.proof])).toEqual([
+    [stored.id, true, ["open"]],
+  ])
 })
 
-test("a link already stored, however it is written, adds nothing and spends nothing", async () => {
+test("a single add running in its chat is never shown on the Jobs page as a batch", async () => {
+  const fetched = held()
+  servePerLink({ link: "https://example.com/jobs/1", until: fetched.until })
+  reviewingEach()
+
+  const sent = await addJob("https://example.com/jobs/1")
+  expect(sent.chat).toBeDefined()
+  expect(await lastAddedJob()).toBeNull()
+  fetched.release()
+  await eventsOf(sent.taskId!)
+  expect(await lastAddedJob()).toBeNull()
+})
+
+test("a link already stored opens its chat at once, spends nothing, and moves to the top of what was added", async () => {
   serve()
   reviewing()
   const first = await addJob("https://example.com/jobs/1")
   await eventsOf(first.taskId!)
+  await query("update jobs set added_at = now() - interval '1 hour'")
+  const [{ id: other }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+     values ('pasted', 'x2', 'https://example.com/other', 'Data Engineer', 'Lumen', '{}',
+             array_fill(0.1::float8, array[768])::vector, now() - interval '1 minute')
+     returning id`,
+  )
+  expect((await addedJobs(0)).rows[0].jobId).toBe(other)
   const model = reviewing()
 
   const again = await addJob("https://example.com/jobs/1?utm_source=newsletter")
-  await eventsOf(again.taskId!)
 
+  console.log(
+    "AGAIN",
+    JSON.stringify(again),
+    JSON.stringify(first),
+    JSON.stringify(await query("select source, title from jobs")),
+  )
+  expect(again).toEqual({ chat: first.chat })
   expect(model.doGenerateCalls).toHaveLength(0)
-  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 1 }])
-  expect(await lastAddedJob()).toMatchObject({ calls: 0, usd: null })
+  expect(await query("select count(*)::int as jobs from jobs")).toEqual([{ jobs: 2 }])
+  expect((await addedJobs(0)).rows.map((row) => row.title)).toEqual([
+    expect.not.stringMatching(/Data Engineer/),
+    "Data Engineer",
+  ])
+})
+
+test("adding a job that already has a chat opens that chat, and never leaves a second one", async () => {
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('remotive', 'r1', 'https://boards.example.com/7', 'Data Engineer', 'Lumen', '{"description":"x"}',
+             array_fill(0.1::float8, array[768])::vector)
+     returning id`,
+  )
+  const known = await addJob("https://boards.example.com/7")
+  await query("insert into messages (thread_id, role, text) values ($1, 'user', 'Earlier words')", [
+    known.chat,
+  ])
+  expect(known).toEqual({ chat: expect.any(String) })
+
+  vi.spyOn(skills, "runSkill").mockImplementation(async (name) => {
+    if (name !== "read_posting") throw new Error(`unexpected ${name}`)
+    return {
+      kind: "read_posting",
+      jobId: id,
+      title: "Data Engineer",
+      company: "Lumen",
+      location: "",
+      remote: false,
+      salary: "",
+      found: { by: [] },
+    } as never
+  })
+  const sent = await addJob("https://elsewhere.example.com/data-engineer")
+  await eventsOf(sent.taskId!)
+
+  expect(
+    await query("select id, kind, subject_id from threads where id = any($1::uuid[])", [
+      [known.chat, sent.chat],
+    ]),
+  ).toEqual([{ id: sent.chat, kind: "job", subject_id: id }])
+  expect((await messagesIn(sent.chat!)).map((message) => message.text)).toEqual([
+    "Earlier words",
+    "Add this job: https://elsewhere.example.com/data-engineer",
+    "",
+  ])
+})
+
+test("pasted text already stored opens the job's chat at once and reads nothing", async () => {
+  const text = `Data Engineer at Lumen. ${"Build and run data pipelines in Python and SQL. ".repeat(8)}`
+  const [{ id }] = await query<{ id: string }>(
+    `insert into jobs (source, external_id, url, title, company, posting, embedding)
+     values ('pasted', $1, '', 'Data Engineer', 'Lumen', jsonb_build_object('description', $2::text),
+             array_fill(0.1::float8, array[768])::vector)
+     returning id`,
+    [pastedKey(text), text],
+  )
+  const model = reviewing()
+
+  const added = await addJob(text)
+
+  expect(added).toEqual({ chat: expect.any(String) })
+  expect(await query("select subject_id from threads where id = $1", [added.chat])).toEqual([
+    { subject_id: id },
+  ])
+  expect(model.doGenerateCalls).toHaveLength(0)
+  expect((await addedJobs(0)).rows.map((row) => row.jobId)).toEqual([id])
+})
+
+test("each job the user added says whether it is being reviewed or its add failed", async () => {
+  const ids: string[] = []
+  for (const [n, title] of ["Running", "Failed", "Reviewed"].entries()) {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+       values ('pasted', $1, '', $2, 'Lumen', '{}', array_fill(0.1::float8, array[768])::vector,
+               now() - ($1 || ' minutes')::interval)
+       returning id`,
+      [String(n), title],
+    )
+    ids.push(id)
+  }
+  const chats = await Promise.all(ids.map((id) => jobThread(id)))
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  const running = await startTask("skill", chats[0]!, () => held, String)
+  await query(
+    "insert into tasks (kind, state, thread_id, error, started_at) values ('add_job', 'failed', $1, 'The page answered 403.', now())",
+    [chats[1]],
+  )
+  await query("update jobs set review = $2, reviewed_at = now() where id = $1", [
+    ids[2],
+    JSON.stringify({ summary: "Checked.", requirements: [] }),
+  ])
+
+  const { rows } = await addedWithState(0)
+
+  expect(rows.map((row) => [row.title, row.state])).toEqual([
+    ["Running", "reviewing"],
+    ["Failed", "failed"],
+    ["Reviewed", null],
+  ])
+  release()
+  await eventsOf(running!)
+})
+
+test("what was added shows five at a time, newest first, and a job a search also found says both", async () => {
+  await query(
+    `insert into searches (id, name, criteria) values ('11111111-1111-4111-8111-111111111111', 'Frontend', '{}')`,
+  )
+  const ids: string[] = []
+  for (let n = 1; n <= 7; n++) {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into jobs (source, external_id, url, title, company, posting, embedding, added_at)
+       values ('remotive', $1, $2, $3, 'Lumen', '{}', array_fill(0.1::float8, array[768])::vector,
+               now() - ($1 || ' minutes')::interval)
+       returning id`,
+      [String(n), `https://example.com/${n}`, `Job ${n}`],
+    )
+    ids.push(id)
+  }
+  await query(
+    "insert into matches (search_id, job_id) values ('11111111-1111-4111-8111-111111111111', $1)",
+    [ids[0]],
+  )
+
+  const first = await addedJobs(0)
+  expect(first.rows.map((row) => row.title)).toEqual(["Job 1", "Job 2", "Job 3", "Job 4", "Job 5"])
+  expect(first.more).toBe(true)
+  const rest = await addedJobs(5)
+  expect(rest.rows.map((row) => row.title)).toEqual(["Job 6", "Job 7"])
+  expect(rest.more).toBe(false)
+  expect(first.rows[0]).toMatchObject({ added: true, searches: ["Frontend"] })
+  expect(await jobRow(ids[0])).toMatchObject({ added: true, searches: ["Frontend"] })
 })
 
 test("a hosted board's posting a search found is known from its link before any page is read", async () => {
@@ -126,7 +292,7 @@ test("a hosted board's posting a search found is known from its link before any 
   ])
 })
 
-test("what is not a link or a whole posting is refused, and one add runs at a time", async () => {
+test("what is not a link or a whole posting is refused, and each single add runs in a chat of its own", async () => {
   expect(await addJob("hello")).toEqual({
     error: "Paste a link to the posting, or its whole text.",
   })
@@ -134,10 +300,10 @@ test("what is not a link or a whole posting is refused, and one add runs at a ti
   serve()
   reviewing()
   const first = await addJob("https://example.com/jobs/1")
-  expect(await addJob("https://example.com/jobs/2")).toEqual({
-    error: "Provenfit is still adding the last job.",
-  })
-  await eventsOf(first.taskId!)
+  const second = await addJob("https://example.com/jobs/2")
+  expect(second).toEqual({ chat: expect.any(String), taskId: expect.any(String) })
+  expect(second.chat).not.toBe(first.chat)
+  await Promise.all([eventsOf(first.taskId!), eventsOf(second.taskId!)])
 })
 
 test("an add a restart cut off is closed as failed, and says so", async () => {
@@ -348,13 +514,13 @@ test("Stop ends the batch and keeps what finished before it", async () => {
   )
 })
 
-test("a batch is one Add task, so a second Add waits for it", async () => {
+test("a batch is one Add task, so a second batch waits for it", async () => {
   const first = held()
   servePerLink({ link: "https://example.com/jobs/1", until: first.until })
   reviewingEach()
 
   const { taskId } = await addJob("https://example.com/jobs/1\nhttps://example.com/jobs/2", true)
-  expect(await addJob("https://example.com/jobs/5")).toEqual({
+  expect(await addJob("https://example.com/jobs/5\nhttps://example.com/jobs/6", true)).toEqual({
     error: "Provenfit is still adding the last job.",
   })
   expect((await lastAddedJob())?.running).toBe(true)

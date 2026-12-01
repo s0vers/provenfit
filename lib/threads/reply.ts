@@ -16,6 +16,7 @@ import {
   approveHeld,
   fillHeld,
   setTool,
+  moveHeld,
   findThread,
   messagesIn,
   shortened,
@@ -101,6 +102,7 @@ const messageLine = (
     const what = `${name} with ${shown(input)}`
     if (held.state === "declined") return `Provenfit: [${what} was not run: the user said no]`
     if (held.state === "approved") return `Provenfit: [${what} was approved by the user]`
+    if (held.state === "stopped") return `Provenfit: [${what} was stopped by the user]`
     return now
       ? `Provenfit: [${what} is waiting for the user's Go]`
       : `Provenfit: [${what} waited for the user's Go]`
@@ -398,6 +400,7 @@ export async function carryOn(threadId: string, run: ReplyRun = {}) {
       })
       await fillHeld(step.id, result)
     } catch (error) {
+      if (run.signal?.aborted) await moveHeld(threadId, "approved", "stopped")
       if (!(error instanceof NotReady)) throw error
       await setTool(step.id, await heldStep(error.first.name, error.first.input))
       await addMessage(threadId, "agent", "", undefined, {

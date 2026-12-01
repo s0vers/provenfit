@@ -76,6 +76,7 @@ import {
   type Link,
   type LinkKind,
 } from "@/lib/settings/links"
+import { jobName } from "@/components/results/job-path"
 import { checkReady, runSkill } from "@/lib/skills"
 import { NotReady } from "@/lib/skills/define"
 import type { SkillResult } from "@/lib/skills/results"
@@ -114,7 +115,13 @@ import {
   turnsSpent,
   type TaskHandle,
 } from "@/lib/worker/tasks"
-import { addJobs, linksIn, stopAdding as stopJobs, type Estimate } from "@/lib/worker/add-jobs"
+import {
+  addedWithState,
+  addJobs,
+  linksIn,
+  stopAdding as stopJobs,
+  type Adding,
+} from "@/lib/worker/add-jobs"
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim()
 
@@ -312,10 +319,7 @@ export async function loadJobRow(jobId: string) {
   return named.success ? jobRow(named.data) : null
 }
 
-export async function addJob(
-  said: string,
-  agreed = false,
-): Promise<{ taskId?: string; error?: string; estimate?: Estimate }> {
+export async function addJob(said: string, agreed = false): Promise<Adding> {
   const asked = z.object({ said: z.string().max(50_000), agreed: z.boolean() }).safeParse({
     said,
     agreed,
@@ -325,8 +329,13 @@ export async function addJob(
   if (given.kind === "refused") return { error: given.error }
   if (!(await getSetting("provider"))) return { error: connectFirst }
   const answer = await addJobs(given, asked.data.agreed)
-  if (answer.taskId) revalidatePath("/jobs")
+  if (answer.taskId || answer.chat) revalidatePath("/", "layout")
   return answer
+}
+
+export async function loadAdded(from: unknown) {
+  const at = z.int().min(0).safeParse(from)
+  return addedWithState(at.success ? at.data : 0)
 }
 
 export async function stopAdding() {
@@ -380,8 +389,9 @@ export async function doWithJob(
   const { title, company } = found.job
   const into = asked.data.chat ?? (await jobThread(jobId))
   if (!into) return { error: "That job could not be found." }
+  if (!asked.data.chat && (await runningTask(into))) return { chat: into, error: busy }
   const given = { jobId, ...("input" in chosen ? chosen.input : {}) }
-  const words = `${chosen.words} "${title}" at ${company}.`
+  const words = `${chosen.words} ${jobName(title, company)}.`
   const unready = await checkReady(chosen.skill, given).then(
     () => null,
     (error: unknown) => {
@@ -464,7 +474,24 @@ export async function discuss(jobId: string): Promise<Sent> {
   const chat = named.success ? await jobThread(named.data) : null
   if (!chat) return { error: "That job could not be found." }
   revalidatePath("/", "layout")
-  redirect(`/chat/${chat}`)
+  return { chat }
+}
+
+export async function sayInJobChat(jobId: string, said: string): Promise<Sent> {
+  const named = jobNamed.safeParse(jobId)
+  const words = z.string().trim().min(1).max(50_000).safeParse(said)
+  if (!named.success || !words.success) return { error: "That job could not be found." }
+  if (!(await getSetting("provider"))) return { error: connectFirst }
+  const chat = await jobThread(named.data)
+  if (!chat) return { error: "That job could not be found." }
+  if (await runningTask(chat)) return { chat, error: busy }
+  return startInChat(
+    chat,
+    "reply",
+    (thread) => say(thread, words.data),
+    (thread, task) => reply(thread, task),
+    reasonFor,
+  )
 }
 
 export async function notAFit(jobId: string) {

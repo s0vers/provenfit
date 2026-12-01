@@ -73,6 +73,8 @@ export type JobListRow = {
   shelf: Shelf
   closed: boolean
   pinned: boolean
+  added: boolean
+  addedAt: string | null
   alsoOn: Credit[]
   canApply: "can" | "cannot" | "unclear" | null
   applyReason: string | null
@@ -211,6 +213,7 @@ async function selectRows(rest: string, values: unknown[]) {
     shelf: Shelf
     closed: boolean
     pinned: boolean
+    added_at: Date | null
     members: Member[]
     can_apply: JobListRow["canApply"]
     apply_reason: string | null
@@ -220,7 +223,7 @@ async function selectRows(rest: string, values: unknown[]) {
             coalesce((select array_agg(s.name order by m.created_at) from matches m
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             j.posted_at, j.posted_at::text as posted_key, j.first_seen_at, ${shelfOf("$1")} as shelf,
-            j.closed_at is not null as closed, j.pinned_at is not null as pinned,
+            j.closed_at is not null as closed, j.pinned_at is not null as pinned, j.added_at,
             ${membersOf("j")} as members, ${canApplyOf("j")} as can_apply,
             case when ${canApplyOf("j")} = 'cannot' then j.apply_reason end as apply_reason
      from jobs j
@@ -250,6 +253,8 @@ async function selectRows(rest: string, values: unknown[]) {
       shelf: row.shelf,
       closed: row.closed,
       pinned: row.pinned,
+      added: row.added_at !== null,
+      addedAt: row.added_at?.toISOString() ?? null,
       alsoOn: creditsOf(row.members, sourceLabel(row)),
       canApply: row.can_apply,
       applyReason: row.apply_reason,

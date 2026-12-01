@@ -143,40 +143,77 @@ test("a message sent in a new chat moves to the chat's address, and a reply that
   await expect(page.getByRole("button", { name: "What do you know about me?" })).toBeVisible()
 })
 
-test("a button on a job's page runs in the job's chat and stays, and only Discuss opens that chat", async ({
+const jobFor = (project: string) =>
+  project === "light"
+    ? {
+        id: "22222222-2222-4222-8222-222222222203",
+        title: "React Developer",
+        where: "Ottervale · Remote, EU",
+      }
+    : {
+        id: "22222222-2222-4222-8222-222222222204",
+        title: "Frontend Engineer, Payments",
+        where: "Northwind Atlas · Remote, EU",
+      }
+
+test("a button on a job's page that asks a model opens the job's chat and runs there", async ({
   page,
 }, info) => {
   test.setTimeout(150_000)
-  const [jobId, title, where] =
-    info.project.name === "light"
-      ? ["22222222-2222-4222-8222-222222222203", "React Developer", "Ottervale · Remote, EU"]
-      : [
-          "22222222-2222-4222-8222-222222222204",
-          "Frontend Engineer, Payments",
-          "Northwind Atlas · Remote, EU",
-        ]
-  await page.goto(`/jobs/${jobId}`)
+  const job = jobFor(info.project.name)
+  await page.goto(`/jobs/${job.id}`)
   await page.getByRole("button", { name: "Resume", exact: true }).click()
-  const failure = page.getByRole("alert").filter({ hasText: "provider" })
-  await expect(failure).toBeVisible({ timeout: 120_000 })
-  await expect(page).toHaveURL(new RegExp(`/jobs/${jobId}$`))
-
-  await page.getByRole("button", { name: "Discuss", exact: true }).click()
   await expect(page).toHaveURL(chatAddress)
   const chatAt = page.url()
-  await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible()
-  await expect(page.getByRole("main").locator("header").getByText(where)).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: job.title, exact: true })).toBeVisible()
+  await expect(page.getByRole("main").locator("header").getByText(job.where)).toBeVisible()
   await expect(
-    page.getByRole("main").getByText(new RegExp(`Write a resume for "${title}"`)),
+    page.getByRole("main").getByText(new RegExp(`Write a resume for "${job.title}"`)),
   ).toBeVisible()
+  const failure = page.getByRole("alert").filter({ hasText: "provider" })
+  await expect(failure).toBeVisible({ timeout: 120_000 })
   await expect(
     page.getByRole("complementary", { name: "Today" }).locator("[data-current]"),
-  ).toContainText(title)
+  ).toContainText(job.title)
   await page.screenshot({ path: `e2e/shots/${info.project.name}-job-chat.png` })
 
-  await page.goto(`/jobs/${jobId}`)
+  await page.goto(`/jobs/${job.id}`)
   await page.getByRole("button", { name: "Discuss", exact: true }).click()
   await expect(page).toHaveURL(chatAt)
+})
+
+test("a button on a Jobs row that asks a model opens the job's chat, and one that asks none stays", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  const job = jobFor(info.project.name)
+  await page.goto("/jobs")
+  const row = () =>
+    page
+      .getByRole("main")
+      .getByRole("button", { name: new RegExp(job.title) })
+      .first()
+  await row().click()
+  if (info.project.name === "dark") {
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "I applied", exact: true })
+      .first()
+      .click()
+    await expect(page.getByRole("main").getByText("Applied", { exact: true }).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/jobs$/)
+  }
+
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Review/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(page.getByRole("heading", { level: 1, name: job.title, exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("main").getByText(new RegExp(`Review.* "${job.title}"`)),
+  ).toBeVisible()
 })
 
 test("Jobs takes three parts of the Today panel to Chats' two", async ({ page }) => {
@@ -526,11 +563,42 @@ test("choosing a stage moves the application there, with no second button", asyn
   await expect(page.getByRole("heading", { level: 2, name: "Applied" })).toBeVisible(moved)
 })
 
-test("a job opens in place with what matches and what can be done, and has a page of its own", async ({
+test("on a job's page, a button that asks no model stays and shows what changed", async ({
   page,
 }, info) => {
+  test.skip(info.project.name !== "dark", "adds an application the light project counts")
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222203")
+  const pane = page.getByRole("main")
+  await pane.getByRole("button", { name: "I applied", exact: true }).click()
+  await expect(pane.getByRole("combobox", { name: "Stage" })).toHaveText(/Applied/)
+  await pane.getByRole("button", { name: "Not a fit", exact: true }).click()
+  await expect(pane.getByText("Not a fit", { exact: true })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toBeHidden()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-page-unfit.png` })
+  await pane.getByRole("button", { name: "Move back" }).click()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/jobs\/22222222-2222-4222-8222-222222222203$/)
+})
+
+test("a job in the Today panel opens its chat", async ({ page }) => {
   await page.goto("/")
   const panel = page.getByRole("complementary", { name: "Today" })
+  await panel
+    .getByRole("button", { name: /Senior Frontend Engineer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+  await expect(panel.locator("[data-current]")).toContainText("Senior Frontend Engineer")
+})
+
+test("a job on the Jobs page opens in place with what matches and what can be done, and has a page of its own", async ({
+  page,
+}, info) => {
+  await page.goto("/jobs")
+  const panel = page.getByRole("main")
   const row = panel.getByRole("button", { name: /Senior Frontend Engineer/ }).first()
   await row.click()
   await expect(row).toHaveAttribute("aria-expanded", "true")
@@ -589,6 +657,18 @@ test("a job the user can't apply to is on its own shelf with its reason, and one
   await expect(list.getByRole("button", { name: "Move back", exact: true })).toBeHidden()
   await page.goto("/jobs")
   await expect(list.getByRole("button", { name: /Data Engineer/ })).toBeVisible()
+})
+
+test("a job the user can't apply to says so on its page, with Move back and no model buttons", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "light", "the dark project moves it back")
+  await page.goto("/jobs/22222222-2222-4222-8222-222222222208")
+  const pane = page.getByRole("main")
+  await expect(pane.getByText("Can’t apply", { exact: true })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Move back" })).toBeVisible()
+  await expect(pane.getByRole("button", { name: "Resume", exact: true })).toHaveCount(0)
+  await expect(pane.getByRole("button", { name: /^Review/ })).toHaveCount(0)
 })
 
 test("Settings keeps where the user can work", async ({ page }, info) => {
@@ -653,7 +733,7 @@ test("a trimmed job says so on its page and in its row, and links to the posting
 })
 
 test.describe.serial("adding on the Jobs page", () => {
-  test("a link to a job already found is added at once on the Jobs page, and nothing is spent", async ({
+  test("a link to a job already found opens its chat at once, and heads what the user added", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "dark", "one add runs at a time")
@@ -662,12 +742,47 @@ test.describe.serial("adding on the Jobs page", () => {
     await card
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://example.com/jobs/2?utm_source=newsletter")
-    await card.getByRole("button", { name: "Add" }).click()
-    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible({
-      timeout: 30_000,
-    })
-    await expect(card.getByText("Already found, so nothing was spent")).toBeVisible()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
+    await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Design Systems Engineer", exact: true }),
+    ).toBeVisible()
+
+    await page.goto("/jobs")
+    const added = page.getByRole("region", { name: "Added by you" })
+    await expect(added.getByRole("button").first()).toContainText("Design Systems Engineer")
+    await expect(added.getByText(/Added by you, \d+ \w+/).first()).toBeVisible()
+    await expect(
+      page
+        .getByRole("region", { name: "Job list" })
+        .getByRole("button", { name: /Design Systems Engineer/ })
+        .first(),
+    ).toContainText(/Posted \d+ \w+ · Added by you, \d+ \w+ · Frontend/)
     await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-added.png` })
+
+    await added
+      .getByRole("button", { name: /Design Systems Engineer/ })
+      .first()
+      .click()
+    await expect(page).toHaveURL(chatAddress)
+  })
+
+  test("a new link opens a chat where it is read, and says there why it could not be", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "dark", "one add runs at a time")
+    await page.goto("/jobs")
+    const card = page.getByRole("region", { name: "Add a job" })
+    await card
+      .getByRole("textbox", { name: "A link to a job, or its posting" })
+      .fill("https://localhost/jobs/88")
+    await card.getByRole("button", { name: "Add", exact: true }).click()
+    await expect(page).toHaveURL(chatAddress, { timeout: 30_000 })
+    await expect(
+      page.getByRole("main").getByText("Add this job: https://localhost/jobs/88").last(),
+    ).toBeVisible()
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 60_000 })
+    await page.screenshot({ path: `e2e/shots/${info.project.name}-chat-add-failed.png` })
   })
 
   test("several links show what is found and the cost of the rest first, and a link that fails says why", async ({
@@ -679,12 +794,14 @@ test.describe.serial("adding on the Jobs page", () => {
     await card
       .getByRole("textbox", { name: "A link to a job, or its posting" })
       .fill("https://example.com/jobs/2?utm_source=friend\nhttps://localhost/jobs/77")
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     const waiting = card.getByRole("region", { name: "Waiting for your Go" })
     await expect(waiting.getByText("localhost/jobs/77")).toBeVisible({ timeout: 30_000 })
     await expect(waiting.getByText("Cost not known")).toBeVisible()
     await expect(card.getByRole("heading", { name: "Already found" })).toBeVisible()
-    await expect(card.getByRole("button", { name: /Design Systems Engineer/ })).toBeVisible()
+    await expect(
+      card.getByRole("button", { name: /Design Systems Engineer/ }).first(),
+    ).toBeVisible()
     await page.screenshot({ path: `e2e/shots/${info.project.name}-jobs-add-several.png` })
     await expectNoViolations(page)
 
@@ -708,7 +825,7 @@ test("several links wait for Go, and Cancel reads nothing", async ({ page }, inf
   const links = `https://localhost/${info.project.name}/1\nhttps://localhost/${info.project.name}/2`
   await expect(async () => {
     await field.fill(links)
-    await card.getByRole("button", { name: "Add" }).click()
+    await card.getByRole("button", { name: "Add", exact: true }).click()
     await expect(waiting).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 60_000 })
   await expect(waiting.getByRole("listitem")).toHaveCount(2)
@@ -722,17 +839,53 @@ test("several links wait for Go, and Cancel reads nothing", async ({ page }, inf
   await expect(field).toHaveValue(links)
 })
 
-test("a morning report's job opens in place, and one from an older report is a plain row", async ({
+test("a morning report's job opens its chat, and one from an older report is a plain row", async ({
   page,
 }) => {
   await page.goto("/chat/33333333-3333-4333-8333-333333333302")
   const report = page.getByRole("main")
-  const row = report.getByRole("button", { name: /Senior Frontend Engineer/ })
-  await row.click()
-  await expect(row).toHaveAttribute("aria-expanded", "true")
-  await expect(report.getByText("Design system ownership")).toBeVisible()
   await expect(report.getByText("Design Systems Engineer")).toBeVisible()
   await expect(report.getByRole("button", { name: /Design Systems Engineer/ })).toHaveCount(0)
+  await report
+    .getByRole("button", { name: /Senior Frontend Engineer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+})
+
+test("a job in a chat's card opens its chat", async ({ page }) => {
+  await page.goto(seededChat)
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /React Developer/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "React Developer", exact: true }),
+  ).toBeVisible()
+})
+
+test("a next step that names a card's job runs in that job's chat and goes there", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  await page.goto(seededChat)
+  await page.getByRole("button", { name: "Write a resume for it" }).click()
+  await expect(page).toHaveURL(chatAddress)
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Senior Frontend Engineer", exact: true }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole("main")
+      .getByText(/Write a resume for "Senior Frontend Engineer" at Quillstack/)
+      .last(),
+  ).toBeVisible()
+  await page.screenshot({ path: `e2e/shots/${info.project.name}-chip-in-job-chat.png` })
 })
 
 test("a job's old address, under the search that found it, moves for good to the job's own", async ({
@@ -1131,16 +1284,13 @@ test("an ATS check with no resume waits behind the resume on one card, with both
   await expect(card.getByRole("button", { name: "Cancel" })).toBeVisible()
 })
 
-test("ATS check pressed on a job with no resume holds the resume first and says where the Go waits", async ({
+test("ATS check pressed on a job with no resume opens its chat, where the resume and the check wait for Go", async ({
   page,
 }, info) => {
   const job = info.project.name === "light" ? "203" : "204"
   await page.goto(`/jobs/22222222-2222-4222-8222-222222222${job}`)
   await page.getByRole("button", { name: "ATS check" }).click()
-  const waiting = page.getByRole("link", { name: "Waiting for your Go in this job's chat" })
-  await expect(waiting).toBeVisible()
-  await page.screenshot({ path: `e2e/shots/${info.project.name}-job-ats-waiting.png` })
-  await waiting.click()
+  await expect(page).toHaveURL(chatAddress)
   const rows = page.getByRole("region", { name: "Waiting for your Go" }).getByRole("listitem")
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText("Write a resume")

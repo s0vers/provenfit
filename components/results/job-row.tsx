@@ -3,18 +3,14 @@
 import { ChevronDownIcon, PinIcon } from "lucide-react"
 import { useState, useTransition } from "react"
 
-import {
-  keepListed,
-  loadJob,
-  moveApplication,
-  moveBack,
-  setPinned,
-  type LoadedJob,
-} from "@/app/actions"
+import { useRouter } from "next/navigation"
+
+import { discuss, loadJob, moveApplication, setPinned, type LoadedJob } from "@/app/actions"
 import { StageSelect } from "@/components/applications/stage-select"
 import { ButtonLink } from "@/components/button-link"
 import { ProofCount, ProofStrip } from "@/components/proof"
 import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { documentNames, pdfPath } from "@/lib/applications/document"
@@ -22,7 +18,8 @@ import { stageNames, stages } from "@/lib/applications/stages"
 import { cn } from "@/lib/utils"
 
 import { JobActions } from "./job-actions"
-import { dayOf, jobPath, trimmedNotice, type JobRowData } from "./job-path"
+import { MoveBack } from "./move-back"
+import { addedBy, dayOf, jobPath, trimmedNotice, whereOf, type JobRowData } from "./job-path"
 import { ReviewFindings } from "./review"
 
 const stageItems = stages.map((stage) => ({ value: stage, label: stageNames[stage] }))
@@ -36,7 +33,6 @@ function JobDetails({
   job: LoadedJob
   changed: () => void
 }) {
-  const [moving, move] = useTransition()
   if (!job)
     return <p className="text-[13px] text-muted-foreground">This job is no longer stored.</p>
   return (
@@ -63,19 +59,7 @@ function JobDetails({
         <p className="text-[13px] text-muted-foreground">{trimmedNotice}</p>
       ) : job.shelf === "unfit" || job.shelf === "elsewhere" ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            size="xs"
-            variant="secondary"
-            disabled={moving}
-            onClick={() =>
-              move(async () => {
-                await (job.shelf === "unfit" ? moveBack(jobId) : keepListed(jobId))
-                changed()
-              })
-            }
-          >
-            Move back
-          </Button>
+          <MoveBack jobId={jobId} changed={changed} elsewhere={job.shelf === "elsewhere"} />
         </div>
       ) : (
         <JobActions
@@ -104,6 +88,7 @@ function JobDetails({
           Open as a page
         </ButtonLink>
         <StageSelect
+          key={job.stage ?? "reviewed"}
           stage={job.stage ?? "reviewed"}
           stages={stageItems}
           move={async (form) => {
@@ -149,29 +134,51 @@ export function JobRow({
   job,
   card,
   current,
+  opensChat,
 }: {
   job: JobRowData
   card?: boolean
   current?: boolean
+  opensChat?: boolean
 }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<LoadedJob | undefined>()
   const [loading, load] = useTransition()
+  const [opening, openChat] = useTransition()
   const read = () => load(async () => setLoaded(await loadJob(job.jobId)))
   const toggle = () => {
+    if (opensChat)
+      return openChat(async () => {
+        const sent = await discuss(job.jobId)
+        if (sent.chat) router.push(`/chat/${sent.chat}`)
+      })
     setOpen(!open)
     if (!open) read()
   }
-  const where = [job.company, job.location].filter(Boolean).join(" · ")
+  const where = whereOf(job.company, job.location)
+  const added = job.addedAt ? addedBy(job.addedAt) : null
   const about = [
     job.postedAt && `Posted ${dayOf(job.postedAt)}`,
-    job.searches?.length ? job.searches.join(", ") : job.sourceLabel,
+    added,
+    job.searches?.length ? job.searches.join(", ") : !added && job.sourceLabel,
     job.alsoOn?.length && `Also on ${job.alsoOn.map((credit) => credit.label).join(", ")}`,
   ]
     .filter(Boolean)
     .join(" · ")
   const marks = (
     <>
+      {job.addState === "reviewing" && (
+        <Badge variant="secondary">
+          <Spinner className="size-3" />
+          Reviewing
+        </Badge>
+      )}
+      {job.addState === "failed" && (
+        <Badge variant="outline" className="text-destructive">
+          Failed
+        </Badge>
+      )}
       {job.fresh && <Badge variant="secondary">New</Badge>}
       {job.unfit && <Badge variant="secondary">Not a fit</Badge>}
       {job.closed && <Badge variant="secondary">Closed</Badge>}
@@ -193,7 +200,9 @@ export function JobRow({
       <div className="flex items-center gap-1">
         <button
           type="button"
-          aria-expanded={open}
+          aria-expanded={opensChat ? undefined : open}
+          aria-busy={opening || undefined}
+          disabled={opening}
           onClick={toggle}
           className={cn(
             "flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -252,13 +261,17 @@ export function JobRow({
               )}
             </>
           )}
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn(
-              "size-4 flex-none text-muted-foreground transition-transform duration-150",
-              open && "rotate-180",
-            )}
-          />
+          {opening ? (
+            <Spinner className="size-4 flex-none text-muted-foreground" />
+          ) : opensChat ? null : (
+            <ChevronDownIcon
+              aria-hidden="true"
+              className={cn(
+                "size-4 flex-none text-muted-foreground transition-transform duration-150",
+                open && "rotate-180",
+              )}
+            />
+          )}
         </button>
         {job.pinned !== undefined && <PinToggle jobId={job.jobId} pinned={job.pinned} />}
       </div>

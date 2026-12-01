@@ -89,6 +89,11 @@ export async function storedPosting(jobId: string) {
   return { ...posting, found: { at: first_seen_at.toISOString(), by: searches } }
 }
 
+export async function markAdded(jobId: string) {
+  const owner = await ownerOf(jobId)
+  if (owner) await query("update jobs set added_at = now() where id = $1", [owner])
+}
+
 export async function pinJob(jobId: string, pinned: boolean) {
   const owner = await ownerOf(jobId)
   if (!owner) return

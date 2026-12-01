@@ -9,6 +9,40 @@ export const documentNames: Record<DocumentKind, string> = {
   cover_letter: "Cover letter",
 }
 
+const unsafeInFileName = /[\\/:*?"<>|\p{Cc}]+/gu
+const bidiControls = /[؜‎‏‪-‮⁦-⁩]/g
+const mostFileNameBytes = 255
+const fileNamePart = (text: string) =>
+  text
+    .replace(bidiControls, "")
+    .replace(unsafeInFileName, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "")
+
+const bytesOf = (text: string) => new TextEncoder().encode(text).length
+
+const cutToFit = (text: string, fits: (cut: string) => boolean) => {
+  const points = [...text]
+  while (points.length && !fits(fileNamePart(points.join("")))) points.pop()
+  return fileNamePart(points.join(""))
+}
+
+export function documentFileName(kind: DocumentKind, title: string, company: string) {
+  const named = (job: string, employer: string) =>
+    `${[documentNames[kind], [job, employer].filter(Boolean).join(" at ")].filter(Boolean).join(" - ")}.pdf`
+  const fits = (name: string) => bytesOf(name) <= mostFileNameBytes
+  const employer = cutToFit(fileNamePart(company), (cut) => fits(named("", cut)))
+  const job = cutToFit(fileNamePart(title), (cut) => fits(named(cut, employer)))
+  return named(job, employer)
+}
+
+export const asciiFileName = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^ -~]/g, "_")
+
 export const pdfPath = (jobId: string, kind: DocumentKind) =>
   `/api/documents?${new URLSearchParams({ jobId, kind })}`
 

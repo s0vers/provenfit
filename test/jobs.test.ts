@@ -173,3 +173,12 @@ test("a posting is stored once, and seeing it again only moves its last-seen tim
     { title: "Senior Frontend Engineer", posted: "2026-11-01" },
   ])
 })
+
+test("a job whose posting names no company says so, and is named without a dangling at", async () => {
+  const { jobName, whereOf } = await import("@/components/results/job-path")
+  expect(whereOf("", "Global")).toBe("Company not named · Global")
+  expect(whereOf("Vaero", "")).toBe("Vaero")
+  expect(whereOf("Vaero", "India")).toBe("Vaero · India")
+  expect(jobName("Software Engineer", "")).toBe('"Software Engineer"')
+  expect(jobName("Full Stack Developer", "Vaero")).toBe('"Full Stack Developer" at Vaero')
+})

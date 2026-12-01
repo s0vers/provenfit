@@ -147,22 +147,31 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
   The words and the buttons share one row that wraps, so the buttons never cover what went wrong. A new chat has
   nothing stored to take again, so it shows neither button, and its greeting offers no edit or answer again.
-- **Job row.** A job in a list opens in place: what matches and what does not, what has been written for it,
-  its stage, and a button for every next step. Nothing about a job needs leaving the conversation. Closed and
+- **Job row.** A job on the Jobs page opens in place: what matches and what does not, what has been written for
+  it, its stage, and a button for every next step. A job anywhere else, the Today panel, Applications, a card in a
+  chat or the morning report, opens its chat instead, and has no chevron, since it does not open in place; while the chat is made it shows a spinner where
+  the chevron would be. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
   beside it. A role posted on several boards is one row that names the others, "Also on Remotive", and each is an
   outline button beside Open the posting when the row opens, and a secondary one on the job's page; a Not a fit row offers Move back instead of the job's buttons. A job first seen since the user last
   opened the Jobs page says New, a plain badge before the others, in words and not a colour, since evergreen and
   amber mean proven and open. It shows only there, since only that page knows when the user last looked.
-  Discuss is among the buttons everywhere but in that job's own chat. A button pressed on a page shows its step under the buttons while
-  it runs, and its failure there.
+  Discuss is among the buttons everywhere but in that job's own chat. A button that asks a model, pressed outside
+  the job's own chat, shows a spinner on itself and the buttons go disabled until the job's chat opens, where the
+  step runs. When that chat is still busy with earlier work, the button opens it anyway, where that work is
+  running, and the press starts nothing; any other failure to start shows under the buttons.
   A job's main button is Review until it is reviewed, then Resume. In the Today panel's narrow cards
   the title shares the first line with the proof count, or with the source before a review, and where the job
   is goes on the second. Why its rank moved, when it did, is the last line of the row. A morning report stored
   before reports kept each job's id shows its jobs as plain rows that do not open.
   A trimmed job, opened, says in muted text that it was trimmed and why, in place of its buttons, since each of
-  them needs the posting, and keeps Open the posting; its page says the same under Do next.
+  them needs the posting, and keeps Open the posting; its page says the same under Do next. A job's page shows a
+  Not a fit or Can't apply job the way its row does, a "Not a fit" or "Can't apply" badge and Move back in place of
+  the buttons, since neither is a job to spend a model on, and its stage
+  menu follows I applied at once, so a button that asks no model always shows what it changed. A posting that names no company reads "Company not named" where the
+  company would be, on its row, its page, its chat's header and Applications, so the place is not read as the
+  employer, and the messages its buttons send name the job without a dangling "at".
 - **Jobs page.** The Add a job card, then one bar of filters over the list: Show (Listed, Older, Closed, Can't apply, Not a fit), Search, Stage, Proof,
   Source, Posted within, Remote and Salary stated, and the sort on the right. Each lives in the address. The
   list is one card of job rows, fifty at a time, with More under it. A row whose posting doesn't say where it
@@ -173,8 +182,16 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   for Go card with one "Read and review" row per new link. While the batch runs, a status line counts the links
   done beside Stop, and each link is its job row once read, or its address with Waiting, Reading or why it
   failed. When it ends, one quiet line says how many were read, found and not added, and what was spent.
+  One link or a pasted posting opens the chat where it is read, so Add shows a spinner until that chat opens.
+  Under the box, "Added by you" lists every job the user added, newest first, as job rows that open their chat:
+  five, then More for five more, and what More showed stays when the page refreshes,
+  as it does when a review ends. Each row says "Added by you" and the day in the place where other rows name
+  their search, before the search's name when a search found it too, so a narrow row cuts the search's name and
+  never the mark, and the main list says the same. A row there
+  also says what is happening to it: "Reviewing" with a spinner while work runs in its chat, "Failed" when its add
+  failed and it has no review, and once reviewed, the proof strip and count every reviewed row shows.
 - **Applications page.** Jobs grouped by stage, the stages furthest along first and rejected last: an
-  interview needs attention before a draft does.
+  interview needs attention before a draft does. A job's title opens its chat.
 - **Profile page.** Facts the user typed or confirmed are one group. The rest are grouped by the name of the
   document they came from, so a page read twice with changed text is still one group.
 - **Settings page.** "Where you can work" is a card of its own before Jobs: City and Country side by side, then
@@ -194,7 +211,8 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   The form starts again for the setup it saved, as a form keyed by what is stored does, and that line is kept
   outside it, or it would go the moment it showed.
 - **Next steps.** Under a reply, the usual things to do next as chips; one click sends it. Until GitHub is
-  connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent.
+  connected, one of them is Connect GitHub, which starts the sign-in at once without asking the agent. A step that names the job of the card above it, pressed in a chat that is not that job's,
+  shows as the user's message and then opens the job's chat, where it runs.
 - **Suggested positions.** When the user wants jobs but has named no titles, a list of suggested positions,
   each one editable and unticked with a click, a field to add more, and one button to search. Enter in that
   field adds the position as a row and stays in the field; only the button starts the search. The button

@@ -34,6 +34,7 @@ import { retrievalUse } from "./0032-retrieval-use"
 import { remotiveReopened } from "./0033-remotive-reopened"
 import { gapFacts } from "./0034-gap-facts"
 import { canApply } from "./0035-can-apply"
+import { addedJobs } from "./0036-added-jobs"
 
 export const migrations: Migration[] = [
   initial,
@@ -71,4 +72,5 @@ export const migrations: Migration[] = [
   remotiveReopened,
   gapFacts,
   canApply,
+  addedJobs,
 ]

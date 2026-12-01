@@ -6,6 +6,7 @@ import { ChatName } from "@/components/conversation/chat-name"
 import { Conversation } from "@/components/conversation/conversation"
 import { DeleteChat } from "@/components/conversation/delete-chat"
 import { JobHeaderMarks } from "@/components/conversation/job-header"
+import { whereOf } from "@/components/results/job-path"
 import { Chats } from "@/components/shell/chats"
 import { ChatsSheet } from "@/components/shell/chats-sheet"
 import { Page } from "@/components/shell/page"
@@ -46,7 +47,7 @@ export async function ChatScreen({ chat }: { chat: Chat | null }) {
           "New chat"
         )
       }
-      subtitle={job && [job.job.company, job.job.location].filter(Boolean).join(" · ")}
+      subtitle={job && whereOf(job.job.company, job.job.location)}
       actions={
         <>
           {job && (

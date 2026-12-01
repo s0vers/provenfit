@@ -43,7 +43,7 @@ test("the schema has every table in ARCHITECTURE.md", async () => {
 test("migrating twice applies each migration once", async () => {
   await migrate()
   const [{ count }] = await query<{ count: string }>("select count(*) from migrations")
-  expect(count).toBe("35")
+  expect(count).toBe("36")
 })
 
 test("a task keeps no trace: its messages are the record of a turn", async () => {
@@ -613,6 +613,40 @@ test("facts saved from gap questions that read as nonsense are reworded, and the
     "select count(*)::int as n from chunks where replaces is not null",
   )
   expect(replaced).toEqual([{ n: 6 }])
+})
+
+test("jobs added before added_at are marked: a paste, and what an add task kept", async () => {
+  await migrate({ pool: old, until: "0032-retrieval-use" })
+  await old.query(`
+    insert into jobs (id, source, external_id, url, title, company, posting, embedding, first_seen_at) values
+      ('88888888-8888-4888-8888-888888888801', 'pasted', 'p1', 'u', 'Pasted', 'A', '{}', ${vector}, '2026-11-01'),
+      ('88888888-8888-4888-8888-888888888802', 'remotive', 'r1', 'u', 'Linked', 'B', '{}', ${vector}, '2026-11-01'),
+      ('88888888-8888-4888-8888-888888888803', 'remotive', 'r2', 'u', 'In a batch', 'C', '{}', ${vector}, '2026-11-01'),
+      ('88888888-8888-4888-8888-888888888804', 'remotive', 'r3', 'u', 'Found by a search', 'D', '{}', ${vector}, '2026-11-01'),
+      ('88888888-8888-4888-8888-888888888805', 'remotive', 'r4', 'u', 'Owner of a role', 'E', '{}', ${vector}, '2026-10-01'),
+      ('88888888-8888-4888-8888-888888888806', 'pasted', 'p2', 'u', 'Pasted copy of a role', 'E', '{}', ${vector}, '2026-11-02');
+    update jobs set group_key = 'e|role|place|1'
+    where id in ('88888888-8888-4888-8888-888888888805', '88888888-8888-4888-8888-888888888806');
+    insert into tasks (kind, state, created_at, result) values
+      ('add_job', 'done', '2026-11-20', '{"jobId": "88888888-8888-4888-8888-888888888802"}'),
+      ('add_job', 'done', '2026-11-21',
+       '{"links": [{"link": "x", "state": "added", "jobId": "88888888-8888-4888-8888-888888888803"},
+                   {"link": "y", "state": "failed"}]}');
+  `)
+
+  await migrate({ pool: old, until: "0036-added-jobs" })
+
+  const { rows } = await old.query(
+    "select title, added_at::date::text as added from jobs where id::text like '88888888%' order by title",
+  )
+  expect(rows).toEqual([
+    { title: "Found by a search", added: null },
+    { title: "In a batch", added: "2026-11-21" },
+    { title: "Linked", added: "2026-11-20" },
+    { title: "Owner of a role", added: "2026-11-02" },
+    { title: "Pasted", added: "2026-11-01" },
+    { title: "Pasted copy of a role", added: null },
+  ])
 })
 
 const failingFirst = (pool: Pool, ...errors: Error[]) =>
