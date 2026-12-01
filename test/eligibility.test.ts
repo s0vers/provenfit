@@ -143,3 +143,20 @@ test("visa sponsorship offered is enough, whatever is said of relocation", () =>
       .verdict,
   ).toBe("can")
 })
+
+test("anywhere within one place is that place, not anywhere", () => {
+  expect(
+    judge("Brazil", true, "Fully remote from anywhere in Brazil, on a freelance contract."),
+  ).toEqual({
+    verdict: "cannot",
+    reason: "Remote, Brazil only",
+  })
+  expect(
+    judge("USA", true, "Fully Remote Work: Work from anywhere in the United States.").verdict,
+  ).toBe("cannot")
+  expect(
+    judge("Austria, Belgium", true, "Location: Berlin or Paris, or remote from anywhere in the EU.")
+      .verdict,
+  ).toBe("cannot")
+  expect(judge("Ireland", true, "You can work from anywhere in the world.").verdict).toBe("unclear")
+})

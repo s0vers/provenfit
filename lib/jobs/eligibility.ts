@@ -152,8 +152,11 @@ function limitReason(sentence: string) {
   return phrased.length > 140 ? `${phrased.slice(0, 137).trimEnd()}...` : phrased
 }
 
+const anywhereWithin = /\banywhere (?:in|within|across|from) (?!the world\b)/gi
+
 export function eligibility(posting: Posting, place: WorkPlace, utcOffset?: number): Eligibility {
   const text = plain(posting.description)
+  const open = text.replace(anywhereWithin, "only in ")
   const home = [place.country, place.city].filter(Boolean)
   const regions = place.remoteRegions.flatMap(
     (region) => regionSpellings[region.toLowerCase()] ?? [region],
@@ -164,7 +167,7 @@ export function eligibility(posting: Posting, place: WorkPlace, utcOffset?: numb
   const remote = posting.remote || /remote/i.test(posting.location)
 
   if (places.some(atHome) && (remote || place.onsiteHome)) return { verdict: "can", reason: null }
-  if (place.remoteAnywhere && (anywhere || anywhereSaid.test(text)))
+  if (place.remoteAnywhere && (anywhere || anywhereSaid.test(open)))
     return { verdict: "can", reason: null }
   if (places.some(inRegion)) return { verdict: "can", reason: null }
 
@@ -195,7 +198,7 @@ export function eligibility(posting: Posting, place: WorkPlace, utcOffset?: numb
   const where =
     places.slice(0, 4).join(", ") + (places.length > 4 ? ` and ${places.length - 4} more` : "")
   if (remote) {
-    if (!limit && teamAnywhere.test(text)) return { verdict: "unclear", reason: null }
+    if (!limit && teamAnywhere.test(open)) return { verdict: "unclear", reason: null }
     return { verdict: "cannot", reason: `Remote, ${where} only` }
   }
   if (place.abroadWithSponsorship && sponsorship.test(text) && !noVisa.test(text))
