@@ -119,7 +119,7 @@ export function AddJob({ last, added }: { last: AddedJob | null; added: Added })
   const [sending, send] = useTransition()
   const rows = useRef(new Map<string, { state: string; row: JobListRow | null }>())
 
-  const following = started ?? (last?.running ? last.taskId : null)
+  const following = started ?? (last?.running && last.links ? last.taskId : null)
   useEffect(() => {
     if (!following) return
     const events = new EventSource(`/api/tasks/${following}`)

@@ -94,6 +94,19 @@ test("one link added on the Jobs page opens a chat where it is read and reviewed
   ])
 })
 
+test("a single add running in its chat is never shown on the Jobs page as a batch", async () => {
+  const fetched = held()
+  servePerLink({ link: "https://example.com/jobs/1", until: fetched.until })
+  reviewingEach()
+
+  const sent = await addJob("https://example.com/jobs/1")
+  expect(sent.chat).toBeDefined()
+  expect(await lastAddedJob()).toBeNull()
+  fetched.release()
+  await eventsOf(sent.taskId!)
+  expect(await lastAddedJob()).toBeNull()
+})
+
 test("a link already stored opens its chat at once, spends nothing, and moves to the top of what was added", async () => {
   serve()
   reviewing()
