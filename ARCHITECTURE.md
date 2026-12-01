@@ -450,7 +450,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   verdict and its reason are kept on the job. A Can't apply job sits on a shelf of its own, Can't apply, beside
   Older and Closed, and is never deleted; since only the listed shelf is ranked and reviewed, it is never ranked
   into Today, reviewed by the daily run or paid for. The user can move one back, which keeps it listed whatever
-  later judging says. An Unclear job stays listed, marked "Doesn't say where". Until the user says where they can
+  later judging says. A role is judged by all its sources, and the most open answer wins: one source that can
+  be applied to, or one the user moved back, keeps the role listed, since a feed and a company board often say
+  where differently. Move back marks the role's owner, and grouping carries the mark to the owner as a pin is
+  carried. An Unclear job stays listed, marked "Doesn't say where". Until the user says where they can
   work nothing is judged and every job stays listed. A trimmed job keeps the verdict it had, since its posting is
   gone.
 - **Sources:** five remote job boards with public feeds (Remotive, Himalayas, Jobicy, Remote OK, Arbeitnow) and

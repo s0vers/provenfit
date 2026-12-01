@@ -5,7 +5,7 @@ import { query } from "@/lib/db/client"
 import { getSetting, setSetting } from "@/lib/settings"
 
 import { systemApis, type System } from "./boards/systems"
-import { isOwner, ownerOf } from "./group"
+import { canApplyOf, isOwner, ownerOf } from "./group"
 import type { Status } from "./requirement"
 import { sourceNames, type SourceId } from "./sources"
 
@@ -33,7 +33,7 @@ export const shelfOf = (age: string) => `case
                where f.subject_kind = 'job' and f.subject_id = j.id and f.verdict = 'unfit') then 'unfit'
   when j.pinned_at is not null or a.stage <> 'rejected' then 'listed'
   when j.closed_at is not null then 'closed'
-  when j.can_apply = 'cannot' and not j.apply_kept then 'elsewhere'
+  when ${canApplyOf("j")} = 'cannot' then 'elsewhere'
   when j.first_seen_at < now() - make_interval(days => ${age}) then 'older'
   else 'listed' end`
 
@@ -221,8 +221,8 @@ async function selectRows(rest: string, values: unknown[]) {
                       join searches s on s.id = m.search_id where m.job_id = j.id), '{}') as searches,
             j.posted_at, j.posted_at::text as posted_key, j.first_seen_at, ${shelfOf("$1")} as shelf,
             j.closed_at is not null as closed, j.pinned_at is not null as pinned,
-            ${membersOf("j")} as members, case when j.apply_kept then 'can' else j.can_apply end as can_apply,
-            case when j.apply_kept then null else j.apply_reason end as apply_reason
+            ${membersOf("j")} as members, ${canApplyOf("j")} as can_apply,
+            case when ${canApplyOf("j")} = 'cannot' then j.apply_reason end as apply_reason
      from jobs j
      left join applications a on a.job_id = j.id
      left join boards b on j.source = 'companies'

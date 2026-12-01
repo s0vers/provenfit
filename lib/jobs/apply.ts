@@ -3,6 +3,7 @@ import { getSetting, setSetting } from "@/lib/settings"
 import type { WorkPlace } from "@/lib/settings/work-place"
 
 import { eligibility } from "./eligibility"
+import { ownerOf } from "./group"
 import { rankJobs } from "./matches"
 
 type Judged = { id: string; location: string; remote: boolean; description: string }
@@ -41,7 +42,7 @@ export async function judgeJobs(jobIds?: string[]) {
 }
 
 export async function keepJob(jobId: string) {
-  await query("update jobs set apply_kept = true where id = $1", [jobId])
+  await query("update jobs set apply_kept = true where id = $1", [(await ownerOf(jobId)) ?? jobId])
 }
 
 export async function saveWorkPlace(place: WorkPlace) {

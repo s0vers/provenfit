@@ -148,3 +148,32 @@ test("a search sends the user's place to every source that takes one", async () 
   expect(jobicy.some((url) => url.includes("geo=anywhere"))).toBe(true)
   vi.restoreAllMocks()
 })
+
+test("a role can be applied to when any of its sources can, and moving back keeps the role's owner", async () => {
+  await setSetting("workPlace", dhaka)
+  await savePostings([posting("us", "United States"), posting("anywhere", "Worldwide")])
+  await query("update jobs set group_key = 'one role'")
+  const [owner] = await query<{ id: string }>(
+    "select id from jobs where external_id = 'us'",
+  )
+  await query("update jobs set first_seen_at = now() - interval '1 day' where id = $1", [owner.id])
+
+  expect(await shelf("elsewhere")).toEqual([])
+  expect((await shelf("listed")).map((row) => row.canApply)).toEqual(["can"])
+
+  await query("update jobs set can_apply = 'cannot', apply_reason = 'Remote, United States only'")
+  expect((await shelf("elsewhere")).map((row) => row.title)).toEqual(["Frontend Engineer us"])
+  const [other] = await query<{ id: string }>(
+    "select id from jobs where external_id = 'anywhere'",
+  )
+  await keepJob(other.id)
+  expect(
+    (await query("select external_id, apply_kept from jobs order by external_id")).map(
+      (row) => row,
+    ),
+  ).toEqual([
+    { external_id: "anywhere", apply_kept: false },
+    { external_id: "us", apply_kept: true },
+  ])
+  expect(await shelf("elsewhere")).toEqual([])
+})
