@@ -22,6 +22,7 @@ export function DailySearchCard({ result }: { result: z.infer<typeof dailySearch
             one.jobId ? (
               <div key={one.jobId} className="border-t border-border">
                 <JobRow
+                  opensChat
                   job={{
                     jobId: one.jobId,
                     title: one.title,

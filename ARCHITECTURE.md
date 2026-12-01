@@ -273,9 +273,10 @@ It is built for any job seeker, and first for tech workers. It works in English.
   with no model asked what was meant. A button that asks no model stays where it is and saves at once: Not a fit,
   I applied, Pin, Move back and the stage menu; in the job's own chat, Not a fit and I applied are the user's next
   message there, so the agent can ask why. Add to links on a card that read a page or a resume also saves at once
-  and sends no message. Any other button is the user's next message. A job on the Jobs page, or in a card in a chat,
-  opens in place with what matches, what is written for it and its buttons; a job in the Today panel or on
-  Applications opens its chat, since a job named beside the conversation leads to its conversation. A job also has
+  and sends no message. Any other button is the user's next message. A job on the Jobs page opens in place with what
+  matches, what is written for it and its buttons, since that page is where the user sorts through jobs; a job
+  anywhere else, the Today panel, Applications, a card in a chat or the morning report, opens its chat, since the
+  user expects a job named outside that list to lead to its conversation. A job also has
   a page of its own, as another way in, never the only one. Under a reply the usual next steps are offered as one
   click.
 - **One chat per job:** each job has a chat of its own, made the first time it is needed: by Discuss, by a button

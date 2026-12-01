@@ -147,9 +147,9 @@ so a keyboard and a screen reader treat it as a link. One that leaves the app op
   again, or "Stopped." with Continue and Try again. From here and Continue keep every step the turn finished.
   The words and the buttons share one row that wraps, so the buttons never cover what went wrong. A new chat has
   nothing stored to take again, so it shows neither button, and its greeting offers no edit or answer again.
-- **Job row.** A job on the Jobs page or in a chat's card opens in place: what matches and what does not, what
-  has been written for it, its stage, and a button for every next step. A job in the Today panel opens its chat
-  instead, and has no chevron, since it does not open in place; while the chat is made it shows a spinner where
+- **Job row.** A job on the Jobs page opens in place: what matches and what does not, what has been written for
+  it, its stage, and a button for every next step. A job anywhere else, the Today panel, Applications, a card in a
+  chat or the morning report, opens its chat instead, and has no chevron, since it does not open in place; while the chat is made it shows a spinner where
   the chevron would be. Closed and
   Not a fit show as plain badges and the stage as an outline one, beside the proof strip. On the Jobs page a
   row also says when the job was posted and which searches found it, or "Added by you", and has a Pin toggle
