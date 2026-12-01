@@ -16,7 +16,7 @@ import {
   approveHeld,
   fillHeld,
   setTool,
-  stopHeld,
+  moveHeld,
   findThread,
   messagesIn,
   shortened,
@@ -400,7 +400,7 @@ export async function carryOn(threadId: string, run: ReplyRun = {}) {
       })
       await fillHeld(step.id, result)
     } catch (error) {
-      if (run.signal?.aborted) await stopHeld(step.id)
+      if (run.signal?.aborted) await moveHeld(threadId, "approved", "stopped")
       if (!(error instanceof NotReady)) throw error
       await setTool(step.id, await heldStep(error.first.name, error.first.input))
       await addMessage(threadId, "agent", "", undefined, {

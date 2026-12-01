@@ -319,6 +319,48 @@ test("a step stopped after Go reads Stopped, and Continue runs it again with no 
   expect(written.result).toEqual(card)
 })
 
+test("Stop after Go stops every step that waited on that Go, and Continue runs them all", async () => {
+  await setSetting("provider", "anthropic")
+  answering("Done.")
+  const { chat, jobId, card, ran } = await waitingForGo()
+  await addMessage(chat, "agent", "", undefined, {
+    tool: {
+      name: "ats_check",
+      input: { jobId },
+      held: { usd: 0.01, about: "Frontend Engineer at Quillstack", state: "waiting" },
+    },
+  })
+  const { promise: started, resolve: begun } = Promise.withResolvers<void>()
+  ran.mockImplementationOnce(async (_name, _input, context) => {
+    begun()
+    await new Promise((_, refuse) =>
+      context?.signal?.addEventListener("abort", () => refuse(context.signal!.reason)),
+    )
+    throw new Error("unreachable")
+  })
+
+  const sent = await goAhead(chat)
+  await started
+  await stopWork(sent.taskId!)
+  await ended(sent)
+
+  const held = (await messagesIn(chat)).flatMap((message) =>
+    message.tool?.held ? [[message.tool.name, message.tool.held.state]] : [],
+  )
+  expect(held).toEqual([
+    ["build_resume", "stopped"],
+    ["ats_check", "stopped"],
+  ])
+
+  await ended(await retryFromHere(chat))
+  expect(ran.mock.calls.map(([name]) => name)).toEqual([
+    "build_resume",
+    "build_resume",
+    "ats_check",
+  ])
+  expect((await messagesIn(chat))[1].result).toEqual(card)
+})
+
 const unwrittenJob = async () => {
   await query("truncate jobs cascade")
   const [{ id }] = await query<{ id: string }>(

@@ -328,13 +328,6 @@ export async function approvedHeld(threadId: string) {
   )
 }
 
-export async function stopHeld(messageId: string) {
-  await query(
-    `update messages set tool = jsonb_set(tool, '{held,state}', '"stopped"') where id = $1`,
-    [messageId],
-  )
-}
-
 export async function setTool(messageId: string, tool: ToolUse) {
   await query("update messages set tool = $2 where id = $1", [messageId, JSON.stringify(tool)])
 }
