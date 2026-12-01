@@ -596,3 +596,10 @@ test("a term is asked once: its years only after a yes to the plain question, an
   await answerQuestion(plain.id, false)
   expect(await shown()).toEqual(["Kubernetes"])
 })
+
+test("a term is asked once however its requirements word it", async () => {
+  await asked(["Minimum 3 years of Ruby on Rails", 2], ["Ruby on Rails experience", 1])
+  expect((await openQuestions(5)).map((one) => one.requirement)).toEqual([
+    "Ruby on Rails experience",
+  ])
+})

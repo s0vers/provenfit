@@ -59,7 +59,14 @@ function yearsIn(text: string) {
   return { count, preposition, what: said?.replace(/\s+experience$/i, "") }
 }
 
-export const sameTerm = (requirement: string) => spoken(requirement).toLowerCase()
+export const sameTerm = (requirement: string) =>
+  spoken(requirement)
+    .replace(
+      /^(?:(?:proven|solid|strong|hands-on|professional|demonstrated)\s+)?(?:experience\s+(?:with|using|in)|knowledge\s+of|familiarity\s+with)\s+/i,
+      "",
+    )
+    .replace(/\s+experience$/i, "")
+    .toLowerCase()
 
 export const yearsOf = (requirement: string) => {
   const what = yearsIn(spoken(requirement))?.what
