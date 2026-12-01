@@ -445,7 +445,12 @@ It is built for any job seeker, and first for tech workers. It works in English.
   showing one they cannot. Measured in #128 on 100 of the user's stored
   jobs labelled by hand, three they can apply to, three that do not say and 94 they cannot: the rules got 95
   right, hid one the user might apply to (a London role whose posting says nothing more), and showed four they
-  cannot. Without the team-works-from-anywhere rule they got 97 right but hid two.
+  cannot. Without the team-works-from-anywhere rule they got 97 right but hid two. A second 60 were then picked
+  for naming worldwide, anywhere, APAC, Asia or Bangladesh in their location, or anywhere, sponsorship or
+  relocation in their text, and labelled by reading: 32 Can apply, three Unclear and 25 Can't apply. The rules got
+  49 right, hid none the user can apply to, and showed ten they cannot, most of them a remote job in one country
+  whose text says the team works from anywhere; one Unclear they called Can apply. Over all 160: one wrongly
+  hidden, fourteen wrongly shown. "Anywhere in Brazil" or "anywhere within the EU" is that place, not anywhere.
   A job is judged as it is stored, and every job again when the user changes where they can work, and the
   verdict and its reason are kept on the job. A Can't apply job sits on a shelf of its own, Can't apply, beside
   Older and Closed, and is never deleted; since only the listed shelf is ranked and reviewed, it is never ranked
