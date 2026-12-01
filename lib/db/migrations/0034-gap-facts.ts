@@ -22,11 +22,16 @@ begin
   if m is not null then return 'Is based in ' || m[1]; end if;
   if t ~* '\y(proficiency|fluency)\y'
      and t !~* '^(knowledge|understanding|familiarity|proficiency|fluency|expertise)\y'
-    then return 'Has ' || lower(left(t, 1)) || substr(t, 2); end if;
+    then return 'Has ' || case
+      when lower(split_part(t, ' ', 1)) = any (string_to_array(
+        'advanced basic business conversational excellent fluent full good high native professional strong '
+        || 'verbal working written', ' '))
+      then lower(left(t, 1)) || substr(t, 2) else t end; end if;
   if lower(split_part(t, ' ', 1)) = any (string_to_array(
-    'assume build collaborate communicate contribute create debug define deliver deploy design develop document '
-    || 'drive ensure establish identify implement improve lead maintain manage mentor migrate monitor optimize own '
-    || 'partner plan prioritize review scale ship solve support take test translate troubleshoot use work write', ' '))
+    'assume build collaborate communicate contribute create debug define deliver deploy develop ensure establish '
+    || 'identify implement improve maintain manage mentor migrate optimize prioritize solve take translate '
+    || 'troubleshoot write', ' '))
+     and split_part(t, ' ', 2) <> '' and lower(split_part(t, ' ', 2)) <> 'of'
     then return 'Can ' || lower(left(t, 1)) || substr(t, 2); end if;
   return null;
 end

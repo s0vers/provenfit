@@ -568,6 +568,12 @@ test("facts saved from gap questions that read as nonsense are reworded, and the
     "Advanced English and Spanish proficiency (C1 - C2)",
     "Ruby on Rails",
     "Algorithms and data structures",
+    "Test automation",
+    "Design systems",
+    "Use of Kubernetes",
+    "Lead generation",
+    "Support experience",
+    "English proficiency",
   ]
   await old.query("delete from documents")
   for (const requirement of saved)
@@ -596,11 +602,17 @@ test("facts saved from gap questions that read as nonsense are reworded, and the
     "Based in Latin America": "Is based in Latin America",
     "Minimum 3 years of Ruby on Rails": "Has 3 years of experience with Ruby on Rails",
     "Ruby on Rails": "Has worked with Ruby on Rails",
+    "Test automation": "Has worked with Test automation",
+    "Design systems": "Has worked with Design systems",
+    "Use of Kubernetes": "Has worked with Use of Kubernetes",
+    "Lead generation": "Has worked with Lead generation",
+    "Support experience": "Has worked with Support experience",
+    "English proficiency": "Has English proficiency",
   })
   const { rows: replaced } = await old.query(
     "select count(*)::int as n from chunks where replaces is not null",
   )
-  expect(replaced).toEqual([{ n: 5 }])
+  expect(replaced).toEqual([{ n: 6 }])
 })
 
 const failingFirst = (pool: Pool, ...errors: Error[]) =>

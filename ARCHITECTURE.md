@@ -770,13 +770,20 @@ It is built for any job seeker, and first for tech workers. It works in English.
    project". "Minimum 3 years of Ruby on Rails", "At least" and "Min." read as years, and a range such as
    "2-3 years" as one, so it asks "Do you have 3 years of experience with Ruby on Rails?". One that starts with an
    action, such as "Assume leadership of new projects", asks "Can you assume leadership of new projects?", from a
-   fixed list of such verbs. What no rule names is asked about by its kind: one that starts with a tool's name or
+   fixed list of verbs that are rarely nouns. A word that is often a noun too, such as test, design, lead, support
+   or use, is read as a verb only when an object follows it, "Lead a team" or "Review pull requests", and not when
+   a noun ending or "of" does, so "Test automation", "Lead generation" and "Review of code" are asked about as
+   things. "Use of Kubernetes" asks "Have you used Kubernetes?", "Work authorization in the US" "Are you authorized
+   to work in the US?", "Own transportation" "Do you have your own transportation?", and "Design systems
+   experience" asks about design systems. A language or a country keeps its capital, so "English proficiency" asks
+   "Do you have English proficiency?". What no rule names is asked about by its kind: one that starts with a tool's name or
    an acronym, "Have you worked with Ruby on Rails?", and any other, in lower case, "Do you have experience with
    time management and meeting project deadlines?", so no question puts a verb after "worked with". A tool's
    name counts only when it is one word or holds a second capital, since "Responsive design" on the term list
    is a phrase, not a name. A term is asked once: while "Ruby on Rails" is unanswered, "Minimum 3 years of Ruby on
-   Rails" waits, and it is asked after a yes and never after a no, since years of a thing the user has not done
-   are not worth asking. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
+   Rails" waits, however the plain one is worded, since "Ruby on Rails experience" and "Experience with Ruby on
+   Rails" are one term, and it is asked after a yes and never after a no, since years of a thing the user has not
+   done are not worth asking. The question's row shows what was saved, with Undo, which deletes the fact and asks the question
    again. A no saves nothing. An instruction to applicants, such as "Submit a cover letter", is never asked. One
    that asks for a link, such as "Provide GitHub profile", asks the user to add that kind of link on Profile,
    once for the kind and only while they have none; No stops asking for it.
@@ -784,7 +791,11 @@ It is built for any job seeker, and first for tech workers. It works in English.
    the rules rewords nothing already stored. Migration 0034-gap-facts did the same for the facts that read as
    nonsense under the old fallback, "Has worked with Assume leadership…" or "Has worked with Minimum 3 years…":
    verbs, years after "Minimum" or "At least", "Based in" and proficiency are reworded, keeping the old fact as
-   history. A noun phrase saved as "Has worked with Algorithms and data structures" stays, since it reads as
+   history. It rewords a verb only from the list of verbs that are rarely nouns, with an object after it, so a fact
+   that already reads as English, "Has worked with Test automation", stays, and none is made to claim more than
+   the user said yes to: "Has worked with Design systems" never becomes "Can design systems". The new fact keeps
+   the old one's vector, since a migration runs no model and the words it is found by, the term itself, are the
+   same; only "Has worked with" becomes "Can" or "Has". A noun phrase saved as "Has worked with Algorithms and data structures" stays, since it reads as
    English and SQL cannot hold the term list that tells a tool's name from a phrase. The questions are rebuilt from the reviews as they stand, with no
    model, and one already answered, yes or no, stays answered, so it is never asked twice. A question counts the
    jobs whose review leaves it open, each once however many searches found it, since a review is stored once per
