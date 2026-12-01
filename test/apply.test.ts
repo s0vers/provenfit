@@ -153,9 +153,7 @@ test("a role can be applied to when any of its sources can, and moving back keep
   await setSetting("workPlace", dhaka)
   await savePostings([posting("us", "United States"), posting("anywhere", "Worldwide")])
   await query("update jobs set group_key = 'one role'")
-  const [owner] = await query<{ id: string }>(
-    "select id from jobs where external_id = 'us'",
-  )
+  const [owner] = await query<{ id: string }>("select id from jobs where external_id = 'us'")
   await query("update jobs set first_seen_at = now() - interval '1 day' where id = $1", [owner.id])
 
   expect(await shelf("elsewhere")).toEqual([])
@@ -163,9 +161,7 @@ test("a role can be applied to when any of its sources can, and moving back keep
 
   await query("update jobs set can_apply = 'cannot', apply_reason = 'Remote, United States only'")
   expect((await shelf("elsewhere")).map((row) => row.title)).toEqual(["Frontend Engineer us"])
-  const [other] = await query<{ id: string }>(
-    "select id from jobs where external_id = 'anywhere'",
-  )
+  const [other] = await query<{ id: string }>("select id from jobs where external_id = 'anywhere'")
   await keepJob(other.id)
   expect(
     (await query("select external_id, apply_kept from jobs order by external_id")).map(

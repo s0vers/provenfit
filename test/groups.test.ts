@@ -383,14 +383,12 @@ test("a source the user moved back carries that onto the role's owner when the t
   await savePostings([posting({ source: "remotive", externalId: "7" })])
   await query("update jobs set apply_kept = true")
   await savePostings([posting({ source: "companies", externalId: "ashby:quillstack:7" })])
-  await query("update jobs set first_seen_at = now() - interval '3 days' where source = 'companies'")
-  await settleGroupsOf(
-    (await query<{ id: string }>("select id from jobs")).map((row) => row.id),
+  await query(
+    "update jobs set first_seen_at = now() - interval '3 days' where source = 'companies'",
   )
+  await settleGroupsOf((await query<{ id: string }>("select id from jobs")).map((row) => row.id))
 
-  expect(
-    await query("select source, apply_kept from jobs order by source"),
-  ).toEqual([
+  expect(await query("select source, apply_kept from jobs order by source")).toEqual([
     { source: "companies", apply_kept: true },
     { source: "remotive", apply_kept: false },
   ])
